@@ -12,10 +12,17 @@
 @import "tw-animate-css";
 
 /*
- * The ReUI components' `dark:` classes, and the dark tokens, apply only under a `.dark` class (the stage behind a video,
- * the full-screen readers), never by the system's dark mode: Reloop's pages are light.
+ * The initial script applies .dark to the root unless the person chose light.
+ * Players and full-screen readers keep their own dark surface in either mode.
  */
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Keep white button labels on the brand violet. Small violet text needs a lighter shade against dark surfaces. */
+@utility text-primary {
+  &:is(.dark, .dark *) {
+    color: var(--info);
+  }
+}
 
 /*
  * The state variants the ReUI components use (shadcn's `tailwind.css`, copied: the `shadcn` package is only its CLI):
@@ -250,8 +257,8 @@
 }
 
 /*
- * shadcn `neutral` dark (`cssVars.dark`) and ReUI's dark extended tokens, for a container with the `dark` class (the
- * stage behind a video). The violet stays the same: white on it keeps 5.0:1 (a lighter one would drop it under 4.5).
+ * shadcn `neutral` dark (`cssVars.dark`) and ReUI's extended dark tokens for the page and players.
+ * The violet stays the same: white on it keeps 5.0:1 (a lighter one would drop it under 4.5).
  */
 .dark {
   color-scheme: dark;
@@ -284,8 +291,8 @@
 
   /* ReUI's extended tokens, dark */
   --destructive-foreground: var(--color-red-600);
-  --info: var(--color-violet-500);
-  --info-foreground: var(--color-violet-600);
+  --info: var(--color-violet-400);
+  --info-foreground: var(--color-violet-300);
   --success: var(--color-emerald-500);
   --success-foreground: var(--color-emerald-600);
   --warning: var(--color-yellow-500);

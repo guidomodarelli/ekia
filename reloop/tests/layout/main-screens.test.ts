@@ -426,6 +426,102 @@ it("la página del video sigue bajando hasta el cuadro para comentar cuando se a
     .toBeGreaterThan(before);
 });
 
+it.for(["rejected", "approved", "redo"])(
+  "mantiene accesible el tema con pausas y estado %s en la barra angosta del reel",
+  async (status, { onTestFinished }) => {
+    const viewport = { name: "teléfono angosto", width: 320, height: 720 };
+    const screen = MAIN_SCREENS.find((entry) => entry.routePath === "/lite/v/$id")!;
+    const vid = screen.url.split("/").at(-1)!;
+    const { page, context } = await openScreen(
+      browser,
+      viewport,
+      {
+        ...screenRoutes("lite"),
+        [`GET /api/meta/${vid}`]: {
+          status: 200,
+          body: { vid, status, title: "Un video con pausas para revisar", hasPauses: true, comments: [], duration: 68 },
+        },
+        [`GET /api/pauses/${vid}`]: { status: 200, body: { sources: [], marks: [] } },
+      },
+      app.url,
+    );
+    onTestFinished(() => context.close());
+    await page.goto(app.url + screen.url);
+    await page.getByRole("button", { name: "Pausas", exact: true }).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const toggle = page.getByRole("button", { name: "Cambiar a modo claro", exact: true });
+    const right = await toggle.evaluate((button) => button.getBoundingClientRect().right);
+    const issue =
+      "ERROR: La barra del reel desborda. POR QUÉ: El estado y las pausas dejan el botón de tema fuera de la pantalla. CÓMO: Reservá espacio para todas las acciones de Lite.";
+    expect(right, `${issue}`).toBeLessThanOrEqual(viewport.width);
+    expect(await page.getByRole("combobox", { name: "Estado" }).inputValue(), `${issue}`).toBe(status);
+    await toggle.click();
+    await page.getByRole("button", { name: "Cambiar a modo oscuro", exact: true }).waitFor();
+  },
+);
+
+const ownerVideoPath = MAIN_SCREENS.find((screen) => screen.routePath === "/v/$id")!.url;
+
+const themePaths = [
+  "/",
+  "/memoria",
+  "/ideas",
+  "/series",
+  "/lite",
+  "/lite/guiones",
+  "/preproduction#/all",
+  "/biblioteca",
+  ownerVideoPath,
+];
+
+it.for(themePaths)("mantiene el tema arriba a la derecha en %s a 320 px", async (path, { onTestFinished }) => {
+  const viewport = { name: "teléfono angosto", width: 320, height: 720 };
+  const { page, context } = await openScreen(
+    browser,
+    viewport,
+    { ...screenRoutes("lite"), ...screenRoutes("production"), ...screenRoutes("scripts"), ...screenRoutes("video") },
+    app.url,
+  );
+  onTestFinished(() => context.close());
+  await page.goto(app.url + path);
+  if (path === ownerVideoPath) {
+    await page.getByRole("button", { name: "Más opciones", exact: true }).waitFor({ timeout: 5000 });
+    const logo = page.getByRole("link", { name: "Biblioteca", exact: true }).locator("img");
+    const logoFits = await logo.evaluate(async (image: HTMLImageElement) => {
+      await image.decode();
+      const box = image.getBoundingClientRect();
+      return box.width >= box.height * (image.naturalWidth / image.naturalHeight) - 1;
+    });
+    assert.isTrue(
+      logoFits,
+      "ERROR: el logo de la biblioteca se comprime. POR QUÉ: la barra de quien subió el video tiene más acciones. CÓMO: ajustá los espacios de la barra en teléfonos angostos.",
+    );
+  }
+  const toggle = page.getByRole("button", { name: "Cambiar a modo claro", exact: true });
+  await toggle.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const fits = await toggle.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    const topBar = element.closest("header");
+    return (
+      bounds.top >= 0 &&
+      bounds.bottom <= 66 &&
+      bounds.right <= window.innerWidth &&
+      bounds.right >= window.innerWidth - 24 &&
+      !!topBar &&
+      topBar.scrollWidth <= topBar.clientWidth
+    );
+  });
+  assert.isTrue(
+    fits,
+    "ERROR: El tema no quedó al extremo derecho de la barra. POR QUÉ: En un teléfono chico puede perderse fuera de la pantalla o tapar otras acciones. CÓMO: Revisá los anchos de la cabecera y sus acciones a 320 px.",
+  );
+  await toggle.click();
+  await page.getByRole("button", { name: "Cambiar a modo oscuro", exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: "Cambiar a modo oscuro", exact: true }).waitFor();
+});
+
 it.for([
   { lite: false, width: 1440 },
   { lite: false, width: 320 },

@@ -1,0 +1,116 @@
+{
+  "latest": null,
+  "schemaVersion": 1,
+  "skill": "optimistic-action-mutations",
+  "unitId": "app.theme",
+  "verified": {
+    "baseline": {
+      "analyzer": "file-level/1",
+      "branch": "feature/tema-oscuro-reloop",
+      "commit": "b26eb757771998477ecac130469762ede8164227",
+      "files": {
+        "reloop/web/src/app/components/theme-toggle.tsx": "4c8c045dcef0bbed",
+        "reloop/web/src/comun.ts": "ecf280c701e9e700",
+        "reloop/web/src/ui/theme.css": "176945cf08788963",
+        "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
+        "reloop/web/src/app/lib/theme.ts": "176f36b330259991",
+        "reloop/web/src/comun/install.ts": "ab9102acb53f8492",
+        "reloop/web/src/comun/attentive-status.ts": "f41b94a04d1721c3",
+        "reloop/web/src/comun/escape-html.ts": "a3861f06f6705bc8",
+        "reloop/web/src/ui/reui/button.tsx": "40fb68c8bacbc80b",
+        "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
+        "reloop/web/src/app/routes/lite/lite-storage.ts": "e0126627be08b0f5",
+        "reloop/web/src/ui/reui/tooltip.tsx": "7a416adccffab621"
+      },
+      "fingerprint": "sha256:10566f6029c1f786bf7d91ec34328828f6d3d920bb09a63d2de3291b2e0f47d1",
+      "inputs": {
+        "reloop/web/src/app/components/theme-toggle.tsx#*": "4c8c045dcef0bbed",
+        "pkg:lucide-react": "c9f8c585b62b74c0",
+        "pkg:react": "8564c18c9e62c01d",
+        "reloop/web/src/comun.ts#*": "ecf280c701e9e700",
+        "reloop/web/src/ui/theme.css#*": "176945cf08788963",
+        "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
+        "reloop/web/src/app/lib/theme.ts#*": "176f36b330259991",
+        "reloop/web/src/comun/install.ts#*": "ab9102acb53f8492",
+        "reloop/web/src/comun/attentive-status.ts#*": "f41b94a04d1721c3",
+        "reloop/web/src/comun/escape-html.ts#*": "a3861f06f6705bc8",
+        "reloop/web/src/ui/reui/button.tsx#*": "40fb68c8bacbc80b",
+        "pkg:class-variance-authority": "b91b4fa8abf17a6e",
+        "pkg:cn": "e575d68641da9c15",
+        "pkg:radix-ui": "899de3bc74ad445f",
+        "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
+        "reloop/web/src/app/routes/lite/lite-storage.ts#*": "e0126627be08b0f5",
+        "reloop/web/src/ui/reui/tooltip.tsx#*": "7a416adccffab621"
+      },
+      "signals": {},
+      "uncommittedFiles": [
+        "reloop/web/src/app/lib/theme.ts"
+      ]
+    },
+    "evidence": [
+      {
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-26T04:28:45.918Z",
+        "source": "attested",
+        "summary": "Ajuste de la cabecera Lite para dejar lugar a los estados largos y al selector de pausas. Clave neutra para el tema local, inmediato y persistente, con alternativa de memoria si se bloquea el almacenamiento. Botón con nombre accesible en la barra superior. No envía solicitudes ni espera al servidor."
+      },
+      {
+        "command": "cd reloop && bun run test --maxWorkers=2 tests/layout/main-screens.test.ts tests/app/app-sidebar.test.tsx -t tema",
+        "durationMs": 13804,
+        "exitCode": 0,
+        "kind": "test",
+        "outcome": "pass",
+        "outputSha256": "2fe4be738a16fa7daeb919594c418e2d39891e7cd0e329c0676685656bd9355e",
+        "recordedAt": "2026-12-26T04:28:59.818Z",
+        "source": "witnessed",
+        "summary": "exit code 0"
+      },
+      {
+        "kind": "browser",
+        "outcome": "pass",
+        "recordedAt": "2026-12-26T04:28:59.895Z",
+        "source": "attested",
+        "summary": "Chromium real en las pruebas de layout con 320 px. Los tres estados largos desbordaban con el botón de pausas al aplicar el tema. Ahora los tres caben y el toggle responde. Se comprueba el acceso al estado actual.",
+        "tool": "Playwright"
+      }
+    ],
+    "limitations": [],
+    "mode": "full",
+    "pendingChecks": [],
+    "recordedAt": "2026-12-26T04:29:00.070Z",
+    "result": "verified",
+    "runId": "20261226T042845Z-5b1f91",
+    "scope": {
+      "decision": "incremental",
+      "reasons": [
+        "baseline commit c43f4e5f545d is no longer in history: compared by content fingerprints",
+        "1 relevant change(s) since the verified run"
+      ],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/lib/theme.ts#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        }
+      ],
+      "suggestedScope": [
+        "reloop/web/src/app/lib/theme.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
+      ]
+    },
+    "skill": {
+      "definitionFiles": {
+        "SKILL.md": "b27c2a155455a418",
+        "references/action-catalog.md": "559f6001b563cbca",
+        "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+        "references/framework-primitives.md": "16fc928cc9cc1f3c",
+        "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+        "references/optimistic-decision.md": "62c41b62a67ed97a"
+      },
+      "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+      "name": "optimistic-action-mutations",
+      "version": "1.3.0"
+    },
+    "report": "runs/20261226T042845Z-5b1f91.json"
+  }
+}

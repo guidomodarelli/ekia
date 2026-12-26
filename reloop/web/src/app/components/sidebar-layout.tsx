@@ -13,6 +13,7 @@
  * </SidebarLayout>
  * ```
  */
+import { ThemeToggle } from "./theme-toggle.tsx";
 import type { ReactNode } from "react";
 import { SidebarFrame, SidebarToggle } from "../../ui/sidebar.tsx";
 import { AppSidebar, type AppSidebarProps } from "./app-sidebar.tsx";
@@ -40,7 +41,8 @@ export function SidebarLayout({
       <div className="min-w-0 flex-1" {...{ [ROOM_HOST_ATTRIBUTE]: "" }}>
         <header className="sticky top-0 z-(--layer-bar) flex min-h-[61px] items-center gap-2 border-b border-border bg-background/90 px-4 py-2.5 backdrop-blur-sm md:gap-3 md:px-10 md:py-3">
           <SidebarToggle />
-          {header}
+          <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">{header}</div>
+          <ThemeToggle />
         </header>
         {children}
       </div>

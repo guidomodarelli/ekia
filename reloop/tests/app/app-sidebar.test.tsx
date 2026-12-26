@@ -13,6 +13,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { afterAll, afterEach, assert, beforeAll, describe, expect, it } from "vitest";
+import { restoreTheme } from "../../web/src/app/lib/theme.ts";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ApiProvider } from "../../web/src/app/api/api-context.tsx";
 import { createAppQueryClient } from "../../web/src/app/api/query-client.ts";
@@ -120,6 +121,8 @@ describe("SidebarLayout", () => {
     cleanup();
     setViewportWidth(1024);
     localStorage.clear();
+    document.documentElement.classList.remove("dark");
+    document.documentElement.style.removeProperty("color-scheme");
     delete (window as { RELOOP_LOCAL?: number }).RELOOP_LOCAL;
   });
 
@@ -147,6 +150,32 @@ describe("SidebarLayout", () => {
       `${libraryPathError}`,
     ).toBeNull();
     expect(library.getAttribute("aria-current")).toBeNull();
+  });
+
+  async function openAppearanceSettings() {
+    restoreTheme();
+    mountScalePage(reloop.baseUrl);
+    return screen.findByRole("banner");
+  }
+
+  it("arranca en modo oscuro y alterna el tema con un clic desde la barra superior", async () => {
+    const issue =
+      "ERROR: Falta el cambio de tema en la barra superior. POR QUÉ: Se usa sin abrir Configuración. CÓMO: Revisá ThemeToggle y el tema inicial.";
+    const header = await openAppearanceSettings();
+    expect(document.documentElement.classList.contains("dark"), `${issue}`).toBe(true);
+    const toggle = within(header).getByRole("button", { name: "Cambiar a modo claro" });
+    fireEvent.click(toggle);
+    expect(document.documentElement.classList.contains("dark"), `${issue}`).toBe(false);
+    expect(toggle.getAttribute("aria-label"), `${issue}`).toBe("Cambiar a modo oscuro");
+    expect(localStorage.getItem("theme"), `${issue}`).toBe("light");
+    fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
+    expect(screen.queryByRole("switch", { name: "Modo oscuro" }), `${issue}`).toBeNull();
+    cleanup();
+    document.documentElement.classList.add("dark");
+    const reopened = await openAppearanceSettings();
+    expect(document.documentElement.classList.contains("dark"), `${issue}`).toBe(false);
+    fireEvent.click(within(reopened).getByRole("button", { name: "Cambiar a modo oscuro" }));
+    expect(document.documentElement.classList.contains("dark"), `${issue}`).toBe(true);
   });
 
   it("shows the storage used: of the free 10 GB in the cloud, and only the size on the computer", async () => {

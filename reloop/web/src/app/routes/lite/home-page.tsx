@@ -3,12 +3,14 @@
  * «Seleccionar» chooses several videos (like in Photos) to download them together; the tabs give way to the selection
  * bar meanwhile.
  */
+import { ThemeToggle } from "../../components/theme-toggle.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { FileText, SquarePlay, Plus } from "lucide-react";
+import { FileText, SquarePlay, Plus, ListChecks, X } from "lucide-react";
 import { useState } from "react";
 import { cn } from "cn";
 import { Button } from "../../../ui/button.tsx";
+import { Tooltip } from "../../../ui/tooltip.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { SidebarPanelLayout, SidebarToggle } from "../../components/sidebar-layout.tsx";
 import { UploadVideoButton } from "../../components/upload-video-button.tsx";
@@ -85,14 +87,22 @@ export function HomePage({ tab }: { tab: HomeTab }) {
             <UploadVideoButton lite className={cn("flex-none", selecting && "hidden")} />
           ) : null}
           {tab === "review" ? (
-            <Button
-              variant="secondary"
-              className="flex-none"
-              onClick={() => (selecting ? stopSelecting() : startSelecting())}
-            >
-              {selecting ? "Cancelar" : "Seleccionar"}
-            </Button>
+            <Tooltip label={selecting ? "Cancelar" : "Seleccionar"} side="bottom">
+              <Button
+                variant="secondary"
+                className="flex-none max-[425px]:size-8 max-[425px]:p-0"
+                onClick={() => (selecting ? stopSelecting() : startSelecting())}
+              >
+                {selecting ? (
+                  <X className="min-[425px]:hidden" aria-hidden="true" />
+                ) : (
+                  <ListChecks className="min-[425px]:hidden" aria-hidden="true" />
+                )}
+                <span className="max-[425px]:sr-only">{selecting ? "Cancelar" : "Seleccionar"}</span>
+              </Button>
+            </Tooltip>
           ) : null}
+          <ThemeToggle />
         </header>
         {tab === "review" ? (
           <VideoPanel
