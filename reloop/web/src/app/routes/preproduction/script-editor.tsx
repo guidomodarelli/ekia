@@ -25,6 +25,8 @@ import { Collapsible } from "../../../ui/collapsible.tsx";
 import { closingReviewId, SCRIPT_STATE } from "../../../comun/script-review.ts";
 import type { ScriptOptionMove } from "../../../server/storage/script-options.ts";
 import { movePhraseDrafts } from "./review-drafts.ts";
+import { ScriptProposals } from "./script-proposals.tsx";
+import { suggestedEdit, type Suggestion } from "./script-agent.ts";
 import { OptionBlock, OptionLabel, useOptionOrder } from "./option-order.tsx";
 import { ScriptAside } from "./script-overview.tsx";
 import { PhraseReview, type ReviewTools } from "./phrase-review.tsx";
@@ -192,7 +194,13 @@ export function ScriptEditor({
   // What the save queue reads right away (the version it sends); the status the page shows is state.
   /** How many saves of each decision were asked for and have not answered yet: a newer choice still in flight wins over any answer. */
   const pendingDecisions = useRef({ intencion: 0, forma: 0, pedido: 0 });
-  const saving = useRef({ editado: script.editado, estado: script.estado, queue: Promise.resolve(), failures: 0 });
+  const saving = useRef({
+    editado: script.editado,
+    estado: script.estado,
+    queue: Promise.resolve(),
+    failures: 0,
+    pending: 0,
+  });
   /** The fields whose last save Reloop did not take, with the notice that says why: what is on screen is all there is. */
   const refusedFields = useRef(new Map<string, string | number>());
   /** Takes off the notice of these fields (unless it is also about another one that is still not saved). */
@@ -298,74 +306,90 @@ export function ScriptEditor({
    * Queues a save; each one waits for the previous and sends the version it had.
    * The field uses `report` to keep its draft available for retry after a failed save or a 409.
    */
-  function save(edit: ScriptEdit, report?: (saved: boolean) => void, expectedVersion?: number): Promise<void> {
+  function save(
+    edit: ScriptEdit,
+    report?: (saved: boolean, document?: Script, problem?: string) => void,
+    expectedVersion?: number,
+  ): Promise<void> {
     const state = saving.current;
     const approving = edit.estado === SCRIPT_STATE.ready && state.estado === SCRIPT_STATE.review;
     const failuresBefore = state.failures;
-    state.queue = state.queue.then(async () => {
-      if (expectedVersion !== undefined && expectedVersion !== state.editado) {
-        notify.info("El guion cambió. Volvé a ordenar las opciones.");
-        report?.(false);
-        return;
-      }
-      // Never approve an earlier version or attach feedback after a conflicted or refused text save.
-      const textRefused = PHRASE_FIELDS.some((field) => refusedFields.current.has(field));
-      if (
-        (approving && (refusedFields.current.size > 0 || state.failures !== failuresBefore)) ||
-        ((edit.phraseReview || edit.moveOption) && (textRefused || state.failures !== failuresBefore))
-      ) {
-        report?.(false);
-        return;
-      }
-      try {
-        const saved = await send(script.id, { ...edit, editado_base: state.editado });
-        state.editado = saved.editado;
-        state.estado = saved.estado;
-        setStatus(saved.estado ?? SCRIPT_STATE.ready);
-        setReviewed(saved);
-        // only what has no newer edit still pending takes the server's value; the rest is already on its way
-        const answered = decisionsOf(saved);
-        const ownKeys = decisionKeysOf(edit);
-        settleFields(savedFieldsOf(edit));
-        const hasNewerEdit = (key: (typeof DECISION_KEYS)[number]) =>
-          refusedFields.current.has(key) || pendingDecisions.current[key] - (ownKeys.includes(key) ? 1 : 0) > 0;
-        setDecisions((current) => ({
-          intencion: hasNewerEdit("intencion") ? current.intencion : answered.intencion,
-          forma: hasNewerEdit("forma") ? current.forma : answered.forma,
-          pedido: hasNewerEdit("pedido") ? current.pedido : answered.pedido,
-        }));
-        if (edit.moveOption) applyMoved(saved, edit.moveOption);
-        onSaved(saved);
-        report?.(true);
-      } catch (saveError) {
-        state.failures += 1;
-        report?.(false);
-        const fields = savedFieldsOf(edit);
-        settleFields(fields);
-        if (saveError instanceof ApiError && saveError.status === 409) {
-          // the version of now replaces everything on screen
-          settleFields([...refusedFields.current.keys()]);
-          notify.info(
-            "Mientras editabas, el guion cambió (lo guardó Faro u otra pestaña). Te muestro la versión de ahora: volvé a hacer tu cambio.",
-            CONFLICT_TOAST_MS,
-          );
-          await onConflict();
-        } else if (edit.phraseReview) {
-          console.error(
-            `ScriptEditor:save no se pudo revisar ${script.id}/${edit.phraseReview.id}`,
-            saveError instanceof ApiError ? saveError.status : "sin respuesta",
-          );
-        } else {
-          console.error(`preproduction:save no se pudo guardar el guion ${script.id}`, saveError);
-          const keptFields = fields.filter((field) => !ROLLED_BACK_FIELDS.includes(field));
-          const kept = keptFields.length ? " Lo que escribiste sigue acá sin guardar." : "";
-          const noticeId = notify.error(`No se pudo guardar: ${reasonForPerson(saveError)}.${kept}`);
-          for (const field of keptFields) refusedFields.current.set(field, noticeId);
-          onUnsavedChange(refusedFields.current.size > 0);
+    state.pending++;
+    state.queue = state.queue
+      .then(async () => {
+        if (expectedVersion !== undefined && expectedVersion !== state.editado) {
+          notify.info("El guion cambió. Revisá la versión actual.");
+          report?.(false);
+          return;
         }
-      }
-      for (const key of decisionKeysOf(edit)) pendingDecisions.current[key] -= 1;
-    });
+        // Never approve an earlier version or attach feedback after a conflicted or refused text save.
+        const textRefused = PHRASE_FIELDS.some((field) => refusedFields.current.has(field));
+        if (
+          (approving && (refusedFields.current.size > 0 || state.failures !== failuresBefore)) ||
+          ((edit.phraseReview || edit.moveOption || expectedVersion !== undefined) &&
+            (textRefused || state.failures !== failuresBefore))
+        ) {
+          report?.(false);
+          return;
+        }
+        try {
+          const saved = await send(script.id, { ...edit, editado_base: state.editado });
+          state.editado = saved.editado;
+          state.estado = saved.estado;
+          setStatus(saved.estado ?? SCRIPT_STATE.ready);
+          setReviewed(saved);
+          // only what has no newer edit still pending takes the server's value; the rest is already on its way
+          const answered = decisionsOf(saved);
+          const ownKeys = decisionKeysOf(edit);
+          settleFields(savedFieldsOf(edit));
+          const hasNewerEdit = (key: (typeof DECISION_KEYS)[number]) =>
+            refusedFields.current.has(key) || pendingDecisions.current[key] - (ownKeys.includes(key) ? 1 : 0) > 0;
+          setDecisions((current) => ({
+            intencion: hasNewerEdit("intencion") ? current.intencion : answered.intencion,
+            forma: hasNewerEdit("forma") ? current.forma : answered.forma,
+            pedido: hasNewerEdit("pedido") ? current.pedido : answered.pedido,
+          }));
+          if (edit.moveOption) applyMoved(saved, edit.moveOption);
+          onSaved(saved);
+          report?.(true, saved);
+        } catch (saveError) {
+          state.failures += 1;
+          report?.(false, undefined, reasonForPerson(saveError));
+          const fields = savedFieldsOf(edit);
+          settleFields(fields);
+          if (saveError instanceof ApiError && saveError.status === 409) {
+            // the version of now replaces everything on screen
+            settleFields([...refusedFields.current.keys()]);
+            notify.info(
+              "Mientras editabas, el guion cambió (lo guardó Faro u otra pestaña). Te muestro la versión de ahora: volvé a hacer tu cambio.",
+              CONFLICT_TOAST_MS,
+            );
+            await onConflict();
+          } else if (expectedVersion !== undefined && !edit.moveOption) {
+            // La persona todavía ve la propuesta. El documento local no tiene campos pendientes por este intento.
+            console.warn(
+              `ScriptEditor:save no pude aplicar la propuesta en ${script.id}`,
+              saveError instanceof ApiError ? saveError.status : "sin respuesta",
+            );
+          } else if (edit.phraseReview) {
+            console.error(
+              `ScriptEditor:save no se pudo revisar ${script.id}/${edit.phraseReview.id}`,
+              saveError instanceof ApiError ? saveError.status : "sin respuesta",
+            );
+          } else {
+            console.error(`preproduction:save no se pudo guardar el guion ${script.id}`, saveError);
+            const keptFields = fields.filter((field) => !ROLLED_BACK_FIELDS.includes(field));
+            const kept = keptFields.length ? " Lo que escribiste sigue acá sin guardar." : "";
+            const noticeId = notify.error(`No se pudo guardar: ${reasonForPerson(saveError)}.${kept}`);
+            for (const field of keptFields) refusedFields.current.set(field, noticeId);
+            onUnsavedChange(refusedFields.current.size > 0);
+          }
+        }
+        for (const key of decisionKeysOf(edit)) pendingDecisions.current[key] -= 1;
+      })
+      .finally(() => {
+        state.pending--;
+      });
     return state.queue;
   }
 
@@ -669,6 +693,59 @@ export function ScriptEditor({
         },
       }
     : undefined;
+  function readyForProposal() {
+    const state = saving.current;
+    if (state.pending || refusedFields.current.size || state.editado !== reviewed.editado) return false;
+    // Los últimos textos enviados todavía pueden haber sido rechazados. Compará con la respuesta confirmada.
+    return (
+      textsKey() ===
+        JSON.stringify({
+          hook: storedTextOf(reviewed.ganchos[0].dice),
+          parts: reviewed.partes.map((part) => storedTextOf(part.texto)),
+          closing: storedTextOf(reviewed.cierre ?? ""),
+        }) && variantsKey() === JSON.stringify(reviewed.variantes.map((variant) => storedTextOf(variant.dice)))
+    );
+  }
+
+  /** Usar la misma cola y versión que la edición manual sin cambiar la frase antes de la confirmación. */
+  async function acceptProposal(change: Suggestion) {
+    const blocked = "Terminá de guardar los cambios del guion antes de aceptar la propuesta.";
+    if (!readyForProposal() || moving || changingStatus || !online) return { error: blocked };
+    setMoving(true);
+    let result: { version: number } | { error: string } = { error: blocked };
+    await save(
+      suggestedEdit(reviewed, change),
+      (saved, confirmed, problem) => {
+        if (!saved || !confirmed) {
+          result = { error: problem ?? blocked };
+          return;
+        }
+        const [group, number] = change.id.split("-");
+        const index = Number(number ?? 1) - 1;
+        const row = variants.filter((variant) => textOf(lines.current.variants.get(variant.key)))[index - 1];
+        const target =
+          group === "body"
+            ? lines.current.parts[index]
+            : group === "hook"
+              ? index === 0
+                ? lines.current.hook
+                : row && lines.current.variants.get(row.key)
+              : index === 0
+                ? lines.current.closing
+                : null;
+        if (target) target.textContent = change.propuesta;
+        else if (group === "closing" && index > 0)
+          setClosings((current) => ({ ...current, others: confirmed.cierres_extra }));
+        autosave.current.lastTexts = textsKey();
+        autosave.current.lastVariants = variantsKey();
+        refreshMeter();
+        result = { version: confirmed.editado };
+      },
+      change.version,
+    ).finally(() => setMoving(false));
+    return result;
+  }
+
   function changeStatus(estado: ScriptStatus) {
     if (changingStatus || moving) return;
     if (reviewing) {
@@ -891,6 +968,14 @@ export function ScriptEditor({
         <RelatedPieces resource={"script:" + script.id} lite={false} close={() => setRelatedOpen(false)} />
       ) : null}
       <div className="min-w-0">
+        {hasLocalWorkspace() ? (
+          <ScriptProposals
+            script={reviewed}
+            canRead={readyForProposal}
+            accept={acceptProposal}
+            disabled={!online || moving || changingStatus || !!reading}
+          />
+        ) : null}
         {hasDeliveryNotes ? (
           <div className="mt-3 -mb-3 flex justify-end">
             <DeliveryToggle shown={deliveryShown} onChange={setDeliveryShown} />
@@ -944,6 +1029,7 @@ export function ScriptEditor({
                   // the number a hook is saved with: its place among the hooks that have text (an empty row takes none)
                   const empty = variantFilled[index] === false;
                   const number = empty ? index + 2 : variantFilled.slice(0, index).filter(Boolean).length + 2;
+                  const label = empty && variantFilled.slice(index + 1).some(Boolean) ? "vacío" : String(number);
                   return (
                     <OptionBlock
                       key={row.key}
@@ -959,12 +1045,12 @@ export function ScriptEditor({
                           detail="Trial Reel"
                         />
                         <PhraseWithCamera
-                          phraseName={`el gancho ${number}`}
+                          phraseName={`el gancho ${label}`}
                           shotCount={row.saved.tomas?.length ?? 0}
                           onOpenCamera={() => openCamera(`variant-${row.key}`)}
                         >
                           <EditableLine
-                            label={`Gancho ${number}`}
+                            label={`Gancho ${label}`}
                             html={row.initial}
                             placeholder="Escribí otra forma de arrancar el video…"
                             className="font-medium"
@@ -989,7 +1075,7 @@ export function ScriptEditor({
                         ) : null}
                       </div>
                       <IconButton
-                        label={`Quitar el gancho ${number}`}
+                        label={`Quitar el gancho ${label}`}
                         icon={<X />}
                         size="icon-sm"
                         className="mt-5"

@@ -6,25 +6,27 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/order-script-options",
-      "commit": "4295bf4c93c15d51f8275086dfbc012efa20a0a1",
+      "branch": null,
+      "commit": "f082c0ad37b053958f2753b99611b3ee07edd8b4",
       "files": {
-        "reloop/web/src/app/routes/preproduction/script-editor.tsx": "a43023a283335bef",
+        "reloop/web/src/app/routes/preproduction/script-editor.tsx": "fd607c8fae5e06d2",
         "reloop/web/src/app/routes/preproduction/script-list.tsx": "7ecfac561a49befa",
         "reloop/web/src/app/routes/lite/script-page.tsx": "39f41ac0081bc9ea",
         "reloop/web/src/app/routes/lite/script-panel.tsx": "43da361d3dfb1b8b",
-        "reloop/web/src/server/storage/preproduction.ts": "c475177e35fd310f",
+        "reloop/web/src/server/storage/preproduction.ts": "6373656fac993519",
         "reloop/web/src/server/routes/preproduction.ts": "f0eaca2cc98c2194",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/collapsible.tsx": "68a80b90b4e4d56f",
-        "reloop/web/src/comun/script-review.ts": "175512db939e22e2",
-        "reloop/web/src/server/storage/script-options.ts": "35603821706aa42c",
-        "reloop/web/src/app/routes/preproduction/review-drafts.ts": "a2bbc54297e46d32",
+        "reloop/web/src/comun/script-review.ts": "f8dadf3fa757a151",
+        "reloop/web/src/server/storage/script-options.ts": "8ba2d4d6b7051023",
+        "reloop/web/src/app/routes/preproduction/review-drafts.ts": "a536d186b9145713",
+        "reloop/web/src/app/routes/preproduction/script-proposals.tsx": "ae7fc0c307cef27a",
+        "reloop/web/src/app/routes/preproduction/script-agent.ts": "306e2ebcb6cd3f2a",
         "reloop/web/src/app/routes/preproduction/option-order.tsx": "8f9715f1ea0ae7dd",
         "reloop/web/src/app/routes/preproduction/script-overview.tsx": "c7e17a626c08fc82",
-        "reloop/web/src/app/routes/preproduction/phrase-review.tsx": "d95d54e95499cc52",
+        "reloop/web/src/app/routes/preproduction/phrase-review.tsx": "ddbc67f0b239d308",
         "reloop/web/src/ui/toaster.tsx": "2d5bd6b9eba5e19d",
-        "reloop/web/src/app/api/api-client.ts": "cc89b284b23aa382",
+        "reloop/web/src/app/api/api-client.ts": "68b3c1b024cd9446",
         "reloop/web/src/app/api/queries/scripts.ts": "4ef3e08d6ec6dbfb",
         "reloop/web/src/app/components/api-error-notice.tsx": "1e2aacccae6de381",
         "reloop/web/src/app/components/delivery-notes.tsx": "c51f979f3bb4565d",
@@ -35,10 +37,10 @@
         "reloop/web/src/app/routes/preproduction/camera/camera-viewer.tsx": "2a512efd0d418b75",
         "reloop/web/src/app/routes/preproduction/preproduction-constants.ts": "7fa2c1b18e4d12c3",
         "reloop/web/src/app/routes/preproduction/preproduction-icons.tsx": "80f1adb4f35453cb",
-        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx": "4f9fb438b3d9503d",
+        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx": "3f35cf5a2880832b",
         "reloop/web/src/app/lib/device.ts": "b44779ab34a019e9",
         "reloop/web/src/app/routes/production/related-pieces.tsx": "7b0e8749181837c7",
-        "reloop/web/src/app/routes/preproduction/script-actions.tsx": "870cf1ef3f8c193c",
+        "reloop/web/src/app/routes/preproduction/script-actions.tsx": "df92b4c952672f2b",
         "reloop/web/src/server/storage/short-text.ts": "f518824457a4361c",
         "reloop/web/src/app/routes/preproduction/copyable-text.tsx": "2fd7ba228360af36",
         "reloop/web/src/app/routes/preproduction/use-post-description.ts": "4f18271dc64208db",
@@ -50,15 +52,15 @@
         "reloop/web/src/app/routes/preproduction/script-panel-model.ts": "defa96039a566f57",
         "reloop/web/src/app/routes/preproduction/script-panels.tsx": "c860ed2f94e97eee",
         "reloop/web/src/app/routes/preproduction/script-view.ts": "6b744e48d99e70d4",
-        "reloop/web/src/app/routes/preproduction/share-resources-section.tsx": "4346f39dafc6352a",
+        "reloop/web/src/app/routes/preproduction/share-resources-section.tsx": "b7727d95019c4079",
         "reloop/web/src/app/routes/preproduction/use-share-resources.ts": "0a7a5ebda1bc5d7e",
-        "reloop/web/src/app/routes/preproduction/script-intent-model.ts": "4f125e089c1c609f",
+        "reloop/web/src/app/routes/preproduction/script-intent-model.ts": "0bd6da31cc3c0d38",
         "reloop/web/src/app/routes/preproduction/script-text.ts": "81d0fdda1ffffb22",
         "reloop/web/src/ui/fields.tsx": "b2e676b51edc2ac8",
         "reloop/web/src/app/routes/preproduction/script-status.tsx": "fa7caf45846854ad",
         "reloop/web/src/app/components/icons.tsx": "fb3d3f7d0ea5dfaf",
         "reloop/web/src/app/components/theme-toggle.tsx": "4c8c045dcef0bbed",
-        "reloop/web/src/attentive-dock/install.ts": "56f31ac735f9e3aa",
+        "reloop/web/src/attentive-dock/install.ts": "1e05820c8b17783d",
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/routes/recording/recording-links.ts": "93f66a2d1b2ed308",
         "reloop/web/src/app/routes/recording/recording-entry.tsx": "a80e8c3736d899db",
@@ -80,15 +82,15 @@
         "reloop/web/src/server/storage/script-review.ts": "51403b8b88d1c89f",
         "reloop/web/src/server/http.ts": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/storage/document-text.ts": "e84c886f416b9df8",
-        "reloop/web/src/server/storage/recording-limits.ts": "df6d198c0b4f77c4",
-        "reloop/web/src/server/storage/recording-session.ts": "13de00be546670ff",
-        "reloop/web/src/server/storage/recording-review.ts": "14edd3d52b615b15",
+        "reloop/web/src/server/storage/recording-limits.ts": "8aa156dce79d7377",
+        "reloop/web/src/server/storage/recording-session.ts": "69db5a6664c6f868",
+        "reloop/web/src/server/storage/recording-review.ts": "eaeabb8622bc4c94",
         "reloop/web/src/server/storage/script-resources.ts": "79e161d85cdc974b",
         "reloop/web/src/server/storage/script-intent.ts": "3fbacc13b75fef9f",
         "reloop/web/src/server/storage/shots.ts": "1a95c08cee92637e",
         "reloop/web/src/server/env.ts": "ed7cfd6fdb0955a6",
         "reloop/web/src/server/middleware.ts": "bf9659c877aadf8f",
-        "reloop/web/src/server/storage/ideas.ts": "01dbd1360bb76653",
+        "reloop/web/src/server/storage/ideas.ts": "900698c60ac3e755",
         "reloop/web/src/server/storage/series.ts": "ee5cc660c55a8154",
         "reloop/web/src/server/storage/script-documents.ts": "83e42a2a649831c8",
         "reloop/web/src/server/storage/script-files.ts": "0fc41cdf691b9f1f",
@@ -128,9 +130,9 @@
         "reloop/web/src/app/routes/preproduction/reading/reading-engine.ts": "3ed7eb2b05d107ff",
         "reloop/web/src/app/routes/preproduction/reading/reading-match.ts": "e7c40ed6c899b215",
         "reloop/web/src/comun/production/catalog.ts": "f46903422be804db",
-        "reloop/web/src/app/routes/production/links.tsx": "9788923cdff75d07",
+        "reloop/web/src/app/routes/production/links.tsx": "34452859cd325dc3",
         "reloop/web/src/app/routes/production/partial-catalog-notice.tsx": "b5b4fbc47798ac9e",
-        "reloop/web/src/app/routes/production/project-model.ts": "c3244d96c400ca01",
+        "reloop/web/src/app/routes/production/project-model.ts": "2f7d6e14680115d0",
         "reloop/web/src/ui/choice-menu.tsx": "9355358c3a89521d",
         "reloop/web/src/ui/status.tsx": "7bd026d7bc4e8948",
         "reloop/web/src/ui/file-drop-zone.tsx": "04a3a6c42af3cedc",
@@ -144,9 +146,9 @@
         "reloop/web/src/ui/reui/textarea.tsx": "95fc84ff241886ef",
         "reloop/web/src/ui/auto-grow.ts": "0fbeb630e27f4d95",
         "reloop/web/src/app/lib/theme.ts": "176f36b330259991",
-        "reloop/web/src/attentive-dock/store.ts": "36881d193eafe216",
-        "reloop/web/src/attentive-dock/styles.ts": "4dfbaa84516bb5da",
-        "reloop/web/src/attentive-dock/view.ts": "86cbbc1cdd39d710",
+        "reloop/web/src/attentive-dock/store.ts": "f61c8c85032b421f",
+        "reloop/web/src/attentive-dock/styles.ts": "1fc48dbcac49a7c8",
+        "reloop/web/src/attentive-dock/view.ts": "87fd29f3c89d8990",
         "reloop/web/src/app/routes/recording/recording-page.tsx": "58a519356b0436af",
         "reloop/web/src/comun/production/workspace.ts": "ddbb177da8287f3a",
         "reloop/web/src/comun/production/jobs.ts": "0462ef00bbe4cc7b",
@@ -156,7 +158,7 @@
         "reloop/web/src/app/routes/lite/recording-notes.tsx": "610c1c4d70862845",
         "reloop/web/src/app/routes/lite/keep-awake-video.ts": "1922188039d86517",
         "reloop/web/src/ui/reui/empty.tsx": "b2094bf6c4c1249c",
-        "reloop/web/src/comun/scale-labels.ts": "244ffb1efab406f7",
+        "reloop/web/src/comun/scale-labels.ts": "5dadc73fd1ddfc44",
         "reloop/web/src/app/routes/lite/row-gestures.ts": "3d578141f76c96d3",
         "reloop/web/src/app/routes/lite/share.ts": "0d30756dc8f905c5",
         "reloop/web/src/server/storage/video-meta.ts": "9a5b952c213a23a8",
@@ -176,7 +178,7 @@
         "reloop/web/src/server/routes/outcomes.ts": "811bf53b2713db93",
         "reloop/web/src/server/routes/pages.ts": "1500a495a9008e06",
         "reloop/web/src/server/routes/pauses.ts": "6cb9bf2b63440e75",
-        "reloop/web/src/server/routes/production.ts": "407e91cd8008331c",
+        "reloop/web/src/server/routes/production.ts": "ca4c98b5af548eba",
         "reloop/web/src/server/routes/recording.ts": "83392e53c3089a39",
         "reloop/web/src/server/routes/review.ts": "e602cda8c4a369c5",
         "reloop/web/src/server/routes/scale.ts": "ccf0088b77179a8c",
@@ -186,7 +188,7 @@
         "reloop/web/src/server/routes/skills.ts": "b02adde05d91033f",
         "reloop/web/src/server/routes/studio.ts": "fc19cd957d0782f6",
         "reloop/web/src/server/routes/upload.ts": "a3d3d7a200e2dd2c",
-        "reloop/web/src/server/routes/watch.ts": "ae9ad03414adada2",
+        "reloop/web/src/server/routes/watch.ts": "ba281df4f5e33125",
         "reloop/web/src/ui/reui/alert.tsx": "9134c67fa8ff8746",
         "reloop/web/src/ui/reui/toggle.tsx": "4eb12534720ac24d",
         "reloop/web/src/app/api/queries/library-local-copy.ts": "55d1f2dc142d5eb9",
@@ -194,7 +196,7 @@
         "reloop/web/src/app/lib/video-upload.ts": "4e9bdce3b72a598a",
         "reloop/web/src/app/lib/file-size.ts": "7cb40a8fd8eabb2c",
         "reloop/web/src/app/lib/raw-videos.ts": "094d9ba375823183",
-        "reloop/web/src/app/routes/scale/scale-model.ts": "3e2bbe171a82b5c8",
+        "reloop/web/src/app/routes/scale/scale-model.ts": "d845b64e4f6660f8",
         "reloop/web/src/ui/reui/alert-dialog.tsx": "03d80851b7cc303d",
         "reloop/web/src/app/routes/preproduction/camera/body.ts": "28547a1f1f889629",
         "reloop/web/src/app/routes/preproduction/camera/vector.ts": "fb2317cb55022765",
@@ -214,7 +216,8 @@
         "reloop/web/src/comun/outcomes.ts": "e9b9ffd5aa2478fb",
         "reloop/web/src/app/lib/video-versions.ts": "574e76b2bdace5d1",
         "reloop/web/src/app/routes/production/intent.ts": "c2e5ddd0590693e0",
-        "reloop/web/src/comun/attentive-status.ts": "f41b94a04d1721c3",
+        "reloop/web/src/comun/attentive-status.ts": "f75ca41dabe76e58",
+        "reloop/web/src/comun/assistant-provider.ts": "ee493b0519f8b9db",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42",
         "reloop/web/src/ui/skeleton.tsx": "ea12a488df5810ab",
         "reloop/web/src/app/routes/video/player/fullscreen/dom-ports.ts": "a0034ce97bf6f145",
@@ -231,14 +234,14 @@
         "reloop/web/src/comun/video-id.ts": "b237322da7f77e0b",
         "reloop/web/src/server/storage/comparison-brief.ts": "c83659790a805138",
         "reloop/web/src/server/storage/comparison-data.ts": "458ea3d83311b6f6",
-        "reloop/web/src/server/storage/watch-state.ts": "c78333e53c0d0a56",
+        "reloop/web/src/server/storage/watch-state.ts": "4cd08279d2562889",
         "reloop/web/src/server/storage/folders.ts": "fe1c0a6bb35b320b",
         "reloop/web/src/server/production/workspace.ts": "b37fae6edfae5680",
         "reloop/web/public/app-routes.json": "9a29cee3a5ebb4ce",
         "reloop/web/src/server/production/catalog.ts": "e774b7a8375d8bef",
         "reloop/web/src/server/production/publications.ts": "cd6f14beda5c52ca",
         "reloop/web/src/server/production/job-store.ts": "16f9e377e751f6bc",
-        "reloop/web/src/server/production/jobs.ts": "ad015f7d0730ae98",
+        "reloop/web/src/server/production/jobs.ts": "29172eea77990f8d",
         "reloop/web/src/server/storage/recording-takes.ts": "d112baf9288ea75a",
         "reloop/web/src/server/review-input.ts": "82b64b9f56e78fce",
         "reloop/web/src/server/storage/skills.ts": "f95ad7d41243930a",
@@ -276,9 +279,9 @@
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de",
         "reloop/web/src/app/routes/recording/recording-audio.ts": "1672cd9ef9faa65f"
       },
-      "fingerprint": "sha256:ef7947215ffbc495d56e41fa30ee43b3b60bffe4caf1225bdebeb2139d1ea1ca",
+      "fingerprint": "sha256:0eb7d1933dfdacaea6733d68456cebef6eebd8e1b9ec50dfa412b4f8935cbd22",
       "inputs": {
-        "reloop/web/src/app/routes/preproduction/script-editor.tsx#*": "a43023a283335bef",
+        "reloop/web/src/app/routes/preproduction/script-editor.tsx#*": "fd607c8fae5e06d2",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:react-dom": "0714ecd270252a3b",
         "pkg:cn": "e575d68641da9c15",
@@ -288,20 +291,22 @@
         "reloop/web/src/app/routes/lite/script-page.tsx#*": "39f41ac0081bc9ea",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "reloop/web/src/app/routes/lite/script-panel.tsx#*": "43da361d3dfb1b8b",
-        "reloop/web/src/server/storage/preproduction.ts#*": "c475177e35fd310f",
+        "reloop/web/src/server/storage/preproduction.ts#*": "6373656fac993519",
         "reloop/web/src/server/routes/preproduction.ts#*": "f0eaca2cc98c2194",
         "pkg:hono": "74d5dd0c7aebb9b3",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/collapsible.tsx#*": "68a80b90b4e4d56f",
-        "reloop/web/src/comun/script-review.ts#*": "175512db939e22e2",
-        "reloop/web/src/server/storage/script-options.ts#*": "35603821706aa42c",
-        "reloop/web/src/app/routes/preproduction/review-drafts.ts#*": "a2bbc54297e46d32",
+        "reloop/web/src/comun/script-review.ts#*": "f8dadf3fa757a151",
+        "reloop/web/src/server/storage/script-options.ts#*": "8ba2d4d6b7051023",
+        "reloop/web/src/app/routes/preproduction/review-drafts.ts#*": "a536d186b9145713",
+        "reloop/web/src/app/routes/preproduction/script-proposals.tsx#*": "ae7fc0c307cef27a",
+        "reloop/web/src/app/routes/preproduction/script-agent.ts#*": "306e2ebcb6cd3f2a",
         "reloop/web/src/app/routes/preproduction/option-order.tsx#*": "8f9715f1ea0ae7dd",
         "reloop/web/src/app/routes/preproduction/script-overview.tsx#*": "c7e17a626c08fc82",
-        "reloop/web/src/app/routes/preproduction/phrase-review.tsx#*": "d95d54e95499cc52",
+        "reloop/web/src/app/routes/preproduction/phrase-review.tsx#*": "ddbc67f0b239d308",
         "reloop/web/src/ui/toaster.tsx#*": "2d5bd6b9eba5e19d",
         "pkg:sonner": "62a2790e4d3999a8",
-        "reloop/web/src/app/api/api-client.ts#*": "cc89b284b23aa382",
+        "reloop/web/src/app/api/api-client.ts#*": "68b3c1b024cd9446",
         "reloop/web/src/app/api/queries/scripts.ts#*": "4ef3e08d6ec6dbfb",
         "reloop/web/src/app/components/api-error-notice.tsx#*": "1e2aacccae6de381",
         "reloop/web/src/app/components/delivery-notes.tsx#*": "c51f979f3bb4565d",
@@ -312,10 +317,10 @@
         "reloop/web/src/app/routes/preproduction/camera/camera-viewer.tsx#*": "2a512efd0d418b75",
         "reloop/web/src/app/routes/preproduction/preproduction-constants.ts#*": "7fa2c1b18e4d12c3",
         "reloop/web/src/app/routes/preproduction/preproduction-icons.tsx#*": "80f1adb4f35453cb",
-        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx#*": "4f9fb438b3d9503d",
+        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx#*": "3f35cf5a2880832b",
         "reloop/web/src/app/lib/device.ts#*": "b44779ab34a019e9",
         "reloop/web/src/app/routes/production/related-pieces.tsx#*": "7b0e8749181837c7",
-        "reloop/web/src/app/routes/preproduction/script-actions.tsx#*": "870cf1ef3f8c193c",
+        "reloop/web/src/app/routes/preproduction/script-actions.tsx#*": "df92b4c952672f2b",
         "reloop/web/src/server/storage/short-text.ts#*": "f518824457a4361c",
         "reloop/web/src/app/routes/preproduction/copyable-text.tsx#*": "2fd7ba228360af36",
         "reloop/web/src/app/routes/preproduction/use-post-description.ts#*": "4f18271dc64208db",
@@ -327,15 +332,15 @@
         "reloop/web/src/app/routes/preproduction/script-panel-model.ts#*": "defa96039a566f57",
         "reloop/web/src/app/routes/preproduction/script-panels.tsx#*": "c860ed2f94e97eee",
         "reloop/web/src/app/routes/preproduction/script-view.ts#*": "6b744e48d99e70d4",
-        "reloop/web/src/app/routes/preproduction/share-resources-section.tsx#*": "4346f39dafc6352a",
+        "reloop/web/src/app/routes/preproduction/share-resources-section.tsx#*": "b7727d95019c4079",
         "reloop/web/src/app/routes/preproduction/use-share-resources.ts#*": "0a7a5ebda1bc5d7e",
-        "reloop/web/src/app/routes/preproduction/script-intent-model.ts#*": "4f125e089c1c609f",
+        "reloop/web/src/app/routes/preproduction/script-intent-model.ts#*": "0bd6da31cc3c0d38",
         "reloop/web/src/app/routes/preproduction/script-text.ts#*": "81d0fdda1ffffb22",
         "reloop/web/src/ui/fields.tsx#*": "b2e676b51edc2ac8",
         "reloop/web/src/app/routes/preproduction/script-status.tsx#*": "fa7caf45846854ad",
         "reloop/web/src/app/components/icons.tsx#*": "fb3d3f7d0ea5dfaf",
         "reloop/web/src/app/components/theme-toggle.tsx#*": "4c8c045dcef0bbed",
-        "reloop/web/src/attentive-dock/install.ts#*": "56f31ac735f9e3aa",
+        "reloop/web/src/attentive-dock/install.ts#*": "1e05820c8b17783d",
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
         "reloop/web/src/app/routes/recording/recording-links.ts#*": "93f66a2d1b2ed308",
         "reloop/web/src/app/routes/recording/recording-entry.tsx#*": "a80e8c3736d899db",
@@ -357,16 +362,16 @@
         "reloop/web/src/server/storage/script-review.ts#*": "51403b8b88d1c89f",
         "reloop/web/src/server/http.ts#*": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/storage/document-text.ts#*": "e84c886f416b9df8",
-        "reloop/web/src/server/storage/recording-limits.ts#*": "df6d198c0b4f77c4",
-        "reloop/web/src/server/storage/recording-session.ts#*": "13de00be546670ff",
-        "reloop/web/src/server/storage/recording-review.ts#*": "14edd3d52b615b15",
+        "reloop/web/src/server/storage/recording-limits.ts#*": "8aa156dce79d7377",
+        "reloop/web/src/server/storage/recording-session.ts#*": "69db5a6664c6f868",
+        "reloop/web/src/server/storage/recording-review.ts#*": "eaeabb8622bc4c94",
         "reloop/web/src/server/storage/script-resources.ts#*": "79e161d85cdc974b",
         "reloop/web/src/server/storage/script-intent.ts#*": "3fbacc13b75fef9f",
         "reloop/web/src/server/storage/shots.ts#*": "1a95c08cee92637e",
         "reloop/web/src/server/env.ts#*": "ed7cfd6fdb0955a6",
         "pkg:@cloudflare/workers-types": "6b2caf59958d9ad1",
         "reloop/web/src/server/middleware.ts#*": "bf9659c877aadf8f",
-        "reloop/web/src/server/storage/ideas.ts#*": "01dbd1360bb76653",
+        "reloop/web/src/server/storage/ideas.ts#*": "900698c60ac3e755",
         "reloop/web/src/server/storage/series.ts#*": "ee5cc660c55a8154",
         "reloop/web/src/server/storage/script-documents.ts#*": "83e42a2a649831c8",
         "reloop/web/src/server/storage/script-files.ts#*": "0fc41cdf691b9f1f",
@@ -411,9 +416,9 @@
         "reloop/web/src/app/routes/preproduction/reading/reading-engine.ts#*": "3ed7eb2b05d107ff",
         "reloop/web/src/app/routes/preproduction/reading/reading-match.ts#*": "e7c40ed6c899b215",
         "reloop/web/src/comun/production/catalog.ts#*": "f46903422be804db",
-        "reloop/web/src/app/routes/production/links.tsx#*": "9788923cdff75d07",
+        "reloop/web/src/app/routes/production/links.tsx#*": "34452859cd325dc3",
         "reloop/web/src/app/routes/production/partial-catalog-notice.tsx#*": "b5b4fbc47798ac9e",
-        "reloop/web/src/app/routes/production/project-model.ts#*": "c3244d96c400ca01",
+        "reloop/web/src/app/routes/production/project-model.ts#*": "2f7d6e14680115d0",
         "reloop/web/src/ui/choice-menu.tsx#*": "9355358c3a89521d",
         "reloop/web/src/ui/status.tsx#*": "7bd026d7bc4e8948",
         "reloop/web/src/ui/file-drop-zone.tsx#*": "04a3a6c42af3cedc",
@@ -427,9 +432,9 @@
         "reloop/web/src/ui/reui/textarea.tsx#*": "95fc84ff241886ef",
         "reloop/web/src/ui/auto-grow.ts#*": "0fbeb630e27f4d95",
         "reloop/web/src/app/lib/theme.ts#*": "176f36b330259991",
-        "reloop/web/src/attentive-dock/store.ts#*": "36881d193eafe216",
-        "reloop/web/src/attentive-dock/styles.ts#*": "4dfbaa84516bb5da",
-        "reloop/web/src/attentive-dock/view.ts#*": "86cbbc1cdd39d710",
+        "reloop/web/src/attentive-dock/store.ts#*": "f61c8c85032b421f",
+        "reloop/web/src/attentive-dock/styles.ts#*": "1fc48dbcac49a7c8",
+        "reloop/web/src/attentive-dock/view.ts#*": "87fd29f3c89d8990",
         "reloop/web/src/app/routes/recording/recording-page.tsx#*": "58a519356b0436af",
         "reloop/web/src/comun/production/workspace.ts#*": "ddbb177da8287f3a",
         "reloop/web/src/comun/production/jobs.ts#*": "0462ef00bbe4cc7b",
@@ -439,7 +444,7 @@
         "reloop/web/src/app/routes/lite/recording-notes.tsx#*": "610c1c4d70862845",
         "reloop/web/src/app/routes/lite/keep-awake-video.ts#*": "1922188039d86517",
         "reloop/web/src/ui/reui/empty.tsx#*": "b2094bf6c4c1249c",
-        "reloop/web/src/comun/scale-labels.ts#*": "244ffb1efab406f7",
+        "reloop/web/src/comun/scale-labels.ts#*": "5dadc73fd1ddfc44",
         "reloop/web/src/app/routes/lite/row-gestures.ts#*": "3d578141f76c96d3",
         "reloop/web/src/app/routes/lite/share.ts#*": "0d30756dc8f905c5",
         "reloop/web/src/server/storage/video-meta.ts#*": "9a5b952c213a23a8",
@@ -459,7 +464,7 @@
         "reloop/web/src/server/routes/outcomes.ts#*": "811bf53b2713db93",
         "reloop/web/src/server/routes/pages.ts#*": "1500a495a9008e06",
         "reloop/web/src/server/routes/pauses.ts#*": "6cb9bf2b63440e75",
-        "reloop/web/src/server/routes/production.ts#*": "407e91cd8008331c",
+        "reloop/web/src/server/routes/production.ts#*": "ca4c98b5af548eba",
         "reloop/web/src/server/routes/recording.ts#*": "83392e53c3089a39",
         "reloop/web/src/server/routes/review.ts#*": "e602cda8c4a369c5",
         "reloop/web/src/server/routes/scale.ts#*": "ccf0088b77179a8c",
@@ -469,7 +474,7 @@
         "reloop/web/src/server/routes/skills.ts#*": "b02adde05d91033f",
         "reloop/web/src/server/routes/studio.ts#*": "fc19cd957d0782f6",
         "reloop/web/src/server/routes/upload.ts#*": "a3d3d7a200e2dd2c",
-        "reloop/web/src/server/routes/watch.ts#*": "ae9ad03414adada2",
+        "reloop/web/src/server/routes/watch.ts#*": "ba281df4f5e33125",
         "reloop/web/src/ui/reui/alert.tsx#*": "9134c67fa8ff8746",
         "reloop/web/src/ui/reui/toggle.tsx#*": "4eb12534720ac24d",
         "reloop/web/src/app/api/queries/library-local-copy.ts#*": "55d1f2dc142d5eb9",
@@ -477,7 +482,7 @@
         "reloop/web/src/app/lib/video-upload.ts#*": "4e9bdce3b72a598a",
         "reloop/web/src/app/lib/file-size.ts#*": "7cb40a8fd8eabb2c",
         "reloop/web/src/app/lib/raw-videos.ts#*": "094d9ba375823183",
-        "reloop/web/src/app/routes/scale/scale-model.ts#*": "3e2bbe171a82b5c8",
+        "reloop/web/src/app/routes/scale/scale-model.ts#*": "d845b64e4f6660f8",
         "reloop/web/src/ui/reui/alert-dialog.tsx#*": "03d80851b7cc303d",
         "pkg:@/ui": "dff2e174325152f4",
         "reloop/web/src/app/routes/preproduction/camera/body.ts#*": "28547a1f1f889629",
@@ -498,7 +503,8 @@
         "reloop/web/src/comun/outcomes.ts#*": "e9b9ffd5aa2478fb",
         "reloop/web/src/app/lib/video-versions.ts#*": "574e76b2bdace5d1",
         "reloop/web/src/app/routes/production/intent.ts#*": "c2e5ddd0590693e0",
-        "reloop/web/src/comun/attentive-status.ts#*": "f41b94a04d1721c3",
+        "reloop/web/src/comun/attentive-status.ts#*": "f75ca41dabe76e58",
+        "reloop/web/src/comun/assistant-provider.ts#*": "ee493b0519f8b9db",
         "reloop/web/src/attentive-dock/model.ts#*": "6196309819e63d42",
         "reloop/web/src/ui/skeleton.tsx#*": "ea12a488df5810ab",
         "reloop/web/src/app/routes/video/player/fullscreen/dom-ports.ts#*": "a0034ce97bf6f145",
@@ -515,14 +521,14 @@
         "reloop/web/src/comun/video-id.ts#*": "b237322da7f77e0b",
         "reloop/web/src/server/storage/comparison-brief.ts#*": "c83659790a805138",
         "reloop/web/src/server/storage/comparison-data.ts#*": "458ea3d83311b6f6",
-        "reloop/web/src/server/storage/watch-state.ts#*": "c78333e53c0d0a56",
+        "reloop/web/src/server/storage/watch-state.ts#*": "4cd08279d2562889",
         "reloop/web/src/server/storage/folders.ts#*": "fe1c0a6bb35b320b",
         "reloop/web/src/server/production/workspace.ts#*": "b37fae6edfae5680",
         "reloop/web/public/app-routes.json#*": "9a29cee3a5ebb4ce",
         "reloop/web/src/server/production/catalog.ts#*": "e774b7a8375d8bef",
         "reloop/web/src/server/production/publications.ts#*": "cd6f14beda5c52ca",
         "reloop/web/src/server/production/job-store.ts#*": "16f9e377e751f6bc",
-        "reloop/web/src/server/production/jobs.ts#*": "ad015f7d0730ae98",
+        "reloop/web/src/server/production/jobs.ts#*": "29172eea77990f8d",
         "reloop/web/src/server/storage/recording-takes.ts#*": "d112baf9288ea75a",
         "reloop/web/src/server/review-input.ts#*": "82b64b9f56e78fce",
         "reloop/web/src/server/storage/skills.ts#*": "f95ad7d41243930a",
@@ -562,88 +568,59 @@
       },
       "signals": {},
       "uncommittedFiles": [
-        "reloop/web/src/app/lib/reorder.js",
-        "reloop/web/src/app/routes/lite/script-page.tsx",
-        "reloop/web/src/app/routes/preproduction/option-order.tsx",
-        "reloop/web/src/app/routes/preproduction/phrase-review.tsx",
-        "reloop/web/src/app/routes/preproduction/review-drafts.ts",
-        "reloop/web/src/app/routes/preproduction/script-actions.tsx",
+        "reloop/web/src/app/routes/preproduction/script-agent.ts",
         "reloop/web/src/app/routes/preproduction/script-editor.tsx",
-        "reloop/web/src/server/storage/preproduction.ts",
-        "reloop/web/src/server/storage/recording-session.ts",
-        "reloop/web/src/server/storage/script-options.ts",
-        "reloop/web/src/server/storage/script-review.ts",
-        "reloop/web/src/ui/toaster.tsx"
+        "reloop/web/src/app/routes/preproduction/script-proposals.tsx"
       ]
     },
     "evidence": [
       {
-        "command": "cd reloop && bun run test tests/layout/main-screens.test.ts tests/server/recording-session.test.ts tests/server/script-saves.test.ts -t 'reordena ganchos y cierres|borradores de revisión|Reordenar las opciones|recupera las repeticiones|al mover dos' --maxWorkers=3",
-        "durationMs": 7875,
+        "command": "cd reloop && bun run test tests/layout/script-agent.test.ts --maxWorkers=3",
+        "durationMs": 12316,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "0ebaa98e6cf3794da2a44fc4656ac3069f6a0a3fef16d27976cec2b636cd9770",
-        "recordedAt": "2026-12-26T19:38:19.368Z",
+        "outputSha256": "3e33f685fa46b145d3610d7b9f6c694d64579fbc1b1edf27a1c55a32a875414b",
+        "recordedAt": "2026-12-26T20:13:46.356Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-26T19:38:19.430Z",
+        "recordedAt": "2026-12-26T20:13:46.432Z",
         "source": "attested",
-        "summary": "El texto y el bloque se pueden arrastrar. El menú ordena por teclado y en pantalla táctil. Deshacer exige la misma versión y conserva las tomas y el foco. Las escrituras esperan las ediciones pendientes."
+        "summary": "La propuesta pertenece al guion, la posición y el texto abiertos. Una sugerencia inválida o desactualizada no reemplaza el texto. El rechazo la descarta sin guardar y un fallo de guardado permite reintentar."
       },
       {
         "kind": "measurement",
         "outcome": "measured",
-        "recordedAt": "2026-12-26T19:38:19.497Z",
+        "recordedAt": "2026-12-26T20:13:46.505Z",
         "source": "attested",
-        "summary": "No agrega lecturas al abrir. Cada movimiento confirmado requiere una sola escritura.",
+        "summary": "Proponer y descartar se resuelven dentro de la vista actual sin guardados automáticos.",
         "tool": "Playwright",
-        "metric": "Lecturas iniciales del editor en escritorio",
-        "before": "8",
-        "after": "8",
-        "conditions": "La misma pieza de prueba en Chromium a 1440 px con el panel lateral y luego con arrastre de opciones."
+        "metric": "Escrituras de guion antes de aceptar una propuesta",
+        "before": "0",
+        "after": "0",
+        "conditions": "Abrir un guion en Chromium, leerlo, proponer un cambio por WebMCP y consultar la versión guardada por API antes de la decisión humana."
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-26T19:38:19.877Z",
+    "recordedAt": "2026-12-26T20:13:46.955Z",
     "result": "verified",
-    "runId": "20261226T193811Z-50b4c0",
+    "runId": "20261226T201333Z-28e529",
     "scope": {
       "decision": "incremental",
       "reasons": [
         "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
-        "16 relevant change(s) since the verified run"
+        "31 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
-          "change": "added",
-          "key": "pkg:@atlaskit/pragmatic-drag-and-drop",
-          "reason": "new package in the flow (bundle or server cost)"
-        },
-        {
-          "change": "added",
-          "key": "pkg:@atlaskit/pragmatic-drag-and-drop-hitbox",
-          "reason": "new package in the flow (bundle or server cost)"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/lib/reorder.js#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
           "change": "modified",
-          "key": "reloop/web/src/app/routes/lite/script-page.tsx#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/preproduction/option-order.tsx#*",
+          "key": "reloop/web/src/app/api/api-client.ts#*",
           "reason": "file tracked as a whole: load cannot be classified"
         },
         {
@@ -652,7 +629,12 @@
           "reason": "file tracked as a whole: load cannot be classified"
         },
         {
-          "change": "added",
+          "change": "modified",
+          "key": "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
           "key": "reloop/web/src/app/routes/preproduction/review-drafts.ts#*",
           "reason": "file tracked as a whole: load cannot be classified"
         },
@@ -662,18 +644,103 @@
           "reason": "file tracked as a whole: load cannot be classified"
         },
         {
+          "change": "added",
+          "key": "reloop/web/src/app/routes/preproduction/script-agent.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
           "change": "modified",
           "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
           "reason": "file tracked as a whole: load cannot be classified"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-overview.tsx#*",
+          "key": "reloop/web/src/app/routes/preproduction/script-intent-model.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "added",
+          "key": "reloop/web/src/app/routes/preproduction/script-proposals.tsx#*",
           "reason": "file tracked as a whole: load cannot be classified"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/app/routes/production/data.ts#*",
+          "key": "reloop/web/src/app/routes/preproduction/share-resources-section.tsx#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/routes/production/links.tsx#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/routes/production/project-model.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/routes/scale/scale-model.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/attentive-dock/install.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/attentive-dock/store.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/attentive-dock/styles.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/attentive-dock/view.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "added",
+          "key": "reloop/web/src/comun/assistant-provider.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/comun/attentive-status.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/comun/scale-labels.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/comun/script-review.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/production/jobs.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/routes/production.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/routes/watch.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/storage/ideas.ts#*",
           "reason": "file tracked as a whole: load cannot be classified"
         },
         {
@@ -683,43 +750,63 @@
         },
         {
           "change": "modified",
+          "key": "reloop/web/src/server/storage/recording-limits.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/storage/recording-review.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
           "key": "reloop/web/src/server/storage/recording-session.ts#*",
           "reason": "file tracked as a whole: load cannot be classified"
         },
         {
-          "change": "added",
+          "change": "modified",
           "key": "reloop/web/src/server/storage/script-options.ts#*",
           "reason": "file tracked as a whole: load cannot be classified"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/server/storage/script-review.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/ui/toaster.tsx#*",
+          "key": "reloop/web/src/server/storage/watch-state.ts#*",
           "reason": "file tracked as a whole: load cannot be classified"
         }
       ],
       "suggestedScope": [
-        "measure the complete flow /preproduction, /lite/g/:id: before = the first revision that contains the last measured code (it was recorded over uncommitted changes on top of ca64fa9d619e, which does not include them), or the revision without the new load, after = working tree",
-        "package @atlaskit/pragmatic-drag-and-drop — new package in the flow (bundle or server cost)",
-        "package @atlaskit/pragmatic-drag-and-drop-hitbox — new package in the flow (bundle or server cost)",
-        "reloop/web/src/app/lib/reorder.js (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/lite/script-page.tsx (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/preproduction/option-order.tsx (whole file) — file tracked as a whole: load cannot be classified",
+        "measure the complete flow /preproduction, /lite/g/:id: before = the first revision that contains the last measured code (it was recorded over uncommitted changes on top of 4295bf4c93c1, which does not include them), or the revision without the new load, after = working tree",
+        "reloop/web/src/app/api/api-client.ts (whole file) — file tracked as a whole: load cannot be classified",
         "reloop/web/src/app/routes/preproduction/phrase-review.tsx (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx (whole file) — file tracked as a whole: load cannot be classified",
         "reloop/web/src/app/routes/preproduction/review-drafts.ts (whole file) — file tracked as a whole: load cannot be classified",
         "reloop/web/src/app/routes/preproduction/script-actions.tsx (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/app/routes/preproduction/script-agent.ts (whole file) — file tracked as a whole: load cannot be classified",
         "reloop/web/src/app/routes/preproduction/script-editor.tsx (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/preproduction/script-overview.tsx (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/production/data.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/app/routes/preproduction/script-intent-model.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/app/routes/preproduction/script-proposals.tsx (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/app/routes/preproduction/share-resources-section.tsx (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/app/routes/production/links.tsx (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/app/routes/production/project-model.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/app/routes/scale/scale-model.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/attentive-dock/install.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/attentive-dock/store.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/attentive-dock/styles.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/attentive-dock/view.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/comun/assistant-provider.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/comun/attentive-status.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/comun/scale-labels.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/comun/script-review.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/server/production/jobs.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/server/routes/production.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/server/routes/watch.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/server/storage/ideas.ts (whole file) — file tracked as a whole: load cannot be classified",
         "reloop/web/src/server/storage/preproduction.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/server/storage/recording-limits.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/server/storage/recording-review.ts (whole file) — file tracked as a whole: load cannot be classified",
         "reloop/web/src/server/storage/recording-session.ts (whole file) — file tracked as a whole: load cannot be classified",
         "reloop/web/src/server/storage/script-options.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/server/storage/script-review.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/ui/toaster.tsx (whole file) — file tracked as a whole: load cannot be classified"
+        "reloop/web/src/server/storage/watch-state.ts (whole file) — file tracked as a whole: load cannot be classified"
       ]
     },
     "skill": {
@@ -742,6 +829,6 @@
       "name": "measured-performance-optimization",
       "version": "1.8.0"
     },
-    "report": "runs/20261226T193811Z-50b4c0.json"
+    "report": "runs/20261226T201333Z-28e529.json"
   }
 }
