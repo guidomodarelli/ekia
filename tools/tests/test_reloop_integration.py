@@ -1106,18 +1106,15 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertIn("no existe", refused.stdout + refused.stderr)
         self.assertEqual(self.server.request("GET", "/api/preproduction/scripts/20261130-150000")[0], 404)
 
-    def test_a_script_saved_with_its_plan_and_a_file_reaches_the_page_and_the_file_downloads(self):
-        """«Para grabar» y «Recursos para compartir» (08/12/2026): `preproduction.py save` sube el archivo desde una ruta
-        y guarda el plan y los recursos; la API que lee la página los devuelve; el archivo se ve y se descarga con sus
-        encabezados; guardar de nuevo no lo duplica; una ruta que no existe frena el guardado con su mensaje."""
+    def test_script_caption_and_resource_files_reach_the_page_and_download(self):
+        """Save a relative file, edit its caption and resources, and check downloads and missing-file errors."""
         pdf_bytes = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
         with open(os.path.join(self.workspace, "guia.pdf"), "wb") as file:
             file.write(pdf_bytes)
         script = {"titulo": "Guion con recursos", "segundos": 30, "gancho": "Mirá esto antes de grabar.",
                   "lineas": ["Una línea del medio.", "Otra línea para cerrar la idea."], "cierre": "¿Y vos?",
                   "pedido": {"tipo": "comenta", "palabra": "GUIA", "que": "la guía en PDF"},
-                  "para_grabar": {"gancho": 1, "porque": "Abre con la promesa.", "preparar": ["Camisa lisa"],
-                                  "orden": ["Primero el cierre"]},
+                  "descripcion": "Una guía para grabar. 📷 #Grabación",
                   "recursos": {"archivos": ["guia.pdf"], "mensaje": "Acá está la guía.", "pregunta": "¿Qué te pareció?"}}
         script_file = os.path.join(self.workspace, "guion-con-recursos.json")
         with open(script_file, "w", encoding="utf-8") as file:
@@ -1128,8 +1125,7 @@ class ReloopPromisesTests(unittest.TestCase):
 
         status, stored = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
         self.assertEqual(status, 200, stored)
-        self.assertEqual(stored["para_grabar"], {"gancho": 1, "porque": "Abre con la promesa.", "preparar": ["Camisa lisa"],
-                                                "orden": ["Primero el cierre"]})
+        self.assertEqual(stored["descripcion"], script["descripcion"], stored)
         self.assertEqual((stored["recursos"]["mensaje"], stored["recursos"]["pregunta"]), ("Acá está la guía.", "¿Qué te pareció?"))
         self.assertEqual(len(stored["recursos"]["archivos"]), 1, stored["recursos"])
         file_entry = stored["recursos"]["archivos"][0]
@@ -1148,37 +1144,22 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual([one["id"] for one in stored_again["recursos"]["archivos"]], [file_entry["id"]],
                          "ERROR: guardar dos veces duplicó el archivo. POR QUÉ: el id sale del contenido. CÓMO: fileIdOf en script-files.ts.")
 
-        # «recording»: completes the plan and the resources of a saved script without touching its lines
+        # Change only the caption and resources without replacing the lines.
         extra_file = os.path.join(self.workspace, "plantilla.pdf")
         with open(extra_file, "wb") as file:
             file.write(pdf_bytes + b"%otra\n")
         recording_file = os.path.join(self.workspace, "recording.json")
         with open(recording_file, "w", encoding="utf-8") as file:
-            json.dump({"para_grabar": {"gancho": 1, "porque": "Cambiado con recording"},
+            json.dump({"descripcion": "Una guía paso a paso. 📷 #Grabación",
                        "recursos": {"archivos": ["guia.pdf", "plantilla.pdf"], "pregunta": "¿Cuál usás?"}}, file, ensure_ascii=False)
         completed = self.run_preproduction("recording", script_id, recording_file)
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
         _, completed_script = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
-        self.assertEqual(completed_script["para_grabar"]["porque"], "Cambiado con recording")
-        self.assertEqual(completed_script["para_grabar"]["preparar"], ["Camisa lisa"], "ERROR: «recording» pisó lo que no mandó. POR QUÉ: lo ausente conserva. CÓMO: recordingPlanOf (reloop/web/src/server/storage/recording-plan.ts).")
+        self.assertEqual(completed_script["descripcion"], "Una guía paso a paso. 📷 #Grabación", completed_script)
         self.assertEqual((completed_script["recursos"]["mensaje"], completed_script["recursos"]["pregunta"]), ("Acá está la guía.", "¿Cuál usás?"))
         self.assertEqual(len(completed_script["recursos"]["archivos"]), 2)
         self.assertEqual((completed_script["partes"], completed_script["cierre"]), (stored["partes"], stored["cierre"]),
-                         "ERROR: «recording» cambió las líneas del guion. POR QUÉ: solo completa el plan y los recursos. CÓMO: save_recording en tools/preproduction.py.")
-        # too much to prepare: it saves and says so, with «recording» and with «save»
-        with open(script_file, encoding="utf-8") as file:
-            crowded_script = json.load(file)
-        crowded_script["para_grabar"] = {"porque": "Abre con la promesa.", "preparar": [f"cosa {n}" for n in range(6)]}
-        crowded_file = os.path.join(self.workspace, "crowded.json")
-        for command, content in ((("recording", script_id, crowded_file), {"para_grabar": crowded_script["para_grabar"]}),
-                                 (("save", crowded_file, "--id", script_id), crowded_script)):
-            with open(crowded_file, "w", encoding="utf-8") as file:
-                json.dump(content, file, ensure_ascii=False)
-            crowded = self.run_preproduction(*command)
-            self.assertEqual(crowded.returncode, 0, crowded.stdout + crowded.stderr)
-            self.assertIn("«para_grabar.preparar» tiene 6 cosas", crowded.stdout,
-                          f"ERROR: «{command[0]}» no avisó que hay mucho para preparar. POR QUÉ: grabar tiene que ser simple y nadie "
-                          "mira la lista después. CÓMO: recording_warnings en tools/preproduction.py.")
+                         "ERROR: «recording» cambió las líneas del guion. POR QUÉ: solo completa la descripción y los recursos. CÓMO: save_recording en tools/preproduction.py.")
         missing = self.run_preproduction("recording", "20261208-999999", recording_file)
         self.assertNotEqual(missing.returncode, 0, missing.stdout)
         self.assertIn("20261208-999999", missing.stdout + missing.stderr)
