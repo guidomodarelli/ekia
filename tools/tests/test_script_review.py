@@ -160,6 +160,38 @@ def test_the_registered_program_cannot_point_outside_the_workspace(tmp_path, ser
     assert refused.returncode == 1 and not writes(service) and "enlaces" in refused.stderr, BLOCK
 
 
+def test_offline_review_can_read_the_registered_profile_from_outside_the_workspace(tmp_path, service):
+    folder = tmp_path / "Carpeta de trabajo" / "profiles"
+    folder.mkdir()
+    (folder / "demo.director.json").write_text('{"preferences":{"audience":{"jargon":{"CRM":"agenda de clientes"}}}}')
+    document = dict(titulo="Agenda", profile="demo", gancho="Abrí tu CRM.", lineas=["Mirá el turno de hoy."])
+    result = subprocess.run(
+        [sys.executable, "-c", "import json, sys, preproduction; print(json.dumps(preproduction.check_script(json.load(sys.stdin))))"],
+        cwd=tmp_path, input=json.dumps(document), text=True, capture_output=True, timeout=15,
+        env={**os.environ, "EKIA_HOME": str(tmp_path), "PYTHONPATH": str(TOOL.parent), "RELOOP_URL": service.url})
+    assert result.returncode == 0, result.stderr
+    errors, notices = json.loads(result.stdout)
+    assert not errors and "agenda de clientes" in str(notices), diagnostic(
+        "Faltó el vocabulario del perfil registrado.", "La revisión local puede ejecutarse desde otra carpeta.",
+        "Revisá la selección de carpeta en script_audience.")
+    assert not service.requests, PRIVACY
+
+
+def test_a_same_named_profile_in_the_callers_folder_cannot_replace_the_registered_brand(tmp_path, service):
+    install_verifier(tmp_path, LOCAL_CHECK)
+    workspace = tmp_path / "Carpeta de trabajo"
+    for folder, definition in ((tmp_path, "glosario de otra marca"), (workspace, "agenda de clientes")):
+        (folder / "profiles").mkdir()
+        profile = folder / "profiles" / "demo.director.json"
+        profile.write_text(json.dumps({"preferences": {"audience": {"jargon": {"CRM": definition}}}}))
+    (tmp_path / "script.json").write_text(json.dumps(
+        dict(titulo="Agenda", profile="demo", gancho="Abrí tu CRM.", lineas=["Mirá el turno de hoy."])))
+    result = run_tool(tmp_path, service, "save", "script.json", "--check")
+    assert result.returncode == 1 and not writes(service), CHECK
+    packet = json.loads((workspace / "packet.json").read_text())
+    assert "agenda de clientes" in str(packet["notices"]) and "otra marca" not in str(packet["notices"]), PRIVACY
+
+
 @pytest.mark.parametrize("command", COMMANDS)
 @pytest.mark.parametrize("options", [("--check",), ()])
 def test_pace_read_failure_cannot_approve_a_different_version(tmp_path, service, command, options):
@@ -192,3 +224,36 @@ def test_installations_without_a_workspace_remain_usable_for_ordinary_saves(tmp_
     assert result.returncode == 0 and writes(service)[-1][0] == "PUT", diagnostic(
         "No se pudo guardar sin reglas locales.", "Un kit independiente no usa la revisión del proyecto.",
         "En script_review.py conservá el funcionamiento sin una carpeta registrada.")
+
+
+@pytest.mark.parametrize("edit", [
+    ("hook", SCRIPT_ID, "--says", "Abrí tu CRM."),
+    ("save", "revised.json", "--id", SCRIPT_ID),
+])
+def test_verified_edits_reuse_the_private_audience_only_on_the_original_server(tmp_path, service, edit):
+    install_verifier(tmp_path, LOCAL_CHECK)
+    workspace = tmp_path / "Carpeta de trabajo"
+    script = dict(titulo="Las fotos", gancho="Buscá la foto.", lineas=["Revisá tus archivos."],
+                  intencion="educar", forma="demo", pedido={"tipo": "ninguno"})
+    audience = {"jargon": {"CRM": "agenda de clientes"}}
+    (tmp_path / "original.json").write_text(json.dumps(dict(script, profile="tienda", audience=audience)))
+    (tmp_path / "revised.json").write_text(json.dumps(dict(script, gancho="Abrí tu CRM.")))
+    (tmp_path / "review.json").write_text(json.dumps({"proof": "Nota privada"}))
+    saved = run_tool(tmp_path, service, "save", "original.json", "--id", SCRIPT_ID, "--review", "review.json")
+    assert saved.returncode == 0, saved.stderr
+    service.script.update(writes(service)[0][2])
+    assert "tienda" not in str(writes(service)) and "agenda de clientes" not in str(writes(service)), PRIVACY
+    checked = run_tool(tmp_path, service, *edit, "--check", "--review", "review.json")
+    assert checked.returncode == 0, checked.stderr
+    packet = json.loads((workspace / "packet.json").read_text())
+    preserved = diagnostic("La edición perdió la audiencia del guion.", "Se omiten tecnicismos al revisar otro gancho.",
+                           "Recuperá el perfil privado antes de story_warnings en tools/preproduction.py.")
+    assert "story.jargon" in str(packet["notices"]) and packet["script"].get("profile") == "tienda", preserved
+    assert len(writes(service)) == 1, CHECK
+    other = FakeReloop(dict(service.script), pace={"valor": 2.5})
+    try:
+        result = run_tool(tmp_path, other, *edit, "--check", "--review", "review.json")
+        assert result.returncode == 0, result.stderr
+        assert "tienda" not in (workspace / "packet.json").read_text(), PRIVACY
+    finally:
+        other.stop()

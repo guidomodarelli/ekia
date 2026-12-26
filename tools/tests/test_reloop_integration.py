@@ -146,13 +146,15 @@ def run_ideas(test, *arguments):
                                "RELOOP_URL": f"http://127.0.0.1:{test.server.port}"})
 
 
-def run_reloop(test, *arguments):
+def run_reloop(test, *arguments, kit=None):
     """Runs `tools/reloop.py` against the test's Reloop (`test.server`), with a kit of its own (as `run_ideas`)."""
-    kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
-    test.addCleanup(shutil.rmtree, kit, ignore_errors=True)
+    if not kit:
+        kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
+        test.addCleanup(shutil.rmtree, kit, ignore_errors=True)
     return subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "reloop.py"), *arguments], capture_output=True,
                           text=True, encoding="utf-8", errors="replace", timeout=120,
                           env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
+                               "PATH": ff.BIN + os.pathsep + os.environ["PATH"],
                                "RELOOP_URL": f"http://127.0.0.1:{test.server.port}"})
 
 
@@ -896,11 +898,12 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertTrue(conflict.get("conflicto"))
         self.assertEqual(conflict["guion"]["partes"][0]["texto"], "Lo corrigió Claude")
 
-    def run_preproduction(self, *arguments):
+    def run_preproduction(self, *arguments, kit=None):
         """Runs `tools/preproduction.py` against this test Reloop, with a kit of its own (its backup and its phone door
         are a throwaway folder's, never the real kit's)."""
-        kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
-        self.addCleanup(shutil.rmtree, kit, ignore_errors=True)
+        if not kit:
+            kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
+            self.addCleanup(shutil.rmtree, kit, ignore_errors=True)
         return subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "preproduction.py"), *arguments], capture_output=True,
                               text=True, encoding="utf-8", errors="replace", timeout=120,
                               env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
@@ -1189,6 +1192,52 @@ class ReloopPromisesTests(unittest.TestCase):
                           "antes de proponer otro guion. CÓMO: revisá tools/reel_learnings.py y readAsset en "
                           "reloop/web/src/server/production/asset-readers.ts.")
         self.assertIn("🎭 Serio, sin sonreír", self.run_preproduction("show", script_id).stdout)
+
+    def reviewed_script(self, script_id):
+        kit = Path(self.workspace, f"learning-kit-{script_id}")
+        verifier = kit / "verification" / "lint_script.py"
+        verifier.parent.mkdir(parents=True)
+        verifier.write_text('print(\'{"errors":[],"warnings":[],"fingerprint":"ok"}\')', encoding="utf-8")
+        (kit / ".instalado").write_text(f"kit={kit}\n", encoding="utf-8")
+        script = dict(titulo="Mensajes de clientes", intencion="educar", forma="demo", pedido={"tipo": "ninguno"},
+                      gancho="Mirá el adjunto.", ganchos_extra=["¿Cinco audios para un dato?"],
+                      lineas=["Ordená los mensajes."], profile="tienda", audience={"viewer": "Persona de prueba"})
+        review = dict(scope="reach", topic="Audios de clientes", need="Reunir datos dispersos", proofs={"secret": "interna"},
+                      openings=[dict(emotion="alivio", pattern={"motive": "accion"}),
+                                dict(emotion="sorpresa", pattern={"motive": "contraste"})])
+        source, notes = kit / "script.json", kit / "notes.json"
+        source.write_text(json.dumps(script), encoding="utf-8")
+        notes.write_text(json.dumps(review), encoding="utf-8")
+        saved = self.run_preproduction("save", str(source), "--id", script_id, "--review", str(notes), kit=kit)
+        self.assertEqual(saved.returncode, 0, saved.stderr)
+        return kit
+
+    def test_editorial_feedback_survives_a_new_script_edit_after_upload(self):
+        """The reviewed cut is a new video ID, independent of raw recordings or later script edits."""
+        script_id = "20261225-185050"
+        kit = self.reviewed_script(script_id)
+        video = kit / "sintetico.mp4"
+        transcript = kit / "sintetico.words.json"
+        subprocess.run([ff.ffmpeg(), "-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=s=96x144:d=3:r=25",
+                        "-threads", "1", "-c:v", "libx264", video], timeout=30, check=True)
+        words = "Cinco audios para un dato. Ordená los mensajes.".split()
+        transcript.write_text(json.dumps([dict(word=word, start=index / 4, end=(index + 1) / 4)
+                                          for index, word in enumerate(words)]), encoding="utf-8")
+        result = run_reloop(self, "upload", str(video), "--title", "Versión final", "--transcript", str(transcript),
+                            "--script-id", script_id, kit=kit)
+        reason = ("ERROR: se perdió el gancho de la edición entregada. POR QUÉ: el crudo y la entrega tienen IDs diferentes. "
+                  "CÓMO: revisá el vínculo privado de reloop.py upload --script-id.")
+        self.assertEqual(result.returncode, 0, reason + result.stderr)
+        vid = json.loads(result.stdout)["vid"]
+        status, meta = self.server.request("GET", f"/api/meta/{vid}")
+        self.assertEqual(status, 200, meta)
+        self.assertNotIn("tienda", str(meta), reason)
+        self.assertNotIn("interna", str(meta), reason)
+        record, = (kit / ".kit" / "reel-context").glob(f"*/video-{vid}.json")
+        linked = json.loads(record.read_text(encoding="utf-8"))
+        self.assertEqual((linked["scriptId"], linked["snapshot"]["profile"]), (script_id, "tienda"), reason)
+        self.assertNotIn("interna", str(linked), reason)
+        self.assertNotIn("Persona de prueba", str(linked), reason)
 
     def test_a_series_claude_saves_reaches_the_page_and_its_episodes_link_to_their_scripts(self):
         """Series (`/series`, 08/12/2026): `series.py save` puts a series in Reloop with its episodes (ids, days from

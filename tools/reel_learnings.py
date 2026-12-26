@@ -4,7 +4,9 @@ proposing another script, so nothing here is guessed: what is not measured or no
 import statistics
 
 import reloop
-from preproduction import intent_summary, recording_hooks
+from director.profile_data import read_record
+from editorial.reel_context import context_path, script_version
+from preproduction import intent_summary, is_short_text, recording_hooks
 from text_limits import visible_text
 
 CATALOG_PATH = "/api/production/catalog"
@@ -24,6 +26,23 @@ def number(value):
 
 def values_of(video):
     return video["result"]["values"]
+
+
+def script_context(script_id, read, workspace, endpoint):
+    """Identity follows the script. Only its reviewed version can supply editorial labels."""
+    path = context_path(workspace, endpoint, "script", script_id)
+    private = read_record(path) if path else {}
+    script = read(f"/api/preproduction/scripts/{script_id}")
+    if private.get("created") != script.get("creado"):
+        private = {}
+    profile = private.get("profile")
+    publication = private.get("publication", {})
+    if is_short_text(script):
+        return {"profile": profile, "summary": intent_summary(script), "openings": []}
+    if publication and publication["version"] == script_version(script):
+        return {**publication, "profile": profile}
+    return {"profile": profile, "summary": intent_summary(script), "openings": [
+        {"text": visible_text(hook["dice"])} for hook in recording_hooks(script)]}
 
 
 def scripts_by_video(assets):

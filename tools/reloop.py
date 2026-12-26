@@ -12,10 +12,11 @@
   python reloop.py stop
       Apaga Reloop. Tus videos quedan guardados.
   python reloop.py upload VIDEO.mp4 --title "Reel 1 · v1" [--folder Reels] [--status review] [--fps 25]
-                       [--skill reel] [--transcript VIDEO.words.json] [--code tienda_producto_v1]
+                       [--skill reel] [--transcript VIDEO.words.json] [--script-id ID] [--code tienda_producto_v1]
       Sube el video, le pone miniatura, lo mete en la carpeta (la crea si no existe), le pone el estado,
       la skill que aprende con ese feedback y, si se la pasás, la transcripción para verla al lado del video.
       Con --code, el video se engancha con su lugar en el tablero de Variantes de video.
+      Con --script-id, la carpeta de trabajo recuerda qué guion originó esta versión para evaluar su apertura.
       Con --pauses (la carpeta del proyecto o los .pauses.json que deja cut.py), Reloop muestra cada pausa entre
       palabras para que la persona marque cuáles están bien (sección «Pausas» del video, también en el celu).
       Skills: reel, intro-podcast, podcast, carrusel-podcast, ugly-ads, ecommerce, escala, historias, otro,
@@ -557,7 +558,7 @@ def transcript_for(video, transcript, dur):
             return json.load(f)
 
 
-def upload(video, title, folder_name, status, fps, skill, transcript, code="", pauses_paths=()):
+def upload(video, title, folder_name, status, fps, skill, transcript, code="", pauses_paths=(), script_id=None):
     title = video_title(title)
     if not os.path.exists(video):
         sys.exit(f"No encuentro el video «{video}»")
@@ -570,6 +571,17 @@ def upload(video, title, folder_name, status, fps, skill, transcript, code="", p
     if skill and skill not in all_skills():
         sys.exit(f"La skill «{skill}» no está en Reloop. Usá una de estas: {', '.join(all_skills())}. "
                  f"Si es una skill que creó la persona, primero sumala: reloop.py skills add {skill} \"Nombre\"")
+    if script_id is not None:
+        from editorial.reel_context import context_path, save_context
+        from preproduction import ID_PATTERN
+        from reel_learnings import script_context
+        workspace = work_folder()
+        if not workspace or not ID_PATTERN.fullmatch(script_id):
+            sys.exit("Para --script-id registrá la carpeta de trabajo e indicá el ID del guion de esta versión.")
+        try:
+            snapshot = script_context(script_id, lambda path: request("GET", path), workspace, BASE)
+        except ValueError as error:
+            sys.exit(f"No pude comprobar el guion {script_id} antes de subir el video. {error}")
     # everything that can fail is prepared BEFORE creating the video in Reloop: never a half-made or duplicate one
     info = json.loads(subprocess.run([ff.ffprobe(), "-v", "error", "-select_streams", "v:0", "-show_entries",
                                       "stream=width,height:format=duration", "-of", "json", video],
@@ -626,6 +638,12 @@ def upload(video, title, folder_name, status, fps, skill, transcript, code="", p
             pass
         raise
     answer = {"vid": vid, "link": link, "folder": folder_name or None, "status": status or None, "skill": skill or None}
+    if script_id is not None:
+        try:
+            save_context(context_path(workspace, BASE, "video", vid), {"scriptId": script_id, "snapshot": snapshot})
+        except (OSError, ValueError) as error:
+            print(f"El video {vid} ya se subió. No pude vincular el guion {script_id} en .kit/reel-context. {error}",
+                  file=sys.stderr)
     if pauses_upload:
         answer["pauses"] = sum(len(source["pauses"]) for source in pauses_upload["sources"])
     print(json.dumps(answer, ensure_ascii=False))
@@ -916,7 +934,7 @@ def build_parser():
     commands.add_parser("start", help="prende Reloop sin abrir el navegador")
     commands.add_parser("build", help="compila reloop/web sin apagar Reloop")
     commands.add_parser("stop", help="apaga Reloop")
-    upload_parser = commands.add_parser("upload", help="sube una versión para revisar")
+    upload_parser = commands.add_parser("upload", allow_abbrev=False, help="sube una versión para revisar")
     upload_parser.add_argument("video")
     upload_parser.add_argument("--title", required=True, help="el título en Reloop")
     upload_parser.add_argument("--folder", default="", help="la carpeta (se crea si no existe)")
@@ -924,6 +942,7 @@ def build_parser():
     upload_parser.add_argument("--fps", type=int, default=25)
     upload_parser.add_argument("--skill", default="", help="la skill que aprende con ese feedback")
     upload_parser.add_argument("--transcript", default="", help="el .words.json del video, para verlo al lado")
+    upload_parser.add_argument("--script-id", metavar="ID", help="vinculá este corte con su guion en la carpeta privada")
     upload_parser.add_argument("--code", default="", help="el código de su lugar en el tablero de Variantes de video")
     upload_parser.add_argument("--pauses", nargs="+", default=[], metavar="RUTA",
                                help="la carpeta del proyecto o los .pauses.json de cut.py: Reloop muestra cada pausa para marcarla")
@@ -996,7 +1015,7 @@ def main(argv):
         stop()
     elif command == "upload":
         upload(options.video, options.title, options.folder, options.status, options.fps, options.skill, options.transcript, options.code,
-               options.pauses)
+               options.pauses, options.script_id)
     elif command == "pauses":
         return pauses_cmd(options)
     elif command == "list":
