@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "scripts.review",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Guiones",
+    "page": "Guion",
+    "section": null,
+    "subflow": "Revisar y comentar las frases antes de grabar"
+  },
+  "routes": [
+    "/preproduction",
+    "/lite/g/:id"
+  ],
+  "entries": [
+    {
+      "path": "reloop/web/src/app/routes/preproduction/script-editor.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/preproduction/script-list.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/lite/script-page.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/routes/lite/script-panel.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/server/storage/preproduction.ts",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/server/routes/preproduction.ts",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

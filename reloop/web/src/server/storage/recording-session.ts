@@ -2,6 +2,7 @@
  * Derives the spoken blocks and supporting material from the same script on both devices.
  * @module recording-session
  */
+import { REVIEW_IN_PROGRESS, SCRIPT_STATE } from "../../comun/script-review.ts";
 import type { Script, Shot } from "./preproduction.ts";
 import { fail } from "../http.ts";
 import { isVideoId } from "./video-meta.ts";
@@ -114,7 +115,7 @@ export function supportProgress(script: Script) {
 /** A user can mark a script as recorded directly from the editor without opening a recording session. */
 function progressOf(script: Script) {
   const blocks = recordingBlocks(script);
-  const finished = script.estado === "grabado";
+  const finished = script.estado === SCRIPT_STATE.recorded;
   return {
     blocks,
     currentBlock: script.recording ? script.recording.currentBlock : finished ? null : blocks[0]!.id,
@@ -169,7 +170,7 @@ export function recordingSummary(script: Script): RecordingSummary | undefined {
  * @param script - The latest document read by changeScript.
  * @param sent - The untrusted action and the version displayed by the client.
  * @returns The changed script, still to be committed.
- * @throws 409 when another writer got there first, 400 for an invalid block or action.
+ * @throws 409 for stale progress or a take under review, 400 for an invalid block or action.
  */
 export function applyRecordingCommand(script: Script, sent: Record<string, unknown>): Script {
   if (typeof sent.version !== "number") fail(400, "Falta la versión del guion. Volvé a abrirlo.");
@@ -186,6 +187,8 @@ export function applyRecordingCommand(script: Script, sent: Record<string, unkno
     updatedAt: new Date().toISOString(),
   };
   const { action, blockId, supportId } = sent;
+  if (script.estado === SCRIPT_STATE.review && (action === "repeat" || action === "complete"))
+    fail(409, REVIEW_IN_PROGRESS);
   if (action === "video") {
     if (!isVideoId(sent.videoId) || typeof sent.linked !== "boolean")
       fail(400, "Elegí un video de la biblioteca para vincular o quitar.");
@@ -218,13 +221,13 @@ export function applyRecordingCommand(script: Script, sent: Record<string, unkno
       progress.retakes = { ...progress.retakes, [blockId]: (progress.retakes[blockId] ?? 0) + 1 };
       progress.completedBlocks = progress.completedBlocks.filter((id) => id !== blockId);
       progress.currentBlock = blockId;
-      script.estado = "por grabar";
+      script.estado = SCRIPT_STATE.ready;
     } else if (action === "complete" && progress.currentBlock === blockId) {
       const completed = new Set([...progress.completedBlocks, blockId]);
       progress.completedBlocks = [...completed];
       const remaining = [...view.blocks.slice(index + 1), ...view.blocks.slice(0, index)];
       progress.currentBlock = remaining.find((block) => !completed.has(block.id))?.id ?? null;
-      script.estado = progress.currentBlock ? "por grabar" : "grabado";
+      script.estado = progress.currentBlock ? SCRIPT_STATE.ready : SCRIPT_STATE.recorded;
     } else {
       fail(400, "Esa acción no corresponde al bloque que estás grabando.");
     }
@@ -234,7 +237,7 @@ export function applyRecordingCommand(script: Script, sent: Record<string, unkno
 }
 
 /** Match identical occurrences in order, including repeated lines in one script. */
-function followItems(previous: RecordingSupport[], current: RecordingSupport[]): Map<string, string> {
+export function followItems(previous: RecordingSupport[], current: RecordingSupport[]): Map<string, string> {
   const keyOf = (item: RecordingSupport) => `${item.id.split("-")[0]}:${item.text.replace(/<\/?em>/g, "")}`;
   const waiting = new Map<string, string[]>();
   for (let i = current.length - 1; i >= 0; i--) {
@@ -285,13 +288,13 @@ export function carryRecording(previous: Script | null, current: Script): Script
       }),
     ),
   };
-  if (current.estado !== previous.estado) {
-    const finished = current.estado === "grabado";
+  const finished = current.estado === SCRIPT_STATE.recorded;
+  if (finished !== (previous.estado === SCRIPT_STATE.recorded)) {
     progress.completedBlocks = finished ? blocks.map((block) => block.id) : [];
     progress.currentBlock = finished ? null : blocks[0]!.id;
     progress.updatedAt = new Date().toISOString();
-  } else {
-    current.estado = next ? "por grabar" : "grabado";
+  } else if (current.estado !== SCRIPT_STATE.review) {
+    current.estado = next ? SCRIPT_STATE.ready : SCRIPT_STATE.recorded;
   }
   return { ...current, recording: progress };
 }

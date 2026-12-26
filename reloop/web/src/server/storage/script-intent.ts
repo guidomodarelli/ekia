@@ -15,7 +15,7 @@
 
 /** The intentions (value → what the person reads). */
 export const SCRIPT_INTENTS = {
-  educar: "Educar",
+  educar: "Enseñar",
   inspirar: "Inspirar",
   entretener: "Entretener",
   vender: "Vender",

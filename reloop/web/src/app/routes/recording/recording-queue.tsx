@@ -1,4 +1,5 @@
 /** The other pending scripts, offered when this one is complete. */
+import { SCRIPT_STATE } from "../../../comun/script-review.ts";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
@@ -22,7 +23,8 @@ export function RecordingQueue({ id, lite }: { id: string; lite: boolean }) {
         onRetry={() => void scripts.refetch()}
       />
     );
-  const pending = scripts.data.guiones?.filter((script) => script.id !== id && script.estado !== "grabado") ?? [];
+  const pending =
+    scripts.data.guiones?.filter((script) => script.id !== id && script.estado === SCRIPT_STATE.ready) ?? [];
   return pending.length ? (
     <ul className="grid gap-2">
       {pending.map((script, index) => (

@@ -2,9 +2,10 @@
  * One distraction-free reader shared by Guiones and Lite. Recording takes place on the person's camera.
  * @module recording-page
  */
-import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { Navigate, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useLayoutEffect } from "react";
 import { ArrowLeft, Check, ChevronRight, RefreshCw, RotateCcw } from "lucide-react";
+import { SCRIPT_STATE } from "../../../comun/script-review.ts";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { ProgressBar } from "../../../ui/feedback.tsx";
 import { Notice } from "../../../ui/notice.tsx";
@@ -104,6 +105,12 @@ export default function RecordingPage({ id, lite }: { id: string; lite: boolean 
           <Skeleton className="mt-16 h-10 w-1/2" />
           <Skeleton className="h-24 w-full" />
         </div>
+      ) : data.state === SCRIPT_STATE.review ? (
+        lite ? (
+          <Navigate to="/lite/g/$id" params={{ id }} search={{}} replace />
+        ) : (
+          <Navigate to="/preproduction" hash={scriptHash(id)} search={{}} replace />
+        )
       ) : (
         <>
           <div className="flex shrink-0 items-center gap-3">

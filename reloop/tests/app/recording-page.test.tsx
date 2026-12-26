@@ -108,6 +108,19 @@ const retryError =
 
 describe("recording from a script", () => {
   it.each([
+    [desktop, `/preproduction#/g/${FIRST}`],
+    [phone, `/lite/g/${FIRST}`],
+  ])("vuelve a la revisión al abrir %s si la propuesta todavía no está lista", async (address, editor) => {
+    script.estado = "en revisión";
+    const { router } = openPage(address);
+    const failure =
+      "ERROR: sigue abierta la grabación. POR QUÉ: el guion está en revisión en otro dispositivo. CÓMO: comprobá el estado de la sesión antes de mostrar la guía.";
+    await waitFor(() => expect(router.state.location.href, `${failure}`).toBe(editor));
+    expect(await screen.findByRole("button", { name: "Listo para grabar" }), `${failure}`).toBeTruthy();
+    expect(saves(), `${failure}`).toHaveLength(0);
+  });
+
+  it.each([
     [desktop, "/preproduction#/all"],
     [phone, "/lite/guiones"],
   ])("returns to the list when the script at %s is gone", async (address, list) => {

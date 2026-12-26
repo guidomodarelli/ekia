@@ -57,14 +57,7 @@ export function LengthPicker({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="lg"
-          className="shrink-0"
-          title={LABEL}
-          aria-label={LABEL}
-          aria-description={description}
-        >
+        <Button variant="outline" className="shrink-0" title={LABEL} aria-label={LABEL} aria-description={description}>
           {range?.label ?? "Libre"}
         </Button>
       </PopoverTrigger>

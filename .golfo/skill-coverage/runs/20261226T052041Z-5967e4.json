@@ -1,0 +1,91 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/guiones-en-revision",
+    "commit": "35ff1a0dc9cd791e6735511231b74a2cfa9b5706",
+    "fingerprint": "sha256:758453bf5fe7a146f71ab4f7e109175ff4487538fcaf5d58b581293ef9b2ae09",
+    "uncommittedFiles": [
+      "reloop/web/src/app/routes/lite/lite-constants.ts",
+      "reloop/web/src/app/routes/lite/script-page.tsx",
+      "reloop/web/src/app/routes/lite/script-panel.tsx",
+      "reloop/web/src/app/routes/preproduction/phrase-review.tsx",
+      "reloop/web/src/app/routes/preproduction/script-actions.tsx",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx",
+      "reloop/web/src/app/routes/preproduction/script-list.tsx",
+      "reloop/web/src/app/routes/preproduction/script-overview.tsx",
+      "reloop/web/src/app/routes/preproduction/script-status.tsx",
+      "reloop/web/src/app/routes/production/project-model.ts",
+      "reloop/web/src/app/routes/recording/recording-page.tsx",
+      "reloop/web/src/app/routes/recording/recording-queue.tsx",
+      "reloop/web/src/comun/script-review.ts",
+      "reloop/web/src/server/production/asset-readers.ts",
+      "reloop/web/src/server/storage/preproduction.ts",
+      "reloop/web/src/server/storage/recording-session.ts",
+      "reloop/web/src/server/storage/script-intent.ts",
+      "reloop/web/src/server/storage/script-review.ts"
+    ],
+    "fileCount": 261,
+    "inputCount": 274
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T05:20:41.442Z",
+      "source": "attested",
+      "summary": "Revisión de lista y editor. Estado identificable, propósito y formato visibles. Votar, guardar, volver a editar, estado vacío, error, conflicto y reintento conservan la opinión correcta."
+    },
+    {
+      "command": "cd reloop && bun run test --maxWorkers=2 tests/app/preproduction-page.test.tsx tests/app/lite.test.tsx tests/server/preproduction.test.ts -t revisión",
+      "durationMs": 7097,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "c7031e79316c1ae8921073f46df35e824a9f31428dde2a88d07bf8f5ee14bf76",
+      "recordedAt": "2026-12-26T05:20:48.622Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T05:20:48.696Z",
+      "source": "attested",
+      "summary": "Chromium y WebKit en escritorio y móvil. Aprobación con frases completas, regreso desde la guía, reordenamiento de cierres sin perder el borrador, teclado y límite de longitud.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T05:20:48.849Z",
+  "result": "verified",
+  "runId": "20261226T052041Z-5967e4",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit scripts.review: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T05:20:41.361Z",
+  "unitId": "scripts.review"
+}

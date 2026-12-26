@@ -950,6 +950,41 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(([part["texto"] for part in stored["partes"]], stored["cierre"]),
                          ([explanation], "¿Qué harías vos?"), stored)
 
+    def test_review_between_the_kit_and_both_script_editors(self):
+        """The private preflight and the owner's per-phrase feedback are separate data."""
+        script_id = "20261221-121510"
+        path = f"/api/preproduction/scripts/{script_id}"
+        script_file = os.path.join(self.workspace, "review.json")
+        script = {"titulo": "Biblioteca", "gancho": "¿Ya elegiste un libro?", "lineas": ["Buscá tu tarjeta."],
+                  "estado": "en revisión", "intencion": "educar", "forma": "demo", "pedido": {"tipo": "ninguno"}}
+        issue = ("ERROR: el kit y Reloop no ven la misma revisión. POR QUÉ: la persona debe poder revisar antes de "
+                 "grabar. CÓMO: comprobá estado, editado_base y phraseReviews en el contrato de preproducción.")
+        with open(script_file, "w", encoding="utf-8") as file:
+            json.dump(script, file)
+        saved = self.run_preproduction("save", script_file, "--id", script_id)
+        self.assertEqual(saved.returncode, 0, saved.stderr)
+        listed = self.run_preproduction("list")
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        self.assertIn("en revisión", next(line for line in listed.stdout.splitlines() if script_id in line), issue)
+        rejected = self.run_preproduction("recorded", script_id)
+        self.assertNotEqual(rejected.returncode, 0, issue)
+        self.assertIn("Listo para grabar", rejected.stderr, issue)
+        _, draft = self.server.request("GET", path)
+        self.assertEqual(draft["estado"], "en revisión", issue)
+        update = {"editado_base": draft["editado"], "phraseReview": {"id": "body-1", "vote": "up"}}
+        status, voted = self.server.request("POST", path, update)
+        self.assertEqual(status, 200, issue)
+        update["phraseReview"] = {"id": "body-1", "comment": "Mostrá la tarjeta."}
+        self.assertEqual(self.server.request("POST", path, update)[0], 409, issue)
+        update["editado_base"] = voted["editado"]
+        self.assertEqual(self.server.request("POST", path, update)[0], 200, issue)
+        shown = self.run_preproduction("show", script_id)
+        self.assertEqual(shown.returncode, 0, shown.stderr)
+        self.assertIn("en revisión", shown.stdout.splitlines()[0], issue)
+        document = json.loads(shown.stdout[shown.stdout.index("\n{"):])
+        self.assertEqual(document["phraseReviews"], {"body-1": {"vote": "up", "comment": "Mostrá la tarjeta."}}, issue)
+        self.assertNotIn("review", document, issue)
+
     def test_commands_follow_the_saved_duration_when_replacing_a_script(self):
         script_id = "20261220-101500"
         script_file = os.path.join(self.workspace, "duration.json")
@@ -1503,7 +1538,7 @@ class ReloopPromisesTests(unittest.TestCase):
         row = next(one for one in listed["guiones"] if one["id"] == script_id)
         self.assertEqual((row["intencion"], row["forma"], row["pedido"]), ("educar", "tip", "guardar"), lost)
         shown = self.run_preproduction("show", script_id)
-        self.assertIn("Educar · Tip rápido · Que lo guarde", shown.stdout, shown.stdout[:600] + shown.stderr)
+        self.assertIn("Enseñar · Tip rápido · Que lo guarde", shown.stdout, shown.stdout[:600] + shown.stderr)
         self.assertIn("Cierre: Guardalo para cuando grabes.", shown.stdout)
         _, _, bundle = self.server.fetch_text("/reloop-app/reloop-app.js")
         for text in ("¿Para qué es?", "Que Claude proponga", "Sugeridos para"):

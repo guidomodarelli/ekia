@@ -5,9 +5,10 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Check, ChevronRight, FileText } from "lucide-react";
+import { Check, ChevronRight, FileText, MessageSquare } from "lucide-react";
 import { useState } from "react";
 import { cn } from "cn";
+import { SCRIPT_STATE } from "../../../comun/script-review.ts";
 import { EmptyState } from "../../../ui/empty-state.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
@@ -20,7 +21,7 @@ import {
   type ScriptFilter,
 } from "./lite-constants.ts";
 import { scriptDuration, scriptRichText } from "./lite-format.ts";
-import { intentLabel, shapeLabel } from "../preproduction/script-intent-model.ts";
+import { ScriptTags } from "../preproduction/script-overview.tsx";
 import { durationRange } from "../preproduction/script-text.ts";
 import { scriptsQuery, type ScriptSummary, type ScriptsAnswer } from "./lite-queries.ts";
 import { readPreference, savePreference } from "./lite-storage.ts";
@@ -70,8 +71,6 @@ function summaryOf(script: ScriptSummary, rate: number) {
   const range = durationRange(script.segundos);
   const hooks = script.ganchos ?? 1;
   const summary = [
-    intentLabel(script.intencion),
-    shapeLabel(script.forma),
     `≈ ${scriptDuration(script.palabras ?? 0, rate)} a tu ritmo${hooks > 1 ? " con G1" : ""}`,
     hooks > 1 ? `${hooks} ganchos` : "",
   ]
@@ -90,14 +89,18 @@ function summaryOf(script: ScriptSummary, rate: number) {
   );
 }
 
-function savedFilter(): ScriptFilter {
+function savedFilter(): ScriptFilter | null {
   const saved = readPreference(STORAGE_KEYS.scriptFilter);
-  return SCRIPT_FILTERS.some((filter) => filter.value === saved) ? (saved as ScriptFilter) : "por grabar";
+  return SCRIPT_FILTERS.some((filter) => filter.value === saved) ? (saved as ScriptFilter) : null;
 }
 
 /** The square with the script's icon: ReUI's `warning` to record, `success` when recorded (soft, like its badges). */
 const SCRIPT_ICON = "flex size-11 flex-none items-center justify-center rounded-lg [&_svg]:size-[22px]";
-const SCRIPT_ICON_TONE = { toRecord: "bg-warning/10 text-warning", recorded: "bg-success/10 text-success" } as const;
+const SCRIPT_ICON_TONE = {
+  [SCRIPT_STATE.ready]: "bg-warning/10 text-warning",
+  [SCRIPT_STATE.review]: "bg-info/10 text-info",
+  [SCRIPT_STATE.recorded]: "bg-success/10 text-success",
+} as const;
 
 /**
  * The scripts panel.
@@ -108,9 +111,15 @@ export function ScriptPanel() {
   const api = useApi();
   const navigate = useNavigate();
   const scripts = useQuery({ ...scriptsQuery(api), refetchInterval: SCRIPTS_REFRESH_MS });
-  const [filter, setFilter] = useState<ScriptFilter>(savedFilter);
+  const [selection, setFilter] = useState(savedFilter);
   const [seen] = useState(seenScripts);
   const all = scripts.isSuccess ? (scripts.data.guiones ?? []) : [];
+  const filter =
+    selection ??
+    (all.some((script) => stateOf(script) === SCRIPT_STATE.ready) ||
+    !all.some((script) => stateOf(script) === SCRIPT_STATE.review)
+      ? SCRIPT_STATE.ready
+      : SCRIPT_STATE.review);
   const listed = all.filter((script) => filter === "todos" || stateOf(script) === filter);
   const countFor = (value: ScriptFilter) =>
     all.filter((script) => value === "todos" || stateOf(script) === value).length;
@@ -164,10 +173,10 @@ export function ScriptPanel() {
                 if (event.key === "Enter") open(script.id);
               }}
             >
-              <span
-                className={cn(SCRIPT_ICON, SCRIPT_ICON_TONE[stateOf(script) === "grabado" ? "recorded" : "toRecord"])}
-              >
-                {stateOf(script) === "grabado" ? (
+              <span className={cn(SCRIPT_ICON, SCRIPT_ICON_TONE[stateOf(script)])}>
+                {stateOf(script) === SCRIPT_STATE.review ? (
+                  <MessageSquare aria-hidden="true" />
+                ) : stateOf(script) === SCRIPT_STATE.recorded ? (
                   <Check strokeWidth={2.6} aria-hidden="true" />
                 ) : (
                   <FileText strokeWidth={1.8} aria-hidden="true" />
@@ -178,7 +187,11 @@ export function ScriptPanel() {
                   {isNew(script) ? <NewBadge>NUEVO</NewBadge> : null}
                   <span dangerouslySetInnerHTML={{ __html: scriptRichText(script.titulo) }} />
                 </b>
+                <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden">
+                  <ScriptTags intencion={script.intencion} forma={script.forma} />
+                </span>
                 <small className="mt-1 block text-[12.5px] text-muted-foreground">
+                  {filter === "todos" && stateOf(script) === SCRIPT_STATE.review ? "En revisión · " : null}
                   {summaryOf(script, speakingRateOf(scripts.data))}
                 </small>
               </div>
@@ -189,7 +202,11 @@ export function ScriptPanel() {
       ) : (
         <EmptyState
           title={
-            filter === "grabado" ? "Todavía no marcaste ningún guion como grabado." : "No te queda ninguno por grabar."
+            filter === SCRIPT_STATE.review
+              ? "No tenés guiones en revisión."
+              : filter === SCRIPT_STATE.recorded
+                ? "Todavía no marcaste ningún guion como grabado."
+                : "No te queda ninguno por grabar."
           }
         />
       )}

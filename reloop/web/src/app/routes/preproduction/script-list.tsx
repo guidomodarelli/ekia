@@ -7,11 +7,13 @@ import { useRef, useState, type MouseEvent } from "react";
 import { cn } from "cn";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Checkbox } from "../../../ui/fields.tsx";
-import { StatusBadge } from "../../../ui/status.tsx";
+import { ListFilter } from "lucide-react";
+import { ScriptStatusBadge, SCRIPT_STATUS_LABELS } from "./script-status.tsx";
+import { SCRIPT_STATE } from "../../../comun/script-review.ts";
 import { useRaisedNotices } from "../../../ui/toaster.tsx";
 import type { ScriptSummary } from "../../api/queries/scripts.ts";
 import { SelectIcon, TrashIcon } from "../../components/icons.tsx";
-import { intentLabel, shapeLabel } from "./script-intent-model.ts";
+import { ScriptTags } from "./script-overview.tsx";
 import { durationRange, formatScriptDate, scriptHtml } from "./script-text.ts";
 
 /** The selected scripts, with the last one touched as the anchor for Shift. */
@@ -64,7 +66,6 @@ export function useScriptSelection(): ScriptSelection {
 
 /** The API's word count includes G1 and the shared lines, even when the script has multiple openings. */
 function metaOf(script: ScriptSummary) {
-  const purpose = [intentLabel(script.intencion), shapeLabel(script.forma)].filter(Boolean).join(" · ");
   const hooks = script.ganchos ?? 1;
   const details = [
     `${script.palabras ?? 0} palabras${hooks > 1 ? " con G1" : ""}`,
@@ -75,7 +76,6 @@ function metaOf(script: ScriptSummary) {
     .join(" · ");
   return (
     <>
-      {purpose && `${purpose} · `}
       <span className="whitespace-nowrap">{durationRange(script.segundos)?.label ?? "Duración libre"}</span>
       {" · "}
       {details}
@@ -91,18 +91,25 @@ function metaOf(script: ScriptSummary) {
  */
 export function ScriptList({
   scripts,
+  readyCount,
+  reviewCount,
+  reviewingOnly,
+  toggleReviewFilter,
   selection,
   onOpen,
   onDelete,
 }: {
   scripts: readonly ScriptSummary[];
+  readyCount: number;
+  reviewCount: number;
+  reviewingOnly: boolean;
+  toggleReviewFilter: () => void;
   selection: ScriptSelection;
   onOpen: (id: string) => void;
   onDelete: (ids: string[]) => void;
 }) {
   if (!scripts.length) return null;
   const order = scripts.map((script) => script.id);
-  const toRecord = scripts.filter((script) => script.estado !== "grabado").length;
   const selecting = selection.ids.length > 0;
 
   function onRowClick(event: MouseEvent, id: string): void {
@@ -117,14 +124,24 @@ export function ScriptList({
 
   return (
     <section className="mt-8">
-      <div className="mx-1 mb-3 flex items-baseline justify-between gap-3">
+      <div className="mx-1 mb-3 flex flex-wrap items-center gap-2">
         <h2 className="text-[17px] leading-tight font-semibold">Tus guiones</h2>
-        <p className="text-xs font-medium text-muted-foreground">{toRecord} por grabar</p>
+        <p className="mr-auto text-xs font-medium text-muted-foreground">{readyCount} por grabar</p>
+        {reviewCount > 0 ? (
+          <Button
+            size="sm"
+            variant={reviewingOnly ? "default" : "outline"}
+            aria-pressed={reviewingOnly}
+            onClick={toggleReviewFilter}
+          >
+            <ListFilter aria-hidden="true" />
+            {SCRIPT_STATUS_LABELS[SCRIPT_STATE.review]} {reviewCount}
+          </Button>
+        ) : null}
       </div>
       <ul className="m-0 list-none border-y border-border p-0" aria-label="Tus guiones">
         {scripts.map((script) => {
           const selected = selection.has(script.id);
-          const recorded = script.estado === "grabado";
           return (
             <li
               key={script.id}
@@ -151,17 +168,20 @@ export function ScriptList({
               />
               <button
                 type="button"
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 bg-transparent py-3.5 pr-2.5 pl-3 text-left sm:gap-3.5 sm:py-4 sm:pr-4.5"
+                className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-2.5 bg-transparent py-3.5 pr-2.5 pl-3 text-left sm:gap-3.5 sm:py-4 sm:pr-4.5"
                 onClick={(event) => onRowClick(event, script.id)}
               >
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 grow basis-full sm:basis-0">
                   <span
                     className="block text-base leading-tight font-semibold [overflow-wrap:anywhere] [&_em]:font-bold [&_em]:text-primary [&_em]:not-italic"
                     dangerouslySetInnerHTML={{ __html: scriptHtml(script.titulo) || "Guion sin título" }}
-                  />
-                  <span className="mt-0.5 block text-[13px] text-muted-foreground">{metaOf(script)}</span>
-                </span>
-                <StatusBadge tone={recorded ? "approved" : "review"}>{recorded ? "Grabado" : "Por grabar"}</StatusBadge>
+                  />{" "}
+                  <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <ScriptTags intencion={script.intencion} forma={script.forma} />{" "}
+                    <span className="min-w-0 text-[13px] text-muted-foreground">{metaOf(script)}</span>
+                  </span>
+                </span>{" "}
+                <ScriptStatusBadge state={script.estado} />
               </button>
               <IconButton
                 label="Borrar este guion"

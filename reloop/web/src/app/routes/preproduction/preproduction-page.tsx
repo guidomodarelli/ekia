@@ -69,6 +69,7 @@ import {
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
 import { isIntent, isShape, type ScriptIntent, type ScriptShape } from "./script-intent-model.ts";
 import { SCRIPT_SECTION_ID, ScriptEditor } from "./script-editor.tsx";
+import { SCRIPT_STATE } from "../../../comun/script-review.ts";
 import { ScriptBulkBar, ScriptList, useScriptSelection } from "./script-list.tsx";
 import { DEFAULT_SPEECH_RATE, countWords, plainTextOf, scriptRequest, type ScriptOrigin } from "./script-text.ts";
 import {
@@ -211,6 +212,10 @@ function ScriptWorkspace() {
   /** The last list Reloop sent: with Reloop off it stays on screen, as it did on the old page. */
   const lastList: ScriptsAnswer | undefined = list.isSuccess || list.isRefetchError ? list.data : undefined;
   const scripts = lastList?.guiones ?? [];
+  const [filterReview, setFilterReview] = useState(false);
+  const underReview = scripts.filter((summary) => summary.estado === SCRIPT_STATE.review);
+  const reviewingOnly = filterReview && underReview.length > 0;
+  const listed = reviewingOnly ? underReview : scripts;
   const wordsPerSecond = lastList?.ritmo?.valor || lastList?.ritmoPorDefecto || DEFAULT_SPEECH_RATE;
   const projectIdOf = (scriptId: string): string | null =>
     projects.isSuccess ? (projects.data.find((project) => project.guion === scriptId)?.id ?? null) : null;
@@ -350,7 +355,8 @@ function ScriptWorkspace() {
 
   // The selection only keeps scripts that are still there.
   const onListData = useEffectEvent((guiones: NonNullable<ScriptsAnswer["guiones"]>) => {
-    selection.keepOnly(guiones.map((one) => one.id));
+    selection.keepOnly((reviewingOnly ? underReview : guiones).map((one) => one.id));
+    if (!underReview.length) setFilterReview(false);
   });
   const listGuiones = list.isSuccess ? list.data.guiones : undefined;
   useEffect(() => {
@@ -555,7 +561,8 @@ function ScriptWorkspace() {
                 <BreadcrumbItem className="shrink-0">
                   <BreadcrumbLink asChild>
                     <Link to="/preproduction" hash={ALL_SCRIPTS_HASH}>
-                      Tus guiones{scripts.length ? ` (${scripts.length})` : ""}
+                      Tus guiones{" "}
+                      {scripts.length ? <span className="max-[370px]:sr-only">({scripts.length})</span> : null}
                     </Link>
                   </BreadcrumbLink>
                 </BreadcrumbItem>
@@ -595,7 +602,14 @@ function ScriptWorkspace() {
           ) : null}
           {newScript.status}
           <ScriptList
-            scripts={scripts}
+            scripts={listed}
+            readyCount={scripts.filter((summary) => summary.estado === SCRIPT_STATE.ready).length}
+            reviewCount={underReview.length}
+            reviewingOnly={reviewingOnly}
+            toggleReviewFilter={() => {
+              selection.clear();
+              setFilterReview(!reviewingOnly);
+            }}
             selection={selection}
             onOpen={openScript}
             onDelete={(ids) => void deleteScripts(ids)}
@@ -684,7 +698,7 @@ function ScriptWorkspace() {
       {selecting ? (
         <ScriptBulkBar
           selection={selection}
-          allIds={scripts.map((one) => one.id)}
+          allIds={listed.map((one) => one.id)}
           onDelete={(ids) => void deleteScripts(ids)}
         />
       ) : null}

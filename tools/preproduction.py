@@ -38,7 +38,8 @@
 guion.json (lo escribe Claude). Usá el formato de la página Guiones con una apertura principal y sus alternativas.
 {
   "titulo": "3 a 6 palabras",
-  "idea": "lo que contó la persona, tal cual",
+  "idea": "qué obtiene quien mira y para qué le sirve",
+  "estado": "en revisión",   (para propuestas y nuevas versiones a revisar)
   "idea_id": "el id de la idea de la página Ideas, si el pedido dice «Sale de la idea <id>» (opcional)",
   "episodio_id": "el id del episodio de la página Series, si el pedido dice «Sale del episodio <id>» (opcional)",
   "segundos": 30,   (opcional, referencia para el video completo)
@@ -52,6 +53,9 @@ guion.json (lo escribe Claude). Usá el formato de la página Guiones con una ap
   "cierres_extra": ["otra opción del mismo pedido para elegir en la página", "…"],   (opcional, hasta 2)
   "descripcion": "una introducción al Reel con párrafos breves, emojis y hashtags si aportan (hasta 2200 caracteres)"
 }
+«En revisión» permite votar y comentar cada frase en Reloop. Conservá el
+estado al corregir el mismo guion. Si omitís «estado», el reemplazo mantiene
+el anterior y un guion nuevo queda «por grabar».
 Los textos llevan solo <em> para la palabra clave.
 Ningún texto se corta: uno que pasa su límite frena el guardado y dice cuál es, cuánto tiene y cuánto se admite (hasta 80
 caracteres el título, 4000 la idea, 30 «palabra» y 200 «que»; el ángulo de un gancho extra, hasta 40).
@@ -167,7 +171,7 @@ DURATION_MARGIN_DIVISOR = 6
 MAX_DURATION_MARGIN_SECONDS = 10
 # What a video is for, how it is built and what the viewer is asked at the end (07/12/2026): the same lists the server
 # accepts (reloop/web/src/server/storage/script-intent.ts; a test compares them), value -> what the person reads.
-INTENTS = {"educar": "Educar", "inspirar": "Inspirar", "entretener": "Entretener", "vender": "Vender"}
+INTENTS = {"educar": "Enseñar", "inspirar": "Inspirar", "entretener": "Entretener", "vender": "Vender"}
 SHAPES = {"pasos": "Paso a paso", "lista": "Lista", "demo": "Demostración", "comparacion": "Comparación",
           "mito": "Mito o verdad", "error": "Error común", "objecion": "Responder una objeción", "oferta": "Oferta",
           "caso": "Caso real", "antes_despues": "Antes y después", "historia": "Historia",
@@ -1293,7 +1297,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(prog="preproduction.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMANDO")
     s = commands.add_parser("pace", help="mide tu ritmo de habla"); s.add_argument("files", nargs="*")
-    s = commands.add_parser("save", allow_abbrev=False, help="revisa y guarda un guion en Reloop")
+    s = commands.add_parser("save", allow_abbrev=False, help="revisa y guarda un guion en Reloop",
+                            description='Para revisar cada frase en Reloop incluí "estado": "en revisión" en el JSON.')
     s.add_argument("file"); s.add_argument("--id"); s.add_argument("--open", action="store_true", help="abrirlo en Reloop")
     add_review_options(s)
     s = commands.add_parser("recording", help="actualiza la descripción y los recursos sin cambiar el texto del guion")

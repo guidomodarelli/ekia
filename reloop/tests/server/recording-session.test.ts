@@ -126,6 +126,17 @@ const change = (id: string, version: number, action: Record<string, unknown>) =>
   server.json<View>("POST", `/api/recording/${id}`, { json: { version, ...action } });
 
 describe("shared recording progress", () => {
+  it.each(["complete", "repeat"])("impide avanzar con %s en un guion que volvió a revisión", async (action) => {
+    const id = action === "complete" ? "20261221-105045" : "20261221-105046";
+    await save(id, { estado: "en revisión" });
+    const first = await viewOf(id);
+    const [status] = await change(id, first.version, { action, blockId: "hook-1" });
+    const failure =
+      "ERROR: grabar cambia un guion en revisión. POR QUÉ: la sesión puede seguir abierta en otra pantalla. CÓMO: validá el estado antes de avanzar o repetir.";
+    expect(status, `${failure}`).toBe(409);
+    expect(await viewOf(id), `${failure}`).toStrictEqual(first);
+  });
+
   it("counts and links only supports present in the current script", () => {
     const current = newScript(script, "20261221-105501", null);
     current.recording = {

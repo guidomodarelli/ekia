@@ -1,5 +1,5 @@
 /** One action first. The rest of the queue is available without choosing a tool or browsing folders. */
-import { ArrowRight, Check, ChevronRight, Clock3, Film, ListChecks, Mic, Plus, Reply } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Clock3, FilePenLine, Film, ListChecks, Mic, Plus, Reply } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { assetLabels } from "../../../comun/production/catalog.ts";
 import { jobStateNames } from "../../../comun/production/constants/jobs.ts";
@@ -13,7 +13,7 @@ const heading = (task: Focus) => task.asset?.title ?? task.job?.title;
 function StepIcon({ task }: { task: Focus }) {
   if (task.job) return task.job.state === "waiting" ? <Reply /> : <Clock3 />;
   if (task.asset?.stage === "record") return <ListChecks />;
-  if (task.asset?.stage === "review") return <Film />;
+  if (task.asset?.stage === "review") return task.asset.kind === "script" ? <FilePenLine /> : <Film />;
   return <ArrowRight />;
 }
 function MainTask({ task, lite }: { task: Focus; lite: boolean }) {
