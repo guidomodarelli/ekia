@@ -20,3 +20,6 @@ export const REVIEW_IN_PROGRESS = "El guion está en revisión. Marcá «Listo p
 
 /** The first closing is the spoken one. Alternatives can exchange places with it. */
 export const closingReviewId = (number: number) => (number === 1 ? "closing" : `closing-${number}`);
+
+/** Texto de la placa implícita al guardar un gancho sin placa propia. */
+export const automaticHookCard = (spoken: string) => spoken.replace(/<[^>]+>/g, "").slice(0, 40);

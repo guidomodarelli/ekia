@@ -4,6 +4,8 @@
  * @module recording-review
  */
 import { isPlainObject } from "../http.ts";
+import { closingReviewId } from "../../comun/script-review.ts";
+import { MAX_EXTRA_CLOSINGS } from "./recording-limits.ts";
 import type { Script, ScriptRequest } from "./preproduction.ts";
 import type { RecordingBlock } from "./recording-session.ts";
 
@@ -54,6 +56,8 @@ const COMMON_WORDS = new Set([
   "las",
 ]);
 
+const closingIds = new Set(Array.from({ length: MAX_EXTRA_CLOSINGS + 1 }, (_, index) => closingReviewId(index + 1)));
+
 /** Accepts locations only. The displayed text always comes from the saved script. */
 export function reviewTermsOf(input: unknown): ReviewTerm[] {
   if (!Array.isArray(input)) return [];
@@ -62,7 +66,7 @@ export function reviewTermsOf(input: unknown): ReviewTerm[] {
     const { blockId, offset, length, opening } = value;
     if (
       typeof blockId !== "string" ||
-      !/^(?:(?:hook|body)-[1-9]\d*|closing)$/.test(blockId) ||
+      (!/^(?:hook|body)-[1-9]\d*$/.test(blockId) && !closingIds.has(blockId)) ||
       typeof offset !== "number" ||
       !Number.isSafeInteger(offset) ||
       offset < 0 ||

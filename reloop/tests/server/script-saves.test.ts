@@ -67,6 +67,151 @@ function bucketWithWriteAfterRead(key: string, between: () => Promise<void>): { 
   return { VIDEOS: bucket as BucketAccess };
 }
 
+describe("Reordenar las opciones de un guion", () => {
+  const issue =
+    "ERROR: Una opción perdió su lugar o sus datos. POR QUÉ: La placa, las tomas y la revisión pertenecen a la frase. CÓMO: Mové la opción completa al guardar el nuevo orden.";
+  const invalid =
+    "ERROR: Se guardó un movimiento inválido. POR QUÉ: Las posiciones dependen de la versión que se ve. CÓMO: Validá grupo, índices y versión antes de mover.";
+
+  it("mueve el tercer gancho al primero con sus indicaciones y distingue frases idénticas", async () => {
+    const id = "20261226-190000";
+    const path = `/api/preproduction/scripts/${id}`;
+    const initial = await saveAsClaude(id, {
+      estado: "en revisión",
+      variantes: [
+        { dice: "Segundo gancho" },
+        {
+          dice: "Primer gancho",
+          angulo: "Demostración",
+          placa: "Resultado",
+          tomas: [{ plano: "medio" }],
+          como_decirlo: "Con énfasis",
+        },
+      ],
+    });
+    const [, reviewed] = await reloop.json<Script>("POST", path, {
+      json: { editado_base: initial.editado, phraseReview: { id: "hook-3", comment: "Este primero" } },
+    });
+    const [status, saved] = await reloop.json<Script>("POST", path, {
+      json: { editado_base: reviewed.editado, moveOption: { group: "hook", from: 2, to: 0 } },
+    });
+    expect(status, `${issue}`).toBe(200);
+    expect(saved.ganchos[0], `${issue}`).toStrictEqual(initial.variantes[1]);
+    expect(saved.variantes, `${issue}`).toStrictEqual([{ ...initial.ganchos[0], angulo: "" }, initial.variantes[0]]);
+    expect(saved.phraseReviews, `${issue}`).toStrictEqual({ "hook-1": { comment: "Este primero" } });
+    expect(saved.partes, `${issue}`).toStrictEqual(initial.partes);
+    const [, again] = await reloop.json<Script>("GET", path);
+    expect(again, `${issue}`).toStrictEqual(saved);
+    const [, original] = await reloop.json<Script>("POST", path, {
+      json: { editado_base: again.editado, moveOption: { group: "hook", from: 0, to: 2 } },
+    });
+    expect(original.variantes, `${issue}`).toStrictEqual(initial.variantes);
+    expect(original.ganchos, `${issue}`).toStrictEqual(initial.ganchos);
+    expect(original.phraseReviews, `${issue}`).toStrictEqual(reviewed.phraseReviews);
+  });
+
+  it("las advertencias acompañan a la apertura y al cierre al ordenar y deshacer", async () => {
+    const id = "20261226-190017";
+    const path = `/api/preproduction/scripts/${id}`;
+    const term = { offset: 0, length: 1, opening: 1 };
+    const initial = await saveAsClaude(id, {
+      variantes: [{ dice: "Otra alternativa" }],
+      cierres_extra: ["Chau"],
+      cierre_tomas: [{ plano: "medio", dice: "Comentá GUIA." }],
+      reviewTerms: [
+        { ...term, blockId: "hook-1" },
+        { ...term, blockId: "body-1" },
+        { ...term, blockId: "closing" },
+      ],
+    });
+    const move = async (script: Script, group: string) =>
+      (
+        await reloop.json<Script>("POST", path, {
+          json: { editado_base: script.editado, moveOption: { group, from: 1, to: 0 } },
+        })
+      )[1];
+    const first = await move(initial, "hook");
+    expect(first.reviewTerms, `${issue}`).toStrictEqual(
+      ["hook-2", "body-1", "closing"].map((blockId) => ({ ...term, blockId, opening: 2 })),
+    );
+    const another = await move(first, "closing");
+    expect(
+      another.reviewTerms?.some((entry) => entry.blockId === "closing"),
+      `${issue}`,
+    ).toBe(false);
+    const roundTrip = await saveAsClaude(id, { ...another, editado_base: another.editado });
+    const restored = await move(await move(roundTrip, "closing"), "hook");
+    expect(restored.reviewTerms, `${issue}`).toStrictEqual(initial.reviewTerms);
+    expect(another.cierre_tomas, `${issue}`).toBeUndefined();
+    expect(restored.cierre_tomas, `${issue}`).toStrictEqual(initial.cierre_tomas);
+  });
+
+  it("mueve el cierre elegido al final y conserva los votos en la frase", async () => {
+    const id = "20261226-190001";
+    const path = `/api/preproduction/scripts/${id}`;
+    const initial = await saveAsClaude(id, { estado: "en revisión", cierres_extra: ["Texto B", "Texto C"] });
+    const [, reviewed] = await reloop.json<Script>("POST", path, {
+      json: { editado_base: initial.editado, phraseReview: { id: "closing", vote: "up" } },
+    });
+    const [, saved] = await reloop.json<Script>("POST", path, {
+      json: { editado_base: reviewed.editado, moveOption: { group: "closing", from: 0, to: 2 } },
+    });
+    expect([saved.cierre, ...saved.cierres_extra], `${issue}`).toStrictEqual(["Texto B", "Texto C", initial.cierre]);
+    expect(saved.phraseReviews, `${issue}`).toStrictEqual({ "closing-3": { vote: "up" } });
+    expect(saved.ganchos, `${issue}`).toStrictEqual(initial.ganchos);
+    const [conflict] = await reloop.json("POST", path, {
+      json: { editado_base: reviewed.editado, moveOption: { group: "closing", from: 0, to: 1 } },
+    });
+    expect(conflict, `${invalid}`).toBe(409);
+  });
+
+  it("conserva la cámara de otro cierre cuando se quita una alternativa", async () => {
+    const id = "20261226-190034";
+    const path = `/api/preproduction/scripts/${id}`;
+    const initial = await saveAsClaude(id, {
+      cierres_extra: ["Texto B", "Texto C"],
+      cierre_tomas: [{ plano: "medio", dice: "Comentá GUIA." }],
+    });
+    const [, moved] = await reloop.json<Script>("POST", path, {
+      json: { editado_base: initial.editado, moveOption: { group: "closing", from: 0, to: 2 } },
+    });
+    const [, trimmed] = await reloop.json<Script>("POST", path, {
+      json: { editado_base: moved.editado, cierres_extra: [initial.cierre] },
+    });
+    const [, restored] = await reloop.json<Script>("POST", path, {
+      json: { editado_base: trimmed.editado, moveOption: { group: "closing", from: 1, to: 0 } },
+    });
+    expect(restored.cierre_tomas, `${issue}`).toStrictEqual(initial.cierre_tomas);
+  });
+
+  it("rechaza los movimientos inválidos sin tocar el documento", async () => {
+    const id = "20261226-190002";
+    const path = `/api/preproduction/scripts/${id}`;
+    const initial = await saveAsClaude(id, { variantes: [{ dice: "Otro gancho" }] });
+    const moveOption = { group: "hook", from: 0, to: 1 };
+    const edit = { editado_base: initial.editado, moveOption };
+    for (const json of [
+      { moveOption },
+      { ...edit, estado: "grabado" },
+      ...[
+        null,
+        { ...moveOption, group: "body" },
+        { ...moveOption, from: -1 },
+        { ...moveOption, to: 0.25 },
+        { ...moveOption, to: 2 },
+        { ...moveOption, from: "0" },
+        { ...moveOption, to: 0 },
+        { ...moveOption, group: "closing" },
+      ].map((invalidMove) => ({ ...edit, moveOption: invalidMove })),
+    ]) {
+      const [status] = await reloop.json("POST", path, { json });
+      expect(status, `${invalid}`).toBe(400);
+    }
+    const [, after] = await reloop.json("GET", path);
+    expect(after, `${invalid}`).toStrictEqual(initial);
+  });
+});
+
 describe("saving a script that another save crosses", () => {
   it("an edit of the page does not overwrite what Claude saved after it read: it reads again and answers the 409", async () => {
     const id = "20261208-100000";

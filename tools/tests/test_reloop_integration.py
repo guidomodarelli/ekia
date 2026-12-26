@@ -888,6 +888,25 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual((status, restored.get("restaurados")), (200, 1), restored)
         self.assertIn(SCRIPT_ID, [row["id"] for row in restored["guiones"]])
 
+    def test_reorder_script_choices_preserves_metadata_and_rejects_a_stale_drag(self):
+        """A move promotes the entire hook. A second editor must refresh before reordering it again."""
+        path = "/api/preproduction/scripts/20261226-201029"
+        script = {"titulo": "Dos aperturas", "ganchos": [{"dice": "Primera"}],
+                  "variantes": [{"dice": "Segunda", "angulo": "Ejemplo", "como_decirlo": "Con pausa"}],
+                  "partes": [{"texto": "Desarrollo"}], "cierre": "Final", "cierres_extra": ["Otra pregunta"]}
+        status, original = self.server.request("PUT", path, script)
+        self.assertEqual(status, 200, original)
+        move = {"moveOption": {"group": "hook", "from": 1, "to": 0}, "editado_base": original["editado"]}
+        status, saved = self.server.request("POST", path, move)
+        self.assertEqual(status, 200, saved)
+        self.assertEqual(saved["ganchos"], original["variantes"])
+        self.assertEqual(saved["variantes"][0]["dice"], "Primera")
+        status, conflict = self.server.request("POST", path, move)
+        self.assertEqual(status, 409, conflict)
+        status, restored = self.server.request("GET", path)
+        self.assertEqual(status, 200, restored)
+        self.assertEqual(restored, saved)
+
     def test_a_script_edited_in_the_meantime_is_not_overwritten(self):
         """README: «Guiones sin pisotones»: if Claude saved in the meantime, the page gets 409 with the current version."""
         script = {"titulo": "Guion de prueba", "ganchos": [{"dice": "Esto cambia todo"}], "partes": [{"texto": "Primera parte"}]}

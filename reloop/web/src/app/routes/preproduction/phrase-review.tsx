@@ -7,6 +7,8 @@ import { Check, MessageSquare, RotateCcw, ThumbsDown, ThumbsUp, X } from "lucide
 import { cn } from "cn";
 import { MAX_PHRASE_COMMENT_LENGTH, type PhraseFeedback, type PhraseReviewEdit } from "../../../comun/script-review.ts";
 import { tooLong } from "../../../comun/length-limits.ts";
+import { phraseDraftKey, readDraft, writeDraft } from "./review-drafts.ts";
+import type { Hook } from "../../../server/storage/preproduction.ts";
 import { plainTextOf } from "./script-text.ts";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../ui/popover.tsx";
@@ -15,6 +17,7 @@ import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 export interface ReviewTools {
   scriptId: string;
   onClosed?: () => void;
+  hooks: readonly Partial<Hook>[];
   values: Record<string, PhraseFeedback> | undefined;
   disabled: boolean;
   /** Resolves once the editor has reconciled the version and its feedback. */
@@ -32,33 +35,11 @@ interface ReviewProps {
   previousOptions?: readonly string[];
 }
 
-/** Keep a draft through a conflict reload in this tab only, never on a replacement phrase. */
-function readDraft(key: string): string | null {
-  try {
-    return sessionStorage.getItem(key);
-  } catch (error) {
-    console.warn("PhraseReview:readDraft no se pudo recuperar el borrador de esta pestaña", error);
-    return null;
-  }
-}
-
-function writeDraft(key: string, comment: string | null) {
-  try {
-    if (comment === null) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, comment);
-  } catch (error) {
-    console.warn("PhraseReview:writeDraft el comentario solo se conserva en la pantalla abierta", error);
-  }
-}
-
 /** Only mounts the interactive controls while this nonempty phrase is in review. */
 export function PhraseReview({ tools, id, name, text, savedText = text, previousOptions = [] }: ReviewProps) {
   if (!tools || !text.trim()) return null;
-  const wording = plainTextOf(text);
-  const occurrence = previousOptions.filter((option) => plainTextOf(option) === wording).length;
-  // Hooks and closings move. Body lines have fixed positions and may repeat.
-  const group = id.startsWith("body-") ? id : id.split("-")[0];
-  const draftKey = `script-review:${tools.scriptId}:${group}:${occurrence}:${wording}`;
+  const draftText = plainTextOf(savedText) === plainTextOf(text) ? savedText : text;
+  const draftKey = phraseDraftKey(tools.scriptId, id, draftText, previousOptions, tools.hooks);
   return (
     <ReviewRow key={draftKey} draftKey={draftKey} tools={tools} id={id} text={text} name={name} savedText={savedText} />
   );

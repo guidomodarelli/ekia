@@ -23,6 +23,9 @@ import { Check, Lightbulb, Plus, X } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import { closingReviewId, SCRIPT_STATE } from "../../../comun/script-review.ts";
+import type { ScriptOptionMove } from "../../../server/storage/script-options.ts";
+import { movePhraseDrafts } from "./review-drafts.ts";
+import { OptionBlock, OptionLabel, useOptionOrder } from "./option-order.tsx";
 import { ScriptAside } from "./script-overview.tsx";
 import { PhraseReview, type ReviewTools } from "./phrase-review.tsx";
 import { notify } from "../../../ui/toaster.tsx";
@@ -127,7 +130,7 @@ const savedFieldsOf = (edit: ScriptEdit): string[] => [
 ];
 
 /** What goes back by itself to what is saved when its save fails: nothing of it stays on screen without saving. */
-const ROLLED_BACK_FIELDS: readonly string[] = ["estado", "recursos.archivos"];
+const ROLLED_BACK_FIELDS: readonly string[] = ["estado", "recursos.archivos", "moveOption"];
 
 // A failed autosave can leave different words or different hook and closing positions on the server.
 const PHRASE_FIELDS = ["gancho", "partes", "cierre", "variantes", "cierres_extra"] as const;
@@ -235,13 +238,15 @@ export function ScriptEditor({
   const postDescription = usePostDescription(script.descripcion, save);
 
   const [deliveryShown, setDeliveryShown] = useDeliveryNotes();
-  const [chosenHook] = script.ganchos;
+  const [moving, setMoving] = useState(false);
+  const [opening, setOpening] = useState({ hook: script.ganchos[0], key: 0 });
+  const chosenHook = opening.hook;
   const hasDeliveryNotes =
     !!script.cierre_como_decirlo ||
     [chosenHook, ...script.partes, ...variants.map((row) => row.saved)].some((phrase) => phrase?.como_decirlo);
   const hookHtml = chosenHook?.dice ?? "";
   const hookShots = chosenHook?.tomas ?? [];
-  const closingShots = script.cierre_tomas ?? [];
+  const closingShots = reviewed.cierre_tomas ?? [];
   const partHtml = script.partes.map((part) => part.texto ?? "");
   const [lineTexts, setLineTexts] = useState(() => ({ hook: hookHtml, parts: partHtml, closing: closings.chosen }));
   const title = plainTextOf(script.titulo) || "Tu guion";
@@ -293,16 +298,21 @@ export function ScriptEditor({
    * Queues a save; each one waits for the previous and sends the version it had.
    * The field uses `report` to keep its draft available for retry after a failed save or a 409.
    */
-  function save(edit: ScriptEdit, report?: (saved: boolean) => void): Promise<void> {
+  function save(edit: ScriptEdit, report?: (saved: boolean) => void, expectedVersion?: number): Promise<void> {
     const state = saving.current;
     const approving = edit.estado === SCRIPT_STATE.ready && state.estado === SCRIPT_STATE.review;
     const failuresBefore = state.failures;
     state.queue = state.queue.then(async () => {
+      if (expectedVersion !== undefined && expectedVersion !== state.editado) {
+        notify.info("El guion cambió. Volvé a ordenar las opciones.");
+        report?.(false);
+        return;
+      }
       // Never approve an earlier version or attach feedback after a conflicted or refused text save.
       const textRefused = PHRASE_FIELDS.some((field) => refusedFields.current.has(field));
       if (
         (approving && (refusedFields.current.size > 0 || state.failures !== failuresBefore)) ||
-        (edit.phraseReview && (textRefused || state.failures !== failuresBefore))
+        ((edit.phraseReview || edit.moveOption) && (textRefused || state.failures !== failuresBefore))
       ) {
         report?.(false);
         return;
@@ -324,6 +334,7 @@ export function ScriptEditor({
           forma: hasNewerEdit("forma") ? current.forma : answered.forma,
           pedido: hasNewerEdit("pedido") ? current.pedido : answered.pedido,
         }));
+        if (edit.moveOption) applyMoved(saved, edit.moveOption);
         onSaved(saved);
         report?.(true);
       } catch (saveError) {
@@ -437,13 +448,32 @@ export function ScriptEditor({
     void saveVariants(rows);
   }
 
+  /** Remount only the moved group. Unrelated edits keep their caret and pending saves. */
+  function applyMoved(saved: Script, movement: ScriptOptionMove): void {
+    const hooks = movement.group === "hook";
+    const rows = hooks ? saved.variantes.map(variantRow) : variants;
+    const words = hooks ? [lineTexts.hook, ...variantTexts] : [reviewed.cierre, ...closings.others];
+    movePhraseDrafts(script.id, words, movement, reviewHooks);
+    flushSync(() => {
+      if (hooks) {
+        setOpening({ hook: saved.ganchos[0], key: opening.key + 1 });
+        setVariants(rows);
+      } else setClosings({ chosen: saved.cierre, others: saved.cierres_extra, key: closings.key + 1 });
+    });
+    refreshMeter(rows);
+    autosave.current.lastTexts = textsKey();
+    autosave.current.lastVariants = variantsKey(rows);
+  }
+
   function chooseClosing(index: number): void {
     const others = [...closings.others];
     const picked = others[index];
     if (!picked) return;
-    const chosenNow = textOf(lines.current.closing);
-    if (chosenNow) others[index] = chosenNow;
-    else others.splice(index, 1);
+    if (textOf(lines.current.closing)) {
+      moveOption({ group: "closing", from: index + 1, to: 0 });
+      return;
+    }
+    others.splice(index, 1);
     flushSync(() => setClosings({ chosen: picked, others, key: closings.key + 1 }));
     refreshMeter();
     autosave.current.lastTexts = textsKey();
@@ -618,12 +648,15 @@ export function ScriptEditor({
   const startOf = (line: number) => formatMinutesSeconds(measure.starts[line] ?? 0);
   const recorded = status === SCRIPT_STATE.recorded;
   const reviewing = status === SCRIPT_STATE.review;
+  // Cada fila local ya conoce su cámara, incluso si todavía no se confirmó el guardado de un gancho nuevo.
+  const reviewHooks = [reviewed.ganchos[0], ...variants.map((row) => row.saved)];
   const reviewTools: ReviewTools | undefined = reviewing
     ? {
         scriptId: script.id,
         onClosed: onCommentClosed,
+        hooks: reviewHooks,
         values: reviewed.phraseReviews,
-        disabled: !online || changingStatus,
+        disabled: !online || changingStatus || moving,
         async save(phraseReview) {
           // Flush pending text first. The queue checks the result before it sends any feedback.
           void saveTexts();
@@ -637,7 +670,7 @@ export function ScriptEditor({
       }
     : undefined;
   function changeStatus(estado: ScriptStatus) {
-    if (changingStatus) return;
+    if (changingStatus || moving) return;
     if (reviewing) {
       const { hook, parts } = currentTexts();
       const missing = parts.findIndex((part) => !plainTextOf(part).trim());
@@ -659,6 +692,73 @@ export function ScriptEditor({
     void save({ estado }, () => setChangingStatus(false));
   }
   const allVariantsFilled = variantFilled.every(Boolean);
+  const canMove = online && !changingStatus;
+  const canMoveHooks = canMove && allVariantsFilled && !!plainTextOf(lineTexts.hook).trim();
+  const canMoveClosings = canMove && !!plainTextOf(lineTexts.closing).trim();
+  // Undo may outlive this render or even this script. Only invert the same confirmed version.
+  const undoMove = useRef<((move: ScriptOptionMove, version: number) => void) | null>(null);
+  const lastOrderNotice = useRef<string | null>(null);
+  function moveOption(movement: ScriptOptionMove, undoVersion?: number) {
+    const { group, from, to } = movement;
+    if (moving || !(group === "hook" ? canMoveHooks : canMoveClosings)) {
+      if (undoVersion !== undefined)
+        notify.info("Ya no se puede deshacer. Completá las opciones y volvé a ordenarlas.");
+      return;
+    }
+    const trigger = document.activeElement;
+    void saveTexts();
+    void saveVariants();
+    setMoving(true);
+    void save(
+      { moveOption: movement },
+      (saved) => {
+        flushSync(() => setMoving(false));
+        if (!saved) return;
+        const returningFromUndo = undoVersion !== undefined && document.activeElement === trigger;
+        if (undoMove.current && (document.activeElement === document.body || returningFromUndo)) {
+          document
+            .getElementById(SCRIPT_SECTION_ID)
+            ?.querySelector<HTMLButtonElement>(`[data-option-index="${group}-${to}"]`)
+            ?.focus({ preventScroll: true });
+        }
+        if (undoVersion !== undefined) return;
+        const version = saving.current.editado;
+        // El aviso activo se actualiza en su lugar. Al cerrarlo, el siguiente necesita un ID propio.
+        const id = lastOrderNotice.current ?? `script-order-${script.id}-${version}`;
+        lastOrderNotice.current = id;
+        notify.undoable(
+          group === "hook" ? "Gancho reordenado." : "Cierre reordenado.",
+          () => {
+            if (!undoMove.current || saving.current.editado !== version) {
+              notify.info("El guion cambió. Volvé a ordenar las opciones.");
+              return;
+            }
+            undoMove.current({ group, from: to, to: from }, version);
+          },
+          {
+            id,
+            onClose: () => {
+              if (lastOrderNotice.current === id) lastOrderNotice.current = null;
+            },
+          },
+        );
+      },
+      undoVersion,
+    );
+  }
+  const hookOrder = useOptionOrder("hook", variants.length + 1, canMoveHooks && unfolded.hooks, moveOption);
+  const closingOrder = useOptionOrder(
+    "closing",
+    closings.others.length + 1,
+    canMoveClosings && unfolded.closings,
+    moveOption,
+  );
+  useEffect(() => {
+    undoMove.current = moveOption;
+    return () => {
+      undoMove.current = null;
+    };
+  });
   const variantsNote =
     variants.length >= MAX_EXTRA_HOOKS
       ? allVariantsFilled
@@ -777,7 +877,7 @@ export function ScriptEditor({
         preparingRecording={afterSave !== null || shareResources.uploading}
         onCopy={() => void copyScript()}
         reviewing={reviewing}
-        changingStatus={changingStatus}
+        changingStatus={changingStatus || moving}
         onToggleReview={() => changeStatus(reviewing ? SCRIPT_STATE.ready : SCRIPT_STATE.review)}
         onToggleRecorded={() => changeStatus(recorded ? SCRIPT_STATE.ready : SCRIPT_STATE.recorded)}
         onAnotherVersion={() => askClaude(anotherVersionRequest(script.titulo))}
@@ -796,12 +896,12 @@ export function ScriptEditor({
             <DeliveryToggle shown={deliveryShown} onChange={setDeliveryShown} />
           </div>
         ) : null}
-        <ol className="m-0 mt-4 grid list-none gap-3.5 p-0" aria-label="Tu guion">
-          <li className={LINE_GRID}>
+        <ol className="m-0 mt-4 grid list-none gap-3.5 p-0" aria-label="Tu guion" inert={moving} aria-busy={moving}>
+          <OptionBlock key={`hook-${opening.key}`} order={hookOrder} index={0} className={LINE_GRID}>
             <LineTime start={startOf(0)} labeled />
             <div className="min-w-0">
               {versions.length > 1 ? (
-                <PhraseLabel name="G1 · Trial Reel" detail="Tiempos de esta versión" />
+                <OptionLabel order={hookOrder} index={0} name="G1 · Trial Reel" detail="Tiempos de esta versión" />
               ) : (
                 <PhraseLabel name="Gancho" />
               )}
@@ -830,7 +930,7 @@ export function ScriptEditor({
                 savedText={reviewed.ganchos[0]?.dice ?? ""}
               />
             </div>
-          </li>
+          </OptionBlock>
           <li className={cn("-mt-2", UNDER_FIRST_COLUMN)}>
             {/* kept in the page while folded: the hooks are read from the DOM to save, copy and read them */}
             <Collapsible
@@ -845,9 +945,19 @@ export function ScriptEditor({
                   const empty = variantFilled[index] === false;
                   const number = empty ? index + 2 : variantFilled.slice(0, index).filter(Boolean).length + 2;
                   return (
-                    <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1">
+                    <OptionBlock
+                      key={row.key}
+                      order={hookOrder}
+                      index={index + 1}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1"
+                    >
                       <div className="min-w-0">
-                        <PhraseLabel name={empty ? "Nuevo" : `G${number}`} detail="Trial Reel" />
+                        <OptionLabel
+                          order={hookOrder}
+                          index={index + 1}
+                          name={empty ? "Nuevo" : `G${number}`}
+                          detail="Trial Reel"
+                        />
                         <PhraseWithCamera
                           phraseName={`el gancho ${number}`}
                           shotCount={row.saved.tomas?.length ?? 0}
@@ -885,7 +995,7 @@ export function ScriptEditor({
                         className="mt-5"
                         onClick={() => removeVariant(row.key)}
                       />
-                    </div>
+                    </OptionBlock>
                   );
                 })}
                 <div className="flex flex-wrap items-center gap-2">
@@ -937,10 +1047,10 @@ export function ScriptEditor({
             </li>
           ))}
           {shortText && !closings.chosen && !lineTexts.closing ? null : (
-            <li key={closings.key} className={LINE_GRID}>
+            <OptionBlock key={`closing-${closings.key}`} order={closingOrder} index={0} className={LINE_GRID}>
               <LineTime start={startOf(partHtml.length + 1)} labeled />
               <div className="min-w-0">
-                <PhraseLabel name={closing.name} />
+                <OptionLabel order={closingOrder} index={0} name={closing.name} />
                 <PhraseWithCamera
                   phraseName={closing.phrase}
                   shotCount={closingShots.length}
@@ -967,7 +1077,7 @@ export function ScriptEditor({
                   savedText={reviewed.cierre ?? ""}
                 />
               </div>
-            </li>
+            </OptionBlock>
           )}
           {closings.others.length ? (
             <li className={cn("-mt-2", UNDER_FIRST_COLUMN)}>
@@ -979,11 +1089,16 @@ export function ScriptEditor({
               >
                 <div className="grid gap-3 pt-1">
                   {closings.others.map((other, index) => (
-                    <div
+                    <OptionBlock
+                      order={closingOrder}
+                      index={index + 1}
                       key={`${closings.key}-${index}`}
                       className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3"
                     >
                       <div className="min-w-0">
+                        {closingOrder ? (
+                          <OptionLabel order={closingOrder} index={index + 1} name={`Cierre ${index + 2}`} />
+                        ) : null}
                         <p
                           className={cn("m-0 text-muted-foreground", PHRASE_TEXT, KEY_WORDS)}
                           dangerouslySetInnerHTML={{ __html: scriptHtml(other) }}
@@ -994,14 +1109,14 @@ export function ScriptEditor({
                           name={`el cierre ${index + 2}`}
                           text={other}
                           savedText={reviewed.cierres_extra?.[index] ?? ""}
-                          previousOptions={[lineTexts.closing, ...closings.others.slice(0, index)]}
+                          previousOptions={[reviewed.cierre, ...closings.others.slice(0, index)]}
                         />
                       </div>
                       <Button variant="outline" size="sm" onClick={() => chooseClosing(index)}>
                         <Check aria-hidden="true" />
                         Elegir
                       </Button>
-                    </div>
+                    </OptionBlock>
                   ))}
                 </div>
               </Collapsible>

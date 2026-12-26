@@ -93,6 +93,13 @@ class HookOpeningTests(unittest.TestCase):
 
 
 class ScriptFormatTests(unittest.TestCase):
+    def test_the_selected_hook_keeps_and_validates_its_angle(self):
+        data = script({"dice": "Mostrá el resultado.", "angulo": "Perfil"})
+        selected = preproduction.simple_to_full(data)
+        self.assertEqual(selected["ganchos"][0].get("angulo"), "Perfil")
+        selected["ganchos"][0]["angulo"] = "a" * (preproduction.MAX_ANGLE_LENGTH + 1)
+        self.assertTrue(preproduction.script_text_errors(selected))
+
     def test_one_main_hook_and_two_extras_without_candidate_metadata(self):
         full = preproduction.simple_to_full(script("Principal", "Otra", "Última"))
         self.assertEqual([hook["dice"] for hook in preproduction.recording_hooks(full)], ["Principal", "Otra", "Última"])

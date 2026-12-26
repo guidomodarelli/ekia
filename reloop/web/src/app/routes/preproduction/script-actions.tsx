@@ -78,19 +78,19 @@ export function ScriptActions({
         </Button>
       ) : spoken ? (
         <>
-          <Button disabled={!online || preparingRecording} onClick={onRecord}>
+          <Button disabled={!online || preparingRecording || changingStatus} onClick={onRecord}>
             <ListChecks aria-hidden="true" />
             {preparingRecording ? "Guardando guion…" : RECORDING_GUIDE_LABEL}
           </Button>
           <Tooltip label="La compu te dice cada frase y te avisa cuando la dijiste completa" side="bottom">
-            <Button variant="outline" onClick={onRead}>
+            <Button variant="outline" disabled={changingStatus} onClick={onRead}>
               <MicrophoneIcon />
               Leer mientras grabo
             </Button>
           </Tooltip>
         </>
       ) : null}
-      <Button variant="outline" onClick={onCopy}>
+      <Button variant="outline" disabled={changingStatus} onClick={onCopy}>
         <Copy aria-hidden="true" />
         Copiar guion
       </Button>
@@ -108,7 +108,7 @@ export function ScriptActions({
           }
           side="bottom"
         >
-          <Button variant="outline" onClick={onScale}>
+          <Button variant="outline" disabled={changingStatus} onClick={onScale}>
             <ScaleIcon className="size-4" />
             {scaleLabel}
           </Button>
@@ -125,18 +125,18 @@ export function ScriptActions({
               Pasar a revisión
             </MenuItem>
           ) : null}
-          <MenuItem disabled={!online} onSelect={onAnotherVersion}>
+          <MenuItem disabled={!online || changingStatus} onSelect={onAnotherVersion}>
             <RefreshCw aria-hidden="true" />
             Otra versión
           </MenuItem>
           {scaleIsNext ? null : (
-            <MenuItem onSelect={onScale}>
+            <MenuItem disabled={changingStatus} onSelect={onScale}>
               <ScaleIcon className="size-4" />
               {scaleLabel}
             </MenuItem>
           )}
           <MenuSeparator />
-          <MenuItem variant="destructive" disabled={!online} onSelect={onDelete}>
+          <MenuItem variant="destructive" disabled={!online || changingStatus} onSelect={onDelete}>
             <TrashIcon />
             Borrar guion
           </MenuItem>

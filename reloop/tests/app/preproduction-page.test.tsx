@@ -1603,7 +1603,7 @@ describe("Guiones", () => {
     });
     fireEvent.click(button);
     fireEvent.click(screen.getByRole("button", { name: "Elegir" }));
-    await screen.findByText("Listo: esa opción quedó como el cierre.");
+    await screen.findByText("Cierre reordenado.");
     fireEvent.click(await screen.findByRole("button", { name: "Comentar el cierre" }));
     const comment = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Comentario sobre el cierre" });
     expect(comment.value, `${reviewFailure}`).toBe(text);
@@ -1802,15 +1802,18 @@ describe("Guiones", () => {
       ]),
     );
 
+    routes[`POST /api/preproduction/scripts/${OPEN_ID}`] = {
+      status: 200,
+      body: { ...SCRIPT, cierre: SCRIPT.cierres_extra[0], cierres_extra: [SCRIPT.cierre], editado: 102 },
+    };
     await unfold("Otro cierre");
     fireEvent.click(screen.getByRole("button", { name: "Elegir" }));
     await waitFor(() =>
       expect(bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toMatchObject({
-        cierre: "¿Probaste editar así?",
-        cierres_extra: ["¿Y vos cuánto tardás?"],
+        moveOption: { group: "closing", from: 1, to: 0 },
       }),
     );
-    expect(await screen.findByText("Listo: esa opción quedó como el cierre.")).toBeTruthy();
+    expect(await screen.findByText("Cierre reordenado.")).toBeTruthy();
     expect(durationRows()?.slice(1), `ERROR: no se contó el cierre elegido. ${TIMING_GUIDE}`).toStrictEqual([
       ["G1", "1,5 s", "15", "0:08", "−17,5 s por debajo del rango"],
       ["G2", "1,5 s", "15", "0:08", "−17,5 s por debajo del rango"],

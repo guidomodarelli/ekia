@@ -659,6 +659,192 @@ it("al reabrir el comentario durante el cierre recupera el foco y guarda con Ctr
     .toBe("Falta la prueba.");
 });
 
+it("reordena ganchos y cierres desde el texto, permite deshacer y conserva el orden al volver", async ({
+  onTestFinished,
+}) => {
+  const issue =
+    "ERROR: Se perdió el orden de los ganchos o cierres. POR QUÉ: El bloque completo debe mover la opción y conservar su contenido. CÓMO: Probá el arrastre, el menú y el guardado en ScriptEditor.";
+  const page = await browser.newPage({ viewport: { width: 1440, height: 995 } });
+  onTestFinished(() => page.close());
+  const id = "20261226-201027";
+  const url = app.url + "/api/preproduction/scripts/" + id;
+  const created = await page.request.put(url, {
+    data: {
+      titulo: "Cambiar el comienzo",
+      estado: "en revisión",
+      ganchos: [{ dice: "Primera apertura" }],
+      variantes: [{ dice: "Segunda apertura" }, { dice: "Tercera apertura", tomas: [{ plano: "medio" }] }],
+      partes: [{ texto: "Contenido fijo" }],
+      cierre: "Primera despedida",
+      cierres_extra: ["Segunda despedida", "Tercera despedida"],
+    },
+  });
+  expect(created.status(), `${issue}`).toBe(200);
+  await page.goto(app.url + "/preproduction#/g/" + id);
+  const first = page.getByRole("textbox", { name: "Gancho", exact: true });
+  const hooks = page.getByRole("button", { name: "Otros 2 ganchos" });
+  const closings = page.getByRole("button", { name: "Otros 2 cierres" });
+  const second = page.getByRole("textbox", { name: "Gancho 2", exact: true });
+  const third = page.getByRole("textbox", { name: "Gancho 3", exact: true });
+  await hooks.click();
+  await closings.click();
+  await third.dragTo(page.getByText("Contenido fijo"));
+  expect(await first.innerText(), `${issue}`).toBe("Primera apertura");
+  let finishMove!: () => void;
+  const pendingMove = new Promise<void>((resolve) => {
+    finishMove = resolve;
+  });
+  await page.route(url, async (route) => {
+    if (route.request().method() === "POST") await pendingMove;
+    await route.continue();
+  });
+  try {
+    await third.dragTo(first, { sourcePosition: { x: 9, y: 12 }, targetPosition: { x: 8, y: 2 } });
+    await expect
+      .poll(() => page.getByRole("button", { name: "Copiar guion" }).isDisabled(), { message: issue })
+      .toBe(true);
+  } finally {
+    finishMove();
+  }
+  await expect.poll(() => first.innerText(), { message: issue }).toBe("Tercera apertura");
+  expect(await second.innerText(), `${issue}`).toBe("Primera apertura");
+  const undo = page.getByRole("button", { name: "Deshacer", exact: true });
+  await undo.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => first.innerText(), { message: issue }).toBe("Primera apertura");
+  const restored = page.getByRole("button", { name: "Ordenar gancho 3" });
+  await expect
+    .poll(() => restored.evaluate((button) => button === document.activeElement), { message: issue })
+    .toBe(true);
+  await second.fill("Otra apertura");
+  await page.keyboard.press("Enter");
+  await second.dragTo(first, { sourcePosition: { x: 10, y: 12 }, targetPosition: { x: 8, y: 2 } });
+  await expect.poll(() => first.innerText(), { message: issue }).toBe("Otra apertura");
+  const closing = page.getByRole("textbox", { name: "Cierre", exact: true });
+  await page.getByText("Tercera despedida").dragTo(closing, { targetPosition: { x: 8, y: 2 } });
+  await expect.poll(() => closing.innerText(), { message: issue }).toBe("Tercera despedida");
+  const move = page.getByRole("button", { name: "Ordenar cierre 3" });
+  await move.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menuitem", { name: "Mover arriba" }).waitFor();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(async () => (await (await page.request.get(url)).json()).cierres_extra, { message: issue })
+    .toStrictEqual(["Segunda despedida", "Primera despedida"]);
+  await page.reload();
+  await first.waitFor();
+  expect(await first.innerText(), `${issue}`).toBe("Otra apertura");
+  expect(await closing.innerText(), `${issue}`).toBe("Tercera despedida");
+  expect(await page.getByText("Contenido fijo").count(), `${issue}`).toBe(1);
+});
+
+it("los borradores de revisión siguen al gancho al reordenar opciones con idéntico texto", async ({
+  onTestFinished,
+}) => {
+  const issue =
+    "ERROR: El comentario se asoció a otra toma. POR QUÉ: Dos ganchos con el mismo texto pueden tener distintas indicaciones. CÓMO: Mové los borradores junto con los ganchos.";
+  const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+  onTestFinished(() => page.close());
+  const id = "20261226-201028";
+  const url = app.url + "/api/preproduction/scripts/" + id;
+  const created = await page.request.put(url, {
+    data: {
+      titulo: "Mismo texto, otra cámara",
+      estado: "en revisión",
+      ganchos: [{ dice: "Mismo comienzo" }],
+      variantes: [{ dice: "Mismo comienzo", angulo: "Perfil" }],
+      partes: [{ texto: "Una explicación." }],
+      cierre: "El final.",
+    },
+  });
+  expect(created.status(), `${issue}`).toBe(200);
+  await page.goto(app.url + "/preproduction#/g/" + id);
+  await page.getByRole("button", { name: "Otro gancho", exact: true }).click();
+  await page.getByRole("button", { name: "Comentar el gancho 2" }).click();
+  await page.getByRole("textbox", { name: "Comentario sobre el gancho 2" }).fill("Mirar a la cámara del costado");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Ordenar gancho 2" }).click();
+  await page.getByRole("menuitem", { name: "Mover arriba" }).click();
+  await page.getByText("Gancho reordenado.").waitFor();
+  await page.getByRole("button", { name: "Comentar el gancho", exact: true }).click();
+  const comment = page.getByRole("textbox", { name: "Comentario sobre el gancho", exact: true });
+  expect(await comment.inputValue(), `${issue}`).toBe("Mirar a la cámara del costado");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Comentar el gancho 2" }).click();
+  expect(await page.getByRole("textbox", { name: "Comentario sobre el gancho 2" }).inputValue(), `${issue}`).toBe("");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Gancho extra", exact: true }).click();
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(url, async (route) => {
+    if (route.request().method() === "POST") await pending;
+    await route.continue();
+  });
+  const saved = page.waitForResponse((response) => response.url() === url && response.request().method() === "POST");
+  const draft = page.getByRole("textbox", { name: "Comentario sobre el gancho 3" });
+  try {
+    await page.getByRole("textbox", { name: "Gancho 3", exact: true }).fill("Una apertura nueva");
+    await page.getByRole("button", { name: "Comentar el gancho 3" }).click();
+    await draft.fill("Mientras se guarda");
+  } finally {
+    release();
+  }
+  await (await saved).finished();
+  await expect.poll(() => page.getByText("Guardando…", { exact: true }).count(), { message: issue }).toBe(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Comentar el gancho 3" }).click();
+  expect(await draft.inputValue(), `${issue}`).toBe("Mientras se guarda");
+});
+
+it("recupera los borradores al cambiar el orden desde otro dispositivo y al normalizar una placa", async ({
+  onTestFinished,
+}) => {
+  const issue =
+    "ERROR: El borrador cambió de frase. POR QUÉ: Una placa automática o el orden de otro dispositivo no cambian la toma. CÓMO: Verificá la identificación por texto, énfasis e indicaciones.";
+  const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+  onTestFinished(() => page.close());
+  const id = "20261226-201052";
+  const url = app.url + "/api/preproduction/scripts/" + id;
+  const created = await page.request.put(url, {
+    data: {
+      titulo: "Orden entre dispositivos",
+      estado: "en revisión",
+      ganchos: [{ dice: "El primer comienzo" }],
+      variantes: [{ dice: "Otro comienzo" }],
+      partes: [{ texto: "Una explicación." }],
+      cierre: "Mirá <em>esto</em>.",
+      cierres_extra: ["<em>Mirá</em> esto."],
+    },
+  });
+  expect(created.status(), `${issue}`).toBe(200);
+  await page.goto(app.url + "/preproduction#/g/" + id);
+  for (const name of ["gancho", "cierre"]) {
+    await page.getByRole("button", { name: "Otro " + name, exact: true }).click();
+    await page.getByRole("button", { name: "Comentar el " + name + " 2" }).click();
+    await page.getByRole("textbox", { name: "Comentario sobre el " + name + " 2" }).fill("Mi comentario del " + name);
+    await page.keyboard.press("Escape");
+  }
+  for (const group of ["hook", "closing"]) {
+    const prior = await (await page.request.get(url)).json();
+    const moved = await page.request.post(url, {
+      data: { editado_base: prior.editado, moveOption: { group, from: 1, to: 0 } },
+    });
+    expect(moved.status(), `${issue}`).toBe(200);
+  }
+  const current = await (await page.request.get(url)).json();
+  const updated = await page.request.put(url, { data: { ...current, editado_base: current.editado } });
+  expect(updated.status(), `${issue}`).toBe(200);
+  await page.reload();
+  for (const name of ["gancho", "cierre"]) {
+    await page.getByRole("button", { name: "Comentar el " + name, exact: true }).click();
+    const comment = page.getByRole("textbox", { name: "Comentario sobre el " + name, exact: true });
+    expect.soft(await comment.inputValue(), `${issue}`).toBe("Mi comentario del " + name);
+    await page.keyboard.press("Escape");
+  }
+});
+
 describe("Resumen del guion", () => {
   const issue =
     "ERROR: El resumen desplaza la lectura. POR QUÉ: Los tiempos deben quedar al lado del guion o plegados en una pantalla angosta. CÓMO: Revisá el panel de ScriptEditor.";

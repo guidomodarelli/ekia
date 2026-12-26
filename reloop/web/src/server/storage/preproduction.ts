@@ -3,15 +3,17 @@
  * checks of what Claude and the page send. Texts keep only `<em>` (and `<br>` on the slides); the rest is escaped.
  */
 import {
+  automaticHookCard,
   SCRIPT_STATE,
   type PhraseFeedback,
   type PhraseReviewEdit,
   type ScriptState,
 } from "../../comun/script-review.ts";
 import { carryPhraseReviews, reviewPhrase, scriptState } from "./script-review.ts";
+import { moveScriptOption, type ScriptOptionMove } from "./script-options.ts";
 import { fail, isPlainObject } from "../http.ts";
 import { paragraphs, visibleText, withinLimit } from "./document-text.ts";
-import { MAX_HOOK_NUMBER } from "./recording-limits.ts";
+import { MAX_EXTRA_CLOSINGS, MAX_HOOK_NUMBER } from "./recording-limits.ts";
 import {
   carryRecording,
   recordingBlocks,
@@ -39,8 +41,6 @@ export const PRE_STYLES = "preproduction/styles/";
 export const PRE_TRASH = "preproduction/trash/";
 const SCRIPT_ID = /^\d{8}-\d{6}(-\d+)?$/;
 const PART_FORMATS = ["cara", "grafcara", "placa", "grafico", "iphone"];
-/** The selected closing is stored separately in `cierre`. */
-const MAX_EXTRA_CLOSINGS = 2;
 /** Existing scripts may have a target outside the composer's preset range. */
 const MIN_TARGET_SECONDS = 5;
 const MAX_TARGET_SECONDS = 600;
@@ -67,6 +67,8 @@ export const isScriptId = (id: string) => SCRIPT_ID.test(id);
 export interface Hook {
   placa: string;
   dice: string;
+  /** Kept when an alternative becomes the first hook. */
+  angulo?: string;
   tomas?: Shot[];
   /** How to say it (tone, volume, face), when Claude said so. */
   como_decirlo?: string;
@@ -84,13 +86,8 @@ export interface ScriptPart {
 }
 
 /** An extra hook to record another version. */
-export interface ScriptVariant {
-  dice: string;
-  placa: string;
+export interface ScriptVariant extends Hook {
   angulo: string;
-  tomas?: Shot[];
-  /** How to say it (tone, volume, face), when Claude said so. */
-  como_decirlo?: string;
 }
 
 /** What the viewer is asked at the end: the type, the keyword to comment and what is sent for it. */
@@ -114,6 +111,8 @@ export interface Script {
   cierres_extra: string[];
   /** How to record the selected closing. */
   cierre_tomas?: Shot[];
+  /** Las tomas de cada alternativa siguen el orden de cierres_extra. */
+  cierres_extra_tomas?: Shot[][];
   /** How to say the closing (whichever of the options is chosen). */
   cierre_como_decirlo?: string;
   variantes: ScriptVariant[];
@@ -170,6 +169,7 @@ export interface ScriptEdit {
   cierres_extra?: string[];
   estado?: ScriptState;
   phraseReview?: PhraseReviewEdit;
+  moveOption?: ScriptOptionMove;
   titulo?: string;
   intencion?: string;
   forma?: string;
@@ -398,12 +398,19 @@ function checkedOptions<Option>(field: string, options: Option[], limit: number)
   return options;
 }
 
-const extraClosings = (closings: unknown) =>
-  checkedOptions(
-    "cierres_extra",
-    (Array.isArray(closings) ? closings : []).map((closing) => preClean(closing)).filter(Boolean),
-    MAX_EXTRA_CLOSINGS,
+function extraClosings(closings: unknown, shots?: unknown) {
+  const entries = (Array.isArray(closings) ? closings : [])
+    .map((closing, index) => ({ text: preClean(closing), index }))
+    .filter((entry) => entry.text);
+  checkedOptions("cierres_extra", entries, MAX_EXTRA_CLOSINGS);
+  const takes = entries.map(({ index }) =>
+    cleanShots(Array.isArray(shots) ? shots[index] : undefined, `el cierre ${index + 2}`),
   );
+  return {
+    cierres_extra: entries.map((entry) => entry.text),
+    ...(takes.some((take) => take.length) ? { cierres_extra_tomas: takes } : {}),
+  };
+}
 
 const extraHooks = (variants: unknown) =>
   checkedOptions(
@@ -467,12 +474,9 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
   const closingNote = cleanDeliveryNote(sent.cierre_como_decirlo, "el cierre");
   const hook = withDirection(
     {
-      placa:
-        preClean(main.placa, true) ||
-        preClean(main.dice)
-          .replace(/<[^>]+>/g, "")
-          .slice(0, 40),
+      placa: preClean(main.placa, true) || automaticHookCard(preClean(main.dice)),
       dice: preClean(main.dice),
+      ...(main.angulo ? { angulo: readableWithin(main.angulo, MAX_HOOK_ANGLE_LENGTH, "El ángulo del gancho") } : {}),
     },
     main,
     "el gancho",
@@ -487,7 +491,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     partes: parts,
     falta: preClean(sent.falta),
     cierre: preClean(sent.cierre),
-    cierres_extra: extraClosings(sent.cierres_extra),
+    ...extraClosings(sent.cierres_extra, sent.cierres_extra_tomas),
     ...(closingShots.length ? { cierre_tomas: closingShots } : {}),
     ...(closingNote ? { cierre_como_decirlo: closingNote } : {}),
     variantes: extraHooks(sent.variantes),
@@ -519,6 +523,11 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
 
 /** What the page changes: the chosen hook, the texts, the extra hooks and the status. */
 export function editScript(previous: Script, edit: Record<string, unknown>): Script {
+  if (edit.moveOption !== undefined) {
+    const script = structuredClone(previous);
+    const moved = moveScriptOption(script, edit);
+    return finishScriptEdit(previous, script, moved);
+  }
   if (edit.phraseReview !== undefined) {
     const reviewed = reviewPhrase(previous, edit);
     reviewed.editado = nextEdited(previous.editado);
@@ -550,14 +559,43 @@ export function editScript(previous: Script, edit: Record<string, unknown>): Scr
   script.recursos = resourcesOf(edit.recursos, script.recursos);
   script.descripcion = descriptionOf(edit.descripcion, script.descripcion);
   if (typeof edit.cierre === "string") script.cierre = preClean(edit.cierre);
-  if (Array.isArray(edit.cierres_extra)) script.cierres_extra = extraClosings(edit.cierres_extra);
+  if (Array.isArray(edit.cierres_extra)) {
+    const { cierres_extra } = extraClosings(edit.cierres_extra);
+    if (script.cierres_extra_tomas) {
+      const remaining = script.cierres_extra.map((text, index) => ({
+        text,
+        shots: script.cierres_extra_tomas?.[index],
+      }));
+      const takes = cierres_extra.map((text) => {
+        const index = remaining.findIndex((entry) => entry.text === text);
+        return index < 0 ? [] : (remaining.splice(index, 1)[0]?.shots ?? []);
+      });
+      if (takes.some((take) => take.length)) script.cierres_extra_tomas = takes;
+      else delete script.cierres_extra_tomas;
+    }
+    script.cierres_extra = cierres_extra;
+  }
   script.estado = scriptState(edit.estado, previous.estado);
   if (typeof edit.titulo === "string" && edit.titulo.trim())
     script.titulo = readableWithin(edit.titulo, MAX_SCRIPT_TITLE_LENGTH, "El título");
+  return finishScriptEdit(previous, script);
+}
+
+function finishScriptEdit(previous: Script, script: Script, moved?: ReadonlyMap<string, string>): Script {
   checkShortText(script);
   script.editado = nextEdited(script.editado);
   // Positions from the kit are valid only for the original spoken sequence.
-  if (previous.reviewTerms) {
+  if (previous.reviewTerms && moved) {
+    // El kit calcula las alertas para cada apertura. El orden cambia las posiciones, no las palabras.
+    script.reviewTerms = previous.reviewTerms.map((term) => {
+      const opening = moved.get(`hook-${term.opening}`);
+      return {
+        ...term,
+        blockId: moved.get(term.blockId) ?? term.blockId,
+        opening: opening ? Number(opening.slice("hook-".length)) : term.opening,
+      };
+    });
+  } else if (previous.reviewTerms) {
     const before = recordingBlocks(previous);
     const after = recordingBlocks(script);
     if (
@@ -565,8 +603,10 @@ export function editScript(previous: Script, edit: Record<string, unknown>): Scr
       before.some((block, index) => block.id !== after[index]?.id || block.text !== after[index]?.text)
     )
       delete script.reviewTerms;
+    else if (previous.cierres_extra.some((text, index) => text !== script.cierres_extra[index]))
+      script.reviewTerms = previous.reviewTerms.filter((term) => !term.blockId.startsWith("closing-"));
   }
-  return carryPhraseReviews(previous, carryRecording(previous, script));
+  return carryPhraseReviews(previous, carryRecording(previous, script, moved), moved);
 }
 
 /** A style copied from a video, checked. */
