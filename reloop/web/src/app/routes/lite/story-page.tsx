@@ -6,6 +6,7 @@
  * written, says so and sends it again on «Guardar de nuevo» (`useStoryEditor`), and leaving with something not saved asks
  * first (`useLeaveGuard`).
  */
+import { ThemeToggle } from "../../components/theme-toggle.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useRef } from "react";
@@ -57,6 +58,7 @@ export function StoryPage({ id }: { id: string }) {
       <header className={TOP_BAR}>
         <BackButton fallback="/lite/historias" />
         <h1 className={TOP_BAR_TITLE}>{story.data?.title ?? ""}</h1>
+        <ThemeToggle />
       </header>
       <PullToRefresh
         onRefresh={() => queryClient.refetchQueries({ queryKey: storyQuery(api, id).queryKey })}

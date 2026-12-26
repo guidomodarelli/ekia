@@ -2,6 +2,7 @@
  * The video page's header: the ☰ that opens Reloop's sidebar as a panel (owner, with the video's folder marked), the logo,
  * «Descargar», «Copiar link», «Resultados» (owner) and the ⋯ menu (owner: show the file in its folder on the computer, delete the video).
  */
+import { ThemeToggle } from "../../../components/theme-toggle.tsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -202,6 +203,7 @@ export function VideoHeader() {
             </MenuContent>
           </Menu>
         ) : null}
+        <ThemeToggle />
       </div>
       {/* one notice that changes in place while the folder is looked for (a toast per step would pile up): it floats,
           so it has the surface of ReUI's toasts */}

@@ -1,9 +1,11 @@
 /** Shared hierarchy and recovery states on the computer and in Lite. */
+import { ThemeToggle } from "../../components/theme-toggle.tsx";
 import { cn } from "cn";
 import { Navigate, useLocation } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect } from "react";
 import { Plus, Search } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
+import { Tooltip } from "../../../ui/tooltip.tsx";
 import { SidebarLayout, SidebarPanelLayout, SidebarToggle } from "../../components/sidebar-layout.tsx";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { LiteNavigation } from "../lite/home-page.tsx";
@@ -37,11 +39,18 @@ function Workspace({ section, lite }: { section: Section; lite: boolean }) {
   }, [title]);
   const header = (
     <>
-      <span className="mr-auto font-semibold tracking-tight">{title}</span>
+      <span className="mr-auto min-w-0 truncate font-semibold tracking-tight">{title}</span>
       {/* on the computer the sidebar already has it, always in the same place */}
-      <Button variant="ghost" size="sm" className={cn(!lite && "md:hidden")} onClick={openQuickRequest}>
-        <Search /> Pedir o buscar
-      </Button>
+      <Tooltip label="Pedir o buscar" side="bottom">
+        <Button
+          variant="ghost"
+          size="sm"
+          className={cn("max-[425px]:size-8 max-[425px]:p-0", !lite && "md:hidden")}
+          onClick={openQuickRequest}
+        >
+          <Search aria-hidden="true" /> <span className="max-[425px]:sr-only">Pedir o buscar</span>
+        </Button>
+      </Tooltip>
       {!lite && section !== "create" ? (
         <Button variant="outline" size="sm" className={cn(!params.get("project") && "md:hidden")} asChild>
           <LocalLink href={address("create", lite, { project: params.get("project") ?? "" })}>
@@ -80,6 +89,7 @@ function Workspace({ section, lite }: { section: Section; lite: boolean }) {
           <header className="flex min-h-14 flex-wrap items-center gap-1 border-b px-4 pt-[env(safe-area-inset-top,0px)]">
             <SidebarToggle />
             {header}
+            <ThemeToggle />
           </header>
           {body}
           <LiteNavigation />

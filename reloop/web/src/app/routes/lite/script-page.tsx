@@ -4,6 +4,7 @@
  * goes with it (what to prepare, what is shared) opens in tabs (`script-extras.tsx`). Before
  * reading it asks for the script again, so the person never records an old version.
  */
+import { ThemeToggle } from "../../components/theme-toggle.tsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { CircleCheck, ListChecks, Layers3, Play, Undo2 } from "lucide-react";
@@ -168,6 +169,7 @@ function ScriptDetail({ id }: { id: string }) {
         {hasLocalWorkspace() ? (
           <IconButton label="Lo relacionado" icon={<Layers3 />} onClick={() => setRelatedOpen(true)} />
         ) : null}
+        <ThemeToggle />
       </header>
       <PullToRefresh
         onRefresh={() => queryClient.refetchQueries({ queryKey: liteKeys.script(id) })}

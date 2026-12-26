@@ -11,6 +11,7 @@
  *    library), and `busyVideoIds` and `statusLockedText`: the status is locked while Claude has the video.
  */
 import { installCommon } from "./comun/install";
+import { restoreTheme, syncTheme } from "./app/lib/theme";
 import type {
   VIDEO_ATTENTIVE_TEXTS,
   busyVideoIds,
@@ -43,4 +44,6 @@ declare global {
   }
 }
 
+restoreTheme();
+window.addEventListener("storage", syncTheme);
 installCommon(window);

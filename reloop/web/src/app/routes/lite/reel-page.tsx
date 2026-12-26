@@ -4,6 +4,7 @@
  * text or voice and its verdict, the status (locked while «Claude atento» has the video) and the comments drawer.
  * Scrolling down: the skill that learns from the comments, copy the link and download to Photos.
  */
+import { ThemeToggle } from "../../components/theme-toggle.tsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AudioLines,
@@ -504,6 +505,7 @@ export function ReelPage({ id }: { id: string }) {
             }
             onClick={() => setDrawerOpen(true)}
           />
+          <ThemeToggle />
         </header>
         {meta.isError ? (
           <div className="px-4">

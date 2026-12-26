@@ -1,0 +1,112 @@
+{
+  "latest": null,
+  "schemaVersion": 1,
+  "skill": "optimistic-action-mutations",
+  "unitId": "app.theme",
+  "verified": {
+    "baseline": {
+      "analyzer": "file-level/1",
+      "branch": "feature/tema-oscuro-reloop",
+      "commit": "c43f4e5f545d3cc79ec320c622647ebfca90b24c",
+      "files": {
+        "reloop/web/src/app/components/theme-toggle.tsx": "4c8c045dcef0bbed",
+        "reloop/web/src/comun.ts": "ecf280c701e9e700",
+        "reloop/web/src/ui/theme.css": "176945cf08788963",
+        "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
+        "reloop/web/src/app/lib/theme.ts": "0677f4643c9fe554",
+        "reloop/web/src/comun/install.ts": "ab9102acb53f8492",
+        "reloop/web/src/comun/attentive-status.ts": "f41b94a04d1721c3",
+        "reloop/web/src/comun/escape-html.ts": "a3861f06f6705bc8",
+        "reloop/web/src/ui/reui/button.tsx": "40fb68c8bacbc80b",
+        "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
+        "reloop/web/src/app/routes/lite/lite-storage.ts": "e0126627be08b0f5",
+        "reloop/web/src/ui/reui/tooltip.tsx": "7a416adccffab621"
+      },
+      "fingerprint": "sha256:7ca2ff6d6591455cd23e6485a5650bb4b6790a12532922a730c3aa7c61209a97",
+      "inputs": {
+        "reloop/web/src/app/components/theme-toggle.tsx#*": "4c8c045dcef0bbed",
+        "pkg:lucide-react": "c9f8c585b62b74c0",
+        "pkg:react": "8564c18c9e62c01d",
+        "reloop/web/src/comun.ts#*": "ecf280c701e9e700",
+        "reloop/web/src/ui/theme.css#*": "176945cf08788963",
+        "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
+        "reloop/web/src/app/lib/theme.ts#*": "0677f4643c9fe554",
+        "reloop/web/src/comun/install.ts#*": "ab9102acb53f8492",
+        "reloop/web/src/comun/attentive-status.ts#*": "f41b94a04d1721c3",
+        "reloop/web/src/comun/escape-html.ts#*": "a3861f06f6705bc8",
+        "reloop/web/src/ui/reui/button.tsx#*": "40fb68c8bacbc80b",
+        "pkg:class-variance-authority": "b91b4fa8abf17a6e",
+        "pkg:cn": "e575d68641da9c15",
+        "pkg:radix-ui": "899de3bc74ad445f",
+        "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
+        "reloop/web/src/app/routes/lite/lite-storage.ts#*": "e0126627be08b0f5",
+        "reloop/web/src/ui/reui/tooltip.tsx#*": "7a416adccffab621"
+      },
+      "signals": {},
+      "uncommittedFiles": [
+        "reloop/web/src/app/components/theme-toggle.tsx",
+        "reloop/web/src/app/lib/theme.ts",
+        "reloop/web/src/comun.ts",
+        "reloop/web/src/ui/theme.css"
+      ]
+    },
+    "evidence": [
+      {
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-26T04:16:45.905Z",
+        "source": "attested",
+        "summary": "Cambio de tema local, inmediato y persistente, con alternativa de memoria si se bloquea el almacenamiento. Botón con nombre accesible en la barra superior. No envía solicitudes ni espera al servidor."
+      },
+      {
+        "command": "cd reloop && bun run test --maxWorkers=2 tests/app/app-sidebar.test.tsx tests/layout/main-screens.test.ts",
+        "durationMs": 69058,
+        "exitCode": 0,
+        "kind": "test",
+        "outcome": "pass",
+        "outputSha256": "0ef001566bd6f5c177e4277ef9c088eafc47c1551d7caf38807ff8b59faa887a",
+        "recordedAt": "2026-12-26T04:17:55.033Z",
+        "source": "witnessed",
+        "summary": "exit code 0"
+      },
+      {
+        "kind": "browser",
+        "outcome": "pass",
+        "recordedAt": "2026-12-26T04:17:55.095Z",
+        "source": "attested",
+        "summary": "Chromium y WebKit, 320, 390 y 1360 px. Cambio por icono, persistencia y vuelta al modo original en pantalla completa y Lite, sin desborde lateral.",
+        "tool": "Playwright"
+      }
+    ],
+    "limitations": [],
+    "mode": "full",
+    "pendingChecks": [],
+    "recordedAt": "2026-12-26T04:17:55.184Z",
+    "result": "verified",
+    "runId": "20261226T041645Z-7835ac",
+    "scope": {
+      "decision": "full",
+      "reasons": [
+        "no previous coverage: the whole unit is analyzed"
+      ],
+      "relevantChangesAtBegin": [],
+      "suggestedScope": [
+        "whole unit app.theme: inventory every read, mutation and long-running operation, classify each mutation (optimistic, pending-first or server-confirmed) and review its transitions, concurrency, rollback and reconciliation"
+      ]
+    },
+    "skill": {
+      "definitionFiles": {
+        "SKILL.md": "b27c2a155455a418",
+        "references/action-catalog.md": "559f6001b563cbca",
+        "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+        "references/framework-primitives.md": "16fc928cc9cc1f3c",
+        "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+        "references/optimistic-decision.md": "62c41b62a67ed97a"
+      },
+      "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+      "name": "optimistic-action-mutations",
+      "version": "1.3.0"
+    },
+    "report": "runs/20261226T041645Z-7835ac.json"
+  }
+}

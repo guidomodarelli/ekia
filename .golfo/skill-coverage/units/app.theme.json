@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "app.theme",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Reloop",
+    "page": "Barra superior",
+    "section": "Apariencia",
+    "subflow": "Cambiar entre tema oscuro y claro"
+  },
+  "routes": [
+    "/preproduction",
+    "/lite/guiones"
+  ],
+  "entries": [
+    {
+      "path": "reloop/web/src/app/components/theme-toggle.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/comun.ts",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/ui/theme.css",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}

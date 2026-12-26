@@ -426,6 +426,44 @@ it("la página del video sigue bajando hasta el cuadro para comentar cuando se a
     .toBeGreaterThan(before);
 });
 
+it.for(["/", "/memoria", "/ideas", "/series", "/lite", "/lite/guiones", "/preproduction#/all", "/biblioteca"])(
+  "mantiene el tema arriba a la derecha en %s a 320 px",
+  async (path, { onTestFinished }) => {
+    const viewport = { name: "teléfono angosto", width: 320, height: 720 };
+    const { page, context } = await openScreen(
+      browser,
+      viewport,
+      { ...screenRoutes("lite"), ...screenRoutes("production"), ...screenRoutes("scripts") },
+      app.url,
+    );
+    onTestFinished(() => context.close());
+    await page.goto(app.url + path);
+    const toggle = page.getByRole("button", { name: "Cambiar a modo claro", exact: true });
+    await toggle.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const fits = await toggle.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const topBar = element.closest("header");
+      return (
+        bounds.top >= 0 &&
+        bounds.bottom <= 66 &&
+        bounds.right <= window.innerWidth &&
+        bounds.right >= window.innerWidth - 24 &&
+        !!topBar &&
+        topBar.scrollWidth <= topBar.clientWidth
+      );
+    });
+    assert.isTrue(
+      fits,
+      "ERROR: El tema no quedó al extremo derecho de la barra. POR QUÉ: En un teléfono chico puede perderse fuera de la pantalla o tapar otras acciones. CÓMO: Revisá los anchos de la cabecera y sus acciones a 320 px.",
+    );
+    await toggle.click();
+    await page.getByRole("button", { name: "Cambiar a modo oscuro", exact: true }).waitFor();
+    await page.reload();
+    await page.getByRole("button", { name: "Cambiar a modo oscuro", exact: true }).waitFor();
+  },
+);
+
 it.for([
   { lite: false, width: 1440 },
   { lite: false, width: 320 },

@@ -1,0 +1,77 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/tema-oscuro-reloop",
+    "commit": "c43f4e5f545d3cc79ec320c622647ebfca90b24c",
+    "fingerprint": "sha256:7ca2ff6d6591455cd23e6485a5650bb4b6790a12532922a730c3aa7c61209a97",
+    "uncommittedFiles": [
+      "reloop/web/src/app/components/theme-toggle.tsx",
+      "reloop/web/src/app/lib/theme.ts",
+      "reloop/web/src/comun.ts",
+      "reloop/web/src/ui/theme.css"
+    ],
+    "fileCount": 12,
+    "inputCount": 17
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T04:16:45.198Z",
+      "source": "attested",
+      "summary": "Cambio de tema local, inmediato y persistente, con alternativa de memoria si se bloquea el almacenamiento. Botón con nombre accesible en la barra superior. No envía solicitudes ni espera al servidor."
+    },
+    {
+      "command": "cd reloop && bun run test --maxWorkers=2 tests/app/app-sidebar.test.tsx tests/layout/main-screens.test.ts",
+      "durationMs": 69048,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "a0e35d713c164b9c127a354374e3531ddf9c10639908c3ac348c33e1124c629b",
+      "recordedAt": "2026-12-26T04:17:54.307Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T04:17:54.368Z",
+      "source": "attested",
+      "summary": "Chromium y WebKit, 320, 390 y 1360 px. Cambio por icono, persistencia y vuelta al modo original en pantalla completa y Lite, sin desborde lateral.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T04:17:54.459Z",
+  "result": "verified",
+  "runId": "20261226T041623Z-fb0913",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit app.theme: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T04:16:23.711Z",
+  "unitId": "app.theme"
+}
