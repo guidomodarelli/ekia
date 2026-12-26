@@ -5,6 +5,7 @@
  */
 import { useRef, useState, type MouseEvent } from "react";
 import { cn } from "cn";
+import { CircleCheck, MessageSquare, Video } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Checkbox } from "../../../ui/fields.tsx";
 import { Badge } from "../../../ui/badge.tsx";
@@ -109,11 +110,11 @@ export function ScriptList({
 }) {
   const [isNew] = useState(recentScripts);
   if (!scripts.length) return null;
-  const labels = {
-    ready: `${counts.ready} por grabar`,
-    review: `${SCRIPT_STATUS_LABELS[SCRIPT_STATE.review]} ${counts.review}`,
-    recorded: `${counts.recorded} grabado${counts.recorded === 1 ? "" : "s"}`,
-  };
+  const filters = [
+    { filter: "ready", Icon: Video, label: `${counts.ready} por grabar` },
+    { filter: "review", Icon: MessageSquare, label: `${SCRIPT_STATUS_LABELS[SCRIPT_STATE.review]} ${counts.review}` },
+    { filter: "recorded", Icon: CircleCheck, label: `${counts.recorded} grabado${counts.recorded === 1 ? "" : "s"}` },
+  ] as const;
   const order = scripts.map((script) => script.id);
   const selecting = selection.ids.length > 0;
 
@@ -131,7 +132,7 @@ export function ScriptList({
     <section className="mt-8">
       <div className="mx-1 mb-3 flex flex-wrap items-center gap-2">
         <h2 className="mr-auto basis-full text-[17px] leading-tight font-semibold sm:basis-auto">Tus guiones</h2>
-        {(["ready", "review", "recorded"] as const).map((filter) =>
+        {filters.map(({ filter, Icon, label }) =>
           counts[filter] > 0 ? (
             <Button
               key={filter}
@@ -140,7 +141,8 @@ export function ScriptList({
               aria-pressed={filter === activeFilter}
               onClick={() => toggleFilter(filter)}
             >
-              {labels[filter]}
+              <Icon aria-hidden="true" />
+              {label}
             </Button>
           ) : null,
         )}

@@ -1547,6 +1547,11 @@ describe("Guiones", () => {
     mountAt("/preproduction#/all", reloop.baseUrl);
 
     expect(await screen.findByText("1 por grabar"), `${reviewFailure}`).toBeTruthy();
+    const filters = ["1 por grabar", "En revisión 1", "1 grabado"].map((name) => screen.getByRole("button", { name }));
+    expect(
+      filters.map((button) => button.querySelectorAll('svg[aria-hidden="true"]').length),
+      "ERROR: Falta el ícono de un filtro de guiones. POR QUÉ: Debe acompañar el texto sin repetir el nombre al lector de pantalla. CÓMO: Mostrá un ícono decorativo por estado.",
+    ).toEqual([1, 1, 1]);
     const onlyReviews = screen.getByRole("button", { name: "En revisión 1" });
     fireEvent.click(onlyReviews);
     expect(screen.queryByText("Un guion ya grabado"), `${reviewFailure}`).toBeNull();
