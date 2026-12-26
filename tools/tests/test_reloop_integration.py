@@ -932,7 +932,7 @@ class ReloopPromisesTests(unittest.TestCase):
                        "y fijate qué información nueva aparece.")
         script = {"titulo": "Prueba", "intencion": "educar", "forma": "demo", "pedido": {"tipo": "pregunta"},
                   "gancho": "¿Viste el cambio?", "lineas": [explanation], "cierre": "¿Qué harías vos?",
-                  "segundos": 10, "para_grabar": {"porque": "Invita a comparar."}}
+                  "segundos": 10}
         script_file = os.path.join(self.workspace, "one-version.json")
         with open(script_file, "w", encoding="utf-8") as file:
             json.dump(script, file)
@@ -951,8 +951,7 @@ class ReloopPromisesTests(unittest.TestCase):
         script_id = "20261220-101500"
         script_file = os.path.join(self.workspace, "duration.json")
         script = {"titulo": "Turnos", "gancho": "¿Quedan lugares?", "lineas": ["Mirá la agenda."],
-                  "intencion": "educar", "forma": "demo", "pedido": {"tipo": "ninguno"},
-                  "para_grabar": {"porque": "Abre con una pregunta."}}
+                  "intencion": "educar", "forma": "demo", "pedido": {"tipo": "ninguno"}}
         for step, fields, expected in (("new", {}, 0), ("set", {"segundos": 30}, 30),
                                        ("keep", {}, 30), ("clear", {"segundos": 0}, 0)):
             with open(script_file, "w", encoding="utf-8") as file:
@@ -991,7 +990,7 @@ class ReloopPromisesTests(unittest.TestCase):
         long_hook = ("Ayer llegó un pedido y lo anoté en una hoja. Cuando quise buscarlo, había desaparecido. "
                      "Entonces abrí la agenda y encontré la copia que se había guardado sin darme cuenta.")
         script = {"titulo": "Pedidos", "segundos": 10, "intencion": "educar", "forma": "demo",
-                  "pedido": {"tipo": "guardar"}, "para_grabar": {"gancho": 3, "porque": "Muestra el problema."},
+                  "pedido": {"tipo": "guardar"},
                   "gancho": "¡Mirá esto!",
                   "ganchos_extra": [{"dice": "Se <em>perdió</em> el pedido. ¿Qué quedó anotado en la agenda?",
                                      "placa": "Pedido perdido", "tomas": [{"dice": "Se perdió el pedido."}]}, long_hook],
@@ -1011,15 +1010,13 @@ class ReloopPromisesTests(unittest.TestCase):
         ], "ERROR: las tres duraciones no coinciden con lo que se graba. POR QUÉ: cada versión usa una apertura, "
            "el cuerpo y un cierre. CÓMO: revisá el cálculo de save en tools/preproduction.py.\n" + saved.stdout)
 
-    def test_hook_times_the_chosen_legacy_opening_and_variants_after_adding_one(self):
-        """Old scripts kept candidates in ganchos. Only elegido and the two variantes go to trial."""
+    def test_hook_times_the_primary_and_both_alternatives_after_adding_one(self):
         script_id = "20261220-130000"
         path = f"/api/preproduction/scripts/{script_id}"
         self.server.request("PUT", "/api/preproduction/pace", {"valor": 2})
         self.addCleanup(self.server.request, "DELETE", "/api/preproduction/pace")
-        script = {"titulo": "Otra prueba", "segundos": 5, "ritmo": 3, "elegido": 1, "intencion": "vender",
-                  "ganchos": [{"dice": "La sugerencia inicial no se eligió.", "sugerido": True},
-                              {"dice": "Mirá."}, {"dice": "Otra opción descartada."}],
+        script = {"titulo": "Otra prueba", "segundos": 5, "ritmo": 3, "intencion": "vender",
+                  "ganchos": [{"dice": "Mirá."}],
                   "partes": [{"texto": "Primero el pedido."}, {"texto": "Ahora el resultado."}],
                   "variantes": [{"dice": "¿Y ahora?"}], "cierre": "Guardalo."}
         status, created = self.server.request("PUT", path, script)
@@ -1032,8 +1029,8 @@ class ReloopPromisesTests(unittest.TestCase):
             "G1 · apertura ≈ 0,5 s · total 8 palabras ≈ 0:04",
             "G2 · apertura ≈ 1,0 s · total 9 palabras ≈ 0:05",
             "G3 · apertura ≈ 1,5 s · total 10 palabras ≈ 0:05",
-        ], "ERROR: la duración con hook no respeta la elección guardada. POR QUÉ: los otros candidatos del formato "
-           "anterior no se graban. CÓMO: revisá add_hook en tools/preproduction.py.\n" + added.stdout)
+        ], "ERROR: la duración de las aperturas es incorrecta. POR QUÉ: cada versión incluye el cuerpo una vez. "
+           "CÓMO: revisá add_hook en tools/preproduction.py.\n" + added.stdout)
         self.assertIn("rango orientativo 4–6 s", added.stdout)
         self.assertNotIn("del rango", added.stdout, "ERROR: se marcó una versión de 4 s para una referencia de 5 s. "
                          "POR QUÉ: el mínimo está incluido. CÓMO: revisá los límites en tools/preproduction.py.")
@@ -1043,36 +1040,27 @@ class ReloopPromisesTests(unittest.TestCase):
                       "versión y el segundo correctos. CÓMO: revisá add_hook en tools/preproduction.py.")
         self.assertIn("G3 conserva «[Resultado]» de la plantilla", added.stdout)
         _, stored = self.server.request("GET", path)
-        self.assertEqual((stored["elegido"], [item["dice"] for item in stored["variantes"]]),
-                         (1, ["¿Y ahora?", "¿[Resultado]? Tocá acá."]), stored)
+        self.assertEqual([item["dice"] for item in stored["ganchos"] + stored["variantes"]],
+                         ["Mirá.", "¿Y ahora?", "¿[Resultado]? Tocá acá."], stored)
 
     def test_save_counts_only_filled_options_and_keeps_the_last_one_after_gaps(self):
         script_id = "20261220-141500"
-        common = {"titulo": "Prueba", "cierre": "¿Qué harías vos?",
-                  "cierres_extra": ["¿Y ahora?", None, "  ", "¿Qué cambiarías?"]}
-        legacy = {"variantes": ["Otra opción.", {"dice": " "}, "La última opción."], "partes": [{"texto": "Probalo."}]}
-        for document in (
-            {"gancho": "Mirá.", "ganchos_extra": [None, "Otra opción.", "", "La última opción."], "lineas": ["Probalo."]},
-            {**legacy, "elegido": 2,
-             "ganchos": [{"dice": "Descartado.", "sugerido": True}, None, {"dice": "Mirá."}, {"dice": "Tercero."}]},
-            {**legacy, "elegido": 1,
-             "ganchos": [{"dice": "Descartado."}, {"dice": " "}, {"dice": "Otro."}, {"dice": "Mirá.", "sugerido": True}]},
-        ):
-            with self.subTest(chosen=document.get("elegido")):
-                script_file = os.path.join(self.workspace, "gaps.json")
-                with open(script_file, "w", encoding="utf-8") as file:
-                    json.dump({**common, **document}, file)
+        document = {"titulo": "Prueba", "cierre": "¿Qué harías vos?",
+                    "cierres_extra": ["¿Y ahora?", None, "  ", "¿Qué cambiarías?"],
+                    "gancho": "Mirá.", "ganchos_extra": [None, "Otra opción.", "", "La última opción."],
+                    "lineas": ["Probalo."]}
+        script_file = os.path.join(self.workspace, "gaps.json")
+        with open(script_file, "w", encoding="utf-8") as file:
+            json.dump(document, file)
 
-                saved = self.run_preproduction("save", script_file, "--id", script_id)
+        saved = self.run_preproduction("save", script_file, "--id", script_id)
 
-                self.assertEqual(saved.returncode, 0, "ERROR: se contaron huecos como opciones. POR QUÉ: una entrada "
-                                 "vacía no ocupa un lugar. CÓMO: revisá simple_to_full en tools/preproduction.py. " + saved.stderr)
-                _, stored = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
-                self.assertEqual(stored["ganchos"][stored["elegido"]]["dice"], "Mirá.",
-                                 "ERROR: cambió el gancho elegido. POR QUÉ: el índice corresponde a la lista original. "
-                                 "CÓMO: conservá la elección al sacar huecos y, si estaba vacía, usá la sugerencia.")
-                self.assertEqual([hook["dice"] for hook in stored["variantes"]], ["Otra opción.", "La última opción."], stored)
-                self.assertEqual(stored["cierres_extra"], ["¿Y ahora?", "¿Qué cambiarías?"], stored)
+        self.assertEqual(saved.returncode, 0, "ERROR: se contaron huecos como opciones. POR QUÉ: una entrada "
+                         "vacía no ocupa un lugar. CÓMO: revisá simple_to_full en tools/preproduction.py. " + saved.stderr)
+        _, stored = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
+        self.assertEqual([hook["dice"] for hook in stored["ganchos"]], ["Mirá."], stored)
+        self.assertEqual([hook["dice"] for hook in stored["variantes"]], ["Otra opción.", "La última opción."], stored)
+        self.assertEqual(stored["cierres_extra"], ["¿Y ahora?", "¿Qué cambiarías?"], stored)
 
     def test_a_script_made_from_an_idea_is_linked_to_it(self):
         """«Crear guion» on Ideas (30/11/2026): the request Guiones copies carries the idea's id, Claude puts it in the

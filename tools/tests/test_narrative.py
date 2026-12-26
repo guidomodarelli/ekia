@@ -13,10 +13,10 @@ def diagnostic(detail):
 
 
 def script(hook, lines, **overrides):
-    return preproduction.simple_to_full(dict(
+    return dict(
         {"titulo": "Turnos", "gancho": hook, "lineas": lines,
          "intencion": "vender", "forma": "demo", "pedido": {"tipo": "enlace"},
-         "cierre": "Tocá el enlace y mirá cómo funciona."}, **overrides))
+         "cierre": "Tocá el enlace y mirá cómo funciona."}, **overrides)
 
 
 def warnings(document):
@@ -83,9 +83,9 @@ def test_specialist_language_needs_a_plain_first_mention_for_this_viewer_only():
                       intencion="educar", audience=audience)
     assert "story.jargon" in warnings(document) and "parte que pagás vos" in warnings(document), diagnostic("Falta el reemplazo comprensible del tecnicismo.")
     assert "story.jargon" not in warnings({**document, "audience": {"viewer": "Especialistas"}}), diagnostic("La advertencia se filtró a otro público.")
-    document["ganchos"][0]["dice"] = "La parte que pagás vos se llama copago."
+    document["gancho"] = {"dice": "La parte que pagás vos se llama copago."}
     assert "story.jargon" not in warnings(document), diagnostic("Se avisó después de explicar el término.")
-    document["ganchos"][0]["placa"] = "COPAGO"
+    document["gancho"]["placa"] = "COPAGO"
     assert "story.jargon" in warnings(document), diagnostic("El texto de la placa escapó a la revisión.")
 
 
@@ -146,7 +146,7 @@ def test_profile_supplies_audience_but_script_can_target_a_different_viewer(tmp_
 
 def test_first_mention_is_timed_on_a_multi_word_transcript_and_no_title_claims_slip_through():
     source = script("¿Te cuesta sacar un turno?", ["Mirá esta reserva.", "Ahorrás tiempo."])
-    source["ganchos"][0]["placa"] = "50% de ahorro garantizado"
+    source["gancho"] = {"dice": source["gancho"], "placa": "50% de ahorro garantizado"}
     advice = warnings(source)
     assert "story.figure" in advice and "story.guarantee" in advice, diagnostic("Se omitió una cifra o una garantía en la placa.")
     from editorial.narrative import review_cut
