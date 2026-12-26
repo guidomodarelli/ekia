@@ -1,5 +1,5 @@
 /**
- * One distraction-free reader shared by Guiones and Lite. Recording takes place on the person's camera.
+ * One distraction-free reader used in Guiones. Recording takes place on the person's camera.
  * @module recording-page
  */
 import { Navigate, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
@@ -27,7 +27,7 @@ import { useRecording } from "./use-recording.ts";
  * @param props - The script and the version of Guiones to go back to.
  * @returns The current line, direction and controls, or the next scripts after completion.
  */
-export default function RecordingPage({ id, lite }: { id: string; lite: boolean }) {
+export default function RecordingPage({ id }: { id: string }) {
   const navigate = useNavigate();
   const router = useRouter();
   const cameFromScript = useLocation({ select: ({ state }) => state.recordingFrom === id });
@@ -60,8 +60,6 @@ export default function RecordingPage({ id, lite }: { id: string; lite: boolean 
   /** The script takes the recording's place in the history: going back from it never opens the recording again. */
   function back(): void {
     if (cameFromScript) router.history.back();
-    else if (lite && missing) void navigate({ to: "/lite/guiones", replace: true });
-    else if (lite) void navigate({ to: "/lite/g/$id", params: { id }, replace: true });
     else
       void navigate({
         to: "/preproduction",
@@ -106,11 +104,7 @@ export default function RecordingPage({ id, lite }: { id: string; lite: boolean 
           <Skeleton className="h-24 w-full" />
         </div>
       ) : data.state === SCRIPT_STATE.review ? (
-        lite ? (
-          <Navigate to="/lite/g/$id" params={{ id }} search={{}} replace />
-        ) : (
-          <Navigate to="/preproduction" hash={scriptHash(id)} search={{}} replace />
-        )
+        <Navigate to="/preproduction" hash={scriptHash(id)} search={{}} replace />
       ) : (
         <>
           <div className="flex shrink-0 items-center gap-3">
@@ -119,7 +113,7 @@ export default function RecordingPage({ id, lite }: { id: string; lite: boolean 
               {done} de {data.blocks.length} grabados
             </span>
           </div>
-          <RecordingPanels session={data} lite={lite} back={back} send={send} disabled={disabled} failure={failure} />
+          <RecordingPanels session={data} back={back} send={send} disabled={disabled} failure={failure} />
           <div
             key={block?.id ?? "finished"}
             className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
@@ -130,11 +124,11 @@ export default function RecordingPage({ id, lite }: { id: string; lite: boolean 
               <section className="my-auto grid gap-6 py-6">
                 <h1 className="display-title text-4xl sm:text-6xl">Guion grabado</h1>
                 <Button asChild size="lg" variant="outline" className="justify-self-start">
-                  <LocalLink href={address("create", lite, { resource: "script:" + id, kind: "edit" })}>
+                  <LocalLink href={address("create", { resource: "script:" + id, kind: "edit" })}>
                     <ChevronRight /> Preparar edición
                   </LocalLink>
                 </Button>
-                <RecordingQueue id={id} lite={lite} />
+                <RecordingQueue id={id} />
               </section>
             )}
           </div>

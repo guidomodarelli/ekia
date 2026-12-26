@@ -6,7 +6,6 @@ import { createRouter, defaultParseSearch, stringifySearchWith, type RouterHisto
 import { appCheckErrorRoute, appCheckRoute } from "./routes/app-check/app-check-routes.tsx";
 import { ideasRoute } from "./routes/ideas/ideas-routes.tsx";
 import { libraryRoute } from "./routes/library/library-routes.tsx";
-import { liteRouteTree } from "./routes/lite/lite-routes.tsx";
 import { preproductionRoute } from "./routes/preproduction/preproduction-routes.tsx";
 import { productionRoutes } from "./routes/production/production-routes.tsx";
 import { PageError, rootRoute } from "./routes/root.tsx";
@@ -21,7 +20,6 @@ const routeTree = rootRoute.addChildren([
   libraryRoute,
   appCheckRoute,
   appCheckErrorRoute,
-  liteRouteTree,
   preproductionRoute,
   ideasRoute,
   seriesRoute,

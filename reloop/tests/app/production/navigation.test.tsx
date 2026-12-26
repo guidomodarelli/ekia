@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { EMPTY_RESOURCES } from "../../../web/src/server/storage/script-resources.ts";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, it, expect } from "vitest";
@@ -14,7 +15,7 @@ const bookmarkError =
 const shortcutError =
   "ERROR: El atajo perdió texto, buscó otro tema o escribió datos. POR QUÉ: Abrir el panel debe respetar la consulta sin generar pedidos. CÓMO: Revisá quick-request.tsx y la clave de búsqueda de production-page.tsx.";
 const phoneError =
-  "ERROR: Faltan accesos directos en Lite. POR QUÉ: Grabar y capturar deben quedar a un toque sin perder las rutas existentes. CÓMO: Revisá los enlaces del celular en production-page.tsx y links.tsx.";
+  "ERROR: Faltan accesos directos en Hoy. POR QUÉ: Grabar y capturar deben quedar a un toque sin perder las rutas existentes. CÓMO: Revisá los enlaces del celular en production-page.tsx y links.tsx.";
 const requestError =
   "ERROR: Se inició o bloqueó la edición sin tener material. POR QUÉ: Antes de crear variantes tiene que poder corregirse el pedido y elegir un video. CÓMO: Revisá la validación previa al envío en create.tsx.";
 const oneBoxError =
@@ -143,20 +144,13 @@ it("recovers a failed catalog without presenting an empty account", async () => 
   fireEvent.click(within(alert).getByRole("button", { name: /Probar de nuevo|Reintentar/ }));
   expect(await screen.findByRole("heading", { name: script.title, level: 1 }), `${todayError}`).toBeTruthy();
 });
-it("keeps Lite one tap from capture and recording with direct links", async () => {
+it("abre la guía de grabación desde Hoy con un solo toque", async () => {
   localStorage.setItem("auth_token", "local");
-  await openPage("/lite/hoy");
+  await openPage("/");
   expect((await screen.findByRole("link", { name: "Guía de grabación" })).getAttribute("href"), `${phoneError}`).toBe(
-    "/lite/g/20261219-123456?record=1",
+    "/preproduction?record=1#/g/20261219-123456",
   );
-  expect(
-    within(screen.getByRole("navigation", { name: "Secciones" }))
-      .getAllByRole("link")
-      .map((link) => link.textContent),
-    `${phoneError}`,
-  ).toEqual(["Revisar", "Guiones", "Crear"]);
-  for (const name of ["Crear", "Revisar", "Guiones"])
-    expect(screen.getAllByRole("link", { name })[0], `${phoneError}`).toBeTruthy();
+  expect(screen.getAllByRole("link", { name: "Crear" }).length, `${phoneError}`).toBeGreaterThan(0);
 });
 it("asks for a video before an edit that was opened without one", async () => {
   await openPage("/crear?kind=edit");
@@ -215,8 +209,12 @@ it.each([
 });
 it("opens what goes with a script from its own page", async () => {
   localStorage.setItem("auth_token", "local");
-  await openPage("/lite/g/20261219-123456", {
-    "GET /api/preproduction": ok({ guiones: [], ritmo: { valor: 2.6 }, estilos: [] }),
+  await openPage("/preproduction#/g/20261219-123456", {
+    "GET /api/preproduction": ok({
+      guiones: [{ id: "20261219-123456", titulo: script.title, estado: "por grabar" }],
+      ritmoPorDefecto: 2.6,
+      estilos: [],
+    }),
     "GET /api/preproduction/scripts/20261219-123456": ok({
       id: "20261219-123456",
       titulo: script.title,
@@ -228,12 +226,14 @@ it("opens what goes with a script from its own page", async () => {
     }),
     "GET /api/production/catalog": ok({ assets: [{ ...script, takes: [video.key] }, video], unavailable: [] }),
   });
-  fireEvent.click(await screen.findByRole("button", { name: "Lo relacionado" }));
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Más acciones" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Lo relacionado" }));
   const sheet = within(await screen.findByRole("dialog", { name: "Lo relacionado" }));
   expect(
     (await sheet.findByRole("link", { name: /Un cierre nuevo/ })).getAttribute("href"),
-    "ERROR: El guion no abre lo que va con él. POR QUÉ: Proyectos ya no está en el menú. CÓMO: Revisá el botón «Lo relacionado» de lite/script-page.tsx.",
-  ).toBe("/lite/v/abcdeabcde");
+    "ERROR: El guion no abre lo que va con él. POR QUÉ: Proyectos ya no está en el menú. CÓMO: Revisá el botón «Lo relacionado» de preproduction/script-actions.tsx.",
+  ).toBe("/v/abcdeabcde");
 });
 it("opens the library when nothing is pending", async () => {
   await openPage("/", {
@@ -294,13 +294,13 @@ it("keeps the cloud library usable without any request to the local workspace", 
     delete mode.RELOOP_LOCAL;
   }
 });
-it("keeps local destinations out of shared Lite sessions", async () => {
+it("keeps local destinations out of shared sessions", async () => {
   const mode = window as { RELOOP_LOCAL?: number };
   mode.RELOOP_LOCAL = 0;
   localStorage.setItem("auth_token", "compartido");
   try {
-    await openPage("/lite");
-    await screen.findByRole("heading", { name: "Revisar" });
+    await openPage("/biblioteca");
+    await screen.findByRole("heading", { name: "Tus videos" });
     expect(screen.queryByRole("button", { name: "Abrir el menú" }), `${cloudError}`).toBeNull();
     expect(screen.queryByRole("link", { name: "Hoy" }), `${cloudError}`).toBeNull();
     expect(
@@ -332,7 +332,7 @@ it("prepares the saved voice and support material for an edit without submitting
   localStorage.setItem("auth_token", "local");
   const support = { ...video, key: "video:0123456789", title: "La pantalla" };
   const done = { ...script, stage: "edit", takes: [video.key], supports: [support.key] };
-  await openPage("/lite/crear?resource=" + script.key + "&kind=edit", {
+  await openPage("/crear?resource=" + script.key + "&kind=edit", {
     "GET /api/production/catalog": ok({ assets: [done, video, support], unavailable: [] }),
   });
   const request = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Tu pedido" });
@@ -378,38 +378,33 @@ it("reuses a capture id for the same idea after an uncertain response and change
 const currentRequest = () =>
   within(screen.getByRole("main")).getByRole<HTMLTextAreaElement>("textbox", { name: "Tu pedido" });
 
-it.each(["/crear", "/lite/crear"])(
-  "keeps each request and its edits when moving through history on %s",
-  async (url) => {
-    localStorage.setItem("auth_token", "local");
-    const router = await openPage(url);
-    const original = "Una guía de las estaciones";
-    const incoming = "Armá un guion sobre la primavera";
-    const revised = "Armá un guion sobre los parques en primavera";
-    const first = await screen.findByRole("textbox", { name: "Tu pedido" });
-    fireEvent.change(first, { target: { value: original } });
-    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    const dialog = within(await screen.findByRole("dialog", { name: "Pedir o buscar" }));
-    fireEvent.change(dialog.getByRole("textbox", { name: "Tu pedido" }), { target: { value: incoming } });
-    fireEvent.click(dialog.getByRole("button", { name: "Preparar pedido" }));
+it.each(["/crear"])("keeps each request and its edits when moving through history on %s", async (url) => {
+  localStorage.setItem("auth_token", "local");
+  const router = await openPage(url);
+  const original = "Una guía de las estaciones";
+  const incoming = "Armá un guion sobre la primavera";
+  const revised = "Armá un guion sobre los parques en primavera";
+  const first = await screen.findByRole("textbox", { name: "Tu pedido" });
+  fireEvent.change(first, { target: { value: original } });
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  const dialog = within(await screen.findByRole("dialog", { name: "Pedir o buscar" }));
+  fireEvent.change(dialog.getByRole("textbox", { name: "Tu pedido" }), { target: { value: incoming } });
+  fireEvent.click(dialog.getByRole("button", { name: "Preparar pedido" }));
 
-    const guide =
-      "POR QUÉ: la dirección puede ser la misma para pedidos distintos. CÓMO: revisá el historial en production-page.tsx y la clave de cada pedido en draft.ts.";
-    await waitFor(() => expect(currentRequest().value, `ERROR: No se abrió el nuevo pedido. ${guide}`).toBe(incoming));
-    fireEvent.change(currentRequest(), { target: { value: revised } });
-    router.history.back();
-    await waitFor(() =>
-      expect(currentRequest().value, `ERROR: Se perdió el borrador inicial. ${guide}`).toBe(original),
-    );
-    router.history.forward();
-    await waitFor(() => expect(currentRequest().value, `ERROR: Se perdió la corrección. ${guide}`).toBe(revised));
-    expect(router.state.location.href, `ERROR: El pedido cambió el enlace. ${guide}`).toBe(url);
-    expect(
-      server.requests.every((request) => request.method === "GET"),
-      `ERROR: Se envió sin confirmar. ${guide}`,
-    ).toBe(true);
-  },
-);
+  const guide =
+    "POR QUÉ: la dirección puede ser la misma para pedidos distintos. CÓMO: revisá el historial en production-page.tsx y la clave de cada pedido en draft.ts.";
+  await waitFor(() => expect(currentRequest().value, `ERROR: No se abrió el nuevo pedido. ${guide}`).toBe(incoming));
+  fireEvent.change(currentRequest(), { target: { value: revised } });
+  router.history.back();
+  await waitFor(() => expect(currentRequest().value, `ERROR: Se perdió el borrador inicial. ${guide}`).toBe(original));
+  router.history.forward();
+  await waitFor(() => expect(currentRequest().value, `ERROR: Se perdió la corrección. ${guide}`).toBe(revised));
+  expect(router.state.location.href, `ERROR: El pedido cambió el enlace. ${guide}`).toBe(url);
+  expect(
+    server.requests.every((request) => request.method === "GET"),
+    `ERROR: Se envió sin confirmar. ${guide}`,
+  ).toBe(true);
+});
 
 const memoryError =
   "ERROR: La lista de lo que Claude recuerda no muestra, borra o recupera lo que corresponde. POR QUÉ: Es el único lugar para revisar y corregir lo que se aplica solo. CÓMO: Revisá memory.tsx.";
@@ -560,7 +555,7 @@ it("Crear opens ready to write on the computer, and does not raise the keyboard 
   cleanup();
   standInFor("phone");
   localStorage.setItem("auth_token", "local");
-  await openPage("/lite/crear");
+  await openPage("/crear");
   await screen.findByRole("textbox", { name: "Tu pedido" });
   expect(document.activeElement).toBe(document.body);
   window.matchMedia = original;

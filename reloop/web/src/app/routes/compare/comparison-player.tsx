@@ -14,7 +14,7 @@ import type { DraftRange } from "./use-decision.ts";
 
 /** A point comment has no duration. Give it context on both sides until the reviewer adjusts the fields. */
 const POINT_CONTEXT_SECONDS = 1.5;
-/** Like the desktop and Lite players, seek past the end of a browser recording that has no duration header. */
+/** Like the video player, seek past the end of a browser recording that has no duration header. */
 const WEBM_END_PROBE_SECONDS = 1e7;
 
 /** Use the full row for a shared title. Unrelated edits and unnumbered originals keep their full names. */

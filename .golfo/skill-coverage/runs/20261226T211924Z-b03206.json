@@ -1,0 +1,81 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/unified-responsive",
+    "commit": "7d0416267f7d54d492c95edcc87e65e677393eb8",
+    "fingerprint": "sha256:166d55e15092fffb415dc3835989087dd610573aaf230e67eed43d3a0669aa6f",
+    "uncommittedFiles": [
+      "reloop/web/src/app/components/save-videos.tsx"
+    ],
+    "fileCount": 163,
+    "inputCount": 174
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/library-page.test.tsx -t 'prepara los originales|ofrece guardar un video|permite descargar el original' --maxWorkers=3",
+      "durationMs": 3317,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "aede1e4af3dfd8b9a12b2241613f35b6a32ec577b6a57f45918ea6788158f8ff",
+      "recordedAt": "2026-12-26T21:19:28.169Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:19:28.226Z",
+      "source": "attested",
+      "summary": "Los botones de la hoja mantienen el nombre accesible y distinguen con íconos el destino, descargar, reintentar o cerrar. El selector del sistema se activa solo al confirmar."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:19:28.286Z",
+      "source": "attested",
+      "summary": "Chromium y WebKit a 320 px abrieron Biblioteca y prepararon el MP4 original de una carga de prueba. Con el selector del sistema simulado, el video se entregó una sola vez al confirmar y la hoja se cerró.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T21:19:35.308Z",
+  "result": "verified",
+  "runId": "20261226T211924Z-b03206",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit 2fc621269f42 is no longer in history: compared by content fingerprints",
+      "1 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/save-videos.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/components/save-videos.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T21:19:24.754Z",
+  "unitId": "navigation.phone"
+}

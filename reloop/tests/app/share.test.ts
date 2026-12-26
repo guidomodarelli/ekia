@@ -1,6 +1,6 @@
 /**
  * What every page shares to copy a video's link (`web/src/app/lib/share.ts`) and to tell why a call failed
- * (`reasonForPerson`): the library, the video page and Lite used to have one each. jsdom has no clipboard: the tests put
+ * (`reasonForPerson`): the library and the video page share it. jsdom has no clipboard: the tests put
  * the narrowest stand-in of `navigator.clipboard` and `document.execCommand` (platform APIs) and take them out after.
  */
 import { afterEach, describe, expect, it } from "vitest";

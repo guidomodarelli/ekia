@@ -13,7 +13,7 @@
  *
  * While open, the dialog marks itself `data-modal-open`: the video page's keyboard shortcuts do not run under it.
  */
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import { useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { cn } from "cn";
 import { X } from "lucide-react";
 import { IconButton } from "./button.tsx";
@@ -35,6 +35,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "./reui/sheet.tsx";
+import { useCompactLayout } from "./responsive.ts";
 
 /** What the ✕ of a dialog and of a sheet is called: its accessible name and its tooltip (ReUI's own ✕ has no tooltip). */
 const CLOSE_LABEL = "Cerrar";
@@ -62,6 +63,21 @@ interface FloatingPanelProps {
   /** Extra classes for the title (for example, `display-title text-3xl`). */
   titleClassName?: string;
   children?: ReactNode;
+}
+
+/**
+ * Present the same controls within thumb reach on a phone and in the requested desktop layout.
+ * Hold the component type while open. Switching between Sheet and Dialog on rotation would discard unsaved fields.
+ */
+export function ResponsivePanel({
+  desktop = "default",
+  ...panel
+}: FloatingPanelProps & { desktop?: "default" | "wide" | "right" }) {
+  const mobile = useCompactLayout();
+  const [openedOnPhone, setOpenedOnPhone] = useState(mobile);
+  if (!panel.open && mobile !== openedOnPhone) setOpenedOnPhone(mobile);
+  if (openedOnPhone || desktop === "right") return <Sheet {...panel} side={openedOnPhone ? "bottom" : "right"} />;
+  return <Dialog {...panel} size={desktop} />;
 }
 
 /**

@@ -1,5 +1,5 @@
 /**
- * Per-phrase review controls shared by Guiones and Lite. Saves never include the script text.
+ * Per-phrase review controls used in Guiones. Saves never include the script text.
  * @module phrase-review
  */
 import { useId, useRef, useState } from "react";
@@ -29,7 +29,7 @@ interface ReviewProps {
   id: string;
   name: string;
   text: string;
-  /** Editors supply the last confirmed wording. Lite renders saved text directly. */
+  /** Editors supply the last confirmed wording. */
   savedText?: string;
   /** Repeated alternatives have distinct drafts even when their text is identical. */
   previousOptions?: readonly string[];

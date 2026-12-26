@@ -1,0 +1,81 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/unified-responsive",
+    "commit": "c12db4f89238385903a0bf82dea7172d9071fe71",
+    "fingerprint": "sha256:889e64e4d411010b4ef9f9048bcb40e5514baa1bba9d4ef1fa6f3dccf8a979f2",
+    "uncommittedFiles": [
+      "reloop/web/src/app/routes/preproduction/script-list.tsx"
+    ],
+    "fileCount": 224,
+    "inputCount": 239
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/preproduction-page.test.tsx -t 'filtra los guiones en revisión|recuerda los filtros de grabación' --maxWorkers=3",
+      "durationMs": 2808,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "b5888b67e2a4560bec863b139f08b015c39bba69e2ab28a7d16b4486d364cbce",
+      "recordedAt": "2026-12-26T21:12:33.912Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:12:33.979Z",
+      "source": "attested",
+      "summary": "Los tres botones conservan el nombre accesible y el estado pulsado. Cada ícono queda fuera del nombre para el lector de pantalla. No se añadió ninguna consulta ni estado intermedio al filtrar."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:12:34.047Z",
+      "source": "attested",
+      "summary": "Se activaron y desactivaron los tres filtros en Chromium y WebKit con 320, 390 y 1440 px. No hubo recortes y, al desactivar cada filtro, volvieron los tres guiones.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T21:12:40.365Z",
+  "result": "verified",
+  "runId": "20261226T211231Z-c444a9",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit 2fc621269f42 is no longer in history: compared by content fingerprints",
+      "1 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-list.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/routes/preproduction/script-list.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T21:12:31.040Z",
+  "unitId": "scripts.review"
+}

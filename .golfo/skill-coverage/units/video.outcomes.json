@@ -10,11 +10,15 @@
   },
   "routes": [
     "/v/$id",
-    "/lite/v/$id"
+    "/biblioteca"
   ],
   "entries": [
     {
       "path": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/ui/dialog.tsx",
       "symbol": "*"
     }
   ],

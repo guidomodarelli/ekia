@@ -640,12 +640,12 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     ).toBe("hidden");
   });
 
-  it("mantiene legible una frase de Lite bajo la barra compacta", () => {
+  it("mantiene legible una frase en el celular bajo la barra compacta", () => {
     document.body.innerHTML = '<main><p id="herramienta" data-script-phrase>Frase de solo lectura.</p></main>';
     const dock = mountOverControl(1557, { controlBox: ROW_BOX });
     expect(
       sizeThatFits(document, dock),
-      "ERROR: Faro tapa las palabras. POR QUÉ: En Lite las líneas también se leen hasta el final. CÓMO: Protegé las frases de solo lectura.",
+      "ERROR: Faro tapa las palabras. POR QUÉ: En el celular las líneas también se leen hasta el final. CÓMO: Protegé las frases de solo lectura.",
     ).toBe("hidden");
   });
 
@@ -683,7 +683,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
       const dock = mountOverControl(1557, { controlBox: [0, 785, 320, 40] });
       expect(
         sizeThatFits(document, dock),
-        "ERROR: el interruptor tapa un campo. POR QUÉ: aunque cubra una esquina, puede tapar el selector nativo de Lite. CÓMO: reservá el campo completo en install.ts.",
+        "ERROR: el interruptor tapa un campo. POR QUÉ: aunque cubra una esquina, puede tapar el selector nativo del teléfono. CÓMO: reservá el campo completo en install.ts.",
       ).toBe("hidden");
     },
   );
@@ -693,7 +693,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     const dock = mountOverControl(1557, { controlBox: ROW_BOX });
     expect(
       sizeThatFits(document, dock),
-      "ERROR: Faro tapa parte de la acción principal. POR QUÉ: en el reel de Lite tapaba el tiempo de «Comentar en…» en un celular. CÓMO: contá el botón principal entero en install.ts.",
+      "ERROR: Faro tapa parte de la acción principal. POR QUÉ: en el reel tapaba el tiempo de «Comentar en…» en un celular. CÓMO: contá el botón principal entero en install.ts.",
     ).toBe("hidden");
   });
 
@@ -720,11 +720,11 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     const fits = sizeThatFits(document, dock);
     expect(
       fits,
-      `ERROR: el botón quedó «${fits}» sobre la esquina de un botón. POR QUÉ: en el reel de Lite la luz sola tapaba la esquina de «✓ Bien» (29/11/2026). CÓMO: en install.ts, bajar COVERED_SHARE por debajo de lo que tapa (21 %) y por encima de una fila (menos del 10 %).`,
+      `ERROR: el botón quedó «${fits}» sobre la esquina de un botón. POR QUÉ: en el reel la luz sola tapaba la esquina de «✓ Bien» (29/11/2026). CÓMO: en install.ts, bajar COVERED_SHARE por debajo de lo que tapa (21 %) y por encima de una fila (menos del 10 %).`,
     ).toBe("hidden");
   });
 
-  it("no cuenta un control escondido detrás de otra cosa (el «Eliminar» detrás de una fila de Lite)", () => {
+  it("no cuenta un control escondido detrás de otra cosa (el «Eliminar» detrás de una fila)", () => {
     const page = layOutPage({ pageHeight: 1557 });
     const hiddenAction = document.getElementById("herramienta")!;
     const row = document.createElement("div");
@@ -736,7 +736,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     const fits = sizeThatFits(document, dock);
     expect(
       fits,
-      `ERROR: el botón quedó «${fits}» por un control que no se ve. POR QUÉ: en la lista de Lite cada fila esconde su «Eliminar» y Faro desaparecía. CÓMO: en install.ts, contar un control solo si es lo primero que se ve en ese punto (sin contar el botón).`,
+      `ERROR: el botón quedó «${fits}» por un control que no se ve. POR QUÉ: la fila puede esconder su «Eliminar» y Faro desaparecía. CÓMO: en install.ts, contar un control solo si es lo primero que se ve en ese punto (sin contar el botón).`,
     ).toBe("light");
   });
 

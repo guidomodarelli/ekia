@@ -2,7 +2,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { newIdeaId } from "../../../comun/idea-id.ts";
+import { newContentId as newIdeaId } from "../../../comun/content-id.ts";
 import type { JobRequest } from "../../../comun/production/jobs.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { ideaKeys } from "../../api/queries/ideas.ts";
@@ -16,7 +16,7 @@ import { useSendJob } from "./use-send-job.ts";
 
 type Submission = { type: "idea"; request: string } | { type: "job"; request: JobRequest; files: File[] };
 
-export function useSubmission(lite: boolean, clearDraft: () => void, hasUnsaved: boolean) {
+export function useSubmission(clearDraft: () => void, hasUnsaved: boolean) {
   const submitted = useRef(false);
   const api = useApi();
   const cache = useQueryClient();
@@ -81,7 +81,7 @@ export function useSubmission(lite: boolean, clearDraft: () => void, hasUnsaved:
   function send(submission: Submission) {
     mutation.mutate(submission, {
       onSuccess: (result) => {
-        void navigate({ href: address("projects", lite, { project: result.project, job: result.job }) });
+        void navigate({ href: address("projects", { project: result.project, job: result.job }) });
       },
     });
   }

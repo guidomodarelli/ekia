@@ -1,0 +1,97 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/unified-responsive",
+    "commit": "2fc621269f4294d5fbfc1ca07f06df4c549dbefa",
+    "fingerprint": "sha256:371274c10b70853da098302beadb1c205ed0d612c1e529272dd86dcb2e767109",
+    "uncommittedFiles": [
+      "reloop/web/public/app-routes.json",
+      "reloop/web/src/app/api/queries/library.ts",
+      "reloop/web/src/app/components/faro-dock.tsx",
+      "reloop/web/src/app/components/outcomes/outcome-dialog.tsx",
+      "reloop/web/src/app/lib/share.ts",
+      "reloop/web/src/app/routes/production/data.ts",
+      "reloop/web/src/app/routes/recording/recording-links.ts",
+      "reloop/web/src/attentive-dock/install.ts",
+      "reloop/web/src/attentive-dock/styles.ts",
+      "reloop/web/src/comun/content-id.ts",
+      "reloop/web/src/server/storage/ideas.ts",
+      "reloop/web/src/ui/dialog.tsx",
+      "reloop/web/src/ui/responsive.ts",
+      "reloop/web/src/ui/toaster.tsx"
+    ],
+    "fileCount": 146,
+    "inputCount": 157
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/layout/main-screens.test.ts -t 'girar el teléfono' --maxWorkers=3",
+      "durationMs": 6012,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "9db32e7ed4ea0319085f9fc7b74c94de0b68c1c2e7685a0b1fa14b9f5403e1b1",
+      "recordedAt": "2026-12-26T21:05:37.421Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:05:37.482Z",
+      "source": "attested",
+      "summary": "El formulario de resultados conserva el estado durante los cambios de tamaño, sin desmontar el contenido durante el cambio entre panel y diálogo."
+    },
+    {
+      "kind": "measurement",
+      "outcome": "measured",
+      "recordedAt": "2026-12-26T21:05:37.547Z",
+      "source": "attested",
+      "summary": "La persona conserva el borrador de reproducciones y no necesita volver a escribir el dato.",
+      "tool": "Playwright",
+      "metric": "Campos de resultados que conservan el borrador tras girar el teléfono",
+      "before": "0",
+      "after": "1",
+      "conditions": "Un único campo de reproducciones modificado antes de rotar el teléfono con Resultados abierto en Chromium."
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T21:05:37.887Z",
+  "result": "verified",
+  "runId": "20261226T210531Z-a46ab1",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "measure the complete flow /v/$id, /biblioteca before and after, same build, data and throttling; median of 3 for noisy metrics"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "8009d7570e41afa2",
+      "references/bundle-lazy-loading.md": "687fd1107d865e9c",
+      "references/database-queries-n-plus-one.md": "ec9d1142b952aad1",
+      "references/images-fonts-scripts.md": "693a7bf147c99358",
+      "references/incremental-sweep-jobs.md": "c5c8e71bdba2e4a9",
+      "references/large-lists-dom.md": "8c39b8868ea4dc47",
+      "references/main-thread-long-tasks.md": "1b4d1e196e177f07",
+      "references/measurement-tools.md": "09a90a3ad362375e",
+      "references/memory-leaks.md": "c4b83fb18b23d59b",
+      "references/react-doctor-react-scan.md": "eac78118d89eb6b3",
+      "references/requests-caching.md": "e633dece788fb495",
+      "references/ssr-ttfb-streaming.md": "4af4c2c9b2ea71ef",
+      "references/unnecessary-renders.md": "286241722e646774"
+    },
+    "definitionHash": "sha256:5b37c6755ff2c070dfbea07faa90510925b8fd17a47da267f3961777c585ca28",
+    "name": "measured-performance-optimization",
+    "version": "1.8.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T21:05:31.347Z",
+  "unitId": "video.outcomes"
+}

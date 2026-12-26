@@ -3,7 +3,7 @@
  * element holds the active scheme even when this browser blocks local storage.
  * @module theme
  */
-import { readPreference, savePreference } from "../routes/lite/lite-storage.ts";
+import { readPreference, savePreference } from "./preferences.ts";
 
 const THEME_KEY = "theme";
 const THEME_CHANGED = "reloop-theme-changed";

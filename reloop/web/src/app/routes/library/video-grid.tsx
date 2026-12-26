@@ -16,6 +16,8 @@ import { useLibrary } from "./library-context.tsx";
 import { formatDuration, plural, timeAgo } from "./library-format.ts";
 import { folderName, folderOf, statusLabel } from "./library-model.ts";
 import { VideoMenu } from "./video-menus.tsx";
+import { useVideoGestures } from "./use-video-gestures.ts";
+import { isTouchScreen } from "./video-list.tsx";
 
 /** A tool over the thumbnail: hidden until the pointer is over the square (or it has the focus). */
 const TOOL =
@@ -58,6 +60,7 @@ function VideoTile({
   showFolder: boolean;
 }) {
   const library = useLibrary();
+  const { menuOpen, setMenuOpen, handlers } = useVideoGestures(video);
   const title = video.title || "Sin título";
   const selected = library.selection.has(video.vid);
   const selecting = library.selection.size > 0;
@@ -66,10 +69,16 @@ function VideoTile({
     library.selection.toggle(video.vid, { range: event.shiftKey, order: library.visibleOrder });
   return (
     <article
-      className="group/tile relative min-w-0 data-[dragging]:opacity-45"
+      {...handlers}
+      className="group/tile relative min-w-0 touch-pan-y touch-pinch-zoom [-webkit-touch-callout:none] data-[dragging]:opacity-45"
       data-selected={selected ? "" : undefined}
       data-vid={video.vid}
-      draggable
+      draggable={!isTouchScreen()}
+      onContextMenu={(event) => {
+        if (!event.currentTarget.contains(event.target as Node)) return;
+        event.preventDefault();
+        setMenuOpen(true);
+      }}
       onDragStart={(event) => library.startDrag(video, event)}
       onDragEnd={() => library.endDrag()}
     >
@@ -183,6 +192,8 @@ function VideoTile({
         </Tooltip>
         <VideoMenu
           video={video}
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
           trigger={
             <IconButton
               variant="secondary"

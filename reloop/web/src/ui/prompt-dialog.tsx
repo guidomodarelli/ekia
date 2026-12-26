@@ -6,7 +6,7 @@
  *
  * The page calls {@link useNamePrompt} once and renders its `nameDialog`.
  */
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "./button.tsx";
 import { Dialog } from "./dialog.tsx";
 import { TextInput } from "./fields.tsx";
@@ -28,6 +28,7 @@ export interface NamePromptOptions {
 export type AskName = (options: NamePromptOptions) => Promise<string | null>;
 
 interface PendingPrompt {
+  id: number;
   options: NamePromptOptions;
   answer: (name: string | null) => void;
 }
@@ -89,6 +90,7 @@ function NamePromptDialog({ pending, onDone }: { pending: PendingPrompt; onDone:
         <TextInput
           id={inputId}
           value={name}
+          readOnly={busy}
           placeholder={options.placeholder}
           aria-label={options.title}
           aria-invalid={problem ? true : undefined}
@@ -118,15 +120,21 @@ function NamePromptDialog({ pending, onDone }: { pending: PendingPrompt; onDone:
  */
 export function useNamePrompt(): { askName: AskName; nameDialog: ReactNode } {
   const [pending, setPending] = useState<PendingPrompt | null>(null);
+  const nextId = useRef(0);
   const askName: AskName = (options) =>
     new Promise((resolve) => {
+      const id = ++nextId.current;
       setPending((current) => {
         current?.answer(null);
-        return { options, answer: resolve };
+        return { id, options, answer: resolve };
       });
     });
   const nameDialog = pending ? (
-    <NamePromptDialog key={pending.options.title} pending={pending} onDone={() => setPending(null)} />
+    <NamePromptDialog
+      key={pending.id}
+      pending={pending}
+      onDone={() => setPending((current) => (current === pending ? null : current))}
+    />
   ) : null;
   return { askName, nameDialog };
 }

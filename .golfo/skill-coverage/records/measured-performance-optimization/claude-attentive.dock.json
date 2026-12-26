@@ -6,22 +6,26 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/faro-providers",
-      "commit": "eb94b994dc343bb793c1ef47ff5e8feb33ac8f97",
+      "branch": "feature/unified-responsive",
+      "commit": "2fc621269f4294d5fbfc1ca07f06df4c549dbefa",
       "files": {
-        "reloop/web/src/attentive-dock/install.ts": "1e05820c8b17783d",
+        "reloop/web/src/attentive-dock/install.ts": "fb96866f0d469250",
         "reloop/web/src/attentive-dock/view.ts": "87fd29f3c89d8990",
-        "reloop/web/src/attentive-dock/styles.ts": "1fc48dbcac49a7c8",
+        "reloop/web/src/attentive-dock/styles.ts": "fb0e6f616ed48b52",
+        "reloop/web/src/app/components/faro-dock.tsx": "58eafde47d6b053b",
         "reloop/web/src/attentive-dock/store.ts": "f61c8c85032b421f",
         "reloop/web/src/comun/attentive-status.ts": "f75ca41dabe76e58",
         "reloop/web/src/comun/assistant-provider.ts": "ee493b0519f8b9db",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:bba3f4b047ab0b25fb529318d5af147f9894d8dd7f01eeb7a81e0ce60338b7d2",
+      "fingerprint": "sha256:bd2b6b64dfa5031f866b85d760ea416f1dcbdfff457e51e76d319ed85236bc2b",
       "inputs": {
-        "reloop/web/src/attentive-dock/install.ts#*": "1e05820c8b17783d",
+        "reloop/web/src/attentive-dock/install.ts#*": "fb96866f0d469250",
         "reloop/web/src/attentive-dock/view.ts#*": "87fd29f3c89d8990",
-        "reloop/web/src/attentive-dock/styles.ts#*": "1fc48dbcac49a7c8",
+        "reloop/web/src/attentive-dock/styles.ts#*": "fb0e6f616ed48b52",
+        "reloop/web/src/app/components/faro-dock.tsx#*": "58eafde47d6b053b",
+        "pkg:react": "8564c18c9e62c01d",
+        "pkg:@tanstack/react-router": "b8ee84cdd2d2b398",
         "reloop/web/src/attentive-dock/store.ts#*": "f61c8c85032b421f",
         "reloop/web/src/comun/attentive-status.ts#*": "f75ca41dabe76e58",
         "reloop/web/src/comun/assistant-provider.ts#*": "ee493b0519f8b9db",
@@ -29,60 +33,88 @@
       },
       "signals": {},
       "uncommittedFiles": [
+        "reloop/web/src/app/components/faro-dock.tsx",
         "reloop/web/src/attentive-dock/install.ts",
-        "reloop/web/src/attentive-dock/store.ts",
-        "reloop/web/src/attentive-dock/styles.ts",
-        "reloop/web/src/attentive-dock/view.ts",
-        "reloop/web/src/comun/assistant-provider.ts",
-        "reloop/web/src/comun/attentive-status.ts"
+        "reloop/web/src/attentive-dock/styles.ts"
       ]
     },
     "evidence": [
       {
-        "command": "cd reloop && bun run test tests/attentive-status.test.ts tests/attentive-dock.test.ts tests/server/watch.test.ts tests/layout/assistant-dock.test.ts tests/app/api-client.test.ts --maxWorkers=3",
-        "durationMs": 9272,
+        "command": "cd reloop && bun run test tests/layout/assistant-dock.test.ts tests/attentive-dock.test.ts --maxWorkers=3",
+        "durationMs": 12898,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "eadaad00cb76c77b2002a50ba162e2e07f66df6d32102b0ac20979184827c25a",
-        "recordedAt": "2026-12-26T20:07:17.617Z",
+        "outputSha256": "15cba190363cb8002fc1b4dcf2ec366590929a8b891ed113f78a0c13c20d33df",
+        "recordedAt": "2026-12-26T21:05:05.403Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-26T20:07:17.716Z",
+        "recordedAt": "2026-12-26T21:05:05.479Z",
         "source": "attested",
-        "summary": "El lector de pantalla informa los estados. La barra y el panel omiten las confirmaciones repetidas y conservan avisos de bloqueo. Las escrituras que disparan tareas esperan la confirmación y no pierden solicitudes por una sesión vencida."
+        "summary": "Faro mantiene la selección y el foco al elegir asistente. El cambio de ruta reposiciona el control sin esperar a la consulta periódica y libera al desmontar los listeners de la vista."
       },
       {
         "kind": "measurement",
         "outcome": "measured",
-        "recordedAt": "2026-12-26T20:07:17.797Z",
+        "recordedAt": "2026-12-26T21:05:05.552Z",
         "source": "attested",
-        "summary": "Al quitar el aviso de éxito intermedio la barra conserva la posición. La elección sigue generando un solo PUT.",
+        "summary": "El botón ya no ocupa el renglón de una frase del guion, vuelve a su posición en el borde inferior.",
         "tool": "Playwright",
-        "metric": "Desplazamiento vertical en píxeles durante el cambio de asistente",
-        "before": "42.19",
-        "after": "0",
-        "conditions": "Misma vista de Guiones en Chromium 1380x837 con la respuesta del PUT retenida 850 ms y el panel de Faro abierto."
+        "metric": "Posición vertical del borde superior de Faro en píxeles",
+        "before": "472",
+        "after": "702",
+        "conditions": "Chromium a 320 por 750 px con movimiento reducido al pasar de la lista al guion. Se midió antes de la siguiente actualización periódica."
       }
     ],
     "limitations": [],
-    "mode": "full",
+    "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-26T20:07:18.238Z",
+    "recordedAt": "2026-12-26T21:05:05.921Z",
     "result": "verified",
-    "runId": "20261226T200708Z-3ccff9",
+    "runId": "20261226T210452Z-2c94fe",
     "scope": {
-      "decision": "full",
+      "decision": "incremental",
       "reasons": [
-        "no previous coverage: the whole unit is analyzed"
+        "5 relevant change(s) since the verified run"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "added",
+          "key": "pkg:@tanstack/react-router",
+          "reason": "new package in the flow (bundle or server cost)"
+        },
+        {
+          "change": "added",
+          "key": "pkg:react",
+          "reason": "new package in the flow (bundle or server cost)"
+        },
+        {
+          "change": "added",
+          "key": "reloop/web/src/app/components/faro-dock.tsx#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/attentive-dock/install.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/attentive-dock/styles.ts#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        }
+      ],
       "suggestedScope": [
-        "measure the complete flow claude-attentive.dock before and after, same build, data and throttling; median of 3 for noisy metrics"
+        "measure the complete flow claude-attentive.dock: before = the first revision that contains the last measured code (it was recorded over uncommitted changes on top of eb94b994dc34, which does not include them), or the revision without the new load, after = working tree",
+        "package @tanstack/react-router — new package in the flow (bundle or server cost)",
+        "package react — new package in the flow (bundle or server cost)",
+        "reloop/web/src/app/components/faro-dock.tsx (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/attentive-dock/install.ts (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/attentive-dock/styles.ts (whole file) — file tracked as a whole: load cannot be classified"
       ]
     },
     "skill": {
@@ -105,6 +137,6 @@
       "name": "measured-performance-optimization",
       "version": "1.8.0"
     },
-    "report": "runs/20261226T200708Z-3ccff9.json"
+    "report": "runs/20261226T210452Z-2c94fe.json"
   }
 }

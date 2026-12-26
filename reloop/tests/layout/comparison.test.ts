@@ -92,14 +92,14 @@ afterAll(async () => {
   await app?.stop();
 });
 
-async function visit(lite = false, width = 1440) {
-  const page = await browser.newPage({ viewport: { width, height: lite ? 844 : 900 }, hasTouch: lite });
+async function visit(touch = false, width = 1440) {
+  const page = await browser.newPage({ viewport: { width, height: touch ? 844 : 900 }, hasTouch: touch });
   await page.addInitScript(() => {});
   const requests: string[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.startsWith("/api/compare/")) requests.push(request.method());
   });
-  await page.goto(`${app.url}${lite ? "/lite" : ""}/v/${baseId}?compare=${alternativeId}`);
+  await page.goto(`${app.url}/v/${baseId}?compare=${alternativeId}`);
   await page.waitForFunction(() => {
     const players = document.querySelectorAll<HTMLVideoElement>('[role="dialog"] video');
     return (
@@ -117,7 +117,7 @@ async function assertLayout(page: Page) {
   });
   expect(
     clipping,
-    "ERROR: El comparador desborda la pantalla. POR QUÉ: se pierden controles en Lite. CÓMO: revisá los anchos mínimos de las columnas en compare-content.tsx.",
+    "ERROR: El comparador desborda la pantalla. POR QUÉ: se pierden controles en el celular. CÓMO: revisá los anchos mínimos de las columnas en compare-content.tsx.",
   ).toStrictEqual([]);
 }
 
@@ -231,7 +231,7 @@ it("keeps the chooser unobstructed on open and focuses the action again after Es
   }
 });
 
-it("saves once on desktop, shows that revision in Lite and fits the narrow player", async () => {
+it("saves once on desktop, shows that revision on a phone and fits the narrow player", async () => {
   const desktop = await visit();
   const reason = "La melodía deja escuchar el cierre y la voz se entiende mejor.";
   try {
@@ -255,8 +255,8 @@ it("saves once on desktop, shows that revision in Lite and fits the narrow playe
     await assertLayout(page);
     expect(
       await page.getByRole("link", { name: "Pedir versión integrada" }).getAttribute("href"),
-      "ERROR: El celular recuperó otro pedido. POR QUÉ: la revisión es común. CÓMO: comprobá la ruta Lite de decision-editor.tsx.",
-    ).toBe(`/lite/crear?comparison=${baseId}&revision=1&alternative=${alternativeId}`);
+      "ERROR: El celular recuperó otro pedido. POR QUÉ: la revisión es común. CÓMO: comprobá la ruta común de decision-editor.tsx.",
+    ).toBe(`/crear?comparison=${baseId}&revision=1&alternative=${alternativeId}`);
     await page.getByRole("link", { name: "Pedir versión integrada" }).click();
     const input = page.getByLabel("Tu pedido");
     expect(
@@ -281,7 +281,7 @@ it("saves once on desktop, shows that revision in Lite and fits the narrow playe
     });
     expect(
       await page.evaluate(() => document.body.scrollWidth <= window.innerWidth),
-      "ERROR: El pedido desborda el celular. POR QUÉ: Las dos versiones tienen que poder revisarse en Lite. CÓMO: Revisá los anchos de create.tsx.",
+      "ERROR: El pedido desborda el celular. POR QUÉ: Las dos versiones tienen que poder revisarse en el celular. CÓMO: Revisá los anchos de create.tsx.",
     ).toBe(true);
   } finally {
     await page.close();
@@ -305,7 +305,7 @@ it("puts the integrated request in reach after saving on a short screen", async 
     }));
     expect(
       editor,
-      "ERROR: hay que desplazar la pantalla entre las opciones y Guardar, o los botones quedan chicos. POR QUÉ: en Lite la decisión debe caber en una pantalla de 320 × 600 con controles de 44 px. CÓMO: revisá las opciones de imagen de decision-editor.tsx.",
+      "ERROR: hay que desplazar la pantalla entre las opciones y Guardar, o los botones quedan chicos. POR QUÉ: en el celular la decisión debe caber en una pantalla de 320 × 600 con controles de 44 px. CÓMO: revisá las opciones de imagen de decision-editor.tsx.",
     ).toEqual({ fits: true, smallTargets: [] });
     await page.getByRole("button", { name: "Conservar Mezcla de audio de B" }).click();
     await page.getByRole("textbox", { name: "Motivo" }).fill("Se escucha mejor.");
@@ -323,8 +323,25 @@ it("puts the integrated request in reach after saving on a short screen", async 
       .click();
     expect(
       await page.getByLabel("Video A", { exact: true }).evaluate((video) => video.getBoundingClientRect().top >= 0),
-      "ERROR: El video sigue fuera de pantalla tras saltar al tramo. POR QUÉ: en Lite el historial está abajo. CÓMO: al elegir un tramo poné el reproductor a la vista en comparison-player.tsx.",
+      "ERROR: El video sigue fuera de pantalla tras saltar al tramo. POR QUÉ: en el celular el historial está abajo. CÓMO: al elegir un tramo poné el reproductor a la vista en comparison-player.tsx.",
     ).toBe(true);
+  } finally {
+    await page.close();
+  }
+});
+
+it("explica el icono de comparación al enfocarlo en una ventana angosta", async () => {
+  const { page } = await visit(false, 390);
+  try {
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    const compare = page.getByRole("button", { name: "Comparar ediciones" });
+    await compare.focus();
+    await page.getByRole("tooltip").filter({ hasText: "Comparar ediciones" }).waitFor({ timeout: 3000 });
+    expect(
+      await compare.getAttribute("aria-describedby"),
+      "ERROR: Falta la ayuda de Comparar. POR QUÉ: En la barra angosta solo queda el icono. CÓMO: Mostrá su función al enfocarlo.",
+    ).toBeTruthy();
   } finally {
     await page.close();
   }
@@ -338,7 +355,7 @@ it("enters from the playing review in two clicks, without starting a second play
     const video = page.locator("video").first();
     expect(
       await video.getAttribute("src"),
-      "ERROR: El reproductor de Lite quedó sin archivo. POR QUÉ: React repite el efecto al montar en desarrollo. CÓMO: liberá src solo cuando el video salió del DOM en reel-page.tsx.",
+      "ERROR: El reproductor del celular quedó sin archivo. POR QUÉ: React repite el efecto al montar en desarrollo. CÓMO: liberá src solo cuando el video salió del DOM en video-page.tsx.",
     ).toBe(`/raw/${baseId}`);
     await video.evaluate(async (player: HTMLVideoElement) => {
       player.muted = true;
@@ -362,7 +379,7 @@ it("enters from the playing review in two clicks, without starting a second play
     }));
     expect(
       [start.paused, current.muted, current.volume],
-      "ERROR: Se perdió la escucha de la revisión o suena el fondo. POR QUÉ: al abrir se mantiene el contexto. CÓMO: detené el reproductor de Lite y copiá sus parámetros en compare-button.tsx.",
+      "ERROR: Se perdió la escucha de la revisión o suena el fondo. POR QUÉ: al abrir se mantiene el contexto. CÓMO: detené el reproductor del celular y copiá sus parámetros en compare-button.tsx.",
     ).toStrictEqual([true, true, 0.42]);
     expect(
       Math.abs(start.time - current.time),
@@ -372,7 +389,7 @@ it("enters from the playing review in two clicks, without starting a second play
     await page.getByRole("dialog").waitFor({ state: "detached" });
     expect(
       await video.evaluate((player: HTMLVideoElement) => Math.round(player.currentTime * 100)),
-      "ERROR: El comparador movió la revisión. POR QUÉ: se debe poder retomar el comentario. CÓMO: mantené el reproductor original montado en reel-page.tsx.",
+      "ERROR: El comparador movió la revisión. POR QUÉ: se debe poder retomar el comentario. CÓMO: mantené el reproductor original montado en video-page.tsx.",
     ).toBe(Math.round(start.time * 100));
     await video.evaluate(async (player: HTMLVideoElement) => {
       player.currentTime = 0.5;

@@ -109,38 +109,25 @@ it("reserva Bricolage Grotesque 800 y el espaciado compacto para los títulos de
 });
 
 it.for([
-  { from: "/lite", to: "/lite/crear" },
-  { from: "/lite/hoy", to: "/lite/crear" },
+  { from: "/memoria", to: "/crear" },
+  { from: "/proyectos", to: "/crear" },
   { from: "/", to: "/crear" },
-])("abre el mismo menú desde $from y conserva la versión elegida", async ({ from, to }, { onTestFinished }) => {
+])("abre el mismo menú desde $from y llega a Crear en dos toques", async ({ from, to }, { onTestFinished }) => {
   const message =
-    "ERROR: el celular perdió un destino o saltó de versión. POR QUÉ: desde Lite y desde la app completa se tiene que poder encontrar y retomar cualquier pieza. CÓMO: revisá el menú compartido en app-sidebar.tsx y los enlaces de producción.";
+    "ERROR: el celular perdió un destino . POR QUÉ: en cualquier ancho se tiene que poder encontrar y retomar cualquier pieza. CÓMO: revisá el menú compartido en app-sidebar.tsx y los enlaces de producción.";
   const folders = Array.from({ length: 30 }, (_, index) => ({
     id: "folder" + index,
     name: "Temas pendientes " + index,
   }));
   const routes = {
-    ...screenRoutes("lite"),
     ...screenRoutes("production"),
     "GET /api/folders": { status: 200, body: folders },
   };
-  const viewport = from === "/lite" ? { name: "celular angosto", width: 320, height: 844 } : VIEWPORTS[1]!;
+  const viewport = from === "/memoria" ? { name: "celular angosto", width: 320, height: 844 } : VIEWPORTS[1]!;
   const { page, context, asked } = await openScreen(browser, viewport, routes, app.url);
   onTestFinished(() => context.close());
   await page.goto(app.url + from);
   await page.waitForLoadState("networkidle");
-  if (from === "/lite") {
-    const heading = page.getByRole("heading", { name: "Revisar" });
-    const fits = await heading.evaluate(
-      (title) =>
-        title.getBoundingClientRect().height <= Math.ceil(parseFloat(getComputedStyle(title).lineHeight)) &&
-        title.scrollWidth <= title.clientWidth,
-    );
-    assert.isTrue(
-      fits,
-      "ERROR: el título Revisar se corta en el celular. POR QUÉ: la barra pierde una línea al lado del menú. CÓMO: en lite/home-page.tsx verificá el ancho con Subir y Seleccionar a 320 px.",
-    );
-  }
   assert.isFalse(
     asked.includes("GET /api/storage") || asked.includes("GET /api/folders"),
     "ERROR: se carga el almacenamiento o las carpetas con el menú cerrado. POR QUÉ: suma esperas a cada pantalla del celular. CÓMO: montá los datos de AppSidebar dentro del panel de sidebar.tsx.",
@@ -163,7 +150,7 @@ it.for([
         "ERROR: con muchas carpetas las herramientas desaparecen de la vista. POR QUÉ: abrir el menú no alcanza para encontrar la otra sección. CÓMO: en app-sidebar.tsx mantené primero los destinos del menú del celular.",
     })
     .toBe(true);
-  for (const name of ["Hoy", "Crear", "Revisar en Lite", "Guiones", "Ideas"]) {
+  for (const name of ["Hoy", "Crear", "Guiones", "Ideas"]) {
     assert.isTrue(await panel.getByRole("link", { name, exact: true }).isVisible(), message);
   }
   const rowHeight = await library.evaluate((link) => link.getBoundingClientRect().height);
@@ -191,16 +178,12 @@ it.for([
         "ERROR: se pierde el foco al cerrar el menú. POR QUÉ: la persona que usa el teclado tiene que volver a buscar el botón. CÓMO: devolvé el foco al disparador en ui/sidebar.tsx.",
     })
     .toBe(true);
-  if (from.startsWith("/lite")) {
-    const tabs = page.getByRole("navigation", { name: "Secciones" });
-    assert.deepEqual(await tabs.getByRole("link").allInnerTexts(), ["Revisar", "Guiones", "Crear"], message);
-  }
 });
 
 it("mantiene el foco en Pedir o buscar cuando termina de cerrarse el menú", async ({ onTestFinished }) => {
-  const { page, context } = await openScreen(browser, VIEWPORTS[1]!, screenRoutes("lite"), app.url);
+  const { page, context } = await openScreen(browser, VIEWPORTS[1]!, screenRoutes("production"), app.url);
   onTestFinished(() => context.close());
-  await page.goto(app.url + "/lite");
+  await page.goto(app.url + "/");
   await page.getByRole("button", { name: "Abrir el menú" }).click();
   const menu = page.getByRole("dialog", { name: "Menú de Reloop" });
   await menu.getByRole("button", { name: /Pedir o buscar/ }).click();
@@ -397,15 +380,60 @@ it("deja de consultar la cola cuando el único video entregado se borró", async
   ).toEqual([queue]);
 });
 
+it("conserva las métricas al girar el teléfono con Resultados abierto", async ({ onTestFinished }) => {
+  const screen = MAIN_SCREENS.find((candidate) => candidate.routePath === "/v/$id")!;
+  const { page, context } = await visit(screen, VIEWPORTS[1]!);
+  onTestFinished(() => context.close());
+  await page.getByRole("button", { name: "Resultados" }).click();
+  const dialog = page.getByRole("dialog", { name: "Resultados" });
+  const views = dialog.getByLabel("Reproducciones");
+  await views.fill("730");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+  expect(
+    await views.inputValue(),
+    "ERROR: Se perdió el borrador al girar. POR QUÉ: El formulario no se guardó todavía. CÓMO: Conservá el diálogo abierto al cambiar el ancho.",
+  ).toBe("730");
+});
+
+it.for(["/preproduction", "/v/$id"])(
+  "respeta los bordes del teléfono en %s y en el menú",
+  async (routePath, { onTestFinished }) => {
+    const screen = MAIN_SCREENS.find((candidate) => candidate.routePath === routePath)!;
+    const { page, context } = await visit(screen, VIEWPORTS[1]!);
+    onTestFinished(() => context.close());
+    const devTools = await context.newCDPSession(page);
+    const top = 47;
+    const bottom = 34;
+    await devTools.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom } });
+    const toggle = page.getByRole("button", { name: "Abrir el menú" });
+    const issue =
+      "ERROR: Un borde de la pantalla tapa la navegación. POR QUÉ: La hora y la barra de inicio ocupan espacio real. CÓMO: Respetá el área segura de la cabecera y del menú.";
+    expect((await toggle.boundingBox())!.y, `${issue}`).toBeGreaterThanOrEqual(top);
+    await toggle.click();
+    const menu = page.getByRole("navigation", { name: "Reloop" });
+    await menu.waitFor();
+    const edges = await menu.evaluate((element) => {
+      const first = element.querySelector("a,button")!.getBoundingClientRect();
+      const storage = element.querySelector("section")!.lastElementChild!.getBoundingClientRect();
+      return { first: first.top, last: window.innerHeight - storage.bottom };
+    });
+    expect(edges.first, `${issue}`).toBeGreaterThanOrEqual(top);
+    expect(edges.last, `${issue}`).toBeGreaterThanOrEqual(bottom);
+  },
+);
+
 it("deja la ✕ de un panel lateral debajo de la barra de estado del iPhone", async ({ onTestFinished }) => {
   const statusBar = 47;
-  const screen = MAIN_SCREENS.find((candidate) => candidate.routePath === "/lite/v/$id")!;
+  const screen = MAIN_SCREENS.find((candidate) => candidate.routePath === "/v/$id")!;
   const { page, context } = await visit(screen, VIEWPORTS[1]!);
   onTestFinished(() => context.close());
   const devTools = await context.newCDPSession(page);
   await devTools.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: statusBar } });
-  await page.getByRole("button", { name: /^Comentarios/ }).click();
-  const close = page.getByRole("dialog", { name: "Comentarios" }).getByRole("button", { name: "Cerrar" });
+  await page.getByRole("button", { name: "Resultados" }).click();
+  const close = page.getByRole("dialog", { name: "Resultados" }).getByRole("button", { name: /Cerrar/ });
   await close.waitFor({ state: "visible" });
   expect(
     (await close.boundingBox())!.y,
@@ -437,13 +465,12 @@ it.for(["rejected", "approved", "redo"])(
   "mantiene accesible el tema con pausas y estado %s en la barra angosta del reel",
   async (status, { onTestFinished }) => {
     const viewport = { name: "teléfono angosto", width: 320, height: 720 };
-    const screen = MAIN_SCREENS.find((entry) => entry.routePath === "/lite/v/$id")!;
+    const screen = MAIN_SCREENS.find((entry) => entry.routePath === "/v/$id")!;
     const vid = screen.url.split("/").at(-1)!;
     const { page, context } = await openScreen(
       browser,
       viewport,
       {
-        ...screenRoutes("lite"),
         [`GET /api/meta/${vid}`]: {
           status: 200,
           body: { vid, status, title: "Un video con pausas para revisar", hasPauses: true, comments: [], duration: 68 },
@@ -454,14 +481,17 @@ it.for(["rejected", "approved", "redo"])(
     );
     onTestFinished(() => context.close());
     await page.goto(app.url + screen.url);
-    await page.getByRole("button", { name: "Pausas", exact: true }).waitFor();
+    await page.getByRole("tab", { name: /Pausas/ }).waitFor();
     await page.evaluate(() => document.fonts.ready);
     const toggle = page.getByRole("button", { name: "Cambiar a modo claro", exact: true });
     const right = await toggle.evaluate((button) => button.getBoundingClientRect().right);
     const issue =
-      "ERROR: La barra del reel desborda. POR QUÉ: El estado y las pausas dejan el botón de tema fuera de la pantalla. CÓMO: Reservá espacio para todas las acciones de Lite.";
+      "ERROR: La barra del reel desborda. POR QUÉ: El estado y las pausas dejan el botón de tema fuera de la pantalla. CÓMO: Reservá espacio para todas las acciones del video.";
     expect(right, `${issue}`).toBeLessThanOrEqual(viewport.width);
-    expect(await page.getByRole("combobox", { name: "Estado" }).inputValue(), `${issue}`).toBe(status);
+    const label = status === "rejected" ? "Rechazado" : status === "redo" ? "Hacer de nuevo" : "Aprobado";
+    const current = page.getByRole("button", { name: new RegExp(label) }).first();
+    await current.waitFor();
+    expect(await current.isVisible(), `${issue}`).toBe(true);
     await toggle.click();
     await page.getByRole("button", { name: "Cambiar a modo oscuro", exact: true }).waitFor();
   },
@@ -474,8 +504,8 @@ const themePaths = [
   "/memoria",
   "/ideas",
   "/series",
-  "/lite",
-  "/lite/guiones",
+  "/stories",
+  "/crear",
   "/preproduction#/all",
   "/biblioteca",
   ownerVideoPath,
@@ -486,7 +516,7 @@ it.for(themePaths)("mantiene el tema arriba a la derecha en %s a 320 px", async 
   const { page, context } = await openScreen(
     browser,
     viewport,
-    { ...screenRoutes("lite"), ...screenRoutes("production"), ...screenRoutes("scripts"), ...screenRoutes("video") },
+    { ...screenRoutes("stories"), ...screenRoutes("production"), ...screenRoutes("scripts"), ...screenRoutes("video") },
     app.url,
   );
   onTestFinished(() => context.close());
@@ -529,94 +559,93 @@ it.for(themePaths)("mantiene el tema arriba a la derecha en %s a 320 px", async 
   await page.getByRole("button", { name: "Cambiar a modo oscuro", exact: true }).waitFor();
 });
 
-it.for([
-  { lite: false, width: 1440 },
-  { lite: false, width: 320 },
-  { lite: true, width: 390 },
-])("muestra el principio de cada pestaña del guion a $width px", async ({ lite, width }, { onTestFinished }) => {
-  const id = "20261128-120000";
-  const script = {
-    id,
-    titulo: "Preparar una clase",
-    recursos: EMPTY_RESOURCES,
-    ganchos: [{ dice: "Así preparo mis clases." }],
-    partes: Array.from({ length: 30 }, (_, index) => ({ texto: `Parte ${index + 1} de la clase de hoy.` })),
-    cierre: "¿Y vos?",
-    pedido: { tipo: "comenta", palabra: "CLASE", que: "el material" },
-    descripcion: "¿Cómo preparás una clase? 📚 #Docencia",
-    editado: 1,
-  };
-  const routes = {
-    ...screenRoutes(lite ? "lite" : "scripts"),
-    [`GET /api/preproduction/scripts/${id}`]: { status: 200, body: script },
-  };
-  const { page, context } = await openScreen(browser, { name: "Guiones", width, height: 720 }, routes, app.url);
-  onTestFinished(() => context.close());
-  await page.goto(app.url + (lite ? `/lite/g/${id}` : `/preproduction#/g/${id}`));
-  if (!lite && width === 320) await page.getByRole("button", { name: "Detalles del guion" }).click();
-  const tabs = page.getByRole("tablist", { name: "Partes del guion" });
-  await tabs.waitFor();
-  await page.evaluate(() => document.fonts.ready);
-  const fits = await tabs
-    .getByRole("tab")
-    .evaluateAll((items) =>
-      items.every(
-        (item) =>
-          item.getBoundingClientRect().top === items[0]!.getBoundingClientRect().top &&
-          item.scrollWidth <= item.clientWidth + 1,
-      ),
+it.for([{ width: 1440 }, { width: 320 }, { width: 390 }])(
+  "muestra el principio de cada pestaña del guion a $width px",
+  async ({ width }, { onTestFinished }) => {
+    const id = "20261128-120000";
+    const script = {
+      id,
+      titulo: "Preparar una clase",
+      recursos: EMPTY_RESOURCES,
+      ganchos: [{ dice: "Así preparo mis clases." }],
+      partes: Array.from({ length: 30 }, (_, index) => ({ texto: `Parte ${index + 1} de la clase de hoy.` })),
+      cierre: "¿Y vos?",
+      pedido: { tipo: "comenta", palabra: "CLASE", que: "el material" },
+      descripcion: "¿Cómo preparás una clase? 📚 #Docencia",
+      editado: 1,
+    };
+    const routes = {
+      ...screenRoutes("scripts"),
+      [`GET /api/preproduction/scripts/${id}`]: { status: 200, body: script },
+    };
+    const { page, context } = await openScreen(browser, { name: "Guiones", width, height: 720 }, routes, app.url);
+    onTestFinished(() => context.close());
+    await page.goto(app.url + `/preproduction#/g/${id}`);
+    if (width < 1280) await page.getByRole("button", { name: "Detalles del guion" }).click();
+    const tabs = page.getByRole("tablist", { name: "Partes del guion" });
+    await tabs.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const fits = await tabs
+      .getByRole("tab")
+      .evaluateAll((items) =>
+        items.every(
+          (item) =>
+            item.getBoundingClientRect().top === items[0]!.getBoundingClientRect().top &&
+            item.scrollWidth <= item.clientWidth + 1,
+        ),
+      );
+    expect(
+      fits,
+      "ERROR: se cortó una pestaña o pasó a otra fila. POR QUÉ: las secciones deben entrar sin desplazar la fila. CÓMO: ajustá los nombres y el espacio entre pestañas al ancho disponible.",
+    ).toBe(true);
+    const initialTab = "Resumen";
+    const scriptTab = tabs.getByRole("tab", { name: initialTab, exact: true });
+    await scriptTab.focus();
+    await page.keyboard.press("ArrowRight");
+    await tabs.getByRole("tab", { name: "Descripción", selected: true }).waitFor();
+    expect(
+      await page.getByRole("tooltip").isVisible(),
+      "ERROR: la ayuda tapa la descripción al abrirla con la flecha. POR QUÉ: la primera indicación debe quedar visible al cambiar de pestaña. CÓMO: reservá la ayuda flotante para las pestañas inactivas.",
+    ).toBe(false);
+    const underlinedTabs = () =>
+      tabs.getByRole("tab").evaluateAll((items) =>
+        items
+          .filter((item) => {
+            const line = getComputedStyle(item, "::after");
+            return line.opacity === "1" && Number.parseFloat(line.height) > 0;
+          })
+          .map((item) => item.textContent?.trim()),
+      );
+    await expect
+      .poll(underlinedTabs, {
+        message:
+          "ERROR: el subrayado no sigue a Descripción. POR QUÉ: la ayuda comparte el botón con la pestaña. CÓMO: conservá la marca de selección aunque cambie el estado de la ayuda.",
+      })
+      .toEqual(["Descripción"]);
+    await page.keyboard.press("ArrowRight");
+    await tabs.getByRole("tab", { name: /Para compartir/, selected: true }).waitFor();
+    expect(
+      await page.getByRole("tooltip").isVisible(),
+      "ERROR: reapareció la ayuda de una pestaña anterior. POR QUÉ: distrae al recorrer el guion con flechas. CÓMO: mantené oculta la ayuda también mientras se cierra.",
+    ).toBe(false);
+    await page.keyboard.press("Home");
+    await tabs.getByRole("tab", { name: initialTab, selected: true }).waitFor();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const tab = tabs.getByRole("tab", { name: "Descripción" });
+    await tab.click();
+    const panel = page.getByRole("tabpanel", { name: "Descripción" });
+    await panel.waitFor();
+    // When a short section replaces a long one, the browser can clamp the scroll between two measurements.
+    const gap = await panel.evaluate(
+      (section, tabBar) => section.getBoundingClientRect().top - tabBar.getBoundingClientRect().bottom,
+      await tabs.elementHandle(),
     );
-  expect(
-    fits,
-    "ERROR: se cortó una pestaña o pasó a otra fila. POR QUÉ: las secciones deben entrar sin desplazar la fila. CÓMO: ajustá los nombres y el espacio entre pestañas al ancho disponible.",
-  ).toBe(true);
-  const initialTab = lite ? "Guion" : "Resumen";
-  const scriptTab = tabs.getByRole("tab", { name: initialTab, exact: true });
-  await scriptTab.focus();
-  await page.keyboard.press("ArrowRight");
-  await tabs.getByRole("tab", { name: "Descripción", selected: true }).waitFor();
-  expect(
-    await page.getByRole("tooltip").isVisible(),
-    "ERROR: la ayuda tapa la descripción al abrirla con la flecha. POR QUÉ: la primera indicación debe quedar visible al cambiar de pestaña. CÓMO: reservá la ayuda flotante para las pestañas inactivas.",
-  ).toBe(false);
-  const underlinedTabs = () =>
-    tabs.getByRole("tab").evaluateAll((items) =>
-      items
-        .filter((item) => {
-          const line = getComputedStyle(item, "::after");
-          return line.opacity === "1" && Number.parseFloat(line.height) > 0;
-        })
-        .map((item) => item.textContent?.trim()),
-    );
-  await expect
-    .poll(underlinedTabs, {
-      message:
-        "ERROR: el subrayado no sigue a Descripción. POR QUÉ: la ayuda comparte el botón con la pestaña. CÓMO: conservá la marca de selección aunque cambie el estado de la ayuda.",
-    })
-    .toEqual(["Descripción"]);
-  await page.keyboard.press("ArrowRight");
-  await tabs.getByRole("tab", { name: /Para compartir/, selected: true }).waitFor();
-  expect(
-    await page.getByRole("tooltip").isVisible(),
-    "ERROR: reapareció la ayuda de una pestaña anterior. POR QUÉ: distrae al recorrer el guion con flechas. CÓMO: mantené oculta la ayuda también mientras se cierra.",
-  ).toBe(false);
-  await page.keyboard.press("Home");
-  await tabs.getByRole("tab", { name: initialTab, selected: true }).waitFor();
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const tab = tabs.getByRole("tab", { name: "Descripción" });
-  await tab.click();
-  const panel = page.getByRole("tabpanel", { name: "Descripción" });
-  await panel.waitFor();
-  // When a short section replaces a long one, the browser can clamp the scroll between two measurements.
-  const gap = await panel.evaluate(
-    (section, tabBar) => section.getBoundingClientRect().top - tabBar.getBoundingClientRect().bottom,
-    await tabs.elementHandle(),
-  );
-  expect(
-    gap,
-    "ERROR: se oculta el comienzo de la descripción. POR QUÉ: las pestañas quedan fijas al desplazarse. CÓMO: revisá selectSection en script-panels.tsx.",
-  ).toBeGreaterThanOrEqual(-1);
-});
+    expect(
+      gap,
+      "ERROR: se oculta el comienzo de la descripción. POR QUÉ: las pestañas quedan fijas al desplazarse. CÓMO: revisá selectSection en script-panels.tsx.",
+    ).toBeGreaterThanOrEqual(-1);
+  },
+);
 
 it("al reabrir el comentario durante el cierre recupera el foco y guarda con Ctrl+Enter sin mover el guion", async ({
   onTestFinished,
@@ -973,7 +1002,7 @@ it.for([320, 1360])(
 
 it.for([
   { path: "/preproduction#/all", width: 390 },
-  { path: "/lite/guiones", width: 330 },
+  { path: "/preproduction#/all", width: 330 },
 ])("mantiene juntos los dos extremos y la unidad en la lista de $path", async ({ path, width }, { onTestFinished }) => {
   const summary = {
     id: "20261221-100000",
@@ -1012,33 +1041,33 @@ it.for([
   ).toBe(1);
 });
 
-it.for([
-  { path: "/stories", fixture: "stories" },
-  { path: "/lite/historias", fixture: "lite" },
-] as const)("separa los filtros de historias a 320 px en $path", async ({ path, fixture }, { onTestFinished }) => {
-  const { page, context } = await openScreen(
-    browser,
-    { name: "celular", width: 320, height: 720 },
-    screenRoutes(fixture),
-    app.url,
-  );
-  onTestFinished(() => context.close());
-  await page.goto(app.url + path);
-  const filters = page.getByRole("radiogroup", { name: "Qué historias ver" });
-  await filters.waitFor();
-  await page.evaluate(() => document.fonts.ready);
-  const fits = await filters
-    .getByRole("radio")
-    .evaluateAll((items) =>
-      items.every(
-        (item) => item.scrollWidth <= item.clientWidth + 1 && item.getBoundingClientRect().right <= window.innerWidth,
-      ),
+it.for([{ path: "/stories", fixture: "stories" }] as const)(
+  "separa los filtros de historias a 320 px en $path",
+  async ({ path, fixture }, { onTestFinished }) => {
+    const { page, context } = await openScreen(
+      browser,
+      { name: "celular", width: 320, height: 720 },
+      screenRoutes(fixture),
+      app.url,
     );
-  expect(
-    fits,
-    `ERROR: se superponen los filtros en ${path}. POR QUÉ: «Descartadas» invade la opción vecina. CÓMO: repartí el ancho según el texto en story-filters.tsx.`,
-  ).toBe(true);
-});
+    onTestFinished(() => context.close());
+    await page.goto(app.url + path);
+    const filters = page.getByRole("radiogroup", { name: "Qué historias ver" });
+    await filters.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const fits = await filters
+      .getByRole("radio")
+      .evaluateAll((items) =>
+        items.every(
+          (item) => item.scrollWidth <= item.clientWidth + 1 && item.getBoundingClientRect().right <= window.innerWidth,
+        ),
+      );
+    expect(
+      fits,
+      `ERROR: se superponen los filtros en ${path}. POR QUÉ: «Descartadas» invade la opción vecina. CÓMO: repartí el ancho según el texto en story-filters.tsx.`,
+    ).toBe(true);
+  },
+);
 
 describe.concurrent.each(MAIN_SCREENS)("pantalla $routePath", (screen) => {
   it.each(VIEWPORTS)("tiene una sola acción principal en $name", async (viewport) => {

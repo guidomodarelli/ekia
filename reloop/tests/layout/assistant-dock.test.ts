@@ -6,6 +6,52 @@ import { startApp } from "./real-browser.ts";
 const issue =
   "ERROR: Cambiar de asistente desplaza el panel o quita el foco. POR QUÉ: El selector y el interruptor ya confirman la elección. CÓMO: Verificá el guardado pendiente y el confirmado en attentive-dock/view.ts.";
 
+it("Faro deja libre el guion apenas desaparece el campo de ideas del celular", async ({ onTestFinished }) => {
+  const app = await startApp();
+  onTestFinished(() => app.stop());
+  const browser = await chromium.launch();
+  onTestFinished(() => browser.close());
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 750 },
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  const id = "20261226-142003";
+  const title = "Qué reel generó una consulta";
+  const response = await page.request.put(`${app.url}/api/preproduction/scripts/${id}`, {
+    data: {
+      titulo: title,
+      estado: "por grabar",
+      ganchos: [{ dice: "¿Qué reel trajo una consulta?" }],
+      variantes: [{ dice: "Otro comienzo." }],
+      partes: [{ texto: "El dato está en el mensaje." }],
+      cierre: "¿Te pasó?",
+    },
+  });
+  const message =
+    "ERROR: Faro quedó sobre las frases del guion. POR QUÉ: La caja de ideas ya no está y la esquina está libre. CÓMO: Recalculá la posición al cambiar de página, sin esperar la siguiente actualización periódica.";
+  expect(response.ok(), `${message}`).toBe(true);
+  await page.clock.install({ time: new Date("2026-12-26T14:20:04Z") });
+  await page.goto(app.url + "/preproduction#/all");
+  await page.getByText(title, { exact: true }).waitFor();
+  await page.clock.pauseAt(new Date("2026-12-26T14:20:44Z"));
+  await page.clock.runFor(510);
+  await page.waitForLoadState("networkidle");
+  await page.clock.runFor(40);
+  const dock = page.locator("[data-atento-barra]");
+  const before = await dock.boundingBox();
+  expect(before!.y, `${message}`).toBeLessThan(640);
+  const loading = page.waitForResponse(`**/api/preproduction/scripts/${id}`);
+  await page.getByText(title, { exact: true }).click();
+  await loading;
+  const hook = page.getByRole("textbox", { name: "Gancho", exact: true });
+  for (let frame = 0; frame < 15 && !(await hook.isVisible()); frame++) await page.clock.runFor(16);
+  expect(await hook.isVisible(), `${message}`).toBe(true);
+  await page.clock.runFor(48);
+  const after = await dock.boundingBox();
+  expect(after!.y, `${message}`).toBeGreaterThan(660);
+});
+
 it("elegir el asistente con teclado conserva la posición, el contraste y el foco, sin carteles de éxito", async ({
   onTestFinished,
 }) => {

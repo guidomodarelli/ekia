@@ -37,14 +37,14 @@ function PublicationMark({ asset }: { asset: Asset }) {
 }
 export function AssetRow({
   asset,
-  lite,
+
   alternate,
   measure,
   take = false,
   support = false,
 }: {
   asset: Asset;
-  lite: boolean;
+
   alternate?: string | undefined;
   measure: (id: string) => void;
   take?: boolean;
@@ -52,7 +52,7 @@ export function AssetRow({
 }) {
   const video = asset.kind === "video";
   const id = asset.key.split(":")[1]!;
-  const link = assetHref(asset, lite);
+  const link = assetHref(asset);
   const publishable = (video || asset.kind === "piece") && !take;
   const title = asset.title || assetLabels[asset.kind];
   return (
@@ -77,7 +77,7 @@ export function AssetRow({
       <div className="flex max-w-md flex-wrap items-center gap-1 sm:justify-end">
         {asset.stage === "record" ? (
           <Button variant="outline" size="sm" asChild>
-            <LocalLink href={recordingHref(id, lite)}>
+            <LocalLink href={recordingHref(id)}>
               <ListChecks />
               {RECORDING_GUIDE_LABEL}
             </LocalLink>

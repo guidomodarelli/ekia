@@ -1,6 +1,6 @@
 /**
  * `/stories`: the Instagram story sequences the person arranges, saved by Claude with `tools/stories.py`.
- * `?open=<id>` opens that story (where a script's page and Reloop Lite send the person to edit one): the id comes from the
+ * `?open=<id>` opens that story (the editor can link to it): the id comes from the
  * link, never the story's text.
  */
 import { createRoute } from "@tanstack/react-router";

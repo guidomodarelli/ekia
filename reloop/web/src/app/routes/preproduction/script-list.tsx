@@ -5,9 +5,11 @@
  */
 import { useRef, useState, type MouseEvent } from "react";
 import { cn } from "cn";
+import { CircleCheck, MessageSquare, Video } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Checkbox } from "../../../ui/fields.tsx";
-import { ListFilter } from "lucide-react";
+import { Badge } from "../../../ui/badge.tsx";
+import { recentScripts, type ScriptFilter } from "./script-filters.ts";
 import { ScriptStatusBadge, SCRIPT_STATUS_LABELS } from "./script-status.tsx";
 import { SCRIPT_STATE } from "../../../comun/script-review.ts";
 import { useRaisedNotices } from "../../../ui/toaster.tsx";
@@ -91,24 +93,28 @@ function metaOf(script: ScriptSummary) {
  */
 export function ScriptList({
   scripts,
-  readyCount,
-  reviewCount,
-  reviewingOnly,
-  toggleReviewFilter,
+  counts,
+  activeFilter,
+  toggleFilter,
   selection,
   onOpen,
   onDelete,
 }: {
   scripts: readonly ScriptSummary[];
-  readyCount: number;
-  reviewCount: number;
-  reviewingOnly: boolean;
-  toggleReviewFilter: () => void;
+  counts: Record<ScriptFilter, number>;
+  activeFilter: ScriptFilter | null;
+  toggleFilter: (filter: ScriptFilter) => void;
   selection: ScriptSelection;
   onOpen: (id: string) => void;
   onDelete: (ids: string[]) => void;
 }) {
+  const [isNew] = useState(recentScripts);
   if (!scripts.length) return null;
+  const filters = [
+    { filter: "ready", Icon: Video, label: `${counts.ready} por grabar` },
+    { filter: "review", Icon: MessageSquare, label: `${SCRIPT_STATUS_LABELS[SCRIPT_STATE.review]} ${counts.review}` },
+    { filter: "recorded", Icon: CircleCheck, label: `${counts.recorded} grabado${counts.recorded === 1 ? "" : "s"}` },
+  ] as const;
   const order = scripts.map((script) => script.id);
   const selecting = selection.ids.length > 0;
 
@@ -125,19 +131,21 @@ export function ScriptList({
   return (
     <section className="mt-8">
       <div className="mx-1 mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="text-[17px] leading-tight font-semibold">Tus guiones</h2>
-        <p className="mr-auto text-xs font-medium text-muted-foreground">{readyCount} por grabar</p>
-        {reviewCount > 0 ? (
-          <Button
-            size="sm"
-            variant={reviewingOnly ? "default" : "outline"}
-            aria-pressed={reviewingOnly}
-            onClick={toggleReviewFilter}
-          >
-            <ListFilter aria-hidden="true" />
-            {SCRIPT_STATUS_LABELS[SCRIPT_STATE.review]} {reviewCount}
-          </Button>
-        ) : null}
+        <h2 className="mr-auto basis-full text-[17px] leading-tight font-semibold sm:basis-auto">Tus guiones</h2>
+        {filters.map(({ filter, Icon, label }) =>
+          counts[filter] > 0 ? (
+            <Button
+              key={filter}
+              size="sm"
+              variant={filter === activeFilter ? "default" : "outline"}
+              aria-pressed={filter === activeFilter}
+              onClick={() => toggleFilter(filter)}
+            >
+              <Icon aria-hidden="true" />
+              {label}
+            </Button>
+          ) : null,
+        )}
       </div>
       <ul className="m-0 list-none border-y border-border p-0" aria-label="Tus guiones">
         {scripts.map((script) => {
@@ -177,6 +185,7 @@ export function ScriptList({
                     dangerouslySetInnerHTML={{ __html: scriptHtml(script.titulo) || "Guion sin título" }}
                   />{" "}
                   <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                    {isNew(script) ? <Badge>Nuevo</Badge> : null}
                     <ScriptTags intencion={script.intencion} forma={script.forma} />{" "}
                     <span className="min-w-0 text-[13px] text-muted-foreground">{metaOf(script)}</span>
                   </span>

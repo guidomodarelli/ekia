@@ -1,4 +1,4 @@
-/** Secondary information in the editor's aside. Lite also places the script itself in the first tab. */
+/** Secondary information in the editor's aside. */
 import { FileText } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "cn";
@@ -12,7 +12,7 @@ const TAB_STYLE =
   "h-auto min-w-0 flex-1 flex-col justify-start gap-1 self-stretch px-0 py-1 text-xs leading-tight text-balance whitespace-normal";
 
 /**
- * Keeps the summary (the script itself in Lite) mounted when switching panels. A wide aside scrolls independently from the page.
+ * Keeps the summary mounted when switching panels. A wide aside scrolls independently from the page.
  * @param props - First panel, available sections, resource warning and selection.
  * @returns The tabs or just the first panel when no extra sections apply.
  */
@@ -23,7 +23,6 @@ export function ScriptTabs<Panel extends ScriptPanelId>({
   open,
   onChange,
   content,
-  lite = false,
 }: {
   children: ReactNode;
   panels: readonly Panel[];
@@ -31,7 +30,6 @@ export function ScriptTabs<Panel extends ScriptPanelId>({
   open: Panel | null;
   onChange: (panel: Panel | null) => void;
   content: Record<Panel, ReactNode>;
-  lite?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -54,10 +52,7 @@ export function ScriptTabs<Panel extends ScriptPanelId>({
     onChange(panels.find((panel) => panel === value) ?? null);
   }
 
-  const tabClass = cn(
-    TAB_STYLE,
-    lite && "sm:h-8 sm:flex-none sm:flex-row sm:items-center sm:gap-1.5 sm:px-2 sm:text-sm sm:whitespace-nowrap",
-  );
+  const tabClass = TAB_STYLE;
   return (
     <Tabs ref={container} value={selected} onValueChange={selectSection} className="min-w-0 gap-0">
       <TabsList
@@ -65,14 +60,12 @@ export function ScriptTabs<Panel extends ScriptPanelId>({
         aria-label="Partes del guion"
         className={cn(
           "sticky z-(--layer-page-raised) gap-x-0 border-b border-border bg-background px-0 py-1 group-data-horizontal/tabs:h-auto",
-          lite
-            ? "top-[env(safe-area-inset-top,0px)] mb-4 px-3 sm:flex-wrap sm:gap-x-1 sm:gap-y-2"
-            : "top-[61px] mb-4 xl:top-0",
+          "top-[61px] mb-4 xl:top-0",
         )}
       >
         <TabsTrigger value={SCRIPT_TAB} className={tabClass}>
           <FileText aria-hidden="true" />
-          {lite ? "Guion" : "Resumen"}
+          Resumen
         </TabsTrigger>
         {panels.map((panel) => {
           const { label, Icon, hint } = SCRIPT_PANELS[panel];
@@ -80,13 +73,10 @@ export function ScriptTabs<Panel extends ScriptPanelId>({
           return (
             <Tooltip key={panel} label={hint} className={selected === panel ? "hidden" : "data-closed:hidden"}>
               <TabsTrigger value={panel} className={tabClass}>
-                <Icon aria-hidden="true" className={missing ? (lite ? "hidden sm:block" : "hidden") : undefined} />
-                <span className={lite ? "max-sm:order-last" : "order-last"}>{label}</span>
+                <Icon aria-hidden="true" className={missing ? "hidden" : undefined} />
+                <span className="order-last">{label}</span>
                 {missing ? (
-                  <StatusBadge
-                    tone="review"
-                    className={lite ? "max-sm:h-4 max-sm:text-[0.65rem]" : "h-4 text-[0.65rem]"}
-                  >
+                  <StatusBadge tone="review" className="h-4 text-[0.65rem]">
                     {MISSING_RESOURCE_MARK}
                   </StatusBadge>
                 ) : null}
@@ -95,20 +85,11 @@ export function ScriptTabs<Panel extends ScriptPanelId>({
           );
         })}
       </TabsList>
-      <TabsContent
-        value={SCRIPT_TAB}
-        forceMount
-        hidden={selected !== SCRIPT_TAB}
-        className={cn("min-w-0", lite && "text-base")}
-      >
+      <TabsContent value={SCRIPT_TAB} forceMount hidden={selected !== SCRIPT_TAB} className="min-w-0">
         {children}
       </TabsContent>
       {panels.map((panel) => (
-        <TabsContent
-          key={panel}
-          value={panel}
-          className={cn("min-w-0 wrap-anywhere", lite ? "px-4" : "pb-2 text-foreground")}
-        >
+        <TabsContent key={panel} value={panel} className="min-w-0 wrap-anywhere pb-2 text-foreground">
           {content[panel]}
         </TabsContent>
       ))}

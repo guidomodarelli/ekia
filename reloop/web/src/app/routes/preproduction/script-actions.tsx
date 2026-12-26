@@ -28,6 +28,7 @@ export function ScriptActions({
   spoken,
   online,
   onRead,
+  verifyingReading,
   onRecord,
   preparingRecording,
   onCopy,
@@ -46,6 +47,7 @@ export function ScriptActions({
   spoken: boolean;
   online: boolean;
   onRead: () => void;
+  verifyingReading: boolean;
   onRecord: () => void;
   preparingRecording: boolean;
   onCopy: () => void;
@@ -80,12 +82,17 @@ export function ScriptActions({
         <>
           <Button disabled={!online || preparingRecording || changingStatus} onClick={onRecord}>
             <ListChecks aria-hidden="true" />
-            {preparingRecording ? "Guardando guion…" : RECORDING_GUIDE_LABEL}
+            {preparingRecording && !verifyingReading ? "Guardando guion…" : RECORDING_GUIDE_LABEL}
           </Button>
-          <Tooltip label="La compu te dice cada frase y te avisa cuando la dijiste completa" side="bottom">
-            <Button variant="outline" disabled={changingStatus} onClick={onRead}>
+          <Tooltip label="Leé con desplazamiento automático o escuchá cada frase" side="bottom">
+            <Button
+              variant="outline"
+              disabled={changingStatus || preparingRecording}
+              aria-busy={verifyingReading}
+              onClick={onRead}
+            >
               <MicrophoneIcon />
-              Leer mientras grabo
+              {verifyingReading ? "Verificando guion…" : "Leer mientras grabo"}
             </Button>
           </Tooltip>
         </>

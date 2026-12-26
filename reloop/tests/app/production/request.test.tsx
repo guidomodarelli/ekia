@@ -26,7 +26,7 @@ const ok = (body: unknown) => ({ status: 200, body });
 function CreationPage() {
   const data = useProduction();
   const params = useLocation({ select: (location) => location.searchStr });
-  return data.loading ? null : <Create data={data} lite={false} params={new URLSearchParams(params)} />;
+  return data.loading ? null : <Create data={data} params={new URLSearchParams(params)} />;
 }
 
 async function openPage(url: string, routes: FakeRoutes = {}) {

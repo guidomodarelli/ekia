@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Camera, NotebookPen, Send } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
-import { Dialog, Sheet } from "../../../ui/dialog.tsx";
+import { ResponsivePanel } from "../../../ui/dialog.tsx";
 import { intentOf, type Intent } from "./intent.ts";
 import { newDraft } from "./draft.ts";
 import { address, assetHref, currentResource, LocalLink } from "./links.tsx";
@@ -20,25 +20,25 @@ const OPEN = "reloop:quick-request";
 const MAX_MATCHES = 5;
 export const openQuickRequest = () => window.dispatchEvent(new Event(OPEN));
 
-export function shortcut(intent: Intent, lite: boolean) {
+export function shortcut(intent: Intent) {
   switch (intent.action) {
     case "record":
-      return address("today", lite, { record: intent.minutes ? String(intent.minutes) : "all" });
+      return address("today", { record: intent.minutes ? String(intent.minutes) : "all" });
     case "review":
-      return address("projects", lite, { filter: "review" });
+      return address("projects", { filter: "review" });
     case "unpublished":
-      return address("projects", lite, { filter: "unpublished" });
+      return address("projects", { filter: "unpublished" });
     case "memory":
-      return address("memory", lite);
+      return address("memory");
     case "find":
-      return address("projects", lite, { find: intent.query });
+      return address("projects", { find: intent.query });
     default:
       return "";
   }
 }
 
 /** What the person already has with that name, one click away while they type. */
-function Matches({ text, lite, close }: { text: string; lite: boolean; close: () => void }) {
+function Matches({ text, close }: { text: string; close: () => void }) {
   const catalog = useQuery(catalogQuery(useApi()));
   if (!text.trim()) return null;
   if (catalog.isError) return <ApiErrorNotice title="No pude buscar entre tus cosas" error={catalog.error} />;
@@ -49,7 +49,7 @@ function Matches({ text, lite, close }: { text: string; lite: boolean; close: ()
       {matches.map((asset) => (
         <li key={asset.key}>
           <LocalLink
-            href={assetHref(asset, lite)}
+            href={assetHref(asset)}
             onClick={(event) => {
               // a click that opens in another tab leaves the panel as it is
               if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) close();
@@ -70,7 +70,6 @@ export function QuickRequest() {
   const location = useLocation();
   const navigate = useNavigate();
   const { pathname, hash, searchStr } = location;
-  const lite = pathname.startsWith("/lite");
   const resource = currentResource(pathname, searchStr, hash);
   const project = new URLSearchParams(searchStr).get("project") ?? "";
   const [drafts, setDrafts] = useState(() => new Map<string, string>());
@@ -85,7 +84,6 @@ export function QuickRequest() {
     });
   }
   const intent = intentOf(text, resource.startsWith("video:"));
-  const Panel = lite ? Sheet : Dialog;
   useEffect(() => {
     const show = () => setOpen(true);
     const keyboard = (event: KeyboardEvent) => {
@@ -102,18 +100,18 @@ export function QuickRequest() {
     };
   }, []);
   function go(target: Intent) {
-    const destination = shortcut(target, lite);
+    const destination = shortcut(target);
     setOpen(false);
     if (destination) void navigate({ href: destination });
     else
       void navigate({
-        href: address("create", lite, { resource, project, action: target.action === "idea" ? "idea" : undefined }),
+        href: address("create", { resource, project, action: target.action === "idea" ? "idea" : undefined }),
         state: { productionDraft: newDraft(text) },
       });
   }
   if (!open) return null;
   return (
-    <Panel
+    <ResponsivePanel
       open={open}
       onOpenChange={setOpen}
       title="Pedir o buscar"
@@ -131,7 +129,7 @@ export function QuickRequest() {
         pending={false}
         send={intent.action === "idea" ? "Revisar idea" : intentLabel(intent)}
       />
-      <Matches text={text} lite={lite} close={() => setOpen(false)} />
+      <Matches text={text} close={() => setOpen(false)} />
       <div className="flex flex-wrap gap-1">
         <Button variant="ghost" size="sm" onClick={() => go({ action: "record", minutes: 10 })}>
           <Camera />
@@ -146,6 +144,6 @@ export function QuickRequest() {
           Lo que Faro recuerda
         </Button>
       </div>
-    </Panel>
+    </ResponsivePanel>
   );
 }

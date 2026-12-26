@@ -10,21 +10,21 @@ export const sections = { today: "Hoy", create: "Crear", projects: "Tus piezas",
 export type Section = keyof typeof sections;
 const paths = { today: "/", create: "/crear", projects: "/proyectos", memory: "/memoria" };
 
-export function address(section: Section, lite: boolean, values: Record<string, string | undefined> = {}) {
+export function address(section: Section, values: Record<string, string | undefined> = {}) {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(values)) if (value) params.set(name, value);
-  const path = lite ? "/lite" + (section === "today" ? "/hoy" : paths[section]) : paths[section];
+  const path = paths[section];
   return path + (params.size ? "?" + params.toString() : "");
 }
-export function assetHref(asset: Asset, lite: boolean) {
+export function assetHref(asset: Asset) {
   const id = encodeURIComponent(asset.key.slice(asset.key.indexOf(":") + 1));
   switch (asset.kind) {
     case "video":
-      return (lite ? "/lite/v/" : "/v/") + id;
+      return "/v/" + id;
     case "script":
-      return lite ? "/lite/g/" + id : "/preproduction#" + scriptHash(id);
+      return "/preproduction#" + scriptHash(id);
     case "story":
-      return lite ? "/lite/h/" + id : "/stories?open=" + id;
+      return "/stories?open=" + id;
     case "series":
       return "/series#series-" + id;
     case "idea":
@@ -35,23 +35,23 @@ export function assetHref(asset: Asset, lite: boolean) {
       return "/studio#/pieza/" + id;
   }
 }
-export function focusHref(focus: Focus, lite: boolean) {
+export function focusHref(focus: Focus) {
   const { asset, projectId, job } = focus;
-  if (job) return address("projects", lite, { project: projectId, job: job.id });
-  if (asset?.stage === "record") return recordingHref(asset.key.slice(7), lite);
+  if (job) return address("projects", { project: projectId, job: job.id });
+  if (asset?.stage === "record") return recordingHref(asset.key.slice(7));
   if (asset?.stage === "edit" || asset?.kind === "idea")
-    return address("create", lite, {
+    return address("create", {
       project: projectId,
       resource: asset.key,
       kind: asset.stage === "edit" ? "edit" : "script",
     });
   if (asset?.stage === "published" || (asset?.stage === "approved" && asset.kind !== "story"))
-    return address("projects", lite, {
+    return address("projects", {
       project: projectId,
       measure: asset.stage === "published" ? asset.key : undefined,
     });
-  if (asset) return assetHref(asset, lite);
-  return address("projects", lite, { project: projectId });
+  if (asset) return assetHref(asset);
+  return address("projects", { project: projectId });
 }
 
 /** Follow internal links with the app router, preserving native new-tab and copy-address gestures. */
@@ -80,8 +80,8 @@ export function LocalLink({ href, onClick, ...attributes }: ComponentProps<"a"> 
 }
 
 export function currentResource(pathname: string, search: string, hash: string) {
-  const pathId = pathname.match(/^\/(?:lite\/)?(v|g|h)\/([a-z0-9-]+)$/);
-  if (pathId) return (pathId[1] === "v" ? "video:" : pathId[1] === "g" ? "script:" : "story:") + pathId[2];
+  const pathId = pathname.match(/^\/v\/([a-z0-9-]+)$/);
+  if (pathId) return "video:" + pathId[1];
   const params = new URLSearchParams(search);
   const fragment = hash.replace(/^#/, "");
   if (pathname === "/preproduction" && fragment.startsWith("/g/")) return "script:" + fragment.slice(3);

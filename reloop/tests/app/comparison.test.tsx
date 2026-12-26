@@ -1,4 +1,4 @@
-/** Desktop and Lite use their real route, dialog, query cache and API client against a local HTTP fixture. */
+/** Both screen sizes use their real route, dialog, query cache and API client against a local HTTP fixture. */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -53,7 +53,7 @@ async function showReview(url: string, endpoints: FakeRoutes = {}) {
 
 const dialog = () => screen.findByRole("dialog", { name: "Comparar ediciones" });
 
-describe.each(["/v/", "/lite/v/"])("choosing an edit from %s", (route) => {
+describe.each(["/v/"])("choosing an edit from %s", (route) => {
   it.each(["12345e6789", "1234e00006", "1234567890", "%221234e00006%22"])(
     "loads the exact video from a numeric-looking link %s",
     async (encoded) => {
@@ -114,7 +114,7 @@ it.each([
 ])(
   "shows the shared title once without losing either version in %s and %s",
   async (base, other, shared, left, right) => {
-    await showReview(`/lite/v/${first}?compare=${second}`, {
+    await showReview(`/v/${first}?compare=${second}`, {
       [`GET ${path}`]: {
         status: 200,
         body: {
@@ -133,12 +133,12 @@ it.each([
         choices: [firstChoice.textContent, secondChoice.textContent],
         titles: [firstChoice.title, secondChoice.title],
       },
-      "ERROR: la comparación repite el título o pierde una versión. POR QUÉ: dos nombres largos tapan el video en Lite. CÓMO: compartí solo el título idéntico de dos versiones explícitas en comparison-player.tsx.",
+      "ERROR: la comparación repite el título o pierde una versión. POR QUÉ: dos nombres largos tapan el video en el celular. CÓMO: compartí solo el título idéntico de dos versiones explícitas en comparison-player.tsx.",
     ).toEqual({ shared: shared ? 1 : 0, choices: [`A${left}`, `B${right}`], titles: [base, other] });
   },
 );
 
-it.each(["/v/", "/lite/v/"])("opens the previous version right away from %s and can change it", async (route) => {
+it.each(["/v/"])("opens the previous version right away from %s and can change it", async (route) => {
   const older = "cc33333333";
   const versions = [
     { ...library[0], title: "Mate · v3" },
@@ -175,7 +175,7 @@ it("distinguishes an empty library from a failed search", async () => {
 });
 
 it("keeps a way out when the selected pair is unavailable", async () => {
-  await showReview(`/lite/v/${first}?compare=${second}`, {
+  await showReview(`/v/${first}?compare=${second}`, {
     [`GET ${path}`]: { status: 404, body: { error: "Se movió a la papelera." } },
   });
   const panel = within(await dialog());
@@ -260,7 +260,7 @@ it("switches edits in place at the same instant, volume, mute and playback speed
 });
 
 it("selects an exact comment range, supports custom boundaries and prevents invalid loops", async () => {
-  await showReview(`/lite/v/${first}?compare=${second}`);
+  await showReview(`/v/${first}?compare=${second}`);
   const panel = within(await dialog());
   fireEvent.click(await panel.findByRole("button", { name: /Tramos comentados/ }));
   fireEvent.click(panel.getByRole("button", { name: /Revisar voz/ }));
@@ -314,7 +314,7 @@ async function chooseMix() {
   return panel;
 }
 
-describe.each(["", "/lite"])("recording decisions from %s/v/", (prefix) => {
+describe.each([""])("recording decisions from %s/v/", (prefix) => {
   it("saves just the selected dimensions and links the pinned revision to Crear", async () => {
     await showReview(`${prefix}/v/${first}?compare=${second}`, { [`PUT ${path}`]: { status: 200, body: reviewed } });
     const panel = await chooseMix();
@@ -455,7 +455,7 @@ it("blocks a cached comparison when either video has been removed and restores i
 });
 
 it("restores the range, choices and reason when the comparison is closed and reopened", async () => {
-  await showReview(`/lite/v/${first}?compare=${second}`);
+  await showReview(`/v/${first}?compare=${second}`);
   const panel = await chooseMix();
   fireEvent.change(panel.getByRole("spinbutton", { name: "Inicio en segundos" }), { target: { value: "2.75" } });
   fireEvent.click(panel.getByRole("button", { name: "Cerrar" }));

@@ -6,6 +6,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
+import { newContentId } from "../../../comun/content-id.ts";
 import { IconButton } from "../../../ui/button.tsx";
 import { AutoGrowTextarea, TextInput } from "../../../ui/fields.tsx";
 import { notify } from "../../../ui/toaster.tsx";
@@ -20,9 +21,6 @@ import { episodeScripts, moveEpisode, nextEpisodeDate } from "./series-model.ts"
 import { useSeriesEditor } from "./use-series-editor.ts";
 
 const UNDO_EPISODE_NOTICE = "Borraste el episodio.";
-
-/** A new episode's id: 12 hexadecimal digits, the shape Reloop takes (it keeps it, so the row keeps its place). */
-const newEpisodeId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
 /** «3 episodios», «1 episodio», and how many have a script when some do. */
 function countText(episodes: readonly Episode[], scripts: readonly ScriptSummary[] | null): string {
@@ -162,7 +160,7 @@ export function SeriesSection({
   function addEpisode(): void {
     const topic = nextTopic.trim();
     if (!topic) return;
-    const added: Episode = { id: newEpisodeId(), topic, date: nextEpisodeDate(episodes), intent: "", shape: "" };
+    const added: Episode = { id: newContentId(), topic, date: nextEpisodeDate(episodes), intent: "", shape: "" };
     editor.change({ episodes: [...episodes, added] });
     setNextTopic("");
   }

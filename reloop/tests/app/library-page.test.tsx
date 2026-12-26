@@ -15,6 +15,7 @@ import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 import { notify } from "../../web/src/ui/toaster.tsx";
 import { startFakeReloop, type FakeReloop, type FakeRequest, type FakeRoutes } from "./fake-reloop.ts";
+import { installShareSheet, removeShareSheet } from "./share-sheet.ts";
 
 const libraryError =
   "ERROR: La biblioteca perdió su título o enlace de regreso. POR QUÉ: La persona debe reconocer la colección y volver al listado completo. CÓMO: Revisá el título y las migas de navegación en library-page.tsx.";
@@ -237,6 +238,202 @@ describe("library: views", () => {
 });
 
 describe("library: selection and bulk actions", () => {
+  const filesError =
+    "ERROR: No se pudo guardar la selección original en Fotos. POR QUÉ: El teléfono requiere un toque después de descargar todos los archivos. CÓMO: Conservá los archivos sin compartir hasta confirmar y permití reintentar.";
+  it("prepara los originales de la selección y los entrega juntos al confirmar Guardar en Fotos", async () => {
+    const user = userEvent.setup();
+    const sheet = installShareSheet();
+    const server = await startLibraryReloop({
+      "GET /raw/a000000003": { status: 200, body: "original-3", headers: { "content-type": "video/mp4" } },
+      "GET /raw/a000000004": { status: 200, body: "original-4", headers: { "content-type": "video/mp4" } },
+    });
+    mountAt("/biblioteca", server);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar «Suelto fijado»" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar «Suelto sin estado»" }));
+    const bar = await screen.findByRole("toolbar", { name: "Videos seleccionados" });
+    await user.click(within(bar).getByRole("button", { name: "Guardar en Fotos" }));
+    const panel = await screen.findByRole("dialog");
+    const save = await within(panel).findByRole("button", { name: "Guardar en Fotos" });
+    expect(
+      save.querySelector('svg[aria-hidden="true"]'),
+      "ERROR: Falta el ícono para guardar en Fotos. POR QUÉ: La descarga y el guardado son acciones distintas. CÓMO: Ilustrá el destino sin cambiar la etiqueta del botón.",
+    ).toBeTruthy();
+    expect(sheet.shared, `${filesError}`).toHaveLength(0);
+    await user.click(save);
+    await waitFor(() => expect(sheet.shared, `${filesError}`).toHaveLength(1));
+    const files = sheet.shared[0]!;
+    expect(
+      await Promise.all(files.map(async (file) => [file.name, file.type, await file.text()])),
+      `${filesError}`,
+    ).toStrictEqual([
+      ["Suelto fijado.mp4", "video/mp4", "original-3"],
+      ["Suelto sin estado.mp4", "video/mp4", "original-4"],
+    ]);
+    await waitFor(() =>
+      expect(screen.queryByRole("toolbar", { name: "Videos seleccionados" }), `${filesError}`).toBeNull(),
+    );
+  });
+  it("ofrece guardar un video y permite reintentar si la descarga falla", async () => {
+    const user = userEvent.setup();
+    const sheet = installShareSheet();
+    const server = await startLibraryReloop({
+      "GET /raw/a000000004": { status: 503, body: "Conexión interrumpida" },
+    });
+    mountAt("/biblioteca", server);
+    await user.click(await screen.findByRole("button", { name: "Más opciones de «Suelto sin estado»" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Guardar en Fotos" }));
+    const panel = await screen.findByRole("dialog");
+    const retry = await within(panel).findByRole("button", { name: "Probar de nuevo" });
+    const download = within(panel).getByRole("link", { name: "Descargar el archivo" });
+    const close = within(panel).getByRole("button", { name: "Cerrar" });
+    expect(
+      [retry, download, close].map((element) => element.querySelectorAll('svg[aria-hidden="true"]').length),
+      "ERROR: Falta un ícono para recuperar la descarga. POR QUÉ: Hay varias opciones después del error. CÓMO: Identificá cada acción sin repetir su nombre al lector de pantalla.",
+    ).toEqual([1, 1, 1]);
+    expect(sheet.shared, `${filesError}`).toHaveLength(0);
+    server.routes["GET /raw/a000000004"] = { status: 200, body: "reintento", headers: { "content-type": "video/mp4" } };
+    await user.click(retry);
+    await user.click(await within(panel).findByRole("button", { name: "Guardar en Fotos" }));
+    await waitFor(() => expect(sheet.shared, `${filesError}`).toHaveLength(1));
+    expect(await sheet.shared[0]?.[0]?.text(), `${filesError}`).toBe("reintento");
+  });
+  afterEach(removeShareSheet);
+  it("deslizar el video abre la edición o pide confirmación antes de borrar", async () => {
+    const server = await startLibraryReloop();
+    mountAt("/biblioteca", server);
+    const tile = await screen.findByRole("link", { name: /Suelto sin estado/ });
+    const issue =
+      "ERROR: El gesto no abre las acciones del video. POR QUÉ: En el celular el arrastre horizontal es un acceso directo, el vertical desplaza la lista. CÓMO: Comprobá la dirección, el umbral y la confirmación.";
+    function swipe(x: number, y: number) {
+      const origin = { pointerType: "touch", pointerId: 1, clientX: 165, clientY: 85, button: 0 };
+      fireEvent.pointerDown(tile, origin);
+      fireEvent.pointerMove(tile, { ...origin, clientX: x, clientY: y });
+      fireEvent.pointerUp(tile, { ...origin, clientX: x, clientY: y });
+    }
+    swipe(120, 285);
+    expect(screen.queryByRole("dialog"), `${issue}`).toBeNull();
+    swipe(5, 85);
+    const form = within(await screen.findByRole("dialog", { name: "Cambiar el nombre" }));
+    fireEvent.click(form.getByRole("button", { name: "Cancelar" }));
+    swipe(320, 85);
+    expect(await screen.findByRole("alertdialog", { name: /Borrar.*Suelto sin estado/ }), `${issue}`).toBeTruthy();
+    expect(
+      server.requests.filter((request) => request.method === "POST"),
+      `${issue}`,
+    ).toHaveLength(0);
+  });
+  it("permite descargar el original desde la biblioteca cuando el celular no admite compartir archivos", async () => {
+    const user = userEvent.setup();
+    const server = await startLibraryReloop();
+    mountAt("/biblioteca", server);
+    await user.click(await screen.findByRole("button", { name: "Más opciones de «Suelto sin estado»" }));
+    const original = screen.queryByRole("menuitem", { name: "Descargar video" });
+    expect(
+      original?.getAttribute("href"),
+      "ERROR: Falta el original. POR QUÉ: En la red local por HTTP no hay hoja para compartir. CÓMO: Ofrecé la descarga directa en el mismo menú.",
+    ).toBe("/raw/a000000004?download=1");
+  });
+  it("la pulsación larga permite compartir el link o cambiar el nombre sin abrir el video", async () => {
+    const user = userEvent.setup();
+    installShareSheet();
+    const server = await startLibraryReloop({
+      "PATCH /api/meta/a000000004": { status: 200, body: { title: "Otro nombre" } },
+    });
+    const error =
+      "ERROR: Las acciones de video no se pueden usar con el dedo. POR QUÉ: El menú queda fuera de alcance en pantallas chicas. CÓMO: Verificá la pulsación larga, el cambio de nombre y el acceso para compartir.";
+    mountAt("/biblioteca", server);
+    const tile = await screen.findByRole("link", { name: /Suelto sin estado/ });
+    fireEvent.pointerDown(tile, { pointerType: "touch", pointerId: 1, clientX: 65, clientY: 85, button: 0 });
+    expect(await screen.findByRole("menuitem", { name: "Compartir link" }), `${error}`).toBeTruthy();
+    fireEvent.pointerUp(tile, { pointerType: "touch", pointerId: 1 });
+    await user.click(screen.getByRole("menuitem", { name: "Cambiar el nombre" }));
+    const form = within(await screen.findByRole("dialog", { name: "Cambiar el nombre" }));
+    await user.clear(form.getByRole("textbox"));
+    await user.type(form.getByRole("textbox"), "Otro nombre");
+    await user.click(form.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByRole("link", { name: /Otro nombre/ }), `${error}`).toBeTruthy();
+  });
+  it("la respuesta del renombrado anterior deja abierto el nombre en edición", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const server = await startLibraryReloop({
+      "PATCH /api/meta/a000000004": async () => {
+        await waiting;
+        return { status: 200, body: { title: "Primer nombre" } };
+      },
+    });
+    mountAt("/biblioteca", server);
+    async function rename(title: string, newValue: string) {
+      await user.click(await screen.findByRole("button", { name: `Más opciones de «${title}»` }));
+      await user.click(await screen.findByRole("menuitem", { name: "Cambiar el nombre" }));
+      const dialog = within(await screen.findByRole("dialog", { name: "Cambiar el nombre" }));
+      fireEvent.change(dialog.getByRole("textbox"), { target: { value: newValue } });
+      return dialog;
+    }
+    try {
+      const first = await rename("Suelto sin estado", "Primer nombre");
+      await user.click(first.getByRole("button", { name: "Guardar" }));
+      await user.type(first.getByRole("textbox"), " extra");
+      expect(
+        (first.getByRole("textbox") as HTMLInputElement).value,
+        "ERROR: El campo acepta cambios que se perderán. POR QUÉ: El nombre anterior ya se está guardando. CÓMO: Impedí editar hasta que se resuelva la operación.",
+      ).toBe("Primer nombre");
+      await user.click(first.getByRole("button", { name: "Cancelar" }));
+      await rename("Suelto fijado", "Segundo nombre");
+    } finally {
+      finish();
+    }
+    // The active second dialog hides the first link from the accessibility tree until it closes.
+    await screen.findByText("Primer nombre");
+    expect(
+      screen.queryByDisplayValue("Segundo nombre"),
+      "ERROR: Desapareció el segundo nombre. POR QUÉ: Llegó una respuesta atrasada. CÓMO: Cerrá solo el diálogo que originó la operación.",
+    ).toBeTruthy();
+    const active = within(screen.getByRole("dialog", { name: "Cambiar el nombre" }));
+    await user.click(active.getByRole("button", { name: "Cancelar" }));
+    await screen.findByRole("link", { name: /Primer nombre/ });
+  });
+  it("mantiene el nombre más reciente al renombrar dos veces el mismo video", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    const wait = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const requests: string[] = [];
+    const server = await startLibraryReloop({
+      "PATCH /api/meta/a000000004": async (request) => {
+        const { title } = request.json as { title: string };
+        requests.push(title);
+        if (requests.length === 1) await wait;
+        return { status: 200, body: { title } };
+      },
+    });
+    mountAt("/biblioteca", server);
+    const message =
+      "ERROR: Una respuesta anterior pisó la nueva. POR QUÉ: Se renombró el mismo video dos veces. CÓMO: Respetá el orden de envío y la última decisión de la persona.";
+    async function submitName(title: string) {
+      await user.click(await screen.findByRole("button", { name: "Más opciones de «Suelto sin estado»" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Cambiar el nombre" }));
+      const form = within(await screen.findByRole("dialog", { name: "Cambiar el nombre" }));
+      fireEvent.change(form.getByRole("textbox"), { target: { value: title } });
+      await user.click(form.getByRole("button", { name: "Guardar" }));
+      return form;
+    }
+    try {
+      const first = await submitName("Versión anterior");
+      await waitFor(() => expect(requests, `${message}`).toHaveLength(1));
+      await user.click(first.getByRole("button", { name: "Cancelar" }));
+      await submitName("Versión acordada");
+      expect(requests, `${message}`).toEqual(["Versión anterior"]);
+    } finally {
+      release();
+    }
+    await screen.findByRole("link", { name: /Versión acordada/ });
+    expect(requests, `${message}`).toEqual(["Versión anterior", "Versión acordada"]);
+  });
   it("moves the selected videos to a folder from the bulk bar", async () => {
     const user = userEvent.setup();
     const server = await startLibraryReloop();

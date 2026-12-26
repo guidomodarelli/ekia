@@ -20,6 +20,10 @@
     {
       "path": "reloop/web/src/attentive-dock/styles.ts",
       "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/components/faro-dock.tsx",
+      "symbol": "*"
     }
   ],
   "origin": "manual"

@@ -56,7 +56,10 @@ export function SidebarFrame({
 export function SidebarColumn({ label, children, footer }: { label: string; children: ReactNode; footer: ReactNode }) {
   return (
     <Sidebar collapsible="offcanvas">
-      <nav aria-label={label} className="flex min-h-0 flex-1 flex-col">
+      <nav
+        aria-label={label}
+        className="flex min-h-0 flex-1 flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
+      >
         <SidebarContent className="gap-0 overscroll-contain px-5 pt-6 pb-3 [&>*]:shrink-0">{children}</SidebarContent>
         {footer}
       </nav>

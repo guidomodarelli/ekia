@@ -21,6 +21,7 @@ import { scriptListQuery, type ScriptSummary } from "../../api/queries/scripts.t
 import { storiesKeys, storiesListQuery, storyQuery, type Story, type StoryChanges } from "../../api/queries/stories.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
+import { PullToRefresh } from "../../components/pull-to-refresh.tsx";
 import { useClaudeRequest } from "../production/use-claude-request.tsx";
 import { putStoryInCaches } from "./story-cache.ts";
 import { StoryEditor } from "./story-editor.tsx";
@@ -152,6 +153,7 @@ export function StoriesPage() {
       header={<span className="text-xs font-medium text-muted-foreground">Historias</span>}
     >
       <main className="mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-[30px] pb-16 sm:px-6 sm:pt-11">
+        {!openId && <PullToRefresh onRefresh={() => Promise.all([list.refetch(), scriptList.refetch()])} />}
         {/* a failed refetch keeps the last list on screen, under the notice */}
         {open ? (
           <>

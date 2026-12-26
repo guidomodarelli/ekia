@@ -1,0 +1,750 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/unified-responsive",
+    "commit": "2fc621269f4294d5fbfc1ca07f06df4c549dbefa",
+    "fingerprint": "sha256:bc2c97c2cfeba0c15adc0a86ca79532815bf4d763859fda1e55e0f41e9e79d73",
+    "uncommittedFiles": [
+      "reloop/web/public/app-routes.json",
+      "reloop/web/src/app/api/queries/library.ts",
+      "reloop/web/src/app/components/app-sidebar.tsx",
+      "reloop/web/src/app/components/faro-dock.tsx",
+      "reloop/web/src/app/components/pull-to-refresh.tsx",
+      "reloop/web/src/app/components/sidebar-layout.tsx",
+      "reloop/web/src/app/lib/dictation.ts",
+      "reloop/web/src/app/lib/preferences.ts",
+      "reloop/web/src/app/lib/share.ts",
+      "reloop/web/src/app/lib/theme.ts",
+      "reloop/web/src/app/lib/use-dictation.ts",
+      "reloop/web/src/app/routes/preproduction/preproduction-constants.ts",
+      "reloop/web/src/app/routes/production/data.ts",
+      "reloop/web/src/app/routes/production/links.tsx",
+      "reloop/web/src/app/routes/production/quick-request.tsx",
+      "reloop/web/src/app/routes/recording/recording-links.ts",
+      "reloop/web/src/app/routes/stories/stories-model.ts",
+      "reloop/web/src/app/routes/stories/stories-page.tsx",
+      "reloop/web/src/app/routes/stories/story-file-actions.tsx",
+      "reloop/web/src/app/routes/stories/story-file.ts",
+      "reloop/web/src/app/routes/stories/story-filters.tsx",
+      "reloop/web/src/app/routes/stories/story-media.tsx",
+      "reloop/web/src/attentive-dock/install.ts",
+      "reloop/web/src/attentive-dock/styles.ts",
+      "reloop/web/src/comun/content-id.ts",
+      "reloop/web/src/server/storage/ideas.ts",
+      "reloop/web/src/ui/dialog.tsx",
+      "reloop/web/src/ui/responsive.ts",
+      "reloop/web/src/ui/sidebar.tsx",
+      "reloop/web/src/ui/status.tsx",
+      "reloop/web/src/ui/toaster.tsx"
+    ],
+    "fileCount": 204,
+    "inputCount": 215
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/layout/production.test.ts tests/app/stories-page.test.tsx -t 'HTTP|Compartir|compartir|Descargar|share sheet|prepared|does not use a download' --maxWorkers=3",
+      "durationMs": 9030,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "2996d728e199e17161892dcc2bb08e03289f55f5f1474c52512a6b4f3aca8c49",
+      "recordedAt": "2026-12-26T21:04:02.473Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:04:02.583Z",
+      "source": "attested",
+      "summary": "La página única conserva edición y descarga, prepara los archivos solo a pedido y descarta un archivo si fue reemplazado. Los identificadores se pueden generar en una red local por HTTP."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:04:02.669Z",
+      "source": "attested",
+      "summary": "La ruta de historias se abrió sin desbordes en Chromium y WebKit. En Chromium se creó una historia por HTTP fuera de localhost.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T21:04:12.451Z",
+  "result": "verified",
+  "runId": "20261226T210353Z-7688a8",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "128 of 204 parts changed: the unit is reviewed as a whole"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "pkg:sonner",
+        "reason": "new package in the flow (data, cache or mutation primitives)"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/public/app-routes.json#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/api-client.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/api/queries/library-local-copy.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/api/queries/library.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/api/queries/owner.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/scripts.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/stories.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/app-sidebar.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/claude-attentive-dock.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/faro-dock.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/icons.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/pull-to-refresh.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/saved-note.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/sidebar-layout.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/theme-toggle.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/turn-on-attentive.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/unsaved-notice.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/device.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/dictation.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/preferences.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/share.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/theme.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/use-dictation.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/use-leave-guard.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/use-versioned-editor.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/video-versions.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/ideas/dictated-box.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/library/library-format.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/library/library-model.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/lite-constants.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/loading-mascot.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/mascot.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/lite/stories-panel.tsx#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/preproduction-constants.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/recording-model.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-intent-model.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/script-panel-model.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-text.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/script-view.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/data.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/draft.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/intent.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/job-panel.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/links.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/project-model.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/quick-request.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/request-box.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/use-claude-request.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/use-send-job.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/recording/recording-links.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/stories/frame-media.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/stories/sticker-editor.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/stories/stories-model.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/stories/stories-page.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/stories/story-cache.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/stories/story-editor.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/stories/story-feedback.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/stories/story-file-actions.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/stories/story-file.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/stories/story-filters.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/stories/story-frame-editor.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/stories/story-media.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/stories/story-request-box.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/stories/story-row.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/stories/use-story-editor.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/install.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/model.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/store.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/styles.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/attentive-dock/view.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/assistant-provider.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/attentive-status.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/content-id.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/comun/idea-id.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/scale-labels.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/script-review.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/asset-readers.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/catalog.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/jobs.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/resources.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/pages.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/production.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/scale.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/watch.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/ideas.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/preproduction.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/recording-limits.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/server/storage/recording-plan.ts#*",
+        "reason": "code no longer reached by the unit: an operation may have been removed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/recording-review.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/recording-session.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-intent.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/script-options.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-resources.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/script-review.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/watch-state.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/auto-grow.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/collapsible.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/confirm-dialog.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/dialog.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/feedback.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/fields.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/file-drop-zone.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/place-select.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/responsive.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/alert-dialog.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/checkbox.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/collapsible.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/dialog.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/input.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/kbd.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/label.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/native-select.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/progress.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/separator.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/sheet.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/sidebar.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/skeleton.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/slider.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/sonner.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/spinner.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/switch.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/textarea.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/use-mobile.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/sidebar-menu.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/sidebar.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/skeleton.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/status.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/toaster.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "whole unit stories.lite: inventory every read, mutation and long-running operation, classify each mutation (optimistic, pending-first or server-confirmed) and review its transitions, concurrency, rollback and reconciliation"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "b27c2a155455a418",
+      "references/action-catalog.md": "559f6001b563cbca",
+      "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+      "references/framework-primitives.md": "16fc928cc9cc1f3c",
+      "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+      "references/optimistic-decision.md": "62c41b62a67ed97a"
+    },
+    "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+    "name": "optimistic-action-mutations",
+    "version": "1.3.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T21:03:53.365Z",
+  "unitId": "stories.lite"
+}

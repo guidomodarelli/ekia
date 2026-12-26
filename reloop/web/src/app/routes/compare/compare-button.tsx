@@ -3,8 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Columns2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Button, IconButton } from "../../../ui/button.tsx";
+import { Button } from "../../../ui/button.tsx";
 import { Dialog } from "../../../ui/dialog.tsx";
+import { Tooltip } from "../../../ui/tooltip.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { videosQuery } from "../../api/queries/library.ts";
 import { versionToCompare } from "../../lib/video-versions.ts";
@@ -16,19 +17,11 @@ const choose = "choose";
 export type PlaybackStart = Pick<HTMLVideoElement, "currentTime" | "volume" | "muted" | "playbackRate">;
 
 /**
- * Reflects the open comparison in the existing video URL. Lite shares the same review and history.
+ * Reflects the open comparison in the existing video URL.
  * @param props - Current library video and the player that should pause while comparing.
  * @returns The video action and, when requested, its full-screen workspace.
  */
-export function CompareButton({
-  baseId,
-  player,
-  lite = false,
-}: {
-  baseId: string;
-  player: () => HTMLVideoElement | null;
-  lite?: boolean;
-}) {
+export function CompareButton({ baseId, player }: { baseId: string; player: () => HTMLVideoElement | null }) {
   const navigate = useNavigate();
   const selection = useLocation({ select: ({ search }) => (search as { compare?: unknown }).compare });
   const [initial, setInitial] = useState<PlaybackStart | null>(null);
@@ -45,7 +38,7 @@ export function CompareButton({
 
   function select(alternative?: string) {
     void navigate({
-      to: lite ? "/lite/v/$id" : "/v/$id",
+      to: "/v/$id",
       params: { id: baseId },
       search: (previous: Record<string, unknown>) => ({ ...previous, compare: alternative }),
       resetScroll: false,
@@ -65,21 +58,12 @@ export function CompareButton({
 
   return (
     <>
-      {lite ? (
-        <IconButton
-          ref={trigger}
-          label={label}
-          icon={<Columns2 />}
-          size="icon-lg"
-          className="flex-none"
-          onClick={compare}
-        />
-      ) : (
+      <Tooltip label={label} side="bottom">
         <Button ref={trigger} variant="outline" aria-label={label} className="flex-none" onClick={compare}>
           <Columns2 aria-hidden="true" />
-          Comparar
+          <span className="max-sm:sr-only">Comparar</span>
         </Button>
-      )}
+      </Tooltip>
       {selection != null ? (
         <Dialog
           open
@@ -101,7 +85,7 @@ export function CompareButton({
               <CompareContent
                 baseId={baseId}
                 alternativeId={alternativeId}
-                lite={lite}
+
                 drafts={drafts}
                 setDrafts={setDrafts}
                 initial={initial}

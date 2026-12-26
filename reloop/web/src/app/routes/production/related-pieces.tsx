@@ -3,7 +3,7 @@ import { ChevronRight, Layers3, Send } from "lucide-react";
 import type { ReactNode } from "react";
 import { assetLabels, stages, type Asset } from "../../../comun/production/catalog.ts";
 import { Button } from "../../../ui/button.tsx";
-import { Sheet } from "../../../ui/dialog.tsx";
+import { ResponsivePanel } from "../../../ui/dialog.tsx";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { useProduction } from "./data.ts";
 import { address, assetHref, LocalLink } from "./links.tsx";
@@ -34,21 +34,21 @@ export function WithRelatedPieces({
 /**
  * A panel over the piece. It reads the catalog only while it is open.
  * @param props.resource - Key of the open piece, such as `video:<id>`.
- * @param props.lite - Whether links stay in the phone's pages.
+
  * @param props.close - Called when it is dismissed or a link is followed.
  */
-export function RelatedPieces({ resource, lite, close }: { resource: string; lite: boolean; close: () => void }) {
-  const data = useProduction({ reuseSources: !lite && resource.startsWith("script:") });
+export function RelatedPieces({ resource, close }: { resource: string; close: () => void }) {
+  const data = useProduction({ reuseSources: resource.startsWith("script:") });
   const groups = groupsFor(data.projects, resource);
   const pieces = new Map<string, Asset>();
   for (const group of groups)
     for (const asset of group.assets) if (asset.key !== resource) pieces.set(asset.key, asset);
   const taken = new Set(groups.flatMap((group) => group.assets.flatMap(footage)));
   return (
-    <Sheet
+    <ResponsivePanel
       open
       onOpenChange={(open) => (open ? undefined : close())}
-      side={lite ? "bottom" : "right"}
+      desktop="right"
       title="Lo relacionado"
       onOpenAutoFocus={(event) => {
         // The first control is «Cerrar»: focusing it would open its tooltip over the first piece.
@@ -57,7 +57,7 @@ export function RelatedPieces({ resource, lite, close }: { resource: string; lit
       }}
       footer={
         <Button variant="outline" asChild>
-          <LocalLink href={address("create", lite, { resource })} onClick={close}>
+          <LocalLink href={address("create", { resource })} onClick={close}>
             <Send />
             Pedir algo con esto
           </LocalLink>
@@ -74,7 +74,7 @@ export function RelatedPieces({ resource, lite, close }: { resource: string; lit
           {[...pieces.values()].map((asset) => (
             <li key={asset.key}>
               <LocalLink
-                href={assetHref(asset, lite)}
+                href={assetHref(asset)}
                 onClick={close}
                 className="flex items-center gap-3 py-3 hover:text-primary"
               >
@@ -95,6 +95,6 @@ export function RelatedPieces({ resource, lite, close }: { resource: string; lit
           Todavía no hay nada relacionado con esta pieza.
         </p>
       )}
-    </Sheet>
+    </ResponsivePanel>
   );
 }

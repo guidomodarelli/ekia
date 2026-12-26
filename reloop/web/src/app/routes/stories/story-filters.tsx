@@ -3,7 +3,7 @@ import type { Story } from "../../api/queries/stories.ts";
 import { STORY_FILTERS, countsByFilter, type StoryFilter } from "./stories-model.ts";
 
 /**
- * The same filters in the planner and in Lite, including counts for empty groups.
+ * Filters in the planner, including counts for empty groups.
  *
  * @param props all the stories, the active filter and how to change it.
  * @returns the filter control.

@@ -246,66 +246,23 @@ describe("Guiones: el guion primero", () => {
     describe("Lo relacionado", () => {
       const issue =
         "ERROR: El menú ofrece una pieza ausente o esconde la toma real. POR QUÉ: Los vínculos no garantizan que exista el video. CÓMO: Revisá el catálogo y los grupos de Lo relacionado.";
-      it("omite Lo relacionado también en Lite si no hay material", async () => {
+      it("al abrir el menú vuelve a consultar si se retiró la toma desde otra pantalla", async () => {
+        const { user } = await openScriptActions(true);
+        await screen.findByRole("menuitem", { name: "Lo relacionado" });
+        await user.keyboard("{Escape}");
         serveRelatedTake(false);
-        mountAt(`/lite/g/${FIRST_ID}`);
-        await titleOf("El primero");
-        expect(screen.queryByRole("button", { name: "Lo relacionado" }), `${issue}`).toBeNull();
-      });
-      it("actualiza los vínculos al tirar del guion en Lite", async () => {
-        serveRelatedTake(false);
-        const first = reloop.routes["GET /api/production/catalog"]!;
-        let finish!: () => void;
-        const loading = new Promise<void>((resolve) => {
-          finish = resolve;
-        });
-        reloop.routes["GET /api/production/catalog"] = async (request) => {
-          await loading;
-          return typeof first === "function" ? first(request) : first;
-        };
-        try {
-          mountAt(`/lite/g/${FIRST_ID}`);
-          const heading = await titleOf("El primero");
-          await waitFor(() => expect(catalogCalls(), `${issue}`).toHaveLength(1));
-          serveRelatedTake(true);
-          fireEvent.mouseDown(heading, { button: 0, clientX: 135, clientY: 40 });
-          fireEvent.mouseMove(window, { buttons: 1, clientX: 135, clientY: 290 });
-          fireEvent.mouseUp(window);
-          await waitFor(() => expect(catalogCalls(), `${issue}`).toHaveLength(2));
-        } finally {
-          finish();
-        }
-        expect(await screen.findByRole("button", { name: "Lo relacionado" }), `${issue}`).toBeTruthy();
-      });
-      it("al abrir el panel en Lite vuelve a comprobar si se retiró el video", async () => {
-        serveRelatedTake(true);
-        mountAt(`/lite/g/${FIRST_ID}`);
-        const open = await screen.findByRole("button", { name: "Lo relacionado" });
-        serveRelatedTake(false);
-        fireEvent.click(open);
-        const sheet = within(await screen.findByRole("dialog", { name: "Lo relacionado" }));
-        await waitFor(() => expect(catalogCalls(), `${issue}`).toHaveLength(2));
-        expect(await sheet.findByText("Todavía no hay nada relacionado con esta pieza."), `${issue}`).toBeTruthy();
-        expect(sheet.queryByRole("link", { name: /Toma vinculada/ }), `${issue}`).toBeNull();
-      });
-      it("desde Lite abre el video vinculado en esa misma versión", async () => {
-        serveRelatedTake(true);
-        mountAt(`/lite/g/${FIRST_ID}`);
-        const user = newUser();
-        await user.click(await screen.findByRole("button", { name: "Lo relacionado" }));
-        const sheet = within(await screen.findByRole("dialog", { name: "Lo relacionado" }));
-        expect((await sheet.findByRole("link", { name: /Toma vinculada/ })).getAttribute("href"), `${issue}`).toBe(
-          "/lite/v/abcdeabcde",
-        );
-        // En el teléfono la consulta del encabezado puede haber sido hace minutos.
-        expect(catalogCalls(), `${issue}`).toHaveLength(2);
+        const before = catalogCalls().length;
+        await user.click(screen.getByRole("button", { name: "Más acciones" }));
+        await waitFor(() => expect(catalogCalls().length, `${issue}`).toBeGreaterThan(before));
+        expect(screen.queryByRole("menuitem", { name: "Lo relacionado" }), `${issue}`).toBeNull();
       });
       it("ofrece reintentar si el catálogo falla sin declarar que no hay vínculos", async () => {
         serveRelatedTake(false);
         reloop.routes["GET /api/production/catalog"] = { status: 503, body: { error: "Catálogo no disponible" } };
-        mountAt(`/lite/g/${FIRST_ID}`);
+        mountAt(`/preproduction#/g/${FIRST_ID}`);
         const user = newUser();
-        await user.click(await screen.findByRole("button", { name: "Revisar vínculos" }));
+        await user.click(await screen.findByRole("button", { name: "Más acciones" }));
+        await user.click(await screen.findByRole("menuitem", { name: "Revisar vínculos" }));
         const sheet = within(await screen.findByRole("dialog", { name: "Lo relacionado" }));
         serveRelatedTake(true);
         await user.click(await sheet.findByRole("button", { name: /Reintentar|Probar de nuevo/ }));

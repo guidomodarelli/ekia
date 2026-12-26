@@ -4,7 +4,7 @@
 - `app/`: la app de Reloop, en React 19 con React Compiler, TanStack Router y TanStack Query. La sirven
   `web/reloop-app.html` (en las rutas de `public/app-routes.json`) y `web/404.html` (cualquier otra dirección).
 - `ui/`: los componentes compartidos, sobre [ReUI](https://reui.io/) (AGENTS.md, «Librería de componentes»).
-- `attentive-dock/`: el botón flotante de «Claude atento» (DOM plano; la app lo monta desde `AppLayout` con
+- `attentive-dock/`: el botón flotante de Faro (DOM plano; la app lo monta desde `AppLayout` con
   `ClaudeAttentiveProvider`).
 
 **Los textos largos** no se cortan nunca. El servidor rechaza con 400 el que pasa su límite (`withinLimit`, en
@@ -142,8 +142,7 @@ Convenciones:
   materiales y en qué segmento va cada uno, y peso, menos de 250 KB) y `tests/app/camera-stage-scene.test.ts`, que la cabeza y las manos caen donde
   las calculó el motor.
 - **Links**: `<Link to>` entre rutas de la app; un botón con forma de link es `<Button asChild><Link …/></Button>`.
-- **Claude atento** muestra el nombre y el estado junto al interruptor. Al tocar el nombre se abre la actividad. En espacios angostos el interruptor queda dentro del panel. Lo monta `AppLayout`. Para leer qué hace Claude con un video, `useAttentiveResponse()` (la misma
-  respuesta de `GET /api/watch` que el botón flotante) y, después de un cambio, `useAttentiveStore().refresh()`.
+- **Faro** indica su estado con un punto y un interruptor con nombre accesible. En la computadora se ve también el asistente elegido. En pantallas angostas se abre el panel para cambiar de asistente o usar el interruptor. La actividad se consulta al abrirlo. `FaroDock` administra el montaje y la posición. `useAttentiveResponse()` lee la respuesta de `GET /api/watch` y `useAttentiveStore().refresh()` la actualiza.
 - **Guiones: el guion primero** (`routes/preproduction/`): la página tiene dos vistas según la dirección
   (`script-view.ts`): un guion (`#/g/<id>`) o todos, con el compositor (`#/all`). Sin ninguna de las dos abre sola el
   último guion que se miró en ese navegador o, si ya no está, el primero por grabar. La vista del guion
@@ -151,13 +150,14 @@ Convenciones:
   «Resumen» reúne los tiempos y las decisiones sobre la idea. «Descripción» guarda el texto de la publicación.
   «Para compartir» aparece solo si hay un recurso o el video promete algo. El guion sigue visible al cambiar
   de pestaña y los campos se guardan al perder el foco. «Lo relacionado» aparece si hay otra pieza disponible
-  en el mismo proyecto. Lo que se le pide a Claude (un guion nuevo desde el
+  en el mismo proyecto. Lo que se le pide a Faro (un guion nuevo desde el
   compositor; otra versión, otro gancho, la descripción o los recursos desde un guion) sale con `useClaudeRequest`
   (`routes/production/use-claude-request.tsx`): la página manda solo lo que eligió la persona, el estado, las preguntas y
   la respuesta quedan ahí mismo y al terminar se abre el guion nuevo o se actualiza el que está abierto. Cómo se hace cada
   cosa está en `TASKS["script"]` de `tools/production_jobs.py`, y `tools/tests/test_production_tasks.py` comprueba que los
-  comandos que nombra existan. Lite (`routes/lite/script-extras.tsx`) usa
-  las mismas pestañas (`script-panels.tsx`) solo para las secciones de consulta que tiene el guion.
+  comandos que nombra existan.
+  Las frases se revisan desde el mismo editor en celular y escritorio. En pantallas angostas, «Detalles del guion» agrupa las pestañas secundarias y «Leer mientras grabo» inicia el teleprónter. Se comprueba la versión guardada antes de leer. Se puede pasar de desplazamiento automático a lectura por frases y volver. Los filtros de grabación se recuerdan por navegador.
+  Si el navegador expone WebMCP, el agente puede leer el guion abierto y proponer reemplazar una frase con su motivo. La persona revisa cada cambio en el editor. La propuesta se descarta al salir del guion.
 - **Descripción y recursos para compartir**. El asistente puede escribirlos al guardar el guion o
   completarlos con `preproduction.py recording <id> archivo.json` sin tocar las líneas. La descripción introduce
   el reel y se edita en su pestaña. «Para compartir» aparece al pedir un comentario con palabra clave o al cargar
@@ -173,7 +173,7 @@ Convenciones:
   Claude» (`series-request-box.tsx`): el tema y cuántos episodios; manda el pedido a la cola (`seriesRequest`: solo lo que pidió
   la persona) y Claude guarda la serie con `tools/series.py save`. **Pedirle algo a Claude desde la página donde queda el
   resultado** es `production/use-claude-request.tsx` (lo usan Series e Historias): manda el
-  pedido, muestra ahí mismo su estado, la pregunta de Claude y «Prender Claude atento» si está apagado (`JobPanel`), retoma
+  pedido, muestra ahí mismo su estado, la pregunta de Claude y el aviso si Faro está apagado (`JobPanel`), retoma
   el que ya estaba en curso y avisa al terminar. Cómo se hace cada pieza lo dice `TASKS` (`tools/production_jobs.py`), no el
   pedido. Cada serie es una sección (`series-section.tsx`) con sus episodios como filas
   (`episode-row.tsx`: día, tema, «Para qué es», formato, guion con su estado, subir/bajar y borrar); todo se corrige ahí y se
@@ -203,23 +203,17 @@ Convenciones:
   toma un guardado, lo escrito se queda en pantalla, un aviso dice que no se guardó y «Guardar de nuevo» lo reenvía. Un
   sticker incompleto no se manda hasta que lo esté (`stickerGap`); los archivos se revisan antes de subir
   (`refusalOfStoryFile`: foto hasta 20 MB, video hasta 100 MB). `/stories?open=<id>` abre esa historia. Las historias guardadas conservan
-  su vínculo con el guion. La pantalla de grabación ya no consulta historias. En Lite se puede abrir la lista
-  por su dirección anterior `/lite/historias` y cada historia en `/lite/h/<id>`
-  (`story-page.tsx`: pantallas con foto o video, «Copiar texto», `story-file-actions.tsx` con «Guardar» y «Compartir»,
-  este último solo si el navegador tiene hoja de compartir con archivos (`canShareStoryFile`) y en dos toques: el
-  primero trae el archivo, el segundo abre la hoja; «Marcar como publicada» y, ya publicada, cuántos respondieron y qué
-  anduvo, con el mismo editor versionado que la página: un guardado que falla deja lo escrito y ofrece «Guardar de nuevo»).
-  Las pantallas no se editan en el celu. Borrar manda la historia a la papelera 7 días
+  su vínculo con el guion. En el celular se puede editar, copiar el texto, guardar el archivo y compartirlo si el navegador lo admite. El primer toque prepara el archivo y el segundo abre la hoja de compartir. Borrar manda la historia a la papelera 7 días
   («Deshacer»); sus archivos se borran al vaciarla.
 - **Ideas** (`routes/ideas/`): un solo cuadro (`new-idea-box.tsx`) para escribir o dictar (⌃ Control en la compu, el
-  micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Claude atento con
+  micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Faro con
   `tools/ideas.py organize`. Mientras haya una sin ordenar, la lista se vuelve a pedir cada 3 s y la fila dice
-  «Ordenando…» (Claude atento puede trabajar) o «Sin ordenar». Cada idea ordenada tiene «Editar con Claude»
+  «Ordenando…» (Faro puede trabajar) o «Sin ordenar». Cada idea ordenada tiene «Editar con Faro»
   (`idea-chat-sheet.tsx`): un `Sheet` (del costado en la compu, desde abajo en el celu o en menos de 768 px) con la
   idea como está ahora, la conversación como filas (`messages`, la de Claude con una línea violeta) y el mismo cuadro
   para escribir o dictar (`dictated-box.tsx`, que usa también la idea nueva; ⌃ Control dicta en el cuadro que está a la
-  vista). El mensaje va a Claude atento como «Editar ideas» y Claude contesta con `tools/ideas.py reply`; mientras
-  espera, el panel dice «Claude está editando…» o que Claude atento está apagado, y la lista se vuelve a pedir cada 3 s.
+  vista). El mensaje va a Faro como «Editar ideas» y Claude contesta con `tools/ideas.py reply`; mientras
+  espera, el panel dice «Faro está editando…» o que Faro está apagado, y la lista se vuelve a pedir cada 3 s.
   Las relaciones entre ideas (`links`, guardadas una sola vez en la idea que las declara; `ideaRelations` las muestra en
   las dos) y lo que Claude fusionó en una idea (`merges`) van en `idea-relations.tsx`: «Variante de …», «Variantes: …» y
   «Relacionada con: …» como links que llevan a esa idea (si el filtro la esconde, pasa a «Todas» y la resalta), con ✕
@@ -231,16 +225,14 @@ Convenciones:
 - **Pausas** (`components/pause-review.tsx`, con su lógica en `lib/pause-review.ts` y la API en `api/queries/pauses.ts`):
   las pausas entre palabras que midió `cut.py` y las marcas de la persona y de Claude (`pauses/<vid>.json`, servidor en
   `server/routes/pauses.ts` y `server/storage/pauses.ts`, con la forma de los archivos de slate). La misma lista va en la
-  pestaña «Pausas» del video (solo el dueño, si el video se subió con `--pauses`) y en el panel de pausas de Lite. Arriba,
+  pestaña «Pausas» del video (solo el dueño, si el video se subió con `--pauses`). Arriba,
   «Para decidir» (Claude pidió que decida la persona, o la medición no está segura y nadie la marcó); las demás, plegadas.
   «Está bien», «Respetar» y «Achicar» guardan la marca enseguida (vuelve atrás si Reloop no la guarda), y la pausa
   marcada queda en su lugar hasta cerrar el panel. «Escuchar» repite la pausa en el reel desde un segundo antes. Las
   marcas llegan al archivo de la compu con `tools/reloop.py pauses sync`.
 - **Confirmar**: `const confirm = useConfirm(); if (!(await confirm({ title, confirmLabel }))) return;`.
 - **Avisos**: `notify.info("Fijado arriba")`, `notify.undoable("Video en la papelera", deshacer)`, `notify.error(…)`.
-- **Varias URLs, un marco**: una página con subrutas (Lite: `/lite`, `/lite/hoy`, `/lite/crear`, `/lite/proyectos`, `/lite/memoria`, `/lite/guiones`, `/lite/historias`, `/lite/v/$id`, `/lite/g/$id`, `/lite/h/$id`) las
-  cuelga de una ruta sin `path` (`createRoute({ id: "lite", component: LiteShell })`). Cada URL va en
-  `app-routes.json`; la ruta sin `path` no.
+- **Celular y escritorio** usan las mismas rutas de `app-routes.json`. El QR entra por `/phone`. La instalación usa `/reloop.webmanifest`. La puerta del celular requiere el código de acceso y conserva el inicio de la sesión instalada. En las listas de Biblioteca, Guiones e Historias, tirá hacia abajo para actualizar sin recargar el documento.
 - **Tests**: `reloop/tests/app/*.test.tsx` con React Testing Library en jsdom, contra `startFakeReloop` (un servidor HTTP
   real que contesta como el servidor de `web/src/server`), nunca mockeando `fetch`, React ni TanStack. `tests/setup/jsdom-layout.ts` da lo
   que jsdom no tiene (`matchMedia` según `innerWidth`, lo que Radix llama). Los de `ui/` en `tests/ui/`.
@@ -252,11 +244,10 @@ Con poco ancho, «Detalles del guion» permite consultarlos sin achicar las fras
 
 En la instalación local, **Hoy** abre en `/`. Los filtros `?carpeta=` y `?estado=` pertenecen a `/biblioteca`.
 Los accesos sin espacio de trabajo local entran a la biblioteca. Las vistas de producción se sirven desde
-`app/routes/production/`. En Lite, el inicio de producción está en `/lite/hoy` y `/lite` conserva los videos.
-**Hoy** prioriza lo pendiente y **Tus piezas** (`/proyectos`, `/lite/proyectos`) permite buscar y filtrar todo.
+`app/routes/production/`.
+**Hoy** prioriza lo pendiente y **Tus piezas** (`/proyectos`) permite buscar y filtrar todo.
 El menú local muestra Hoy, Crear, Ideas, Guiones y Biblioteca. Desde Biblioteca se abre Tus piezas.
-Almacenamiento queda fijo al pie de la barra aunque se desplacen las carpetas. En el celular se consulta al abrir el menú. En Lite la barra inferior presenta Revisar, Guiones y Crear
-(este último solo con espacio local). Las direcciones guardadas de Historias, Series, Estudio y Variantes siguen disponibles. **Lo que Claude recuerda** (`/memoria`) se abre desde un pedido o una pieza.
+Almacenamiento queda fijo al pie de la barra aunque se desplacen las carpetas. En el celular se consulta al abrir el menú. Las direcciones guardadas de Historias, Series, Estudio y Variantes siguen disponibles. **Lo que Claude recuerda** (`/memoria`) se abre desde un pedido o una pieza.
 El asistente informa el público, el objetivo y lo que tiene que recordar al terminar cada pedido
 (`context` y `remember` en `JobReport`).
 El [recorrido de producción](../../../tools/production.md) explica cómo se vinculan las piezas y los pedidos.
@@ -275,8 +266,6 @@ Hoy, Crear, Biblioteca y los editores comparten la barra izquierda
 - Con menos de 768 px, «Abrir el menú» abre el panel. Los enlaces a secciones van antes de las carpetas.
   El panel consulta los datos al abrirse. Se cierra al seguir un enlace, tocar afuera o pulsar Escape.
   Mientras está abierto, `data-modal-open` desactiva los atajos del video.
-- En Lite local, `SidebarPanelLayout` muestra el mismo menú. `lite: true` mantiene las rutas de producción en Lite.
-  Los cinco atajos de abajo siguen disponibles sin abrir el panel.
 - El video (`/v/$id`) necesita todo el ancho: usa `SidebarPanelLayout` (la barra siempre como panel) y pone
   `<SidebarToggle />` (☰, solo el dueño) en su cabecera.
 - Las carpetas llevan `data-drop-folder`: la biblioteca escucha ahí cuando arrastrás videos para moverlos.

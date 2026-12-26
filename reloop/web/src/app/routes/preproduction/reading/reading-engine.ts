@@ -7,7 +7,7 @@
  *
  * The reader (reading-mode.tsx) adds what depends on the page: the browser's history, full screen and closing.
  */
-import { savePreference } from "../../lite/lite-storage.ts";
+import { savePreference } from "../../../lib/preferences.ts";
 import { PREPRODUCTION_STORAGE_KEYS } from "../preproduction-constants.ts";
 import { countWords } from "../script-text.ts";
 import {

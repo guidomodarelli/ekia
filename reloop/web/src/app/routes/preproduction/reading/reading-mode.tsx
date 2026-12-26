@@ -13,13 +13,28 @@
  */
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "@tanstack/react-router";
+import {
+  ArrowDownFromLine,
+  ArrowLeft,
+  ArrowRight,
+  CircleCheck,
+  CircleHelp,
+  LogOut,
+  Play,
+  Repeat,
+  RotateCcw,
+  Volume2,
+  X,
+} from "lucide-react";
 import { cn } from "cn";
 import { Badge } from "../../../../ui/badge.tsx";
+import { useCompactLayout } from "../../../../ui/responsive.ts";
 import { Button } from "../../../../ui/button.tsx";
 import { Kbd, ProgressBar } from "../../../../ui/feedback.tsx";
 import { SelectField } from "../../../../ui/fields.tsx";
 import { Toggle } from "../../../../ui/toggle.tsx";
-import { readPreference } from "../../lite/lite-storage.ts";
+import { Teleprompter, type TeleprompterText } from "./teleprompter.tsx";
+import { readPreference } from "../../../lib/preferences.ts";
 import { PREPRODUCTION_STORAGE_KEYS } from "../preproduction-constants.ts";
 import { chosenVoice, spanishVoices, speechRecognition } from "./reading-audio.ts";
 import {
@@ -92,16 +107,26 @@ const ACTIONS_ROW = "mt-7 flex flex-wrap items-center gap-2.5";
 export function ReadingMode({
   script,
   recorded,
+  wordsPerSecond,
   onMarkRecorded,
   onClose,
 }: {
   script: ReadingScript;
+  wordsPerSecond: number;
   recorded: boolean;
   onMarkRecorded: () => Promise<boolean>;
   onClose: () => void;
 }) {
   const router = useRouter();
   const layer = useRef<HTMLDivElement>(null);
+  const compact = useCompactLayout();
+  const [scrolling, setScrolling] = useState(compact);
+  const [prompter] = useState<TeleprompterText>(() => ({
+    title: script.title,
+    hooks: script.hooks,
+    lines: [...script.lines, script.closing].filter(Boolean),
+    wordsPerSecond,
+  }));
   const [sentences] = useState<ReadingSentence[]>(() => scriptSentences(script, script.closingName));
   const [hasRecognition] = useState(() => !!speechRecognition());
   const [engine] = useState(() =>
@@ -154,6 +179,7 @@ export function ReadingMode({
     } else if (depth === 1 && engine.isOn()) engine.backToStart();
   });
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (scrolling) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest?.("select")) return;
     if (event.key === "Escape") {
@@ -192,11 +218,22 @@ export function ReadingMode({
     : [{ value: "", label: "La de tu compu" }];
   const statusLook = STATUS_LOOK[status.kind];
 
+  if (scrolling) return <Teleprompter text={prompter} onClose={exit} onUseVoice={() => setScrolling(false)} />;
   let center: ReactNode;
   if (!reading) {
     center = (
       <div className="max-w-[660px] text-left">
-        <p className="text-xs font-medium text-muted-foreground">Leer mientras grabo</p>
+        <Button
+          variant="outline"
+          data-keep-keys=""
+          onClick={() => {
+            if (document.fullscreenElement) exitFullscreen();
+            setScrolling(true);
+          }}
+        >
+          <ArrowDownFromLine aria-hidden="true" />
+          Desplazamiento automático
+        </Button>
         <h2 className={BIG_HEADING}>Reloop te va diciendo el guion</h2>
         {tutorialStep < TUTORIAL_STEPS.length ? (
           <div key={tutorialStep} className={STEP_APPEARS}>
@@ -206,11 +243,13 @@ export function ReadingMode({
             <div className={ACTIONS_ROW}>
               {tutorialStep > 0 ? (
                 <Button variant="outline" onClick={() => engine.goToTutorialStep(tutorialStep - 1)}>
+                  <ArrowLeft aria-hidden="true" />
                   Atrás
                 </Button>
               ) : null}
               <Button data-tutorial-next="" onClick={() => engine.goToTutorialStep(tutorialStep + 1)}>
                 Siguiente
+                <ArrowRight aria-hidden="true" />
               </Button>
             </div>
             <div className="mt-[26px] flex gap-2" aria-hidden="true">
@@ -242,6 +281,7 @@ export function ReadingMode({
                 className="ml-1.5 max-w-[260px]"
               />
               <Button variant="outline" data-keep-keys="" onClick={engine.testVoice}>
+                <Volume2 aria-hidden="true" />
                 Probar
               </Button>
             </div>
@@ -257,9 +297,11 @@ export function ReadingMode({
             )}
             <div className={ACTIONS_ROW}>
               <Button data-start="" onClick={engine.startReading}>
+                <Play aria-hidden="true" />
                 Empezar
               </Button>
               <Button variant="outline" data-keep-keys="" onClick={() => engine.goToTutorialStep(0)}>
+                <CircleHelp aria-hidden="true" />
                 Ver cómo funciona
               </Button>
             </div>
@@ -283,13 +325,16 @@ export function ReadingMode({
               disabled={view.marking || view.recordedNow}
               onClick={() => void engine.markRecorded(onMarkRecorded)}
             >
-              {view.recordedNow ? "✓ Marcado como grabado" : "Marcar como grabado"}
+              <CircleCheck aria-hidden="true" />
+              {view.recordedNow ? "Marcado como grabado" : "Marcar como grabado"}
             </Button>
           ) : null}
           <Button variant="outline" onClick={engine.startAgain}>
+            <RotateCcw aria-hidden="true" />
             Empezar de nuevo
           </Button>
           <Button variant="outline" onClick={exit}>
+            <X aria-hidden="true" />
             Cerrar
           </Button>
         </div>
@@ -311,7 +356,7 @@ export function ReadingMode({
   return (
     <div
       ref={layer}
-      className="dark fixed inset-0 z-(--layer-modal) flex flex-col bg-background text-foreground"
+      className="dark fixed inset-0 z-(--layer-modal) flex flex-col bg-background pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] text-foreground"
       role="dialog"
       aria-modal="true"
       aria-label="Leer mientras grabo"
@@ -345,10 +390,11 @@ export function ReadingMode({
           ⛶ Pantalla completa
         </Button>
         <Button variant="outline" onClick={exit}>
+          <LogOut aria-hidden="true" />
           Salir
         </Button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-auto px-[6vw] py-6 text-center">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-auto px-[6vw] py-6 text-center">
         {center}
       </div>
       {reading ? (
@@ -366,6 +412,7 @@ export function ReadingMode({
               ← Anterior
             </Button>
             <Button variant="outline" onClick={engine.repeat}>
+              <Repeat aria-hidden="true" />
               Repetir la frase
             </Button>
             <Button variant="outline" onClick={engine.nextSentence}>

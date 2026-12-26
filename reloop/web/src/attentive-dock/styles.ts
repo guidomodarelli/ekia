@@ -15,8 +15,7 @@
 export const DOCK_ROOT_ID = "reloop-atento";
 /**
  * The closed bar's sizes: `normal` (status and switch), `light` (the name and light, with the switch in the panel)
- * and `hidden` (not even the compact bar fits without covering a control, like the buttons under the reel in Reloop
- * Lite, `/lite/v/<id>`). It takes the biggest one that does not cover a control, at most the compact bar on a phone.
+ * and `hidden` (not even the compact bar fits without covering a control, like the buttons under the video on a phone). It takes the biggest one that does not cover a control, at most the compact bar on a phone.
  */
 export type DockSize = "normal" | "light" | "hidden";
 export const DOCK_SIZE_CLASSES = { light: "fa-light-only", hidden: "fa-hidden" } as const;

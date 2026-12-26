@@ -1,7 +1,7 @@
 /**
- * Puts «Claude atento» on the page (the React app's layout mounts it, components/claude-attentive-dock.tsx): the floating
+ * Puts «Claude atento» on the page (the React app's layout mounts it, components/faro-dock.tsx): the floating
  * button, and the check that moves it up above a bar fixed at the bottom of the page (the library's bulk bar,
- * the phone's tabs and buttons in Reloop Lite, `/lite`) so it never covers their controls, that moves it beside a side
+ * the phone's video controls) so it never covers their controls, that moves it beside a side
  * panel the page marks (the video page's comments column on the computer), and leaves only the light (or nothing) where
  * the light and the switch would cover a control of the page.
  */
@@ -248,9 +248,14 @@ const currentVideo = (path: string): string | null => /^\/v\/([a-f0-9]{10})(?:\/
  *
  * @param win the page's window.
  * @param store the page's store.
+ * @param onPageChange Reposition immediately when navigation replaces a sticky composer.
  * @returns how to take the button and its listeners out (the React app's layout calls it when it unmounts).
  */
-export function mountDockOnPage(win: Window, store: AttentiveStore): () => void {
+export function mountDockOnPage(
+  win: Window,
+  store: AttentiveStore,
+  onPageChange?: (listener: () => void) => () => void,
+): () => void {
   const doc = win.document;
   const dock = mountAttentiveDock(doc, store, {
     get currentVid() {
@@ -269,9 +274,20 @@ export function mountDockOnPage(win: Window, store: AttentiveStore): () => void 
     if (!doc.hidden) fitToPage();
   }, BOTTOM_BAR_CHECK_MS);
   win.addEventListener("resize", fitToPage);
-  const stopHearing = store.subscribe(() => win.requestAnimationFrame(fitToPage));
+  let frame = 0;
+  const scheduleFit = () => {
+    if (frame) return;
+    frame = win.requestAnimationFrame(() => {
+      frame = 0;
+      fitToPage();
+    });
+  };
+  const stopHearing = store.subscribe(scheduleFit);
+  const stopWatchingPages = onPageChange?.(scheduleFit);
   return () => {
     stopHearing();
+    stopWatchingPages?.();
+    if (frame) win.cancelAnimationFrame(frame);
     win.clearInterval(fitTimer);
     win.removeEventListener("resize", fitToPage);
     room.remove();

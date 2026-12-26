@@ -21,8 +21,8 @@ import reloop_sandbox  # noqa: E402
 
 class PlanDeployTests(unittest.TestCase):
     def test_only_files_edited_in_the_sandbox_are_deployed_with_the_worker_last(self):
-        baseline = {"src/server/app.ts": "a", "app.js": "b", "lite.html": "c"}
-        sandbox = {"src/server/app.ts": "A", "app.js": "B", "lite.html": "c", "nuevo.js": "n"}
+        baseline = {"src/server/app.ts": "a", "app.js": "b", "reloop-app.html": "c"}
+        sandbox = {"src/server/app.ts": "A", "app.js": "B", "reloop-app.html": "c", "nuevo.js": "n"}
         plan = reloop_sandbox.plan_deploy(sandbox, baseline, dict(baseline))
         self.assertEqual(plan["changed"], ["app.js", "nuevo.js", "src/server/app.ts"])
         self.assertEqual(plan["conflicts"], [])

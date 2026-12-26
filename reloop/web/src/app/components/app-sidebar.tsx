@@ -6,7 +6,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Lightbulb, Sun, Search, Plus, SquarePlay, RotateCcw } from "lucide-react";
+import { Lightbulb, Sun, Search, Plus, RotateCcw } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { IconButton } from "../../ui/button.tsx";
 import { SidebarColumn, SidebarHeading, SidebarItem, useSidebarPanel } from "../../ui/sidebar.tsx";
@@ -25,14 +25,12 @@ import { FolderIcon, LibraryIcon, ScriptsIcon } from "./icons.tsx";
 
 /** The sections of the sidebar; the page says which one it is. */
 export type SidebarSection =
-  Section | "review" | "library" | "preproduction" | "ideas" | "series" | "stories" | "studio" | "scale";
+  Section | "library" | "preproduction" | "ideas" | "series" | "stories" | "studio" | "scale";
 
 /** What a page tells the sidebar. */
 export interface AppSidebarProps {
   /** The page's section, marked as current. */
   active: SidebarSection;
-  /** Keep production links in the version the person is using. */
-  lite?: boolean;
   /** The library's open folder (only the library passes it): marked, with its branch unfolded. */
   currentFolderId?: string | null;
   /** What goes under the sections (the library puts «Papelera»). */
@@ -141,7 +139,7 @@ const PRODUCTION_LINKS = [
 ] as const;
 
 /** The panel mounts its contents only when opened, so a closed menu never fetches library data. */
-function SidebarLinks({ active, lite = false, currentFolderId = null, libraryActions }: AppSidebarProps) {
+function SidebarLinks({ active, currentFolderId = null, libraryActions }: AppSidebarProps) {
   const api = useApi();
   const videos = useQuery(videosQuery(api));
   const folders = useQuery(foldersQuery(api));
@@ -234,20 +232,12 @@ function SidebarLinks({ active, lite = false, currentFolderId = null, libraryAct
           </SidebarItem>
           {PRODUCTION_LINKS.map(({ section, icon: Icon }) => (
             <SidebarItem key={section} asChild current={active === section}>
-              <LocalLink href={address(section, lite)} onClick={closePanel}>
+              <LocalLink href={address(section)} onClick={closePanel}>
                 <Icon aria-hidden="true" />
                 {sections[section]}
               </LocalLink>
             </SidebarItem>
           ))}
-          {isPanel ? (
-            <SidebarItem asChild current={active === "review"}>
-              <Link to="/lite" activeOptions={{ exact: true }} onClick={closePanel}>
-                <SquarePlay aria-hidden="true" />
-                Revisar en Lite
-              </Link>
-            </SidebarItem>
-          ) : null}
         </>
       ) : null}
       <SidebarItem asChild current={active === "ideas"}>

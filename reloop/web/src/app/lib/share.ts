@@ -1,4 +1,4 @@
-/** A video's public link and copying a text, the same in the library, the video page and Lite. */
+/** A video's public link and copying a text, the same in the library and the video page. */
 
 /**
  * The video's link, the one that opens it on the computer or sends it by WhatsApp.

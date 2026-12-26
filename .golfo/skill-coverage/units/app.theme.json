@@ -10,7 +10,7 @@
   },
   "routes": [
     "/preproduction",
-    "/lite/guiones"
+    "/biblioteca"
   ],
   "entries": [
     {

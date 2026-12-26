@@ -16,7 +16,7 @@ import { modelFile, readRoomModel } from "./room-model-files.ts";
 
 const REGENERATE =
   'regeneralo con: "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background --factory-startup --python-exit-code 1 --python reloop/blender/simready.py -- --download (unos 4 minutos)';
-/** The most the clock may weigh: it downloads with the viewer on the phone (`/lite`) when a shot has it. */
+/** The most the clock may weigh: it downloads with the viewer on the phone when a shot has it. */
 const CLOCK_BUDGET_BYTES = 450 * 1024;
 /** The most triangles it may have (the phone draws it with the room). */
 const MOST_TRIANGLES = 12_000;

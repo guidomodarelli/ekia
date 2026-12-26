@@ -1,5 +1,5 @@
 /**
- * Commenting by voice, the same in Lite's reel and the video page's composer (the microphone button and, on the
+ * Commenting by voice, the same in the video page's composer (the microphone button and, on the
  * computer, ⌃ Control: a tap opens and closes it; holding it dictates while it is held). While the person speaks the
  * browser writes live (SpeechRecognition, `webkitSpeechRecognition` in Safari, none in Firefox: it is detected); at the
  * same time the audio is recorded and, if nothing was written live, Reloop transcribes it with Whisper
@@ -8,11 +8,11 @@
  * It knows nothing of React: `useDictation` (use-dictation.ts) follows it with `subscribe`.
  */
 
-/** The text field the dictation writes to (the composer, the pinned comment's popover, Lite's comment box). */
+/** The text field the dictation writes to (the composer, the pinned comment's popover). */
 export interface DictationTarget {
   read(): string;
   write(text: string): void;
-  /** Puts the cursor in it (the computer's composer); Lite leaves it out so the phone's keyboard does not open. */
+  /** Puts the cursor in it (the computer's composer); phone controls can leave it out so the phone's keyboard does not open. */
   focus?(): void;
 }
 

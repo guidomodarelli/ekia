@@ -1,3 +1,4 @@
+import { installShareSheet, removeShareSheet } from "./share-sheet.ts";
 /**
  * Historias (`/stories`) in the React app, mounted for real in jsdom against a real HTTP server that answers like
  * Reloop's `/api/stories` (fake-reloop.ts, with the version check of the real one: a save that starts from an older
@@ -201,6 +202,17 @@ function expectNoQuestionAfterDeleting(): void {
 /** A story Claude saves while its request is going. */
 const SAVED_ID = "dddddddddddd";
 
+/** Taps «Compartir» (if it is not prepared yet) and then the second tap, and reads the file the sheet got. */
+async function sharedFileText(user: ReturnType<typeof newUser>, sheet: { shared: File[][] }) {
+  const prepareButton = screen.queryByRole("button", { name: "Compartir el archivo de la pantalla 3" });
+  if (prepareButton) await user.click(prepareButton);
+  await user.click(
+    await screen.findByRole("button", { name: "Abrir las opciones para compartir el archivo de la pantalla 3" }),
+  );
+  await waitFor(() => expect(sheet.shared).toHaveLength(1));
+  return sheet.shared[0]![0]!.text();
+}
+
 describe("the stories page", () => {
   let reloop: FakeReloop;
   const store = new Map<string, Story>();
@@ -309,6 +321,148 @@ describe("the stories page", () => {
     await reloop.stop();
   });
 
+  describe("Compartir los archivos de Historias desde el mismo editor", () => {
+    beforeEach(() => {
+      reloop.routes[`GET /api/stories/${IDEA_ID}/files/${FILE_ID}`] = {
+        status: 200,
+        body: "PNGBYTES",
+        headers: { "content-type": "image/png" },
+      };
+    });
+    afterEach(removeShareSheet);
+    it("«Descargar» downloads it with its name", async () => {
+      mountAt(`/stories?open=${IDEA_ID}`, reloop.baseUrl);
+      const save = await screen.findByRole("link", { name: "Descargar el archivo de la pantalla 3" });
+
+      expect(save.getAttribute("href")).toBe(`/api/stories/${IDEA_ID}/files/${FILE_ID}?download=1`);
+      expect(save.getAttribute("download")).toBe("foto.png");
+    });
+
+    it("without a share sheet that takes files there is only «Descargar»", async () => {
+      mountAt(`/stories?open=${IDEA_ID}`, reloop.baseUrl);
+      await screen.findByRole("link", { name: "Descargar el archivo de la pantalla 3" });
+
+      expect(
+        screen.queryByRole("button", { name: /Compartir el archivo/ }),
+        "ERROR: Reloop ofreció «Compartir» en un navegador sin hoja de compartir con archivos. POR QUÉ: tocarlo no haría nada. CÓMO: detectá navigator.canShare({ files }) antes de mostrarlo (story-file-actions.tsx).",
+      ).toBeNull();
+    });
+
+    it("«Compartir» downloads the file first and then a second tap opens the share sheet with it", async () => {
+      const sheet = installShareSheet();
+      const user = newUser();
+      mountAt(`/stories?open=${IDEA_ID}`, reloop.baseUrl);
+      await user.click(await screen.findByRole("button", { name: "Compartir el archivo de la pantalla 3" }));
+
+      const open = await screen.findByRole("button", {
+        name: "Abrir las opciones para compartir el archivo de la pantalla 3",
+      });
+      expect(sheet.shared).toHaveLength(0);
+      await user.click(open);
+
+      await waitFor(() => expect(sheet.shared).toHaveLength(1));
+      const [file] = sheet.shared[0]!;
+      expect([file?.name, file?.type, await file?.text()]).toEqual(["foto.png", "image/png", "PNGBYTES"]);
+      // the button is ready to share it again
+      expect(await screen.findByRole("button", { name: "Compartir el archivo de la pantalla 3" })).toBeTruthy();
+    });
+
+    const NEW_FILE_ID = "c".repeat(32);
+    const SHARE_STALE =
+      "ERROR: «Compartir» mandó el archivo anterior de la pantalla después de que la compu lo cambió. POR QUÉ: la persona publica una foto que ya no es la de la historia. CÓMO: en stories/story-file-actions.tsx descartá lo preparado cuando cambia media.id y no uses una descarga que termina después.";
+
+    /** The photo of screen 3 is replaced from the computer, and the phone refreshes the story. */
+    async function replacePhotoFromTheComputer() {
+      reloop.routes[`GET /api/stories/${IDEA_ID}/files/${NEW_FILE_ID}`] = {
+        status: 200,
+        body: "NEWBYTES",
+        headers: { "content-type": "image/png" },
+      };
+      const current = store.get(IDEA_ID)!;
+      store.set(IDEA_ID, {
+        ...current,
+        frames: current.frames.map((one, index) =>
+          index === 2 ? { ...one, media: { id: NEW_FILE_ID, name: "nueva.png", type: "image/png", bytes: 8 } } : one,
+        ),
+        updatedAt: new Date(Date.parse(current.updatedAt) + 1000).toISOString(),
+      });
+      act(() => void window.dispatchEvent(new Event("visibilitychange")));
+      await waitFor(() =>
+        expect(
+          screen.getByRole("link", { name: "Descargar el archivo de la pantalla 3" }).getAttribute("href"),
+        ).toContain(NEW_FILE_ID),
+      );
+    }
+    async function expectNewFileShared(user: ReturnType<typeof newUser>, sheet: { shared: File[][] }) {
+      const text = await sharedFileText(user, sheet);
+      if (text !== "NEWBYTES") throw new Error(`${SHARE_STALE} (se compartió «${text}»)`);
+      return text;
+    }
+
+    it("drops what was prepared when the computer replaces the file, and shares the new one", async () => {
+      const sheet = installShareSheet();
+      const user = newUser();
+      mountAt(`/stories?open=${IDEA_ID}`, reloop.baseUrl);
+      await user.click(await screen.findByRole("button", { name: "Compartir el archivo de la pantalla 3" }));
+      await screen.findByRole("button", { name: "Abrir las opciones para compartir el archivo de la pantalla 3" });
+
+      await replacePhotoFromTheComputer();
+
+      expect(await expectNewFileShared(user, sheet)).toBe("NEWBYTES");
+    });
+
+    it("does not use a download that ends after the file was replaced", async () => {
+      const sheet = installShareSheet();
+      const user = newUser();
+      let release!: () => void;
+      const held = new Promise<void>((settle) => void (release = settle));
+      reloop.routes[`GET /api/stories/${IDEA_ID}/files/${FILE_ID}`] = async () => {
+        await held;
+        return { status: 200, body: "PNGBYTES", headers: { "content-type": "image/png" } };
+      };
+      mountAt(`/stories?open=${IDEA_ID}`, reloop.baseUrl);
+      await user.click(await screen.findByRole("button", { name: "Compartir el archivo de la pantalla 3" }));
+      await replacePhotoFromTheComputer();
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(await expectNewFileShared(user, sheet)).toBe("NEWBYTES");
+    });
+
+    it("when the file does not come, says so and lets the person try again", async () => {
+      installShareSheet();
+      const user = newUser();
+      reloop.routes[`GET /api/stories/${IDEA_ID}/files/${FILE_ID}`] = {
+        status: 500,
+        body: { error: "R2 no respondió" },
+      };
+      mountAt(`/stories?open=${IDEA_ID}`, reloop.baseUrl);
+      await user.click(await screen.findByRole("button", { name: "Compartir el archivo de la pantalla 3" }));
+
+      expect(await screen.findByText(/No se pudo preparar el archivo de la pantalla 3/)).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Compartir el archivo de la pantalla 3" })).toBeTruthy();
+    });
+
+    it("closing the share sheet without choosing is not an error", async () => {
+      installShareSheet();
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: async () => {
+          throw new DOMException("Share canceled", "AbortError");
+        },
+      });
+      const user = newUser();
+      mountAt(`/stories?open=${IDEA_ID}`, reloop.baseUrl);
+      await user.click(await screen.findByRole("button", { name: "Compartir el archivo de la pantalla 3" }));
+      await user.click(
+        await screen.findByRole("button", { name: "Abrir las opciones para compartir el archivo de la pantalla 3" }),
+      );
+
+      expect(await screen.findByRole("button", { name: "Compartir el archivo de la pantalla 3" })).toBeTruthy();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
   /** Leaves a text unsaved: Reloop answers an error to the edit of the first screen. */
   async function leaveTextUnsaved(user: ReturnType<typeof newUser>) {
     failPatch = { status: 500, body: { error: "Se cayó el almacén" } };
@@ -362,7 +516,7 @@ describe("the stories page", () => {
 
       expect(
         await screen.findByRole("region", { name: TITLE }),
-        "ERROR: /stories?open=<id> no abrió la historia. POR QUÉ: la página de un guion y Lite mandan a editarla con ese link. CÓMO: leé `open` del search en StoriesPage (stories-page.tsx) y validalo en stories-routes.tsx.",
+        "ERROR: /stories?open=<id> no abrió la historia. POR QUÉ: se entra desde el guion con ese link. CÓMO: leé `open` del search en StoriesPage (stories-page.tsx) y validalo en stories-routes.tsx.",
       ).toBeTruthy();
       expect(screen.queryByRole("heading", { level: 1, name: "Tus historias" })).toBeNull();
     });

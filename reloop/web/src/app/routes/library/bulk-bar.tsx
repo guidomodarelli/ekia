@@ -5,6 +5,7 @@
  * over it by itself (it looks for bars fixed at the bottom).
  */
 import type { ReactNode } from "react";
+import { ImageDown } from "lucide-react";
 import { Button, type ButtonProps } from "../../../ui/button.tsx";
 import { useRaisedNotices } from "../../../ui/toaster.tsx";
 import { StatusDot } from "../../../ui/status.tsx";
@@ -98,6 +99,16 @@ export function BulkBar({ attentive }: { attentive: AttentiveResponse | null }) 
         </MenuContent>
       </Menu>
       <BarButton label="Copiar links" icon={<LinkIcon />} onClick={() => void library.actions.copyLinks(chosen)} />
+      {library.canShareVideos ? (
+        <BarButton
+          label="Guardar en Fotos"
+          icon={<ImageDown aria-hidden />}
+          onClick={() => {
+            const selected = new Set(chosen);
+            library.openDownloads(library.videos.filter((video) => selected.has(video.vid)));
+          }}
+        />
+      ) : null}
       <BarButton
         label="Borrar"
         icon={<TrashIcon />}

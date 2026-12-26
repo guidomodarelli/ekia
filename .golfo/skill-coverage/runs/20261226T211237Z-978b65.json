@@ -1,0 +1,92 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/unified-responsive",
+    "commit": "c12db4f89238385903a0bf82dea7172d9071fe71",
+    "fingerprint": "sha256:889e64e4d411010b4ef9f9048bcb40e5514baa1bba9d4ef1fa6f3dccf8a979f2",
+    "uncommittedFiles": [
+      "reloop/web/src/app/routes/preproduction/script-list.tsx"
+    ],
+    "fileCount": 224,
+    "inputCount": 239
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/preproduction-page.test.tsx -t 'filtra los guiones en revisión|recuerda los filtros de grabación' --maxWorkers=3",
+      "durationMs": 2617,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "03cb4618071634ef4dd4e5d41a1e9392d2ae9872216bf7be71c49d1e3c02e569",
+      "recordedAt": "2026-12-26T21:12:40.128Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:12:40.191Z",
+      "source": "attested",
+      "summary": "Los tres botones conservan el nombre accesible y el estado pulsado. Cada ícono queda fuera del nombre para el lector de pantalla. No se añadió ninguna consulta ni estado intermedio al filtrar."
+    },
+    {
+      "kind": "measurement",
+      "outcome": "measured",
+      "recordedAt": "2026-12-26T21:12:40.252Z",
+      "source": "attested",
+      "summary": "La acción permanece en el botón existente con la etiqueta y el ícono. Se sigue filtrando la lista en un toque.",
+      "tool": "Playwright",
+      "metric": "Toques para filtrar la lista de guiones en revisión",
+      "before": "1",
+      "after": "1",
+      "conditions": "Tres guiones, uno por estado. Pulsar el botón de revisión desde la lista sin filtrar y verificar que solo quede el guion en revisión."
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T21:12:40.601Z",
+  "result": "verified",
+  "runId": "20261226T211237Z-978b65",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit 2fc621269f42 is no longer in history: compared by content fingerprints",
+      "1 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-list.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "measure the complete flow /preproduction: before = the revision without the new load (baseline commit not reachable), after = working tree",
+      "reloop/web/src/app/routes/preproduction/script-list.tsx (whole file) — file tracked as a whole: load cannot be classified"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "8009d7570e41afa2",
+      "references/bundle-lazy-loading.md": "687fd1107d865e9c",
+      "references/database-queries-n-plus-one.md": "ec9d1142b952aad1",
+      "references/images-fonts-scripts.md": "693a7bf147c99358",
+      "references/incremental-sweep-jobs.md": "c5c8e71bdba2e4a9",
+      "references/large-lists-dom.md": "8c39b8868ea4dc47",
+      "references/main-thread-long-tasks.md": "1b4d1e196e177f07",
+      "references/measurement-tools.md": "09a90a3ad362375e",
+      "references/memory-leaks.md": "c4b83fb18b23d59b",
+      "references/react-doctor-react-scan.md": "eac78118d89eb6b3",
+      "references/requests-caching.md": "e633dece788fb495",
+      "references/ssr-ttfb-streaming.md": "4af4c2c9b2ea71ef",
+      "references/unnecessary-renders.md": "286241722e646774"
+    },
+    "definitionHash": "sha256:5b37c6755ff2c070dfbea07faa90510925b8fd17a47da267f3961777c585ca28",
+    "name": "measured-performance-optimization",
+    "version": "1.8.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T21:12:37.449Z",
+  "unitId": "scripts.review"
+}

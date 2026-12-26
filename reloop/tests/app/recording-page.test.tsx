@@ -1,4 +1,4 @@
-/** The current desktop and Lite routes read and save a shared recording through real HTTP. */
+/** The current shared routes read and save a shared recording through real HTTP. */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -15,8 +15,7 @@ const SECOND = "20261221-111002";
 const VIDEO = "f112233445";
 const ok = (body: unknown) => ({ status: 200, body });
 const recordingPath = `/api/recording/${FIRST}`;
-const desktop = `/preproduction?record=1#/g/${FIRST}`;
-const phone = `/lite/g/${FIRST}?record=1`;
+const recordingAddress = `/preproduction?record=1#/g/${FIRST}`;
 const scriptOf = (id = FIRST) =>
   newScript(
     {
@@ -107,39 +106,39 @@ const retryError =
   "ERROR: El reintento de la comparación perdió el vínculo. POR QUÉ: Debe volver a consultar sin escribir. CÓMO: Revisá el reintento en recording-takes.tsx.";
 
 describe("recording from a script", () => {
-  it.each([
-    [desktop, `/preproduction#/g/${FIRST}`],
-    [phone, `/lite/g/${FIRST}`],
-  ])("vuelve a la revisión al abrir %s si la propuesta todavía no está lista", async (address, editor) => {
-    script.estado = "en revisión";
-    const { router } = openPage(address);
-    const failure =
-      "ERROR: sigue abierta la grabación. POR QUÉ: el guion está en revisión en otro dispositivo. CÓMO: comprobá el estado de la sesión antes de mostrar la guía.";
-    await waitFor(() => expect(router.state.location.href, `${failure}`).toBe(editor));
-    expect(await screen.findByRole("button", { name: "Listo para grabar" }), `${failure}`).toBeTruthy();
-    expect(saves(), `${failure}`).toHaveLength(0);
-  });
+  it.each([[recordingAddress, `/preproduction#/g/${FIRST}`]])(
+    "vuelve a la revisión al abrir %s si la propuesta todavía no está lista",
+    async (address, editor) => {
+      script.estado = "en revisión";
+      const { router } = openPage(address);
+      const failure =
+        "ERROR: sigue abierta la grabación. POR QUÉ: el guion está en revisión en otro dispositivo. CÓMO: comprobá el estado de la sesión antes de mostrar la guía.";
+      await waitFor(() => expect(router.state.location.href, `${failure}`).toBe(editor));
+      expect(await screen.findByRole("button", { name: "Listo para grabar" }), `${failure}`).toBeTruthy();
+      expect(saves(), `${failure}`).toHaveLength(0);
+    },
+  );
 
-  it.each([
-    [desktop, "/preproduction#/all"],
-    [phone, "/lite/guiones"],
-  ])("returns to the list when the script at %s is gone", async (address, list) => {
-    const user = userEvent.setup();
-    reloop.routes[`GET ${recordingPath}`] = { status: 404, body: { error: "Este guion ya no está." } };
-    const { router } = openPage(address);
+  it.each([[recordingAddress, "/preproduction#/all"]])(
+    "returns to the list when the script at %s is gone",
+    async (address, list) => {
+      const user = userEvent.setup();
+      reloop.routes[`GET ${recordingPath}`] = { status: 404, body: { error: "Este guion ya no está." } };
+      const { router } = openPage(address);
 
-    await screen.findByText("No pude abrir la grabación.");
-    await user.click(button("Volver a Guiones"));
+      await screen.findByText("No pude abrir la grabación.");
+      await user.click(button("Volver a Guiones"));
 
-    const error =
-      "ERROR: La vuelta lleva a un guion borrado. POR QUÉ: Se eliminó en otro dispositivo. CÓMO: Revisá el destino de la flecha ante un 404 en Grabación.";
-    await waitFor(() => expect(router.state.location.href, `${error}`).toBe(list));
-  });
+      const error =
+        "ERROR: La vuelta lleva a un guion borrado. POR QUÉ: Se eliminó en otro dispositivo. CÓMO: Revisá el destino de la flecha ante un 404 en Grabación.";
+      await waitFor(() => expect(router.state.location.href, `${error}`).toBe(list));
+    },
+  );
 
   it("keeps the reader recoverable after a temporary failure to open", async () => {
     const user = userEvent.setup();
     reloop.routes[`GET ${recordingPath}`] = { status: 503, body: { error: "Falta conexión." } };
-    openPage(phone);
+    openPage(recordingAddress);
     await screen.findByText("No pude abrir la grabación.");
 
     reloop.routes[`GET ${recordingPath}`] = ok(recordingView(script));
@@ -149,53 +148,54 @@ describe("recording from a script", () => {
     expect(saves(), `${routeError}`).toHaveLength(0);
   });
 
+  it.each([[`/preproduction#/g/${FIRST}`, recordingAddress]])(
+    "starts from %s in one click, then returns to the same script",
+    async (address, active) => {
+      const user = userEvent.setup();
+      const { router } = openPage(address);
+
+      await heading("Encontrá el archivo");
+      await user.click(button("Guía de grabación"));
+
+      expect(await heading("Apertura 1"), `${routeError}`).toBeInstanceOf(HTMLElement);
+      expect(router.state.location.href, `${routeError}`).toBe(active);
+      expect(
+        reloop.requests.some((request) => request.path.endsWith("/takes")),
+        `${routeError}`,
+      ).toBe(false);
+      await user.click(button("Volver al guion"));
+      await waitFor(() => expect(router.state.location.href, `${routeError}`).toBe(address));
+      expect(await screen.findByRole("button", { name: "Leer mientras grabo" }), `${routeError}`).toBeInstanceOf(
+        HTMLElement,
+      );
+    },
+  );
+
   it.each([
-    [`/preproduction#/g/${FIRST}`, desktop],
-    [`/lite/g/${FIRST}`, phone],
-  ])("starts from %s in one click, then returns to the same script", async (address, active) => {
-    const user = userEvent.setup();
-    const { router } = openPage(address);
-
-    await heading("Encontrá el archivo");
-    await user.click(button("Guía de grabación"));
-
-    expect(await heading("Apertura 1"), `${routeError}`).toBeInstanceOf(HTMLElement);
-    expect(router.state.location.href, `${routeError}`).toBe(active);
-    expect(
-      reloop.requests.some((request) => request.path.endsWith("/takes")),
-      `${routeError}`,
-    ).toBe(false);
-    await user.click(button("Volver al guion"));
-    await waitFor(() => expect(router.state.location.href, `${routeError}`).toBe(address));
-    expect(await screen.findByRole("button", { name: "Leer mientras grabo" }), `${routeError}`).toBeInstanceOf(
-      HTMLElement,
-    );
-  });
-
-  it.each([
-    ["the piece that opened the recording", [phone]],
-    ["the script", [`/lite/g/${FIRST}`, "Guía de grabación"]],
+    ["the piece that opened the recording", [recordingAddress]],
+    ["the script", [`/preproduction#/g/${FIRST}`, "Guía de grabación"]],
   ])("from %s, going back twice leaves the script instead of returning to the recording", async (_origin, steps) => {
     const user = userEvent.setup();
-    const { router } = openPage("/lite/guiones");
-    await screen.findByRole("heading", { name: "Guiones" });
+    const { router } = openPage("/preproduction#/all");
+    await screen.findByRole("list", { name: "Tus guiones" });
     await act(() => router.navigate({ href: steps[0]! }));
     if (steps[1]) await user.click(await screen.findByRole("button", { name: steps[1] }));
     await heading("Apertura 1");
 
     await user.click(button("Volver al guion"));
-    await user.click(await screen.findByRole("button", { name: "Volver" }));
+    await screen.findByRole("button", { name: "Leer mientras grabo" });
+    act(() => router.history.back());
     await waitFor(() =>
       expect(
         router.state.location.href,
         "ERROR: Volver desde el guion abre otra vez la grabación. POR QUÉ: en el celu no hay menú en esas pantallas y la persona queda encerrada entre las dos. CÓMO: `back` de recording-page.tsx no tiene que sumar otra entrada al historial.",
-      ).toBe("/lite/guiones"),
+      ).toBe("/preproduction#/all"),
     );
   });
 
   it("repeats without advancing, resumes on the phone and reaches the next script after every line", async () => {
     const user = userEvent.setup();
-    const first = openPage(desktop);
+    const first = openPage(recordingAddress);
 
     await heading("Apertura 1");
     expect(screen.getByText("archivo", { selector: "em" }), `${readerError}`).toBeInstanceOf(HTMLElement);
@@ -212,7 +212,7 @@ describe("recording from a script", () => {
     expect(screen.getByText("¿Otra vez buscando?"), `${readerError}`).toBeInstanceOf(HTMLElement);
     first.unmount();
 
-    const second = openPage(phone);
+    const second = openPage(recordingAddress);
     await heading("Apertura 2");
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow"), `${readerError}`).toBe("20");
     for (const next of ["Apertura 3", "Cuerpo · 1", "Cierre"]) {
@@ -224,18 +224,18 @@ describe("recording from a script", () => {
     expect(script.estado, `${readerError}`).toBe("grabado");
     const edit = screen.getByRole("link", { name: "Preparar edición" });
     const destination = new URL(edit.getAttribute("href")!, "http://localhost");
-    expect(destination.pathname, `${routeError}`).toBe("/lite/crear");
+    expect(destination.pathname, `${routeError}`).toBe("/crear");
     expect(destination.searchParams.get("resource"), `${routeError}`).toBe("script:" + FIRST);
     expect(destination.searchParams.get("kind"), `${routeError}`).toBe("edit");
     await user.click(await screen.findByRole("button", { name: /Seguir con Armá la carpeta/ }));
     await heading("Apertura 1");
-    expect(second.router.state.location.href, `${readerError}`).toBe(`/lite/g/${SECOND}?record=1`);
+    expect(second.router.state.location.href, `${readerError}`).toBe(`/preproduction?record=1#/g/${SECOND}`);
   });
 
   it("hides stale actions until the latest progress is fetched after a conflict", async () => {
     const user = userEvent.setup();
     reloop.routes[`POST ${recordingPath}`] = { status: 409, body: { error: "Cambió en otro dispositivo." } };
-    openPage(phone);
+    openPage(recordingAddress);
     await heading("Apertura 1");
     const next = button("Siguiente");
 
@@ -281,7 +281,7 @@ describe("preparing a recording", () => {
     }
 
     await heading("Apertura 1");
-    expect(router.state.location.href, `${routeError}`).toBe(desktop);
+    expect(router.state.location.href, `${routeError}`).toBe(recordingAddress);
     expect(edits(), `${saveError}`).toMatchObject([{ gancho: "¿Dónde guardaste las fotos?" }, { gancho: latest }]);
     expect(screen.getByText(latest), `${saveError}`).toBeInstanceOf(HTMLElement);
   });
@@ -313,7 +313,7 @@ describe("preparing a recording", () => {
     ).toHaveLength(2);
   });
 
-  it.each([desktop, phone])(
+  it.each([recordingAddress])(
     "reviews a reference and a shot before recording at %s, then marks a support",
     async (path) => {
       const user = userEvent.setup();
@@ -352,7 +352,7 @@ describe("preparing a recording", () => {
 
   it("jumps to the block the person chooses without marking the skipped lines and repeats finished ones", async () => {
     const user = userEvent.setup();
-    openPage(phone);
+    openPage(recordingAddress);
     await heading("Apertura 1");
     await user.click(button("Siguiente"));
     await heading("Apertura 2");
@@ -370,7 +370,7 @@ describe("preparing a recording", () => {
 
   it("lets the person choose a different script and resume it before finishing the current one", async () => {
     const user = userEvent.setup();
-    const { router } = openPage(desktop);
+    const { router } = openPage(recordingAddress);
     await heading("Apertura 1");
     await user.click(button("Guiones"));
     await user.click(await screen.findByRole("button", { name: /Seguir con Armá la carpeta/ }));
@@ -389,7 +389,7 @@ describe("linked material", () => {
       videoId: VIDEO,
       version: script.editado,
     });
-    openPage(phone);
+    openPage(recordingAddress);
     await heading("Apertura 1");
     const videosPath = "GET /api/videos";
     const library = reloop.routes[videosPath]!;
@@ -410,7 +410,7 @@ describe("linked material", () => {
 
   it("chooses a video for one support, restores its link on the phone and removes only the link", async () => {
     const user = userEvent.setup();
-    const first = openPage(desktop);
+    const first = openPage(recordingAddress);
     await heading("Apertura 1");
     await user.click(button(/Apoyos/));
     await user.click(button("Vincular video a La pantalla del teléfono"));
@@ -421,7 +421,7 @@ describe("linked material", () => {
     expect(script.recording?.supportVideos, `${supportError}`).toStrictEqual({ "body-1": VIDEO });
     first.unmount();
 
-    openPage(phone);
+    openPage(recordingAddress);
     await heading("Apertura 1");
     await user.click(button(/Apoyos/));
     const linked = await screen.findByRole("link", { name: /Ver Prueba del teléfono/ });
@@ -438,7 +438,7 @@ describe("linked material", () => {
 
   it("searches the local library and links voice without copying the files or changing blocks", async () => {
     const user = userEvent.setup();
-    openPage(phone);
+    openPage(recordingAddress);
     await heading("Apertura 1");
     expect(
       reloop.requests.some((request) => request.path.startsWith("/api/videos")),
@@ -505,38 +505,38 @@ describe("recorded words and evidence", () => {
     reloop.routes[`GET ${recordingPath}/takes`] = ok(compared);
   });
 
-  it.each([
-    [desktop, ""],
-    [phone, "/lite"],
-  ])("reviews gaps, repetitions and a possible change in wording at %s without saving it", async (path) => {
-    const user = userEvent.setup();
-    openPage(path);
-    await heading("Apertura 1");
-    await user.click(button(/Tomas/));
+  it.each([[recordingAddress, ""]])(
+    "reviews gaps, repetitions and a possible change in wording at %s without saving it",
+    async (path) => {
+      const user = userEvent.setup();
+      openPage(path);
+      await heading("Apertura 1");
+      await user.click(button(/Tomas/));
 
-    expect(await heading(/^Apertura 1\s*·\s*2 tomas$/), `${evidenceError}`).toBeInstanceOf(HTMLElement);
-    expect(screen.getByText("No encontré esta frase en las tomas."), `${evidenceError}`).toBeInstanceOf(HTMLElement);
-    expect(screen.getAllByText("¿Olvidaste el archivo?"), `${evidenceError}`).toHaveLength(2);
-    expect(screen.getByText("¿Perdiste el archivo?"), `${evidenceError}`).toBeInstanceOf(HTMLElement);
-    expect(
-      screen.getByText(/Dijiste «Olvidaste» en lugar de «Perdiste» en 2 tomas/),
-      `${evidenceError}`,
-    ).toBeInstanceOf(HTMLElement);
-    expect(saves(), `${evidenceError}`).toHaveLength(0);
-    expect(screen.queryByLabelText(/Vista previa de/), `${evidenceError}`).toBeNull();
-    await user.click(button(/Ver toma 2 de Apertura 1/));
-    const video = screen.getByLabelText("Vista previa de Prueba del teléfono");
-    expect(video.getAttribute("src"), `${evidenceError}`).toBe(`/raw/${VIDEO}#t=5,6`);
-    expect(video.hasAttribute("controls"), `${evidenceError}`).toBe(true);
-    expect(video.hasAttribute("playsinline"), `${evidenceError}`).toBe(true);
-  });
+      expect(await heading(/^Apertura 1\s*·\s*2 tomas$/), `${evidenceError}`).toBeInstanceOf(HTMLElement);
+      expect(screen.getByText("No encontré esta frase en las tomas."), `${evidenceError}`).toBeInstanceOf(HTMLElement);
+      expect(screen.getAllByText("¿Olvidaste el archivo?"), `${evidenceError}`).toHaveLength(2);
+      expect(screen.getByText("¿Perdiste el archivo?"), `${evidenceError}`).toBeInstanceOf(HTMLElement);
+      expect(
+        screen.getByText(/Dijiste «Olvidaste» en lugar de «Perdiste» en 2 tomas/),
+        `${evidenceError}`,
+      ).toBeInstanceOf(HTMLElement);
+      expect(saves(), `${evidenceError}`).toHaveLength(0);
+      expect(screen.queryByLabelText(/Vista previa de/), `${evidenceError}`).toBeNull();
+      await user.click(button(/Ver toma 2 de Apertura 1/));
+      const video = screen.getByLabelText("Vista previa de Prueba del teléfono");
+      expect(video.getAttribute("src"), `${evidenceError}`).toBe(`/raw/${VIDEO}#t=5,6`);
+      expect(video.hasAttribute("controls"), `${evidenceError}`).toBe(true);
+      expect(video.hasAttribute("playsinline"), `${evidenceError}`).toBe(true);
+    },
+  );
 
   it("remembers the person's own words only when asked, and says when it failed", async () => {
     const user = userEvent.setup();
     const kept = () => reloop.requests.filter((call) => call.path.startsWith("/api/production/preferences/"));
     const guide =
       "ERROR: No se guardó tu forma de decirlo o se guardó sin pedirlo. POR QUÉ: Claude la va a aplicar en los próximos guiones. CÓMO: Revisá RememberWording en recording-takes.tsx.";
-    openPage(phone);
+    openPage(recordingAddress);
     await heading("Apertura 1");
     await user.click(button(/Tomas/));
     const remember = await screen.findByRole("button", { name: "Decirlo siempre así" });
@@ -555,7 +555,7 @@ describe("recorded words and evidence", () => {
 
   it("allows checking sound and framing without replacing or downloading the original", async () => {
     const user = userEvent.setup();
-    openPage(phone);
+    openPage(recordingAddress);
     await heading("Apertura 1");
     await user.click(button(/Tomas/));
     await user.click(await screen.findByRole("button", { name: "Revisar Prueba del teléfono" }));
@@ -575,7 +575,7 @@ describe("recorded words and evidence", () => {
 
   it("keeps the same player and framing through failed and successful refreshes of the same take", async () => {
     const user = userEvent.setup();
-    openPage(phone);
+    openPage(recordingAddress);
     await heading("Apertura 1");
     await user.click(button(/Tomas/));
     await user.click(await screen.findByRole("button", { name: "Revisar Prueba del teléfono" }));
@@ -601,7 +601,7 @@ describe("recorded words and evidence", () => {
     const user = userEvent.setup();
     const path = `GET ${recordingPath}/takes`;
     reloop.routes[path] = { status: 503, body: { error: "Comparación interrumpida" } };
-    openPage(desktop);
+    openPage(recordingAddress);
     await heading("Apertura 1");
     await user.click(button(/Tomas/));
     await screen.findByText("No pude comparar las tomas.");

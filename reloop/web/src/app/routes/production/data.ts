@@ -93,4 +93,4 @@ export function useProduction({ reuseSources = false }: { reuseSources?: boolean
   };
 }
 export type ProductionData = ReturnType<typeof useProduction>;
-export type ScreenProps = { data: ProductionData; lite: boolean; params: URLSearchParams };
+export type ScreenProps = { data: ProductionData; params: URLSearchParams };

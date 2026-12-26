@@ -23,7 +23,7 @@ export interface DictationState {
  * Creates the component's dictation.
  *
  * @param options where it writes and what the page does around it (read on each use, so they can change on each render).
- * @param controlKey whether ⌃ Control also dictates (the computer's composer; not Lite).
+ * @param controlKey whether ⌃ Control also dictates (the computer's composer).
  * @returns the state and the actions.
  */
 export function useDictation(options: DictationOptions, controlKey = false): DictationState {

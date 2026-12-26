@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Outcome, Results, Revision } from "../../../comun/outcomes.ts";
 import { Button } from "../../../ui/button.tsx";
-import { Dialog, Sheet } from "../../../ui/dialog.tsx";
+import { ResponsivePanel } from "../../../ui/dialog.tsx";
 import { useConfirm } from "../../../ui/confirm-dialog.tsx";
 import { useLeaveGuard } from "../../lib/use-leave-guard.ts";
 import { ApiError } from "../../api/api-client.ts";
@@ -20,7 +20,7 @@ import { OutcomeView } from "./outcome-view.tsx";
 type Draft = { base: Revision | undefined; initial: Outcome | undefined; job?: string };
 
 /** Mount on demand. Editing pins a revision so a refresh cannot silently overwrite another save. */
-export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close: () => void; lite?: boolean }) {
+export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }) {
   const api = useApi();
   const cache = useQueryClient();
   const confirm = useConfirm();
@@ -193,13 +193,9 @@ export function OutcomeDialog({ vid, close, lite = false }: { vid: string; close
       ) : null}
     </>
   );
-  return lite ? (
-    <Sheet {...panel} side="bottom">
+  return (
+    <ResponsivePanel {...panel} desktop="wide">
       {content}
-    </Sheet>
-  ) : (
-    <Dialog {...panel} size="wide">
-      {content}
-    </Dialog>
+    </ResponsivePanel>
   );
 }

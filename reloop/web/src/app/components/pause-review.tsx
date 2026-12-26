@@ -1,6 +1,6 @@
 /**
  * «Pausas» (03/12/2026): every pause `cut.py` measured between two words of the reel, to mark which ones are fine. The
- * video page shows it in its tab and Lite in a panel. On top, the ones that wait for the person (Claude asked, or the
+ * video page shows it under its own tab. On top, the ones that wait for the person (Claude asked, or the
  * measure was not sure and nobody marked them); the rest, folded. Each pause: the words around it, its moment in the
  * reel (to listen to it), its class, how long it was and how long it is now, who decided and why, and «Está bien»,
  * «Respetar» and «Achicar», which save the person's mark at once (and go back if Reloop cannot save it). A pause marked

@@ -1,0 +1,88 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/unified-responsive",
+    "commit": "7d0416267f7d54d492c95edcc87e65e677393eb8",
+    "fingerprint": "sha256:00356b98afb57161979e92ffb271c09b26fca66a29fcaebeb2a7991036696a32",
+    "uncommittedFiles": [
+      "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx",
+      "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx"
+    ],
+    "fileCount": 224,
+    "inputCount": 239
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/preproduction-page.test.tsx -t 'permite leer con desplazamiento|reads the script while recording|frena la lectura' --maxWorkers=3",
+      "durationMs": 3301,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "d965d5012682a573908134e458ff429e73cb006fabb8f3a87e1809f44759bd8c",
+      "recordedAt": "2026-12-26T21:19:45.931Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:19:46.002Z",
+      "source": "attested",
+      "summary": "Los modos de lectura muestran iconos decorativos junto a sus nombres. Los controles inferiores y el tutorial siguen manejándose por etiqueta sin añadir pasos."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:19:46.069Z",
+      "source": "attested",
+      "summary": "Se probó el paso del lector automático a Por frases y el regreso al desplazamiento automático en Chromium y WebKit, con las acciones visibles a 320 y 390 px de ancho.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T21:19:53.310Z",
+  "result": "verified",
+  "runId": "20261226T211942Z-a9cfdd",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit c12db4f89238 is no longer in history: compared by content fingerprints",
+      "2 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T21:19:42.557Z",
+  "unitId": "scripts.review"
+}

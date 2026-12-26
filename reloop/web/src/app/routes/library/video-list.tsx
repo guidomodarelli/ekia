@@ -4,7 +4,8 @@
  * touch screen a tap opens (or, with something selected, adds or removes). ↑↓, Space (preview) and Enter are handled
  * by the page. Columns that do not fit hide from the right as the list gets narrower (container queries).
  */
-import { useState, type MouseEvent } from "react";
+import type { MouseEvent } from "react";
+import { useVideoGestures } from "./use-video-gestures.ts";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { cn } from "cn";
 import { Button, IconButton } from "../../../ui/button.tsx";
@@ -51,7 +52,7 @@ function ListRow({
   showFolder: boolean;
 }) {
   const library = useLibrary();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { menuOpen, setMenuOpen, handlers } = useVideoGestures(video);
   const { vid } = video;
   const title = video.title || "Sin título";
   const isVertical = Number(video.w) > 0 && Number(video.h) > Number(video.w);
@@ -80,6 +81,8 @@ function ListRow({
   return (
     <div
       role="row"
+      {...handlers}
+      style={{ touchAction: "pan-y pinch-zoom" }}
       className="group/row flex h-10 scroll-mt-[84px] scroll-mb-24 items-center border-b border-border pr-1 pl-2 text-[13.5px] text-foreground hover:bg-muted aria-selected:bg-primary aria-selected:text-primary-foreground data-[dragging]:opacity-45"
       data-vid={vid}
       aria-selected={selected}

@@ -26,7 +26,7 @@ COOKIE_NAME = "phone_session"
 DOOR_HEADER = "x-phone-door"       # what the door adds so Reloop knows the request came through it (PHONE_DOOR_KEY in .dev.vars)
 DOOR_KEY_VAR = "PHONE_DOOR_KEY"
 CODE_PATH = "/phone"
-PUBLIC_PATHS = {"/lite-180.png", "/lite-192.png", "/lite-512.png", "/icon.svg"}   # the home screen icon, no code needed
+PUBLIC_PATHS = {"/reloop-180.png", "/reloop-192.png", "/reloop-512.png", "/icon.svg"}   # the home screen icon, no code needed
 HOP_BY_HOP_HEADERS = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding", "upgrade"}
 
 
@@ -100,7 +100,7 @@ FAILED_ATTEMPTS = {}   # ip → [times of wrong codes]
 
 CODE_PAGE_HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Reloop en tu celu</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Reloop">
-<link rel="apple-touch-icon" href="/lite-180.png"><link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/reloop-180.png"><link rel="icon" href="/icon.svg">
 <style>
 :root{color-scheme:light}body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#ffffff;color:#0a0a0a;
 font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -123,7 +123,7 @@ async function entrar() {
   try {
     const r = await fetch("/phone", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
     const j = await r.json().catch(() => ({}));
-    if (r.ok) { location.replace("/lite"); return; }
+    if (r.ok) { location.replace("/"); return; }
     e.textContent = j.error || "No entró. Probá de nuevo.";
   } catch (x) { e.textContent = "No llego a tu compu: fijate que el celu esté en la misma wifi."; }
   b.disabled = false;
@@ -186,13 +186,13 @@ class GateHandler(http.server.BaseHTTPRequestHandler):
         self.respond(200, json.dumps({"ok": True}), extra=self.session_headers())
 
     def manifest(self):
-        """Reloop Lite's manifest. If the phone already logged in, the home screen icon starts with the code (the home screen app does not share the login with Safari)."""
-        c = self.server.conf
-        start_url = f"/lite#c={c['code']}" if self.has_cookie() else "/lite"
-        m = {"name": "Reloop Lite", "short_name": "Reloop", "description": "Revisar tus videos y leer tus guiones desde el celu", "start_url": start_url, "scope": "/",
-             "display": "standalone", "background_color": "#ffffff", "theme_color": "#ffffff",
-             "icons": [{"src": "/lite-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/lite-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
-        self.respond(200, json.dumps(m), "application/manifest+json")
+        """La app instalada no siempre comparte la sesión de Safari. Solo el teléfono validado recibe el código."""
+        path = pathlib.Path(ff.RELOOP, "web", "public", "reloop.webmanifest")
+        with path.open(encoding="utf-8") as source:
+            manifest = json.load(source)
+        if self.has_cookie():
+            manifest["start_url"] = f"{CODE_PATH}#c={self.server.conf['code']}"
+        self.respond(200, json.dumps(manifest), "application/manifest+json")
 
     def handle_request(self):
         if not is_home_network(self.client_address[0]):
@@ -202,16 +202,15 @@ class GateHandler(http.server.BaseHTTPRequestHandler):
             if self.command == "POST":
                 return self.log_in()
             if self.has_cookie():
-                return self.respond(302, "", extra=[("location", "/lite")])
+                # El fragmento vacío evita arrastrar el código del QR a la app.
+                return self.respond(302, "", extra=[("location", "/#")])
             return self.respond(200, CODE_PAGE_HTML, "text/html; charset=utf-8")
-        if path == "/lite.webmanifest":
+        if path == "/reloop.webmanifest":
             return self.manifest()
         if path not in PUBLIC_PATHS and not self.has_cookie():
             if self.command in ("GET", "HEAD") and not path.startswith(("/api/", "/raw/", "/thumb/", "/cam/")):
                 return self.respond(302, "", extra=[("location", CODE_PATH)])
             return self.respond(401, json.dumps({"error": "Entrá de nuevo con el código de tu compu."}))
-        if path == "/" and self.command == "GET":
-            return self.respond(302, "", extra=[("location", "/lite")])
         if self.command not in ("GET", "HEAD", "OPTIONS"):
             origin = self.headers.get("origin")
             if origin and origin != "http://" + (self.headers.get("host") or ""):

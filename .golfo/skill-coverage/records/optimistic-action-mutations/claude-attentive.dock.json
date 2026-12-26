@@ -6,22 +6,26 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/faro-providers",
-      "commit": "eb94b994dc343bb793c1ef47ff5e8feb33ac8f97",
+      "branch": "feature/unified-responsive",
+      "commit": "2fc621269f4294d5fbfc1ca07f06df4c549dbefa",
       "files": {
-        "reloop/web/src/attentive-dock/install.ts": "1e05820c8b17783d",
+        "reloop/web/src/attentive-dock/install.ts": "fb96866f0d469250",
         "reloop/web/src/attentive-dock/view.ts": "87fd29f3c89d8990",
-        "reloop/web/src/attentive-dock/styles.ts": "1fc48dbcac49a7c8",
+        "reloop/web/src/attentive-dock/styles.ts": "fb0e6f616ed48b52",
+        "reloop/web/src/app/components/faro-dock.tsx": "58eafde47d6b053b",
         "reloop/web/src/attentive-dock/store.ts": "f61c8c85032b421f",
         "reloop/web/src/comun/attentive-status.ts": "f75ca41dabe76e58",
         "reloop/web/src/comun/assistant-provider.ts": "ee493b0519f8b9db",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:bba3f4b047ab0b25fb529318d5af147f9894d8dd7f01eeb7a81e0ce60338b7d2",
+      "fingerprint": "sha256:bd2b6b64dfa5031f866b85d760ea416f1dcbdfff457e51e76d319ed85236bc2b",
       "inputs": {
-        "reloop/web/src/attentive-dock/install.ts#*": "1e05820c8b17783d",
+        "reloop/web/src/attentive-dock/install.ts#*": "fb96866f0d469250",
         "reloop/web/src/attentive-dock/view.ts#*": "87fd29f3c89d8990",
-        "reloop/web/src/attentive-dock/styles.ts#*": "1fc48dbcac49a7c8",
+        "reloop/web/src/attentive-dock/styles.ts#*": "fb0e6f616ed48b52",
+        "reloop/web/src/app/components/faro-dock.tsx#*": "58eafde47d6b053b",
+        "pkg:react": "8564c18c9e62c01d",
+        "pkg:@tanstack/react-router": "b8ee84cdd2d2b398",
         "reloop/web/src/attentive-dock/store.ts#*": "f61c8c85032b421f",
         "reloop/web/src/comun/attentive-status.ts#*": "f75ca41dabe76e58",
         "reloop/web/src/comun/assistant-provider.ts#*": "ee493b0519f8b9db",
@@ -29,54 +33,66 @@
       },
       "signals": {},
       "uncommittedFiles": [
+        "reloop/web/src/app/components/faro-dock.tsx",
         "reloop/web/src/attentive-dock/install.ts",
-        "reloop/web/src/attentive-dock/store.ts",
-        "reloop/web/src/attentive-dock/styles.ts",
-        "reloop/web/src/attentive-dock/view.ts",
-        "reloop/web/src/comun/assistant-provider.ts",
-        "reloop/web/src/comun/attentive-status.ts"
+        "reloop/web/src/attentive-dock/styles.ts"
       ]
     },
     "evidence": [
       {
-        "command": "cd reloop && bun run test tests/attentive-status.test.ts tests/attentive-dock.test.ts tests/server/watch.test.ts tests/layout/assistant-dock.test.ts tests/app/api-client.test.ts --maxWorkers=3",
-        "durationMs": 9210,
+        "command": "cd reloop && bun run test tests/layout/assistant-dock.test.ts tests/attentive-dock.test.ts --maxWorkers=3",
+        "durationMs": 12798,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "2e33e51e0cf16a69b11d855c253efa61a362f1cc6165fe3517f3f3fb8d23dfaf",
-        "recordedAt": "2026-12-26T20:07:07.819Z",
+        "outputSha256": "800a6c5659d59bd147c88f8147f01cc0d5da3cd041ea2f8680aee7727f341e12",
+        "recordedAt": "2026-12-26T21:04:52.010Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-26T20:07:07.929Z",
+        "recordedAt": "2026-12-26T21:04:52.088Z",
         "source": "attested",
-        "summary": "El lector de pantalla informa los estados. La barra y el panel omiten las confirmaciones repetidas y conservan avisos de bloqueo. Las escrituras que disparan tareas esperan la confirmación y no pierden solicitudes por una sesión vencida."
+        "summary": "Faro mantiene la selección y el foco al elegir asistente. El cambio de ruta reposiciona el control sin esperar a la consulta periódica y libera al desmontar los listeners de la vista."
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-26T20:07:08.030Z",
+        "recordedAt": "2026-12-26T21:04:52.190Z",
         "source": "attested",
-        "summary": "Seleccioné Claude y Codex con respuesta demorada en Chromium y WebKit. Controles estables, foco retenido y un único indicador por estado. En la recarga en caliente se mantiene una sola barra.",
+        "summary": "Al pasar de la lista al guion a 320 px el control vuelve a la esquina inferior. En la computadora no se desplazó el selector al cambiar de asistente.",
         "tool": "Playwright"
       }
     ],
     "limitations": [],
-    "mode": "full",
+    "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-26T20:07:18.083Z",
+    "recordedAt": "2026-12-26T21:05:05.794Z",
     "result": "verified",
-    "runId": "20261226T200658Z-bc5c7e",
+    "runId": "20261226T210439Z-6618d4",
     "scope": {
-      "decision": "full",
+      "decision": "incremental",
       "reasons": [
-        "6 of 7 parts changed: the unit is reviewed as a whole"
+        "5 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
+        {
+          "change": "added",
+          "key": "pkg:@tanstack/react-router",
+          "reason": "new package in the flow (data, cache or mutation primitives)"
+        },
+        {
+          "change": "added",
+          "key": "pkg:react",
+          "reason": "new package in the flow (data, cache or mutation primitives)"
+        },
+        {
+          "change": "added",
+          "key": "reloop/web/src/app/components/faro-dock.tsx#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
         {
           "change": "modified",
           "key": "reloop/web/src/attentive-dock/install.ts#*",
@@ -84,32 +100,16 @@
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/attentive-dock/store.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
           "key": "reloop/web/src/attentive-dock/styles.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/attentive-dock/view.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/comun/assistant-provider.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/attentive-status.ts#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         }
       ],
       "suggestedScope": [
-        "whole unit claude-attentive.dock: inventory every read, mutation and long-running operation, classify each mutation (optimistic, pending-first or server-confirmed) and review its transitions, concurrency, rollback and reconciliation"
+        "package @tanstack/react-router — mutation, cache and cancellation primitives of this package after the change (onMutate, rollback, invalidation, retries)",
+        "package react — mutation, cache and cancellation primitives of this package after the change (onMutate, rollback, invalidation, retries)",
+        "reloop/web/src/app/components/faro-dock.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/attentive-dock/install.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/attentive-dock/styles.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
       ]
     },
     "skill": {
@@ -125,6 +125,6 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "report": "runs/20261226T200658Z-bc5c7e.json"
+    "report": "runs/20261226T210439Z-6618d4.json"
   }
 }

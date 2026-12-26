@@ -90,6 +90,8 @@ export interface ScriptEditorEvents {
   onCommentClosed: () => void;
   /** The server answered 409: show the version it has now. */
   onConflict: () => Promise<void>;
+  /** Revalidate with the server even when the page already shows a cached script. */
+  verifyForReading: () => Promise<Script>;
   /** Saves the change through the API. */
   send: (id: string, edit: ScriptEdit & { editado_base: number | undefined }) => Promise<Script>;
   /** Asks Claude for something about this script; the page shows where it stands. */
@@ -186,6 +188,7 @@ export function ScriptEditor({
   onCommentClosed,
   onConflict,
   send,
+  verifyForReading,
   askClaude,
   askingClaude,
   onUseIdea,
@@ -230,7 +233,9 @@ export function ScriptEditor({
     hasUnsavedWork: () => refusedFields.current.size > 0,
   });
   const [relatedOpen, setRelatedOpen] = useState(false);
-  const [afterSave, setAfterSave] = useState<{ action: "guide" | "description"; failures: number } | null>(null);
+  const [afterSave, setAfterSave] = useState<{ action: "guide" | "description" | "read"; failures: number } | null>(
+    null,
+  );
   const [status, setStatus] = useState<ScriptStatus>(script.estado ?? SCRIPT_STATE.ready);
   const [reviewed, setReviewed] = useState(script);
   const [changingStatus, setChangingStatus] = useState(false);
@@ -539,8 +544,7 @@ export function ScriptEditor({
     else notify.error("No se pudo copiar la descripción: el navegador no dejó usar el portapapeles. Probá de nuevo.");
   }
 
-  async function openReading(): Promise<void> {
-    await Promise.all([saveTexts(), saveVariants()]);
+  const openReading = useEffectEvent(() => {
     const texts = currentTexts();
     onReadingChange(true);
     setReading({
@@ -550,7 +554,9 @@ export function ScriptEditor({
       closing: texts.closing,
       closingName: closing.name,
     });
-  }
+  });
+
+  const verifyReading = useEffectEvent(verifyForReading);
 
   // Both the guide and Claude read the saved script. Include rows changed while a previous save was in flight.
   const flushScript = useEffectEvent(() => {
@@ -577,11 +583,48 @@ export function ScriptEditor({
           setAfterSave(null);
           return;
         }
+        if (action === "read") {
+          if (refusedFields.current.size) {
+            setAfterSave(null);
+            notify.error("Revisá los cambios sin guardar antes de empezar a leer.");
+            return;
+          }
+          let verified: Script;
+          try {
+            verified = await verifyReading();
+          } catch (readError) {
+            if (cancelled) return;
+            setAfterSave(null);
+            notify.error(`No se pudo verificar el guion. ${reasonForPerson(readError)} Volvé a intentar.`);
+            return;
+          }
+          if (cancelled || !lines.current.hook?.isConnected) return;
+          if (saving.current.queue !== pending) {
+            pending = flushScript();
+            continue;
+          }
+          if (verified.estado === SCRIPT_STATE.review || verified.editado !== saving.current.editado) {
+            setAfterSave(null);
+            notify.info(
+              verified.estado === SCRIPT_STATE.review
+                ? "El guion volvió a revisión."
+                : "El guion cambió. Revisalo antes de empezar a leer.",
+            );
+            return;
+          }
+        }
         const latest = flushScript();
         if (latest === pending) {
           setAfterSave(null);
-          if (action === "description") requestDescription();
-          else void navigate({ to: "/preproduction", search: { record: 1 }, hash: scriptHash(script.id) });
+          if (action === "read") openReading();
+          else if (action === "description") requestDescription();
+          else
+            void navigate({
+              to: "/preproduction",
+              search: { record: 1 },
+              hash: scriptHash(script.id),
+              state: { recordingFrom: script.id },
+            });
           return;
         }
         pending = latest;
@@ -955,7 +998,8 @@ export function ScriptEditor({
         recorded={recorded}
         hasProject={projectId !== null}
         online={online}
-        onRead={() => void openReading()}
+        onRead={() => setAfterSave({ action: "read", failures: saving.current.failures })}
+        verifyingReading={afterSave?.action === "read"}
         onRecord={() => setAfterSave({ action: "guide", failures: saving.current.failures })}
         preparingRecording={afterSave !== null || shareResources.uploading}
         onCopy={() => void copyScript()}
@@ -970,9 +1014,7 @@ export function ScriptEditor({
           hasLocalWorkspace() ? { resource: "script:" + script.id, open: () => setRelatedOpen(true) } : undefined
         }
       />
-      {relatedOpen ? (
-        <RelatedPieces resource={"script:" + script.id} lite={false} close={() => setRelatedOpen(false)} />
-      ) : null}
+      {relatedOpen ? <RelatedPieces resource={"script:" + script.id} close={() => setRelatedOpen(false)} /> : null}
       <div className="min-w-0">
         {hasLocalWorkspace() ? (
           <ScriptProposals
@@ -1219,6 +1261,7 @@ export function ScriptEditor({
       {reading ? (
         <ReadingMode
           script={reading}
+          wordsPerSecond={script.ritmo || wordsPerSecond}
           recorded={recorded}
           onMarkRecorded={markRecordedFromReading}
           onClose={closeReading}

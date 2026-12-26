@@ -7,10 +7,11 @@
  * - `notify.error(text)`: what failed. It stays until the person closes it, and screen readers read it at once.
  * - `notify.undoable(text, undo)`: something that can be undone, with «Deshacer», for 8 s. It replaces the others.
  *
- * They sit above everything (`--layer-notice`) and above the floating «Claude atento» button and the phone's home bar.
+ * They sit above everything (`--layer-notice`) and above the floating Faro button and the phone's home bar.
  */
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { toast } from "sonner";
+import { useCompactLayout } from "./responsive.ts";
 import { Toaster as ReuiToaster } from "./reui/sonner.tsx";
 
 /** How long each kind of notice stays. */
@@ -101,30 +102,8 @@ export function useRaisedNotices(raised: boolean): void {
   }, [raised]);
 }
 
-/** How many screens ask now to show the notices at the top (see {@link useTopNotices}). */
-let topScreens = 0;
-const isOnTop = () => topScreens > 0;
-
-/**
- * Shows the notices at the top of the screen, under its header, while `onTop` is true: Reloop Lite on the phone, where
- * the bottom is the tab bar or the reel's comment box (a notice there would cover what the person is touching).
- *
- * @param onTop whether this screen is on the page now.
- */
-export function useTopNotices(onTop: boolean): void {
-  useEffect(() => {
-    if (!onTop) return;
-    topScreens += 1;
-    for (const listener of raisedListeners) listener();
-    return () => {
-      topScreens -= 1;
-      for (const listener of raisedListeners) listener();
-    };
-  }, [onTop]);
-}
-
-/** Under a phone header (52 px) and the iPhone's notch. */
-const TOP_OFFSET = "calc(58px + env(safe-area-inset-top, 0px))";
+/** Under a phone header (61 px) and the iPhone's notch. */
+const TOP_OFFSET = "calc(67px + env(safe-area-inset-top, 0px))";
 
 /**
  * Where the notices show. Once, in the app's layout.
@@ -133,7 +112,7 @@ const TOP_OFFSET = "calc(58px + env(safe-area-inset-top, 0px))";
  */
 export function Toaster() {
   const raised = useSyncExternalStore(subscribeRaised, isRaised);
-  const onTop = useSyncExternalStore(subscribeRaised, isOnTop);
+  const onTop = useCompactLayout();
   return (
     <ReuiToaster
       position={onTop ? "top-center" : "bottom-center"}

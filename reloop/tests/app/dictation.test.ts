@@ -1,5 +1,5 @@
 /**
- * The one dictation of the app (`web/src/app/lib/dictation.ts`), used by Lite's reel and the video page's composer:
+ * The one dictation of the app (`web/src/app/lib/dictation.ts`), used by the video page's composer:
  * live text where the browser has SpeechRecognition, the recording transcribed by Reloop otherwise, the iPhone's mp4,
  * what the person is told when something fails and ⌃ Control on the computer. The microphone is the fake of
  * `fake-microphone.ts` (jsdom has none); the dictation itself runs for real.
@@ -111,7 +111,7 @@ describe("dictation", () => {
     expect(shown).toBe("Hola cómo estás todo bien");
     expect(
       { transcribed: transcribed.length, notices },
-      `ERROR: el dictado mandó el audio a Reloop y avisó «No se pudo transcribir» con el texto escrito en vivo. POR QUÉ: el comentador y Lite leen el texto de su último render (vacío), así que el dictado creía que no se había escrito nada (29/11/2026). CÓMO: en dictation.ts, decidí si hace falta Reloop con lo que escribió el reconocimiento en vivo, no releyendo target.read().`,
+      `ERROR: el dictado mandó el audio a Reloop y avisó «No se pudo transcribir» con el texto escrito en vivo. POR QUÉ: el editor de comentarios lee el texto de su último render (vacío), así que el dictado creía que no se había escrito nada (29/11/2026). CÓMO: en dictation.ts, decidí si hace falta Reloop con lo que escribió el reconocimiento en vivo, no releyendo target.read().`,
     ).toEqual({ transcribed: 0, notices: [] });
   });
 

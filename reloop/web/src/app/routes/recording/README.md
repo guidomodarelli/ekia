@@ -1,6 +1,6 @@
 # Guía de grabación
 
-En escritorio o Lite, abrí un guion y elegí **Guía de grabación**. Grabá con tu cámara. Reloop te muestra qué decir, las indicaciones de cámara y el avance. El lector no pide permisos de cámara ni de micrófono.
+En la computadora o el celular, abrí un guion y elegí **Guía de grabación**. Grabá con tu cámara. Reloop te muestra qué decir, las indicaciones de cámara y el avance. El lector no pide permisos de cámara ni de micrófono.
 
 - **Revisar guion** recorre cada apertura con el cuerpo y el cierre. Marca siglas, términos del público, referencias como «esa carpeta» sin una mención anterior y pedidos de cierre que conviene revisar. También muestra datos por confirmar y recursos prometidos que faltan. Las señales son orientativas.
 - **Siguiente** confirma la frase y busca la próxima pendiente. **Repetir** deja la frase actual pendiente y cuenta otro intento. En **Bloques** podés saltear una frase o volver a grabar una terminada. Después de la última, el recorrido vuelve a las que te saltaste.
@@ -14,7 +14,7 @@ Al terminar, **Preparar edición** abre el pedido con el guion, las tomas y los 
 
 Abrí el mismo guion con el acceso de dueño de Reloop. El lector recupera el último avance confirmado al abrirse y al volver a la ventana. Si otro dispositivo se adelantó o la respuesta de un guardado se perdió, elegí **Actualizar avance** antes de seguir. Un guardado con una versión anterior se rechaza para evitar contar una toma dos veces.
 
-Los enlaces directos los arma `recordingHref` en `recording-links.ts`. Usá `/preproduction?record=1#/g/<id>` en escritorio y `/lite/g/<id>?record=1` en Lite.
+Los enlaces directos los arma `recordingHref` en `recording-links.ts`. Usá `/preproduction?record=1#/g/<id>` en ambos dispositivos.
 
 ## Qué se guarda
 
@@ -34,6 +34,6 @@ Si una sustitución se repite en al menos dos momentos distintos, puede aparecer
 
 ## Pruebas
 
-Desde `reloop/`, con los ejecutables del kit en el PATH, corré `bun run test tests/app/recording-page.test.tsx tests/server/recording-session.test.ts tests/layout/recording.test.ts`. Cubren escritorio, Lite, cambios concurrentes, originales intactos, transcripciones, diseño en Chromium y una señal de audio de referencia.
+Desde `reloop/`, con los ejecutables del kit en el PATH, corré `bun run test tests/app/recording-page.test.tsx tests/server/recording-session.test.ts tests/layout/recording.test.ts`. Cubren escritorio, celular, cambios concurrentes, originales intactos, transcripciones, diseño en Chromium y una señal de audio de referencia.
 
 Desde `tools/`, corré `../python/bin/python -m pytest -n 0 tests/test_recording_integration.py tests/test_preproduction_recording_command.py`. La integración usa una copia compilada con almacenamiento temporal y un puerto libre.

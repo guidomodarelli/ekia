@@ -60,7 +60,7 @@ export default function Create(props: ScreenProps) {
 
 function Editor({
   data,
-  lite,
+
   params,
   comparison,
   locked,
@@ -84,7 +84,7 @@ function Editor({
         : "",
   );
   const [files, setFiles] = useState<File[]>([]);
-  const submission = useSubmission(lite, clear, unsaved || files.length > 0);
+  const submission = useSubmission(clear, unsaved || files.length > 0);
   const [fileIssue, setFileIssue] = useState("");
   const attached = params.get("attach")?.split(",").filter(Boolean) ?? [];
   const source = data.assets.find((asset) => asset.key === resource);
@@ -108,7 +108,7 @@ function Editor({
   const intent = intentOf(text, hasVideo);
   const direct = forClaude || !!locked.length || !!linkedKind;
   const captured = params.get("action") === "idea" && !files.length && !selected.length;
-  const destination = direct || captured ? "" : shortcut(intent, lite);
+  const destination = direct || captured ? "" : shortcut(intent);
   // Ideas only keeps text: with anything attached, the request goes to Claude so the material is not lost.
   const idea = !direct && (captured || (intent.action === "idea" && !files.length && !selected.length));
   const kind = locked.length ? "compare" : (linkedKind ?? (intent.action === "create" ? intent.kind : "freeform"));
@@ -179,7 +179,7 @@ function Editor({
       {project ? (
         <p className="mt-3 text-sm">
           En{" "}
-          <LocalLink className="font-semibold text-primary" href={address("projects", lite, { project: project.id })}>
+          <LocalLink className="font-semibold text-primary" href={address("projects", { project: project.id })}>
             {project.title}
           </LocalLink>
           {project.plan?.goal ? " · " + project.plan.goal : ""}
@@ -241,7 +241,7 @@ function Editor({
             : estado === "off"
               ? "Faro está apagado. El pedido queda guardado y empieza cuando lo enciendas."
               : detalle}
-          <LocalLink className="mt-1 block w-fit font-medium text-primary" href={address("memory", lite)}>
+          <LocalLink className="mt-1 block w-fit font-medium text-primary" href={address("memory")}>
             Lo que Faro recuerda
           </LocalLink>
         </p>

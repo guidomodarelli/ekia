@@ -116,7 +116,7 @@ def main():
         (512, icon_svg(rounded=False, scale=MASKABLE_SCALE)),
     ):
         png = svg_to_bytes(svg_string=source, width=side, height=side)
-        (PUBLIC_DIR / f"lite-{side}.png").write_bytes(png)
+        (PUBLIC_DIR / f"reloop-{side}.png").write_bytes(png)
 
 
 if __name__ == "__main__":
