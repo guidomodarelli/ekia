@@ -99,3 +99,17 @@ Para comparar una variante, cambiá una sola decisión. Registrá qué se espera
 El informe se recalcula con la última medición cargada en **Resultados**. La publicación debe seguir vigente. Una toma vinculada también permite consultar el guion actual. Si solo coincide el código de una versión, verificá siempre el vínculo. El gancho hablado debe coincidir completo y sin ambigüedad con el inicio de la transcripción. El orden de las propuestas, una frase en medio del video o el audio de fondo de una placa sin voz no bastan. Si falta evidencia, queda sin confirmar.
 
 Si solo actualizás la descripción o los recursos, se conserva la revisión de las aperturas. Si reescribís el guion, la toma queda en la marca pero pierde las etiquetas de la versión anterior. Los reels sin revisión o de texto corto también aparecen en su marca, fuera de la comparación de motivos.
+
+| Objetivo | Señal para la próxima prueba |
+| --- | --- |
+| Alcance | Cuentas alcanzadas. Para saber cuántas eran nuevas necesitás el desglose de la red. |
+| Subnicho y venta | Consultas cada mil reproducciones. Revisá cuáles eran pertinentes. |
+| Subnicho y educación | Guardados cada mil reproducciones. |
+| Subnicho e inspiración | Comentarios cada mil reproducciones. Leé su contenido antes de interpretarlos. |
+| Subnicho y entretenimiento | Porcentaje de finalización. |
+
+El informe separa perfil, alcance, subnicho, intención, campaña, audiencia declarada y duración del período. Para distinguir redes cuando sus métricas vienen separadas, identificá el canal en la campaña. Sin dato de canal, verificá que sean comparables antes de usar la sugerencia. El tema, la emoción prevista y el texto de cada apertura ayudan a interpretar qué más cambió.
+
+Con cinco guiones distintos como mínimo, fechas completas y la métrica del objetivo, se compara la mediana de cada motivo. Se sugiere repetir uno solo cuando tiene la mediana más alta sin empate, al menos dos ejemplos y otros dos para contrastar. Un catálogo incompleto o varias versiones medidas del mismo guion impiden esa recomendación. Un dato ausente sigue ausente. Una tasa con cero reproducciones queda sin calcular.
+
+Tomá la sugerencia como una hipótesis y variá una sola cosa en la próxima propuesta. No se descargan estadísticas de redes, no se entrena el modelo ni se modifican preferencias por esta comparación.
