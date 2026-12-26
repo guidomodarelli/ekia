@@ -1,0 +1,92 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/unified-responsive",
+    "commit": "7d0416267f7d54d492c95edcc87e65e677393eb8",
+    "fingerprint": "sha256:166d55e15092fffb415dc3835989087dd610573aaf230e67eed43d3a0669aa6f",
+    "uncommittedFiles": [
+      "reloop/web/src/app/components/save-videos.tsx"
+    ],
+    "fileCount": 163,
+    "inputCount": 174
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/library-page.test.tsx -t 'prepara los originales|ofrece guardar un video|permite descargar el original' --maxWorkers=3",
+      "durationMs": 3013,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "4591d0e6a71c28765202eed88066b16157456284c5483e71103c9db8bb9ffad4",
+      "recordedAt": "2026-12-26T21:19:35.073Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T21:19:35.134Z",
+      "source": "attested",
+      "summary": "Los botones de la hoja mantienen el nombre accesible y distinguen con íconos el destino, descargar, reintentar o cerrar. El selector del sistema se activa solo al confirmar."
+    },
+    {
+      "kind": "measurement",
+      "outcome": "measured",
+      "recordedAt": "2026-12-26T21:19:35.197Z",
+      "source": "attested",
+      "summary": "La acción sigue dependiendo del gesto de la persona. Un original de 1890 bytes se entregó una vez y solo al confirmar.",
+      "tool": "Playwright",
+      "metric": "Archivos entregados antes de confirmar Guardar en Fotos",
+      "before": "0",
+      "after": "0",
+      "conditions": "Elegir Guardar en Fotos en la biblioteca de prueba y contar los archivos recibidos por el selector simulado antes y después del toque final."
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T21:19:35.554Z",
+  "result": "verified",
+  "runId": "20261226T211931Z-73630a",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit 2fc621269f42 is no longer in history: compared by content fingerprints",
+      "1 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/save-videos.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "measure the complete flow /, /preproduction, /biblioteca, /stories: before = the revision without the new load (baseline commit not reachable), after = working tree",
+      "reloop/web/src/app/components/save-videos.tsx (whole file) — file tracked as a whole: load cannot be classified"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "8009d7570e41afa2",
+      "references/bundle-lazy-loading.md": "687fd1107d865e9c",
+      "references/database-queries-n-plus-one.md": "ec9d1142b952aad1",
+      "references/images-fonts-scripts.md": "693a7bf147c99358",
+      "references/incremental-sweep-jobs.md": "c5c8e71bdba2e4a9",
+      "references/large-lists-dom.md": "8c39b8868ea4dc47",
+      "references/main-thread-long-tasks.md": "1b4d1e196e177f07",
+      "references/measurement-tools.md": "09a90a3ad362375e",
+      "references/memory-leaks.md": "c4b83fb18b23d59b",
+      "references/react-doctor-react-scan.md": "eac78118d89eb6b3",
+      "references/requests-caching.md": "e633dece788fb495",
+      "references/ssr-ttfb-streaming.md": "4af4c2c9b2ea71ef",
+      "references/unnecessary-renders.md": "286241722e646774"
+    },
+    "definitionHash": "sha256:5b37c6755ff2c070dfbea07faa90510925b8fd17a47da267f3961777c585ca28",
+    "name": "measured-performance-optimization",
+    "version": "1.8.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T21:19:31.995Z",
+  "unitId": "navigation.phone"
+}

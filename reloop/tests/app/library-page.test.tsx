@@ -254,6 +254,10 @@ describe("library: selection and bulk actions", () => {
     await user.click(within(bar).getByRole("button", { name: "Guardar en Fotos" }));
     const panel = await screen.findByRole("dialog");
     const save = await within(panel).findByRole("button", { name: "Guardar en Fotos" });
+    expect(
+      save.querySelector('svg[aria-hidden="true"]'),
+      "ERROR: Falta el ícono para guardar en Fotos. POR QUÉ: La descarga y el guardado son acciones distintas. CÓMO: Ilustrá el destino sin cambiar la etiqueta del botón.",
+    ).toBeTruthy();
     expect(sheet.shared, `${filesError}`).toHaveLength(0);
     await user.click(save);
     await waitFor(() => expect(sheet.shared, `${filesError}`).toHaveLength(1));
@@ -280,6 +284,12 @@ describe("library: selection and bulk actions", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Guardar en Fotos" }));
     const panel = await screen.findByRole("dialog");
     const retry = await within(panel).findByRole("button", { name: "Probar de nuevo" });
+    const download = within(panel).getByRole("link", { name: "Descargar el archivo" });
+    const close = within(panel).getByRole("button", { name: "Cerrar" });
+    expect(
+      [retry, download, close].map((element) => element.querySelectorAll('svg[aria-hidden="true"]').length),
+      "ERROR: Falta un ícono para recuperar la descarga. POR QUÉ: Hay varias opciones después del error. CÓMO: Identificá cada acción sin repetir su nombre al lector de pantalla.",
+    ).toEqual([1, 1, 1]);
     expect(sheet.shared, `${filesError}`).toHaveLength(0);
     server.routes["GET /raw/a000000004"] = { status: 200, body: "reintento", headers: { "content-type": "video/mp4" } };
     await user.click(retry);

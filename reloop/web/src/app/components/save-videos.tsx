@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Download, Images, RefreshCw, X } from "lucide-react";
 import { Button } from "../../ui/button.tsx";
 import { Sheet } from "../../ui/dialog.tsx";
 import { ProgressBar } from "../../ui/feedback.tsx";
@@ -97,6 +98,7 @@ function SaveVideos({ items, close }: { items: readonly DownloadItem[]; close: (
       <div className="mx-auto flex w-full max-w-md flex-col gap-2">
         {step.state === "ready" ? (
           <Button size="lg" disabled={sharing} onClick={() => void share()}>
+            <Images aria-hidden="true" />
             Guardar en Fotos
           </Button>
         ) : null}
@@ -108,17 +110,20 @@ function SaveVideos({ items, close }: { items: readonly DownloadItem[]; close: (
               setAttempt((current) => current + 1);
             }}
           >
+            <RefreshCw aria-hidden="true" />
             Probar de nuevo
           </Button>
         ) : null}
         {single && (step.state === "error" || (step.state === "ready" && step.problem)) ? (
           <Button size="lg" variant="outline" asChild>
             <a href={videoDownloadUrl(items[0]!.vid)} target="_blank" rel="noopener noreferrer">
+              <Download aria-hidden="true" />
               Descargar el archivo
             </a>
           </Button>
         ) : null}
         <Button variant="outline" disabled={sharing} size="lg" onClick={() => close(false)}>
+          <X aria-hidden="true" />
           {step.state === "loading" ? "Cancelar" : "Cerrar"}
         </Button>
       </div>

@@ -13,6 +13,19 @@
  */
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "@tanstack/react-router";
+import {
+  ArrowDownFromLine,
+  ArrowLeft,
+  ArrowRight,
+  CircleCheck,
+  CircleHelp,
+  LogOut,
+  Play,
+  Repeat,
+  RotateCcw,
+  Volume2,
+  X,
+} from "lucide-react";
 import { cn } from "cn";
 import { Badge } from "../../../../ui/badge.tsx";
 import { useCompactLayout } from "../../../../ui/responsive.ts";
@@ -218,6 +231,7 @@ export function ReadingMode({
             setScrolling(true);
           }}
         >
+          <ArrowDownFromLine aria-hidden="true" />
           Desplazamiento automático
         </Button>
         <h2 className={BIG_HEADING}>Reloop te va diciendo el guion</h2>
@@ -229,11 +243,13 @@ export function ReadingMode({
             <div className={ACTIONS_ROW}>
               {tutorialStep > 0 ? (
                 <Button variant="outline" onClick={() => engine.goToTutorialStep(tutorialStep - 1)}>
+                  <ArrowLeft aria-hidden="true" />
                   Atrás
                 </Button>
               ) : null}
               <Button data-tutorial-next="" onClick={() => engine.goToTutorialStep(tutorialStep + 1)}>
                 Siguiente
+                <ArrowRight aria-hidden="true" />
               </Button>
             </div>
             <div className="mt-[26px] flex gap-2" aria-hidden="true">
@@ -265,6 +281,7 @@ export function ReadingMode({
                 className="ml-1.5 max-w-[260px]"
               />
               <Button variant="outline" data-keep-keys="" onClick={engine.testVoice}>
+                <Volume2 aria-hidden="true" />
                 Probar
               </Button>
             </div>
@@ -280,9 +297,11 @@ export function ReadingMode({
             )}
             <div className={ACTIONS_ROW}>
               <Button data-start="" onClick={engine.startReading}>
+                <Play aria-hidden="true" />
                 Empezar
               </Button>
               <Button variant="outline" data-keep-keys="" onClick={() => engine.goToTutorialStep(0)}>
+                <CircleHelp aria-hidden="true" />
                 Ver cómo funciona
               </Button>
             </div>
@@ -306,13 +325,16 @@ export function ReadingMode({
               disabled={view.marking || view.recordedNow}
               onClick={() => void engine.markRecorded(onMarkRecorded)}
             >
-              {view.recordedNow ? "✓ Marcado como grabado" : "Marcar como grabado"}
+              <CircleCheck aria-hidden="true" />
+              {view.recordedNow ? "Marcado como grabado" : "Marcar como grabado"}
             </Button>
           ) : null}
           <Button variant="outline" onClick={engine.startAgain}>
+            <RotateCcw aria-hidden="true" />
             Empezar de nuevo
           </Button>
           <Button variant="outline" onClick={exit}>
+            <X aria-hidden="true" />
             Cerrar
           </Button>
         </div>
@@ -368,6 +390,7 @@ export function ReadingMode({
           ⛶ Pantalla completa
         </Button>
         <Button variant="outline" onClick={exit}>
+          <LogOut aria-hidden="true" />
           Salir
         </Button>
       </div>
@@ -389,6 +412,7 @@ export function ReadingMode({
               ← Anterior
             </Button>
             <Button variant="outline" onClick={engine.repeat}>
+              <Repeat aria-hidden="true" />
               Repetir la frase
             </Button>
             <Button variant="outline" onClick={engine.nextSentence}>

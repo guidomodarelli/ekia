@@ -7,14 +7,14 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/unified-responsive",
-      "commit": "2fc621269f4294d5fbfc1ca07f06df4c549dbefa",
+      "commit": "7d0416267f7d54d492c95edcc87e65e677393eb8",
       "files": {
         "reloop/web/src/app/components/app-sidebar.tsx": "4e015a69dad1e299",
         "reloop/web/src/app/components/sidebar-layout.tsx": "dc922afef18bf9f8",
         "reloop/web/src/app/components/pull-to-refresh.tsx": "54be592dca918070",
         "reloop/web/src/ui/sidebar.tsx": "8e30e1bd4d129039",
         "reloop/web/src/app/routes/library/use-video-gestures.ts": "06fa5f9c469bde79",
-        "reloop/web/src/app/components/save-videos.tsx": "13faa7650b3048ac",
+        "reloop/web/src/app/components/save-videos.tsx": "9636f1ab4b52d5c8",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/feedback.tsx": "d779ba53d83004f6",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
@@ -173,7 +173,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:fbecbdee1a1727cf849e5318c006fa332ff30ef495237181636245121b0ec934",
+      "fingerprint": "sha256:166d55e15092fffb415dc3835989087dd610573aaf230e67eed43d3a0669aa6f",
       "inputs": {
         "reloop/web/src/app/components/app-sidebar.tsx#*": "4e015a69dad1e299",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
@@ -185,7 +185,7 @@
         "reloop/web/src/ui/sidebar.tsx#*": "8e30e1bd4d129039",
         "pkg:cn": "e575d68641da9c15",
         "reloop/web/src/app/routes/library/use-video-gestures.ts#*": "06fa5f9c469bde79",
-        "reloop/web/src/app/components/save-videos.tsx#*": "13faa7650b3048ac",
+        "reloop/web/src/app/components/save-videos.tsx#*": "9636f1ab4b52d5c8",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/feedback.tsx#*": "d779ba53d83004f6",
         "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
@@ -351,661 +351,58 @@
         "reloop/web/src/comun/pause-review.ts#*": "08830477c28301de"
       },
       "uncommittedFiles": [
-        "reloop/web/public/app-routes.json",
-        "reloop/web/src/app/api/queries/library.ts",
-        "reloop/web/src/app/components/app-sidebar.tsx",
-        "reloop/web/src/app/components/pull-to-refresh.tsx",
-        "reloop/web/src/app/components/save-videos.tsx",
-        "reloop/web/src/app/components/sidebar-layout.tsx",
-        "reloop/web/src/app/lib/dictation.ts",
-        "reloop/web/src/app/lib/file-size.ts",
-        "reloop/web/src/app/lib/preferences.ts",
-        "reloop/web/src/app/lib/share.ts",
-        "reloop/web/src/app/lib/theme.ts",
-        "reloop/web/src/app/lib/use-dictation.ts",
-        "reloop/web/src/app/lib/video-download.ts",
-        "reloop/web/src/app/routes/library/library-context.tsx",
-        "reloop/web/src/app/routes/library/use-library-actions.ts",
-        "reloop/web/src/app/routes/library/use-video-gestures.ts",
-        "reloop/web/src/app/routes/production/data.ts",
-        "reloop/web/src/app/routes/production/links.tsx",
-        "reloop/web/src/app/routes/production/quick-request.tsx",
-        "reloop/web/src/app/routes/recording/recording-links.ts",
-        "reloop/web/src/attentive-dock/install.ts",
-        "reloop/web/src/attentive-dock/styles.ts",
-        "reloop/web/src/comun/content-id.ts",
-        "reloop/web/src/server/storage/ideas.ts",
-        "reloop/web/src/ui/dialog.tsx",
-        "reloop/web/src/ui/prompt-dialog.tsx",
-        "reloop/web/src/ui/responsive.ts",
-        "reloop/web/src/ui/sidebar.tsx",
-        "reloop/web/src/ui/toaster.tsx"
+        "reloop/web/src/app/components/save-videos.tsx"
       ]
     },
     "evidence": [
       {
-        "command": "cd reloop && bun run test tests/layout/production.test.ts tests/app/video-download.test.ts tests/app/library-page.test.tsx -t 'HTTP|Code|formato|timecode|download|descargar|pulsación larga|renombrado|nombre más reciente' --maxWorkers=3",
-        "durationMs": 8222,
+        "command": "cd reloop && bun run test tests/app/library-page.test.tsx -t 'prepara los originales|ofrece guardar un video|permite descargar el original' --maxWorkers=3",
+        "durationMs": 3317,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "946a9a126d190455f4301012b5e7afcf1049a9b5a50c64ed16ca34d7d2fc4aa7",
-        "recordedAt": "2026-12-26T21:03:52.817Z",
+        "outputSha256": "aede1e4af3dfd8b9a12b2241613f35b6a32ec577b6a57f45918ea6788158f8ff",
+        "recordedAt": "2026-12-26T21:19:28.169Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-26T21:03:52.892Z",
+        "recordedAt": "2026-12-26T21:19:28.226Z",
         "source": "attested",
-        "summary": "Un único menú, QR y manifiesto llevan a las mismas rutas. La descarga directa funciona por HTTP sin compartir archivos. Los cambios de nombre se guardan en orden y el texto queda protegido al enviar."
+        "summary": "Los botones de la hoja mantienen el nombre accesible y distinguen con íconos el destino, descargar, reintentar o cerrar. El selector del sistema se activa solo al confirmar."
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-26T21:03:52.958Z",
+        "recordedAt": "2026-12-26T21:19:28.286Z",
         "source": "attested",
-        "summary": "En 320 y 390 px el menú sale del borde, muestra Almacenamiento y permite volver al guion con Escape. En Chromium y WebKit se abrieron las mismas rutas que en 768 y 1440 px.",
+        "summary": "Chromium y WebKit a 320 px abrieron Biblioteca y prepararon el MP4 original de una carga de prueba. Con el selector del sistema simulado, el video se entregó una sola vez al confirmar y la hoja se cerró.",
         "tool": "Playwright"
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-26T21:04:12.152Z",
+    "recordedAt": "2026-12-26T21:19:35.308Z",
     "result": "verified",
-    "runId": "20261226T210344Z-3345ef",
+    "runId": "20261226T211924Z-b03206",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "97 relevant change(s) since the verified run"
+        "baseline commit 2fc621269f42 is no longer in history: compared by content fingerprints",
+        "1 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/public/app-routes.json#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/api/api-client.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/api/queries/library.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/api/queries/stories.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/app-sidebar.tsx#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/components/pull-to-refresh.tsx#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "added",
           "key": "reloop/web/src/app/components/save-videos.tsx#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/sidebar-layout.tsx#*",
           "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/components/upload-video-button.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/lib/dictation.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/lib/file-size.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/lib/preferences.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/lib/raw-videos.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/lib/share.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/lib/theme.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/lib/use-dictation.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/lib/use-leave-guard.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/lib/video-download.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/lib/video-upload.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/library/library-context.tsx#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/library/use-library-actions.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/library/use-selection.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/library/use-video-gestures.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/action-sheet.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/download-sheet.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/filter-chips.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/home-page.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/lite-classes.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/lite-constants.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/lite-format.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/lite-queries.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/lite-storage.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/lite-ui.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/loading-mascot.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/mascot.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/pull-to-refresh.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/row-gestures.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/script-panel.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/share.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/stories-panel.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/lite/video-panel.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/preproduction/preproduction-constants.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/preproduction/recording-model.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/preproduction/script-intent-model.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/preproduction/script-overview.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-panel-model.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/preproduction/script-text.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-view.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/production/data.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/production/links.tsx#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/production/project-model.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/production/quick-request.tsx#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/recording/recording-links.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/stories/stories-model.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/stories/story-filters.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/attentive-dock/install.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/attentive-dock/store.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/attentive-dock/styles.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/attentive-dock/view.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/comun/assistant-provider.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/attentive-status.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/comun/content-id.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/comun/idea-id.ts#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/scale-labels.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/script-review.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/production/jobs.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/pages.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/production.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/watch.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/ideas.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/preproduction.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/recording-limits.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/recording-review.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/recording-session.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/storage/script-options.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/script-review.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/watch-state.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/ui/badge.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/ui/choice-menu.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/ui/dialog.tsx#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/ui/empty-state.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/ui/popover.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/ui/prompt-dialog.tsx#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/ui/responsive.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/ui/reui/badge.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/ui/reui/dropdown-menu.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/ui/reui/empty.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/ui/reui/popover.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/ui/reui/tabs.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/ui/reui/toggle-group.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/ui/reui/toggle.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/ui/reui/use-mobile.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/ui/sidebar.tsx#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/ui/status.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/ui/tabs.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/ui/toaster.tsx#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/ui/toggle.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
         }
       ],
       "suggestedScope": [
-        "reloop/web/public/app-routes.json (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/api/api-client.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/api/queries/library.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/api/queries/stories.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/components/app-sidebar.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/components/pull-to-refresh.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/components/save-videos.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/components/sidebar-layout.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/components/upload-video-button.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/lib/dictation.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/lib/file-size.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/lib/preferences.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/lib/raw-videos.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/lib/share.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/lib/theme.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/lib/use-dictation.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/lib/use-leave-guard.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/lib/video-download.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/lib/video-upload.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/library/library-context.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/library/use-library-actions.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/library/use-selection.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/library/use-video-gestures.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/action-sheet.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/download-sheet.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/filter-chips.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/home-page.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/lite-classes.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/lite-constants.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/lite-format.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/lite-queries.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/lite-storage.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/lite-ui.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/loading-mascot.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/mascot.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/pull-to-refresh.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/row-gestures.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/script-panel.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/share.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/stories-panel.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/lite/video-panel.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/preproduction-constants.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/recording-model.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/script-intent-model.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/script-overview.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/script-panel-model.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/script-text.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/script-view.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/production/data.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/production/links.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/production/project-model.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/production/quick-request.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/recording/recording-links.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/stories/stories-model.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/stories/story-filters.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/attentive-dock/install.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/attentive-dock/store.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/attentive-dock/styles.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/attentive-dock/view.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/assistant-provider.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/attentive-status.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/content-id.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/idea-id.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/scale-labels.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/script-review.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/production/jobs.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/routes/pages.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/routes/production.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/routes/watch.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/ideas.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/preproduction.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/recording-limits.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/recording-review.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/recording-session.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/script-options.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/script-review.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/watch-state.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/badge.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/choice-menu.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/empty-state.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/popover.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/prompt-dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/responsive.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/reui/badge.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/reui/dropdown-menu.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/reui/empty.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/reui/popover.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/reui/tabs.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/reui/toggle-group.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/reui/toggle.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/reui/use-mobile.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/sidebar.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/status.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/tabs.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/toaster.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/toggle.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+        "reloop/web/src/app/components/save-videos.tsx (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
@@ -1022,6 +419,6 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "report": "runs/20261226T210344Z-3345ef.json"
+    "report": "runs/20261226T211924Z-b03206.json"
   }
 }

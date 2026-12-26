@@ -2102,14 +2102,21 @@ describe("Guiones", () => {
       "ERROR: El teleprónter no muestra el guion completo. POR QUÉ: En el celular se necesita leer sin micrófono ni teclado. CÓMO: Abrí el texto automático desde el lector y verificá sus controles.";
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
     fireEvent.click(await screen.findByRole("button", { name: "Leer mientras grabo" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Desplazamiento automático" }));
+    const startScroll = await screen.findByRole("button", { name: "Desplazamiento automático" });
+    fireEvent.click(startScroll);
     const reader = within(await screen.findByRole("dialog", { name: "Leer mientras grabo" }));
+    const phrases = reader.getByRole("button", { name: "Por frases" });
+    const done = reader.getByRole("button", { name: "Listo" });
+    expect(
+      [startScroll, phrases, done].map((button) => button.querySelectorAll('svg[aria-hidden="true"]').length),
+      "ERROR: Falta un ícono del lector. POR QUÉ: Los controles de lectura necesitan una referencia visual sin duplicar su nombre accesible. CÓMO: Agregá un ícono decorativo al lado de cada etiqueta.",
+    ).toEqual([1, 1, 1]);
     expect(reader.getByText("Nadie te cuenta este truco."), `${issue}`).toBeTruthy();
     expect(reader.getByText("Primera línea del guion."), `${issue}`).toBeTruthy();
     expect(reader.getByText("¿Y vos cuánto tardás?"), `${issue}`).toBeTruthy();
     fireEvent.click(reader.getByRole("button", { name: "Más rápido" }));
     expect(await screen.findByText("Más rápido"), `${issue}`).toBeTruthy();
-    fireEvent.click(reader.getByRole("button", { name: "Listo" }));
+    fireEvent.click(done);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Leer mientras grabo" }), `${issue}`).toBeNull());
   });
 

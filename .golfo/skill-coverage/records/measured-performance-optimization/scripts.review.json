@@ -7,15 +7,15 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/unified-responsive",
-      "commit": "c12db4f89238385903a0bf82dea7172d9071fe71",
+      "commit": "7d0416267f7d54d492c95edcc87e65e677393eb8",
       "files": {
         "reloop/web/src/app/routes/preproduction/script-editor.tsx": "a40d9aa26c8bd908",
         "reloop/web/src/app/routes/preproduction/script-list.tsx": "e781db097824635e",
         "reloop/web/src/server/storage/preproduction.ts": "dcdbf4221dcca42a",
         "reloop/web/src/server/routes/preproduction.ts": "f0eaca2cc98c2194",
         "reloop/web/src/app/routes/preproduction/script-panels.tsx": "d57ab15efc519eb2",
-        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx": "a7ed4b1ed8c1d030",
-        "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx": "1a140602057fb62d",
+        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx": "6acd63331b60e496",
+        "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx": "8dd4a9cd7bb77abd",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/collapsible.tsx": "68a80b90b4e4d56f",
         "reloop/web/src/comun/script-review.ts": "f8dadf3fa757a151",
@@ -234,7 +234,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:889e64e4d411010b4ef9f9048bcb40e5514baa1bba9d4ef1fa6f3dccf8a979f2",
+      "fingerprint": "sha256:00356b98afb57161979e92ffb271c09b26fca66a29fcaebeb2a7991036696a32",
       "inputs": {
         "reloop/web/src/app/routes/preproduction/script-editor.tsx#*": "a40d9aa26c8bd908",
         "pkg:react": "8564c18c9e62c01d",
@@ -247,8 +247,8 @@
         "reloop/web/src/server/routes/preproduction.ts#*": "f0eaca2cc98c2194",
         "pkg:hono": "74d5dd0c7aebb9b3",
         "reloop/web/src/app/routes/preproduction/script-panels.tsx#*": "d57ab15efc519eb2",
-        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx#*": "a7ed4b1ed8c1d030",
-        "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx#*": "1a140602057fb62d",
+        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx#*": "6acd63331b60e496",
+        "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx#*": "8dd4a9cd7bb77abd",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/collapsible.tsx#*": "68a80b90b4e4d56f",
         "reloop/web/src/comun/script-review.ts#*": "f8dadf3fa757a151",
@@ -478,63 +478,70 @@
       },
       "signals": {},
       "uncommittedFiles": [
-        "reloop/web/src/app/routes/preproduction/script-list.tsx"
+        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx",
+        "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx"
       ]
     },
     "evidence": [
       {
-        "command": "cd reloop && bun run test tests/app/preproduction-page.test.tsx -t 'filtra los guiones en revisión|recuerda los filtros de grabación' --maxWorkers=3",
-        "durationMs": 2617,
+        "command": "cd reloop && bun run test tests/app/preproduction-page.test.tsx -t 'permite leer con desplazamiento|reads the script while recording|frena la lectura' --maxWorkers=3",
+        "durationMs": 3069,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "03cb4618071634ef4dd4e5d41a1e9392d2ae9872216bf7be71c49d1e3c02e569",
-        "recordedAt": "2026-12-26T21:12:40.128Z",
+        "outputSha256": "363eeb51ad893957f1b26a148ce582e8fd11ec597a39edda453743893d0d8e8b",
+        "recordedAt": "2026-12-26T21:19:53.085Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-26T21:12:40.191Z",
+        "recordedAt": "2026-12-26T21:19:53.142Z",
         "source": "attested",
-        "summary": "Los tres botones conservan el nombre accesible y el estado pulsado. Cada ícono queda fuera del nombre para el lector de pantalla. No se añadió ninguna consulta ni estado intermedio al filtrar."
+        "summary": "Los modos de lectura muestran iconos decorativos junto a sus nombres. Los controles inferiores y el tutorial siguen manejándose por etiqueta sin añadir pasos."
       },
       {
         "kind": "measurement",
         "outcome": "measured",
-        "recordedAt": "2026-12-26T21:12:40.252Z",
+        "recordedAt": "2026-12-26T21:19:53.200Z",
         "source": "attested",
-        "summary": "La acción permanece en el botón existente con la etiqueta y el ícono. Se sigue filtrando la lista en un toque.",
+        "summary": "El cambio de modo conserva la interacción directa sin menús o pasos nuevos.",
         "tool": "Playwright",
-        "metric": "Toques para filtrar la lista de guiones en revisión",
+        "metric": "Toques para pasar del desplazamiento automático al lector por frases",
         "before": "1",
         "after": "1",
-        "conditions": "Tres guiones, uno por estado. Pulsar el botón de revisión desde la lista sin filtrar y verificar que solo quede el guion en revisión."
+        "conditions": "Con el lector móvil activo, tocar Por frases y verificar la aparición del control de Desplazamiento automático."
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-26T21:12:40.601Z",
+    "recordedAt": "2026-12-26T21:19:53.563Z",
     "result": "verified",
-    "runId": "20261226T211237Z-978b65",
+    "runId": "20261226T211949Z-c0a69d",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "baseline commit 2fc621269f42 is no longer in history: compared by content fingerprints",
-        "1 relevant change(s) since the verified run"
+        "baseline commit c12db4f89238 is no longer in history: compared by content fingerprints",
+        "2 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-list.tsx#*",
+          "key": "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx#*",
+          "reason": "file tracked as a whole: load cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx#*",
           "reason": "file tracked as a whole: load cannot be classified"
         }
       ],
       "suggestedScope": [
         "measure the complete flow /preproduction: before = the revision without the new load (baseline commit not reachable), after = working tree",
-        "reloop/web/src/app/routes/preproduction/script-list.tsx (whole file) — file tracked as a whole: load cannot be classified"
+        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx (whole file) — file tracked as a whole: load cannot be classified",
+        "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx (whole file) — file tracked as a whole: load cannot be classified"
       ]
     },
     "skill": {
@@ -557,6 +564,6 @@
       "name": "measured-performance-optimization",
       "version": "1.8.0"
     },
-    "report": "runs/20261226T211237Z-978b65.json"
+    "report": "runs/20261226T211949Z-c0a69d.json"
   }
 }

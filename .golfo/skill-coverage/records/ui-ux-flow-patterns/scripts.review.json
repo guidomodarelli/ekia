@@ -7,15 +7,15 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/unified-responsive",
-      "commit": "c12db4f89238385903a0bf82dea7172d9071fe71",
+      "commit": "7d0416267f7d54d492c95edcc87e65e677393eb8",
       "files": {
         "reloop/web/src/app/routes/preproduction/script-editor.tsx": "a40d9aa26c8bd908",
         "reloop/web/src/app/routes/preproduction/script-list.tsx": "e781db097824635e",
         "reloop/web/src/server/storage/preproduction.ts": "dcdbf4221dcca42a",
         "reloop/web/src/server/routes/preproduction.ts": "f0eaca2cc98c2194",
         "reloop/web/src/app/routes/preproduction/script-panels.tsx": "d57ab15efc519eb2",
-        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx": "a7ed4b1ed8c1d030",
-        "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx": "1a140602057fb62d",
+        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx": "6acd63331b60e496",
+        "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx": "8dd4a9cd7bb77abd",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/collapsible.tsx": "68a80b90b4e4d56f",
         "reloop/web/src/comun/script-review.ts": "f8dadf3fa757a151",
@@ -234,7 +234,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:889e64e4d411010b4ef9f9048bcb40e5514baa1bba9d4ef1fa6f3dccf8a979f2",
+      "fingerprint": "sha256:00356b98afb57161979e92ffb271c09b26fca66a29fcaebeb2a7991036696a32",
       "inputs": {
         "reloop/web/src/app/routes/preproduction/script-editor.tsx#*": "a40d9aa26c8bd908",
         "pkg:react": "8564c18c9e62c01d",
@@ -247,8 +247,8 @@
         "reloop/web/src/server/routes/preproduction.ts#*": "f0eaca2cc98c2194",
         "pkg:hono": "74d5dd0c7aebb9b3",
         "reloop/web/src/app/routes/preproduction/script-panels.tsx#*": "d57ab15efc519eb2",
-        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx#*": "a7ed4b1ed8c1d030",
-        "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx#*": "1a140602057fb62d",
+        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx#*": "6acd63331b60e496",
+        "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx#*": "8dd4a9cd7bb77abd",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/collapsible.tsx#*": "68a80b90b4e4d56f",
         "reloop/web/src/comun/script-review.ts#*": "f8dadf3fa757a151",
@@ -477,58 +477,65 @@
         "reloop/web/src/comun/pause-review.ts#*": "08830477c28301de"
       },
       "uncommittedFiles": [
-        "reloop/web/src/app/routes/preproduction/script-list.tsx"
+        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx",
+        "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx"
       ]
     },
     "evidence": [
       {
-        "command": "cd reloop && bun run test tests/app/preproduction-page.test.tsx -t 'filtra los guiones en revisión|recuerda los filtros de grabación' --maxWorkers=3",
-        "durationMs": 2808,
+        "command": "cd reloop && bun run test tests/app/preproduction-page.test.tsx -t 'permite leer con desplazamiento|reads the script while recording|frena la lectura' --maxWorkers=3",
+        "durationMs": 3301,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "b5888b67e2a4560bec863b139f08b015c39bba69e2ab28a7d16b4486d364cbce",
-        "recordedAt": "2026-12-26T21:12:33.912Z",
+        "outputSha256": "d965d5012682a573908134e458ff429e73cb006fabb8f3a87e1809f44759bd8c",
+        "recordedAt": "2026-12-26T21:19:45.931Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-26T21:12:33.979Z",
+        "recordedAt": "2026-12-26T21:19:46.002Z",
         "source": "attested",
-        "summary": "Los tres botones conservan el nombre accesible y el estado pulsado. Cada ícono queda fuera del nombre para el lector de pantalla. No se añadió ninguna consulta ni estado intermedio al filtrar."
+        "summary": "Los modos de lectura muestran iconos decorativos junto a sus nombres. Los controles inferiores y el tutorial siguen manejándose por etiqueta sin añadir pasos."
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-26T21:12:34.047Z",
+        "recordedAt": "2026-12-26T21:19:46.069Z",
         "source": "attested",
-        "summary": "Se activaron y desactivaron los tres filtros en Chromium y WebKit con 320, 390 y 1440 px. No hubo recortes y, al desactivar cada filtro, volvieron los tres guiones.",
+        "summary": "Se probó el paso del lector automático a Por frases y el regreso al desplazamiento automático en Chromium y WebKit, con las acciones visibles a 320 y 390 px de ancho.",
         "tool": "Playwright"
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-26T21:12:40.365Z",
+    "recordedAt": "2026-12-26T21:19:53.310Z",
     "result": "verified",
-    "runId": "20261226T211231Z-c444a9",
+    "runId": "20261226T211942Z-a9cfdd",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "baseline commit 2fc621269f42 is no longer in history: compared by content fingerprints",
-        "1 relevant change(s) since the verified run"
+        "baseline commit c12db4f89238 is no longer in history: compared by content fingerprints",
+        "2 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-list.tsx#*",
+          "key": "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx#*",
           "reason": "visible or interactive code changed"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/app/routes/preproduction/script-list.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
@@ -545,6 +552,6 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "report": "runs/20261226T211231Z-c444a9.json"
+    "report": "runs/20261226T211942Z-a9cfdd.json"
   }
 }

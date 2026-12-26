@@ -6,7 +6,7 @@
  * It is a layer over the whole phone screen, dark like a teleprompter.
  */
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Check, Minus, Plus, Rows3 } from "lucide-react";
 import { Button, IconButton } from "../../../../ui/button.tsx";
 import { KEEP_AWAKE_VIDEO } from "./keep-awake-video.ts";
 import { readPreference, savePreference } from "../../../lib/preferences.ts";
@@ -200,9 +200,11 @@ export function Teleprompter({
           {plainTextOf(text.title)}
         </span>
         <Button variant="ghost" className="flex-none" onClick={onUseVoice}>
+          <Rows3 aria-hidden="true" />
           Por frases
         </Button>
         <Button variant="secondary" size="lg" className="flex-none" onClick={onClose}>
+          <Check aria-hidden="true" />
           Listo
         </Button>
       </div>

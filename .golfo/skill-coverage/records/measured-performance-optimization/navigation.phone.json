@@ -7,14 +7,14 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/unified-responsive",
-      "commit": "2fc621269f4294d5fbfc1ca07f06df4c549dbefa",
+      "commit": "7d0416267f7d54d492c95edcc87e65e677393eb8",
       "files": {
         "reloop/web/src/app/components/app-sidebar.tsx": "4e015a69dad1e299",
         "reloop/web/src/app/components/sidebar-layout.tsx": "dc922afef18bf9f8",
         "reloop/web/src/app/components/pull-to-refresh.tsx": "54be592dca918070",
         "reloop/web/src/ui/sidebar.tsx": "8e30e1bd4d129039",
         "reloop/web/src/app/routes/library/use-video-gestures.ts": "06fa5f9c469bde79",
-        "reloop/web/src/app/components/save-videos.tsx": "13faa7650b3048ac",
+        "reloop/web/src/app/components/save-videos.tsx": "9636f1ab4b52d5c8",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/feedback.tsx": "d779ba53d83004f6",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
@@ -173,7 +173,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:fbecbdee1a1727cf849e5318c006fa332ff30ef495237181636245121b0ec934",
+      "fingerprint": "sha256:166d55e15092fffb415dc3835989087dd610573aaf230e67eed43d3a0669aa6f",
       "inputs": {
         "reloop/web/src/app/components/app-sidebar.tsx#*": "4e015a69dad1e299",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
@@ -185,7 +185,7 @@
         "reloop/web/src/ui/sidebar.tsx#*": "8e30e1bd4d129039",
         "pkg:cn": "e575d68641da9c15",
         "reloop/web/src/app/routes/library/use-video-gestures.ts#*": "06fa5f9c469bde79",
-        "reloop/web/src/app/components/save-videos.tsx#*": "13faa7650b3048ac",
+        "reloop/web/src/app/components/save-videos.tsx#*": "9636f1ab4b52d5c8",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/feedback.tsx#*": "d779ba53d83004f6",
         "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
@@ -352,396 +352,63 @@
       },
       "signals": {},
       "uncommittedFiles": [
-        "reloop/web/public/app-routes.json",
-        "reloop/web/src/app/api/queries/library.ts",
-        "reloop/web/src/app/components/app-sidebar.tsx",
-        "reloop/web/src/app/components/pull-to-refresh.tsx",
-        "reloop/web/src/app/components/save-videos.tsx",
-        "reloop/web/src/app/components/sidebar-layout.tsx",
-        "reloop/web/src/app/lib/dictation.ts",
-        "reloop/web/src/app/lib/file-size.ts",
-        "reloop/web/src/app/lib/preferences.ts",
-        "reloop/web/src/app/lib/share.ts",
-        "reloop/web/src/app/lib/theme.ts",
-        "reloop/web/src/app/lib/use-dictation.ts",
-        "reloop/web/src/app/lib/video-download.ts",
-        "reloop/web/src/app/routes/library/library-context.tsx",
-        "reloop/web/src/app/routes/library/use-library-actions.ts",
-        "reloop/web/src/app/routes/library/use-video-gestures.ts",
-        "reloop/web/src/app/routes/production/data.ts",
-        "reloop/web/src/app/routes/production/links.tsx",
-        "reloop/web/src/app/routes/production/quick-request.tsx",
-        "reloop/web/src/app/routes/recording/recording-links.ts",
-        "reloop/web/src/attentive-dock/install.ts",
-        "reloop/web/src/attentive-dock/styles.ts",
-        "reloop/web/src/comun/content-id.ts",
-        "reloop/web/src/server/storage/ideas.ts",
-        "reloop/web/src/ui/dialog.tsx",
-        "reloop/web/src/ui/prompt-dialog.tsx",
-        "reloop/web/src/ui/responsive.ts",
-        "reloop/web/src/ui/sidebar.tsx",
-        "reloop/web/src/ui/toaster.tsx"
+        "reloop/web/src/app/components/save-videos.tsx"
       ]
     },
     "evidence": [
       {
-        "command": "cd reloop && bun run test tests/layout/production.test.ts tests/app/video-download.test.ts tests/app/library-page.test.tsx -t 'HTTP|Code|formato|timecode|download|descargar|pulsación larga|renombrado|nombre más reciente' --maxWorkers=3",
-        "durationMs": 8820,
+        "command": "cd reloop && bun run test tests/app/library-page.test.tsx -t 'prepara los originales|ofrece guardar un video|permite descargar el original' --maxWorkers=3",
+        "durationMs": 3013,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "c58826afe0b9442e04fde767331ba2a65f248a42f913b070c0ee095eb182e07c",
-        "recordedAt": "2026-12-26T21:04:11.868Z",
+        "outputSha256": "4591d0e6a71c28765202eed88066b16157456284c5483e71103c9db8bb9ffad4",
+        "recordedAt": "2026-12-26T21:19:35.073Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-26T21:04:11.937Z",
+        "recordedAt": "2026-12-26T21:19:35.134Z",
         "source": "attested",
-        "summary": "Un único menú, QR y manifiesto llevan a las mismas rutas. La descarga directa funciona por HTTP sin compartir archivos. Los cambios de nombre se guardan en orden y el texto queda protegido al enviar."
+        "summary": "Los botones de la hoja mantienen el nombre accesible y distinguen con íconos el destino, descargar, reintentar o cerrar. El selector del sistema se activa solo al confirmar."
       },
       {
         "kind": "measurement",
         "outcome": "measured",
-        "recordedAt": "2026-12-26T21:04:12.009Z",
+        "recordedAt": "2026-12-26T21:19:35.197Z",
         "source": "attested",
-        "summary": "Se conserva el acceso a todas las secciones en un toque desde una pantalla chica.",
+        "summary": "La acción sigue dependiendo del gesto de la persona. Un original de 1890 bytes se entregó una vez y solo al confirmar.",
         "tool": "Playwright",
-        "metric": "Toques para abrir el menú del celular",
-        "before": "1",
-        "after": "1",
-        "conditions": "Abrir la lista de guiones en Chromium y WebKit con pantalla táctil, tocar Abrir el menú y comprobar Almacenamiento."
+        "metric": "Archivos entregados antes de confirmar Guardar en Fotos",
+        "before": "0",
+        "after": "0",
+        "conditions": "Elegir Guardar en Fotos en la biblioteca de prueba y contar los archivos recibidos por el selector simulado antes y después del toque final."
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-26T21:04:12.446Z",
+    "recordedAt": "2026-12-26T21:19:35.554Z",
     "result": "verified",
-    "runId": "20261226T210402Z-6533de",
+    "runId": "20261226T211931Z-73630a",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "52 relevant change(s) since the verified run"
+        "baseline commit 2fc621269f42 is no longer in history: compared by content fingerprints",
+        "1 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/public/app-routes.json#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/api/api-client.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/api/queries/library.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/app-sidebar.tsx#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/components/pull-to-refresh.tsx#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
           "key": "reloop/web/src/app/components/save-videos.tsx#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/sidebar-layout.tsx#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/lib/dictation.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/lib/file-size.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/lib/preferences.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/lib/share.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/lib/theme.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/lib/use-dictation.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/lib/video-download.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/library/library-context.tsx#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/library/use-library-actions.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/library/use-selection.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/library/use-video-gestures.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-panel-model.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-view.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/production/data.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/production/links.tsx#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/production/project-model.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/production/quick-request.tsx#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/recording/recording-links.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/attentive-dock/install.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/attentive-dock/store.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/attentive-dock/styles.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/attentive-dock/view.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/comun/assistant-provider.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/attentive-status.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/comun/content-id.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/scale-labels.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/script-review.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/production/jobs.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/pages.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/production.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/watch.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/ideas.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/preproduction.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/recording-limits.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/recording-review.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/recording-session.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/storage/script-options.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/script-review.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/watch-state.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/ui/dialog.tsx#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/ui/prompt-dialog.tsx#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/ui/responsive.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/ui/reui/use-mobile.ts#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/ui/sidebar.tsx#*",
-          "reason": "file tracked as a whole: load cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/ui/toaster.tsx#*",
           "reason": "file tracked as a whole: load cannot be classified"
         }
       ],
       "suggestedScope": [
-        "measure the complete flow /, /preproduction, /biblioteca, /stories: before = the first revision that contains the last measured code (it was recorded over uncommitted changes on top of fa7c2664b98c, which does not include them), or the revision without the new load, after = working tree",
-        "reloop/web/public/app-routes.json (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/api/api-client.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/api/queries/library.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/components/app-sidebar.tsx (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/components/pull-to-refresh.tsx (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/components/save-videos.tsx (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/components/sidebar-layout.tsx (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/lib/dictation.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/lib/file-size.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/lib/preferences.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/lib/share.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/lib/theme.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/lib/use-dictation.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/lib/video-download.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/library/library-context.tsx (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/library/use-library-actions.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/library/use-selection.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/library/use-video-gestures.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/preproduction/script-panel-model.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/preproduction/script-view.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/production/data.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/production/links.tsx (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/production/project-model.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/production/quick-request.tsx (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/app/routes/recording/recording-links.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/attentive-dock/install.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/attentive-dock/store.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/attentive-dock/styles.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/attentive-dock/view.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/comun/assistant-provider.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/comun/attentive-status.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/comun/content-id.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/comun/scale-labels.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/comun/script-review.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/server/production/jobs.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/server/routes/pages.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/server/routes/production.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/server/routes/watch.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/server/storage/ideas.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/server/storage/preproduction.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/server/storage/recording-limits.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/server/storage/recording-review.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/server/storage/recording-session.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/server/storage/script-options.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/server/storage/script-review.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/server/storage/watch-state.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/ui/dialog.tsx (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/ui/prompt-dialog.tsx (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/ui/responsive.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/ui/reui/use-mobile.ts (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/ui/sidebar.tsx (whole file) — file tracked as a whole: load cannot be classified",
-        "reloop/web/src/ui/toaster.tsx (whole file) — file tracked as a whole: load cannot be classified"
+        "measure the complete flow /, /preproduction, /biblioteca, /stories: before = the revision without the new load (baseline commit not reachable), after = working tree",
+        "reloop/web/src/app/components/save-videos.tsx (whole file) — file tracked as a whole: load cannot be classified"
       ]
     },
     "skill": {
@@ -764,6 +431,6 @@
       "name": "measured-performance-optimization",
       "version": "1.8.0"
     },
-    "report": "runs/20261226T210402Z-6533de.json"
+    "report": "runs/20261226T211931Z-73630a.json"
   }
 }
