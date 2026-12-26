@@ -218,6 +218,26 @@ def test_alternatives_and_a_replacement_use_the_main_opening_and_preserved_value
         assert service.script[key] == packet["script"][key], CHECK
 
 
+def test_verified_openings_are_preserved_even_without_a_profile_or_audience(tmp_path, service):
+    install_verifier(tmp_path, 'print(\'{"errors":[],"warnings":[],"fingerprint":"ok"}\')')
+    review = dict(scope="reach", topic="Fotos", need="Recuperar un archivo", proof="Nota privada",
+                  openings=[dict(emotion="curiosidad", pattern={"motive": "accion"})])
+    (tmp_path / "review.json").write_text(json.dumps(review), encoding="utf-8")
+    result = run_tool(tmp_path, service, "save", "script.json", "--review", "review.json")
+    assert result.returncode == 0, result.stderr
+    workspace = tmp_path / "Carpeta de trabajo"
+    files = list((workspace / ".kit" / "reel-context").glob("*/script-*.json"))
+    assert len(files) == 1, diagnostic(
+        "Se descartó la revisión sin marca.", "El corte posterior pierde el motivo y la emoción de la apertura.",
+        "Revisá remember_script en tools/preproduction.py.")
+    record = json.loads(files[0].read_text(encoding="utf-8"))
+    assert "profile" not in record and "audience" not in record, PRIVACY
+    assert "Nota privada" not in str(record) and "Nota privada" not in str(writes(service)), PRIVACY
+    assert record["publication"]["scope"] == "reach", CHECK
+    assert record["publication"]["openings"] == [
+        {"text": "Mirá esta foto.", "emotion": "curiosidad", "motive": "accion"}], CHECK
+
+
 def test_installations_without_a_workspace_remain_usable_for_ordinary_saves(tmp_path, service):
     (tmp_path / ".instalado").write_text("", encoding="utf-8")
     result = run_tool(tmp_path, service, *COMMANDS[0])
