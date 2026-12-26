@@ -9,7 +9,7 @@ const SCRIPT_ID = "20261129-120000";
 
 const script = {
   titulo: "Un <b>guion</b>",
-  ganchos: [{ dice: "Hola <em>vos</em>", sugerido: true }, { dice: "Otro gancho" }],
+  ganchos: [{ dice: "Hola <em>vos</em>" }],
   partes: [
     { texto: "Primera línea", formato: "cara" },
     { texto: "Segunda", formato: "inventado" },
@@ -30,7 +30,7 @@ afterAll(async () => {
 type Script = {
   id: string;
   titulo: string;
-  ganchos: { dice: string; sugerido: boolean }[];
+  ganchos: { dice: string }[];
   partes: { formato: string }[];
   estado: string;
   editado: number;
@@ -178,7 +178,6 @@ describe("complete scripts", () => {
   });
 
   it.each([
-    ["PUT", "ganchos", ["Uno.", "Dos.", "Tres.", "Cuatro."].map((dice) => ({ dice })), 3],
     ["PUT", "variantes", ["Dos.", "Tres.", "Cuatro."], 2],
     ["POST", "variantes", ["Dos.", "Tres.", "Cuatro."], 2],
     ["PUT", "cierres_extra", ["Dos.", "Tres.", "Cuatro."], 2],
@@ -217,21 +216,6 @@ describe("complete scripts", () => {
       ["Otro.", "Último."],
     ]);
   });
-
-  it.each([
-    [1, 0, "A."],
-    [0, 1, "B."],
-  ] as const)("preserves the original choice %i when removing empty hooks", async (choice, index, text) => {
-    const ganchos = [{ dice: " " }, { dice: "A." }, { dice: "B.", sugerido: true }];
-    const [, saved] = await reloop.json<{ elegido: number; ganchos: { dice: string }[] }>("PUT", path, {
-      json: { ...script, ganchos, elegido: choice },
-    });
-
-    expect(
-      [saved.elegido, saved.ganchos[saved.elegido]?.dice],
-      "ERROR: se cambió el gancho elegido. POR QUÉ: el índice original incluye filas vacías. CÓMO: ubicá la misma opción después de limpiar los ganchos en newScript.",
-    ).toStrictEqual([index, text]);
-  });
 });
 
 describe("shots (how to record each line)", () => {
@@ -247,7 +231,7 @@ describe("shots (how to record each line)", () => {
   };
   const withShots = {
     titulo: "Con tomas",
-    ganchos: [{ dice: "Esto cambia todo", sugerido: true, tomas: [walkIn, zoom] }],
+    ganchos: [{ dice: "Esto cambia todo", tomas: [walkIn, zoom] }],
     partes: [{ texto: "Primera línea", tomas: [seated] }, { texto: "Segunda línea" }],
     variantes: [{ dice: "Otro gancho", tomas: [closeUp] }],
     cierre: "¿Y vos?",
@@ -548,7 +532,7 @@ describe("intention, format and request of a script", () => {
     ]);
   });
 
-  it("a script saved before these fields opens and lists without intention", async () => {
+  it("allows opening and listing a script without a selected intention", async () => {
     const [, plain] = await reloop.json<Intent>("PUT", "/api/preproduction/scripts/20261207-110000", { json: script });
     expect([plain.intencion, plain.forma, plain.pedido.tipo]).toEqual(["", "", ""]);
     expect(await rowOf("20261207-110000")).toMatchObject({ intencion: "", forma: "", pedido: "" });
@@ -691,7 +675,7 @@ describe("how to say each phrase", () => {
   const NOTES_ID = "20261222-120000";
   const withNotes = {
     titulo: "Con notas",
-    ganchos: [{ dice: "Mirá esto.", sugerido: true, como_decirlo: "  Serio,   sin sonreír " }],
+    ganchos: [{ dice: "Mirá esto.", como_decirlo: "  Serio,   sin sonreír " }],
     partes: [{ texto: "Una línea.", como_decirlo: "Bajá la voz <b>acá</b>" }, { texto: "Otra línea." }],
     variantes: [{ dice: "Otra apertura.", como_decirlo: "Sorprendido" }],
     cierre: "¿Y vos?",
@@ -796,5 +780,36 @@ describe("a short text reel and the post description", () => {
       json: { ...short, forma: "tip", partes: [] },
     });
     expect([status, answer.error]).toEqual([400, "Al guion le faltan los ganchos o las partes"]);
+  });
+});
+
+describe("Current script format", () => {
+  const path = "/api/preproduction/scripts/20261225-225901";
+  const current = {
+    titulo: "Tres formas de empezar",
+    intencion: "educar",
+    forma: "demo",
+    pedido: { tipo: "guardar" },
+    ganchos: [{ dice: "Principal" }],
+    variantes: [{ dice: "Alternativa A" }, { dice: "Alternativa B" }],
+    partes: [{ texto: "Primera parte" }],
+    cierre: "Guardalo para practicar.",
+  };
+
+  it("persists a single main hook and keeps both extra openings without a plan or candidate index", async () => {
+    const [status, saved] = await reloop.json<Record<string, unknown>>("PUT", path, { json: current });
+    expect(status).toBe(200);
+    expect(saved).not.toHaveProperty("elegido");
+    expect(saved).not.toHaveProperty("para_grabar");
+    expect(saved.ganchos).toEqual([{ dice: "Principal", placa: "Principal" }]);
+    expect(saved.variantes).toMatchObject(current.variantes);
+  });
+
+  it("refuses competing main hooks instead of picking one", async () => {
+    const [status, body] = await reloop.json<{ error: string }>("PUT", path, {
+      json: { ...current, ganchos: [{ dice: "Uno" }, { dice: "Dos" }] },
+    });
+    expect(status).toBe(400);
+    expect(body.error).toContain("variantes");
   });
 });
