@@ -1,6 +1,8 @@
 // @vitest-environment node
 /** Contract for the summaries used by Today, Projects and Learnings. */
 import { beforeAll, afterAll, it, expect } from "vitest";
+import type { Job } from "../../web/src/comun/production/jobs.ts";
+import { PRE_SCRIPTS, type Script } from "../../web/src/server/storage/preproduction.ts";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
 
 const scriptError =
@@ -240,11 +242,16 @@ it("keeps supporting shots separate from speech in the catalog and the request",
     `${supportError}`,
   ).toBe(200);
   const key = "script:" + scriptId;
-  // A pre-upgrade index has the current ETag, but lacks the linked supporting shots.
-  const stored = await server.bucket.get("preproduction/scripts/" + scriptId + ".json");
-  const legacy = {
+  // A selected video can still be linked to a cue that is absent from the current text.
+  const scriptKey = PRE_SCRIPTS + scriptId + ".json";
+  const stored = await (await server.bucket.get(scriptKey))!.json<Script>();
+  stored.recording!.supportVideos!["body-2"] = take;
+  stored.recording!.readySupports.push("body-2");
+  await server.bucket.put(scriptKey, JSON.stringify(stored));
+  const source = await server.bucket.get(scriptKey);
+  const cached = {
     [key]: {
-      stamp: stored!.etag + "|",
+      stamp: ["script-v2", source!.etag, ""].join("|"),
       asset: {
         key,
         kind: "script",
@@ -253,14 +260,16 @@ it("keeps supporting shots separate from speech in the catalog and the request",
         stage: "record",
         updatedAt: "2026-12-10T00:00:00.000Z",
         takes: ["video:" + take],
+        supports: ["video:" + support, "video:" + take],
+        recording: { pendingSupports: -1 },
       },
     },
   };
-  await server.bucket.put("index/production-v1.json", JSON.stringify(legacy));
+  await server.bucket.put("index/production-v1.json", JSON.stringify(cached));
   expect(
     await asset(key),
-    "ERROR: Falta el plano de apoyo. POR QUÉ: Un índice anterior no debe ocultarlo. CÓMO: revisá la versión del resumen en catalog.ts.",
-  ).toMatchObject({ takes: ["video:" + take], supports: ["video:" + support] });
+    "ERROR: Hay apoyos ajenos al guion. POR QUÉ: El catálogo debe contar solo las indicaciones vigentes. CÓMO: revisá el resumen de grabación y su versión en catalog.ts.",
+  ).toMatchObject({ takes: ["video:" + take], supports: ["video:" + support], recording: { pendingSupports: 0 } });
   const url = "/api/production/jobs/abcdf12412345aac";
   const job = {
     projectId: key,
@@ -270,10 +279,9 @@ it("keeps supporting shots separate from speech in the catalog and the request",
     mode: "manual",
   };
   expect((await server.json("PUT", url, { json: job }))[0], `${supportError}`).toBe(200);
-  const [, claimed] = await server.json("POST", url + "/claim", { json: { agent: "codex" } });
-  expect(claimed, `${supportError}`).toMatchObject({
-    job: {
-      context: { recordings: [{ script: key, takes: ["video:" + take], supports: { "body-1": "video:" + support } }] },
-    },
-  });
+  const [claimStatus, claimed] = await server.json<{ job: Job }>("POST", url + "/claim", { json: { agent: "codex" } });
+  expect(claimStatus, `${supportError}`).toBe(200);
+  expect(claimed.job.context.recordings, `${supportError}`).toStrictEqual([
+    { script: key, takes: ["video:" + take], supports: { "body-1": "video:" + support } },
+  ]);
 });
