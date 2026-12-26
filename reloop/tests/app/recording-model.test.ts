@@ -1,24 +1,13 @@
-/** «Para grabar» and «Recursos para compartir» without the page: what a script saved before them has, when a video
- * promises something, how the hooks are named, file sizes and the requests for Claude. */
+/** When to offer resources, how to show file sizes and what to ask the assistant. */
 import { describe, expect, it } from "vitest";
 import {
-  EMPTY_PLAN,
-  EMPTY_RESOURCES,
   formatFileSize,
-  followHook,
   descriptionRequest,
-  planOf,
   promisesResources,
   resourceRequest,
-  resourcesOf,
 } from "../../web/src/app/routes/preproduction/recording-model.ts";
 
-describe("what a script has", () => {
-  it("a script saved before these fields has empty ones", () => {
-    expect(planOf({})).toEqual(EMPTY_PLAN);
-    expect(resourcesOf({})).toEqual(EMPTY_RESOURCES);
-  });
-});
+import { EMPTY_RESOURCES } from "../../web/src/server/storage/script-resources.ts";
 
 describe("when a video promises something", () => {
   const nothing = EMPTY_RESOURCES;
@@ -38,26 +27,6 @@ describe("when a video promises something", () => {
         archivos: [{ id: "a".repeat(32), nombre: "guia.pdf", tipo: "application/pdf", bytes: 10 }],
       }),
     ).toBe(true);
-  });
-});
-
-describe("the recommended hook when the extra hooks change", () => {
-  // the extra hooks are identified by the key of their row: [10, 11] are G2 and G3
-  it.each([
-    ["none stays none", null, [10, 11], [11], null],
-    ["G1 never moves", 1, [10, 11], [11], 1],
-    ["removing G2 while G2 is recommended leaves none", 2, [10, 11], [11], null],
-    ["removing G2 while G3 is recommended moves it to G2", 3, [10, 11], [11], 2],
-    ["removing G3 while G2 is recommended changes nothing", 2, [10, 11], [10], 2],
-    ["removing G3 while G3 is recommended leaves none", 3, [10, 11], [10], null],
-    ["a hook added at the end moves nothing", 2, [10], [10, 12], 2],
-    ["a hook that was not saved (G3 recommended with one extra hook) stays as it is", 3, [10], [10], 3],
-    ["every extra hook emptied: a recommended extra hook leaves none", 3, [10, 11], [], null],
-  ] as const)("%s", (_name, recommended, before, after, left) => {
-    expect(
-      followHook(recommended, before, after),
-      "ERROR: la recomendación no siguió al mismo gancho. POR QUÉ: se guarda por número y quitar o vaciar un gancho cambia el número de los que siguen. CÓMO: followHook (recording-model.ts) busca la fila recomendada entre las de antes y devuelve su número entre las de ahora, o null si ya no está.",
-    ).toBe(left);
   });
 });
 

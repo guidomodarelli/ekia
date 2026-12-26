@@ -2,7 +2,7 @@
  * The three decisions of the open script, on its «Idea y pedido» tab: what it is for, its format and what it asks at the end
  * (and, for «comenta» and «mensaje», the keyword and what is sent for it). Each one is a menu with the options the
  * intention suggests first (any format and any request goes with any intention) and is corrected right there: the page
- * saves the change like any other edit. A script saved before these fields shows «Sin elegir».
+ * saves the change like any other edit. Unspecified fields show «Sin elegir».
  */
 import { useState } from "react";
 import { ChoiceMenu } from "../../../ui/choice-menu.tsx";

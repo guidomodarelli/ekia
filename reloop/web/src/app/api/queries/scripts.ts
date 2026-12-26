@@ -14,7 +14,6 @@ import type { ResourceFile } from "../../../server/storage/script-resources.ts";
 import type { ApiClient } from "../api-client.ts";
 
 export type { Script, ScriptEdit, ScriptRequest, ScriptSummary, Shot } from "../../../server/storage/preproduction.ts";
-export type { RecordingPlan } from "../../../server/storage/recording-plan.ts";
 export type { ResourceFile, ShareResources } from "../../../server/storage/script-resources.ts";
 
 export type ScriptStatus = Script["estado"];
