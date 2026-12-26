@@ -75,3 +75,4 @@ def verify_script(work_folder, script, openings, pace, notices, review_path, che
     console = Console()
     for warning in report["warnings"]:
         console.status("warn", warning)
+    return review

@@ -154,6 +154,7 @@ from console_ui import ACCENT, BOLD, Console
 from director.profile_data import identifier, local_path, read_record
 from editorial.audience import normalized, unexplained, validate_audience
 from editorial.narrative import review_script
+from editorial.reel_context import PRIVATE_FIELDS, context_path, private_fields, publication_context, save_context
 from script_review import ScriptReviewError, add_review_options, verify_script
 
 DATA_DIR = os.path.join(ff.KIT_DIR, "preproduction")
@@ -749,12 +750,15 @@ def recording_warnings(g, stored):
     return warnings
 
 
-def script_audience(document):
+def script_audience(document, workspace=None):
     """Only use an explicitly named local audience. Never infer it from a title or send it to the server."""
+    if "profile" in document:
+        profile = identifier(document["profile"], "profile")
     if "audience" in document or "profile" not in document:
         return document.get("audience", {})
-    profile = identifier(document["profile"], "profile")
-    root = Path.cwd() if Path("profiles").is_dir() else Path(work_folder() or ".").resolve()
+    if workspace is None and not Path("profiles").is_dir():
+        workspace = work_folder()
+    root = Path(workspace or ".").resolve()
     path = local_path(root, "profiles", profile + ".director.json")
     if not path.is_file():
         raise ValueError(f"No encuentro la ficha local {path.name}. Revisá profile o indicá audience.")
@@ -779,7 +783,7 @@ def script_text_errors(g):
             for error in length_errors(clean(text), limit, field)]
 
 
-def local_script_checks(g):
+def local_script_checks(g, workspace=None):
     """Validate the script and private audience before contacting Reloop for the speaker's pace."""
     errors, warnings = [], []
     hooks = [x for x in g.get("ganchos") or [] if isinstance(x, dict) and word_count(x.get("dice"))]
@@ -814,7 +818,7 @@ def local_script_checks(g):
             warnings.append(f"la placa del gancho {i} lleva «¿» o «¡»: en pantalla van sin")
     audience = {}
     try:
-        audience = script_audience(g)
+        audience = script_audience(g, workspace)
         validate_audience(audience)
     except ValueError as error:
         errors.append(str(error))
@@ -977,6 +981,29 @@ def print_script_times(script, pace, source, summary):
             print(f"  ⚠️  G{number} queda {deviation}. Probalo en voz alta.")
 
 
+def review_candidate(gid, stored, document):
+    """Recover local information for an existing ID without adding it to a server request."""
+    try:
+        path = context_path(work_folder(), reloop.BASE, "script", gid) if stored else None
+        return {**private_fields(path, stored, document), **document}
+    except ValueError as error:
+        raise ScriptReviewError(f"No pude recuperar la audiencia del guion {gid}. {error}") from error
+
+
+def remember_script(gid, saved, candidate, review):
+    """A failed local write must not suggest retrying an already successful server save."""
+    try:
+        path = context_path(work_folder(), reloop.BASE, "script", gid)
+        fields = {key: candidate[key] for key in PRIVATE_FIELDS if key in candidate}
+        if not path:
+            return
+        result = publication_context(saved, recording_hooks(saved), review, intent_summary(saved)) if review else {}
+        if fields or result or path.exists():
+            save_context(path, {**fields, "created": saved.get("creado"), "publication": result})
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        Console().status("warn", f"Guion {gid} guardado. Revisá la ficha privada en .kit/reel-context. {error}")
+
+
 def save(path, gid=None, open_browser=False, *, review_path=None, check_only=False):
     if gid and not ID_PATTERN.fullmatch(gid):
         sys.exit("El id tiene que ser como 20261108-153000")
@@ -990,10 +1017,11 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     if gid and not check_only:
         reloop.ensure_running()
     stored = stored_script(gid)
+    g = review_candidate(gid, stored, g)
     # The server keeps the saved shape when this one does not send it, and the shape decides what is valid.
     if stored and "forma" not in g:
         g["forma"] = stored.get("forma") or ""
-    errors, warnings, audience = local_script_checks(g)
+    errors, warnings, audience = local_script_checks(g, work_folder())
     files, file_errors = local_resource_files(g, os.path.dirname(os.path.abspath(path)))
     errors.extend(file_errors)
     if errors:
@@ -1012,8 +1040,8 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     report = verify_script(work_folder(), candidate, recording_hooks(candidate), pace, notices, review_path, check_only)
     if check_only:
         return report
-    g.pop("profile", None)
-    g.pop("audience", None)
+    for key in PRIVATE_FIELDS:
+        g.pop(key, None)
     warnings.extend(notices)
     # Only trusted, local checks can contribute positions. Never forward caller-provided review data.
     positions = recording_term_positions(g, audience)
@@ -1024,6 +1052,7 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     if isinstance(g.get("recursos"), dict) and isinstance(g["recursos"].get("archivos"), list):
         upload_resource_files(gid, g, files)
     saved = reloop.request("PUT", f"/api/preproduction/scripts/{gid}", g)
+    remember_script(gid, saved, candidate, report)
     summary = f"✔ Guion guardado: «{re.sub('<[^>]+>', '', saved['titulo'])}»"
     print_script_times(saved, pace, source, summary)
     for a in warnings:
@@ -1160,6 +1189,8 @@ def show(gid):
 
 
 def add_hook(gid, says, card, angle, *, review_path=None, check_only=False):
+    if not ID_PATTERN.fullmatch(gid):
+        sys.exit("El id tiene que ser como 20261108-153000")
     if not word_count(says):
         sys.exit("Falta el texto del gancho. Escribí lo que vas a decir en --says.")
     if not check_only:
@@ -1173,12 +1204,18 @@ def add_hook(gid, says, card, angle, *, review_path=None, check_only=False):
     if angle_error:
         sys.exit(f"✗ No lo guardé: {angle_error}.")
     pace, source = saved_pace()
-    candidate = {**script, "variantes": variants}
-    notices = story_warnings(candidate, pace, {})
+    candidate = review_candidate(gid, script, {**script, "variantes": variants})
+    try:
+        audience = script_audience(candidate, work_folder())
+        validate_audience(audience)
+    except ValueError as error:
+        raise ScriptReviewError(f"Revisá la audiencia del guion {gid}. {error}") from error
+    notices = story_warnings(candidate, pace, audience)
     report = verify_script(work_folder(), candidate, recording_hooks(candidate), pace, notices, review_path, check_only)
     if check_only:
         return report
     saved = post_script_edit(gid, script, {"variantes": variants}, "hook")
+    remember_script(gid, saved, candidate, report)
     title = re.sub("<[^>]+>", "", saved["titulo"])
     print_script_times(saved, pace, source, f"✔ G{len(variants) + 1} guardado en «{title}»")
     for warning in notices:

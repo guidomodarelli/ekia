@@ -50,7 +50,7 @@ document = {
 errors, warnings = preproduction.check_script(document)
 ```
 
-También se puede indicar `profile` en lugar de `audience` para leer la ficha privada. La audiencia explícita del guion gana. Ambos campos se usan solo en la compu.
+En los guiones de una marca conocida, indicá `profile` con el identificador local. Con `profile` solo, el kit lee la ficha en `profiles/<id>.director.json`. Si el guion trae además `audience`, usa ese público y su diccionario para la pieza. Al reemplazar o agregar un gancho se recuperan los datos privados del mismo guion y servidor. Un cambio explícito de marca deja atrás la audiencia anterior. Para quitar una audiencia puntual, indicá `"audience": {}`.
 
 Cada apertura va completa en `gancho` (G1) o en un elemento de `ganchos_extra` (G2 y G3). Pueden durar distinto y tener varias frases. El desarrollo puede ocupar una sola línea o varias. Separá las ideas donde sea natural respirar y cerrá según el pedido. Si preparaste más opciones, elegí hasta tres ganchos y hasta dos alternativas al cierre antes de guardar.
 
