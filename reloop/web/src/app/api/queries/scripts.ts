@@ -5,45 +5,19 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import type {
-  ScriptRequest,
-  Shot,
-  Script as StoredScript,
+  Script,
+  ScriptSummary,
+  ScriptVariant as StoredVariant,
   Style as StoredStyle,
 } from "../../../server/storage/preproduction.ts";
-import type { RecordingPlan, RecordingPlanEdit } from "../../../server/storage/recording-plan.ts";
-import type { RecordingProgress, RecordingSummary } from "../../../server/storage/recording-session.ts";
-import type { ResourceFile, ResourcesEdit, ShareResources } from "../../../server/storage/script-resources.ts";
+import type { ResourceFile } from "../../../server/storage/script-resources.ts";
 import type { ApiClient } from "../api-client.ts";
 
-export type { ScriptRequest, Shot } from "../../../server/storage/preproduction.ts";
-export type { RecordingPlan, ResourceFile, ShareResources };
+export type { Script, ScriptEdit, ScriptRequest, ScriptSummary, Shot } from "../../../server/storage/preproduction.ts";
+export type { RecordingPlan } from "../../../server/storage/recording-plan.ts";
+export type { ResourceFile, ShareResources } from "../../../server/storage/script-resources.ts";
 
-/** Recorded or still to record. */
-export type ScriptStatus = "por grabar" | "grabado";
-
-/** A row of `GET /api/preproduction` → `guiones`. */
-export interface ScriptSummary {
-  id: string;
-  recording?: RecordingSummary;
-  titulo?: string;
-  segundos?: number;
-  estado?: ScriptStatus;
-  /** What the video is for (`SCRIPT_INTENTS`), or "" in a script saved before this field. */
-  intencion?: string;
-  /** How it is built (`SCRIPT_SHAPES`), or "". */
-  forma?: string;
-  /** What the viewer is asked at the end: the type of its `pedido` (`SCRIPT_REQUEST_TYPES`), or "". */
-  pedido?: string;
-  palabras?: number;
-  /** The chosen hook plus the extra ones. */
-  ganchos?: number;
-  /** When Claude saved it, in seconds since 1970 (UTC). */
-  creado?: number;
-  /** The idea of the Ideas page it came from («Crear guion»), or "". */
-  idea_id?: string;
-  /** The episode of a series it came from («Crear guion» on Series), or "". */
-  episodio_id?: string;
-}
+export type ScriptStatus = Script["estado"];
 
 /** `GET /api/preproduction`: the scripts, newest first, and the person's speaking rate. */
 export interface ScriptsAnswer {
@@ -54,74 +28,8 @@ export interface ScriptsAnswer {
   ritmoPorDefecto?: number;
 }
 
-/** An extra hook for Trial Reels. */
-export interface ScriptVariant {
-  dice?: string;
-  placa?: string;
-  angulo?: string;
-  /** How to record it and how to say it (the page sends them back with the hook, so editing its text keeps them). */
-  tomas?: Shot[];
-  como_decirlo?: string;
-}
-
-/** `GET /api/preproduction/scripts/<id>`. */
-export interface Script {
-  id: string;
-  recording?: RecordingProgress;
-  titulo?: string;
-  idea?: string;
-  /** Each hook, with how to record it and how to say it when Claude said so. */
-  ganchos: { dice?: string; tomas?: Shot[]; como_decirlo?: string }[];
-  /** The chosen hook (old scripts had several to pick from). */
-  elegido?: number;
-  variantes?: ScriptVariant[];
-  /** Each line, with how to record it and how to say it when Claude said so. */
-  partes: { texto?: string; tomas?: Shot[]; como_decirlo?: string }[];
-  /** The final question, so people comment. */
-  cierre?: string;
-  /** The other final questions Claude proposed. */
-  cierres_extra?: string[];
-  /** How to record the final question. */
-  cierre_tomas?: Shot[];
-  /** How to say the closing. */
-  cierre_como_decirlo?: string;
-  /** What the video is for (`SCRIPT_INTENTS`), or "" in a script saved before this field. */
-  intencion?: string;
-  /** How it is built (`SCRIPT_SHAPES`; «Formato» on the page), or "". */
-  forma?: string;
-  /** What the viewer is asked at the end; the closing fulfils it. */
-  pedido?: ScriptRequest;
-  /** What to know before recording; missing in a script saved before it. */
-  para_grabar?: RecordingPlan;
-  /** What the video promises to send (the word the viewers comment is `pedido.palabra`); missing in a script saved before it. */
-  recursos?: ShareResources;
-  /** The text of the post («Descripción de la publicación»), plain with its paragraphs. */
-  descripcion?: string;
-  /** The speaking pace it was written for (words per second). */
-  ritmo?: number | null;
-  segundos?: number;
-  estado?: ScriptStatus;
-  /** When it was last saved: the page sends it back so a newer save by Claude is not overwritten (409). */
-  editado?: number;
-}
-
-/** What the page sends to `POST /api/preproduction/scripts/<id>` (each field is optional). */
-export interface ScriptEdit {
-  gancho?: string;
-  partes?: string[];
-  cierre?: string;
-  cierres_extra?: string[];
-  variantes?: ScriptVariant[];
-  estado?: ScriptStatus;
-  intencion?: string;
-  forma?: string;
-  pedido?: Partial<ScriptRequest>;
-  /** «Para grabar»: the fields that change (what is absent stays as it was). */
-  para_grabar?: RecordingPlanEdit;
-  /** «Recursos para compartir»: the fields that change; the files are the ids of the ones already uploaded. */
-  recursos?: ResourcesEdit;
-  descripcion?: string;
-}
+/** Draft openings may be empty while the user writes them. */
+export type ScriptVariant = Partial<StoredVariant>;
 
 /** `POST /api/preproduction/delete` and `/api/preproduction/restore`. */
 export interface TrashAnswer {
@@ -151,7 +59,7 @@ export const scriptKeys = {
  * @returns the script.
  * @throws when Reloop answered a style.
  */
-export function scriptOf(document: StoredScript | StoredStyle): StoredScript {
+export function scriptOf(document: Script | StoredStyle): Script {
   if (!("ganchos" in document))
     throw new Error(`scripts:scriptOf Reloop respondió el estilo ${document.id} en vez de un guion`);
   return document;
