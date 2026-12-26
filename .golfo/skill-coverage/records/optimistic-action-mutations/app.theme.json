@@ -7,13 +7,13 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/tema-oscuro-reloop",
-      "commit": "c43f4e5f545d3cc79ec320c622647ebfca90b24c",
+      "commit": "b26eb757771998477ecac130469762ede8164227",
       "files": {
         "reloop/web/src/app/components/theme-toggle.tsx": "4c8c045dcef0bbed",
         "reloop/web/src/comun.ts": "ecf280c701e9e700",
         "reloop/web/src/ui/theme.css": "176945cf08788963",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
-        "reloop/web/src/app/lib/theme.ts": "0677f4643c9fe554",
+        "reloop/web/src/app/lib/theme.ts": "176f36b330259991",
         "reloop/web/src/comun/install.ts": "ab9102acb53f8492",
         "reloop/web/src/comun/attentive-status.ts": "f41b94a04d1721c3",
         "reloop/web/src/comun/escape-html.ts": "a3861f06f6705bc8",
@@ -22,7 +22,7 @@
         "reloop/web/src/app/routes/lite/lite-storage.ts": "e0126627be08b0f5",
         "reloop/web/src/ui/reui/tooltip.tsx": "7a416adccffab621"
       },
-      "fingerprint": "sha256:7ca2ff6d6591455cd23e6485a5650bb4b6790a12532922a730c3aa7c61209a97",
+      "fingerprint": "sha256:10566f6029c1f786bf7d91ec34328828f6d3d920bb09a63d2de3291b2e0f47d1",
       "inputs": {
         "reloop/web/src/app/components/theme-toggle.tsx#*": "4c8c045dcef0bbed",
         "pkg:lucide-react": "c9f8c585b62b74c0",
@@ -30,7 +30,7 @@
         "reloop/web/src/comun.ts#*": "ecf280c701e9e700",
         "reloop/web/src/ui/theme.css#*": "176945cf08788963",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
-        "reloop/web/src/app/lib/theme.ts#*": "0677f4643c9fe554",
+        "reloop/web/src/app/lib/theme.ts#*": "176f36b330259991",
         "reloop/web/src/comun/install.ts#*": "ab9102acb53f8492",
         "reloop/web/src/comun/attentive-status.ts#*": "f41b94a04d1721c3",
         "reloop/web/src/comun/escape-html.ts#*": "a3861f06f6705bc8",
@@ -44,54 +44,58 @@
       },
       "signals": {},
       "uncommittedFiles": [
-        "reloop/web/src/app/components/theme-toggle.tsx",
-        "reloop/web/src/app/lib/theme.ts",
-        "reloop/web/src/comun.ts",
-        "reloop/web/src/ui/theme.css"
+        "reloop/web/src/app/lib/theme.ts"
       ]
     },
     "evidence": [
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-26T04:16:45.905Z",
+        "recordedAt": "2026-12-26T04:28:45.918Z",
         "source": "attested",
-        "summary": "Cambio de tema local, inmediato y persistente, con alternativa de memoria si se bloquea el almacenamiento. Botón con nombre accesible en la barra superior. No envía solicitudes ni espera al servidor."
+        "summary": "Ajuste de la cabecera Lite para dejar lugar a los estados largos y al selector de pausas. Clave neutra para el tema local, inmediato y persistente, con alternativa de memoria si se bloquea el almacenamiento. Botón con nombre accesible en la barra superior. No envía solicitudes ni espera al servidor."
       },
       {
-        "command": "cd reloop && bun run test --maxWorkers=2 tests/app/app-sidebar.test.tsx tests/layout/main-screens.test.ts",
-        "durationMs": 69058,
+        "command": "cd reloop && bun run test --maxWorkers=2 tests/layout/main-screens.test.ts tests/app/app-sidebar.test.tsx -t tema",
+        "durationMs": 13804,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "0ef001566bd6f5c177e4277ef9c088eafc47c1551d7caf38807ff8b59faa887a",
-        "recordedAt": "2026-12-26T04:17:55.033Z",
+        "outputSha256": "2fe4be738a16fa7daeb919594c418e2d39891e7cd0e329c0676685656bd9355e",
+        "recordedAt": "2026-12-26T04:28:59.818Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-26T04:17:55.095Z",
+        "recordedAt": "2026-12-26T04:28:59.895Z",
         "source": "attested",
-        "summary": "Chromium y WebKit, 320, 390 y 1360 px. Cambio por icono, persistencia y vuelta al modo original en pantalla completa y Lite, sin desborde lateral.",
+        "summary": "Chromium real en las pruebas de layout con 320 px. Los tres estados largos desbordaban con el botón de pausas al aplicar el tema. Ahora los tres caben y el toggle responde. Se comprueba el acceso al estado actual.",
         "tool": "Playwright"
       }
     ],
     "limitations": [],
     "mode": "full",
     "pendingChecks": [],
-    "recordedAt": "2026-12-26T04:17:55.184Z",
+    "recordedAt": "2026-12-26T04:29:00.070Z",
     "result": "verified",
-    "runId": "20261226T041645Z-7835ac",
+    "runId": "20261226T042845Z-5b1f91",
     "scope": {
-      "decision": "full",
+      "decision": "incremental",
       "reasons": [
-        "no previous coverage: the whole unit is analyzed"
+        "baseline commit c43f4e5f545d is no longer in history: compared by content fingerprints",
+        "1 relevant change(s) since the verified run"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/lib/theme.ts#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        }
+      ],
       "suggestedScope": [
-        "whole unit app.theme: inventory every read, mutation and long-running operation, classify each mutation (optimistic, pending-first or server-confirmed) and review its transitions, concurrency, rollback and reconciliation"
+        "reloop/web/src/app/lib/theme.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
       ]
     },
     "skill": {
@@ -107,6 +111,6 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "report": "runs/20261226T041645Z-7835ac.json"
+    "report": "runs/20261226T042845Z-5b1f91.json"
   }
 }

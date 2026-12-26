@@ -426,6 +426,40 @@ it("la página del video sigue bajando hasta el cuadro para comentar cuando se a
     .toBeGreaterThan(before);
 });
 
+it.for(["rejected", "approved", "redo"])(
+  "mantiene accesible el tema con pausas y estado %s en la barra angosta del reel",
+  async (status, { onTestFinished }) => {
+    const viewport = { name: "teléfono angosto", width: 320, height: 720 };
+    const screen = MAIN_SCREENS.find((entry) => entry.routePath === "/lite/v/$id")!;
+    const vid = screen.url.split("/").at(-1)!;
+    const { page, context } = await openScreen(
+      browser,
+      viewport,
+      {
+        ...screenRoutes("lite"),
+        [`GET /api/meta/${vid}`]: {
+          status: 200,
+          body: { vid, status, title: "Un video con pausas para revisar", hasPauses: true, comments: [], duration: 68 },
+        },
+        [`GET /api/pauses/${vid}`]: { status: 200, body: { sources: [], marks: [] } },
+      },
+      app.url,
+    );
+    onTestFinished(() => context.close());
+    await page.goto(app.url + screen.url);
+    await page.getByRole("button", { name: "Pausas", exact: true }).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const toggle = page.getByRole("button", { name: "Cambiar a modo claro", exact: true });
+    const right = await toggle.evaluate((button) => button.getBoundingClientRect().right);
+    const issue =
+      "ERROR: La barra del reel desborda. POR QUÉ: El estado y las pausas dejan el botón de tema fuera de la pantalla. CÓMO: Reservá espacio para todas las acciones de Lite.";
+    expect(right, `${issue}`).toBeLessThanOrEqual(viewport.width);
+    expect(await page.getByRole("combobox", { name: "Estado" }).inputValue(), `${issue}`).toBe(status);
+    await toggle.click();
+    await page.getByRole("button", { name: "Cambiar a modo oscuro", exact: true }).waitFor();
+  },
+);
+
 it.for(["/", "/memoria", "/ideas", "/series", "/lite", "/lite/guiones", "/preproduction#/all", "/biblioteca"])(
   "mantiene el tema arriba a la derecha en %s a 320 px",
   async (path, { onTestFinished }) => {

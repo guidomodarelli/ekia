@@ -439,7 +439,7 @@ export function ReelPage({ id }: { id: string }) {
         className="flex h-dvh flex-col pt-[env(safe-area-inset-top,0px)]"
         style={{ paddingBottom: BOTTOM_SAFE_AREA }}
       >
-        <header className={TOP_BAR}>
+        <header className={cn(TOP_BAR, "max-[24rem]:gap-0")}>
           <BackButton fallback="/lite" />
           <h1 className={TOP_BAR_TITLE}>{loadedMeta?.title || (meta.isSuccess ? "Video" : "")}</h1>
           {/* the status shows its dot and name with the look of ReUI's outline button; the phone's own select (its
@@ -447,7 +447,7 @@ export function ReelPage({ id }: { id: string }) {
           <label
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "relative flex-none",
+              "relative flex-none max-[24rem]:gap-0.5 max-[24rem]:px-1 max-[24rem]:text-xs",
               statusLocked && "opacity-50",
             )}
             title={statusLocked ? statusLockedText(1, 1) : ""}

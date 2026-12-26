@@ -5,7 +5,7 @@
  */
 import { readPreference, savePreference } from "../routes/lite/lite-storage.ts";
 
-const THEME_KEY = "reloop_theme";
+const THEME_KEY = "theme";
 const THEME_CHANGED = "reloop-theme-changed";
 
 /** The document's theme, independent of dark players or other nested surfaces. */

@@ -167,6 +167,7 @@ describe("SidebarLayout", () => {
     fireEvent.click(toggle);
     expect(document.documentElement.classList.contains("dark"), `${issue}`).toBe(false);
     expect(toggle.getAttribute("aria-label"), `${issue}`).toBe("Cambiar a modo oscuro");
+    expect(localStorage.getItem("theme"), `${issue}`).toBe("light");
     fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
     expect(screen.queryByRole("switch", { name: "Modo oscuro" }), `${issue}`).toBeNull();
     cleanup();
