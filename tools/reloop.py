@@ -88,7 +88,10 @@ VIDEO_STATUS_LABELS = {"review": "Revisar", "redo": "Hacer de nuevo", "approved"
 VIDEO_STATUSES = tuple(VIDEO_STATUS_LABELS)
 # The Estudio still saves its pieces' status in Spanish (its documents move to English with the skills): the same buttons
 STUDIO_STATUSES = {"review": "revisar", "redo": "hacer_de_nuevo", "approved": "aprobado", "rejected": "rechazado"}
-_local = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # Reloop runs on this computer: never through a proxy
+# Dentro del entorno aislado de Codex, la ruta al equipo pasa por su proxy local. Nunca enviar datos a un proxy externo.
+_codex_proxy = os.environ.get("HTTP_PROXY", "") if os.environ.get("CODEX_NETWORK_PROXY_ACTIVE") else ""
+local_http = urllib.request.build_opener(urllib.request.ProxyHandler(
+    {"http": _codex_proxy} if re.fullmatch(r"http://127\.0\.0\.1:\d+/?", _codex_proxy) else {}))
 
 # The kit's skills in Reloop: value stored on the video → (name, folder of the skill that learns from that feedback).
 KIT_SKILLS = {"reel": ("Reel", "editar-reels"), "intro-podcast": ("Intro de podcast", "intro-podcast"),
@@ -112,7 +115,7 @@ def request(method, path, data=None, raw=None, content_type="application/json"):
         req.add_header("content-type", content_type)
     req.add_header("authorization", "Bearer local")
     try:
-        with _local.open(req, timeout=600) as r:
+        with local_http.open(req, timeout=600) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         sys.exit(f"Reloop respondió {e.code} en {path}: {e.read()[:300].decode(errors='ignore')}")
@@ -122,7 +125,7 @@ def request(method, path, data=None, raw=None, content_type="application/json"):
 
 def is_running():
     try:
-        _local.open(BASE + "/api/me", timeout=3)
+        local_http.open(BASE + "/api/me", timeout=3)
         return True
     except Exception:
         return False
@@ -319,6 +322,11 @@ def stop_watcher():
 
 def ensure_running(open_browser=False):
     """Starts Reloop if it is not running (and pushes the person's skill list to it)."""
+    if os.environ.get("RELOOP_FARO_TASK") == "1":
+        # Faro es un cliente del servidor que entregó el pedido. El proceso anfitrión mantiene los servicios.
+        if not is_running():
+            sys.exit("Faro no pudo conectarse al Reloop del pedido. Abrí Reloop y volvé a probar.")
+        return
     if not is_running():
         if not start():
             log_tail = ""
@@ -367,7 +375,7 @@ def push_my_skills():
     req = urllib.request.Request(BASE + "/api/skills", data=json.dumps(read_my_skills()).encode(), method="PUT",
                                  headers={"content-type": "application/json", "authorization": "Bearer local"})
     try:
-        with _local.open(req, timeout=20) as r:
+        with local_http.open(req, timeout=20) as r:
             return json.loads(r.read() or b"{}").get("skills")
     except Exception:
         return None

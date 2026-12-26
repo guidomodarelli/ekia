@@ -9,6 +9,51 @@ import { closedReloopUrl, startFakeReloop, type FakeReloop } from "./fake-reloop
 describe("createApiClient", () => {
   let reloop: FakeReloop;
 
+  it.each([200, 503])("espera la confirmación de Faro antes del envío con respuesta %s", async (status) => {
+    const issue =
+      "ERROR: Otro asistente pudo tomar el material. POR QUÉ: El cambio de motor seguía pendiente. CÓMO: Esperá la respuesta de Faro y cancelá el pedido si el cambio falla.";
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const server = await startFakeReloop({
+      "PUT /api/watch": async () => {
+        await pending;
+        return { status, body: status === 200 ? { provider: "codex" } : { error: "No se pudo cambiar el asistente." } };
+      },
+      "GET /api/me": { status: 200, body: { name: "Local" } },
+      "POST /api/watch/request": { status: 200, body: { ok: true } },
+      "PATCH /api/production/jobs/activo": { status: 200, body: { state: "cancelling" } },
+    });
+    try {
+      const api = createApiClient({ baseUrl: server.baseUrl });
+      const actions = Promise.allSettled([
+        api.call(api.rpc.api.watch.$put({ json: { provider: "codex" } })),
+        api.call(api.rpc.api.watch.request.$post({ json: { vid: "abc1234567" } })),
+        api.call(
+          api.rpc.api.production.jobs[":id"].$patch({
+            param: { id: "activo" },
+            json: { revision: 1, action: "cancel" },
+          }),
+        ),
+      ]);
+      const requests = () => server.requests.filter((request) => request.method === "POST");
+      try {
+        await api.call(api.rpc.api.me.$get());
+        expect.soft(requests(), `${issue}`).toHaveLength(0);
+      } finally {
+        finish();
+      }
+      const [, job, cancel] = await actions;
+      expect(cancel.status, `${issue}`).toBe("fulfilled");
+      expect(job.status, `${issue}`).toBe(status === 200 ? "fulfilled" : "rejected");
+      expect(requests(), `${issue}`).toHaveLength(status === 200 ? 1 : 0);
+    } finally {
+      finish();
+      await server.stop();
+    }
+  });
+
   beforeAll(async () => {
     reloop = await startFakeReloop({
       "GET /api/me": { status: 200, body: { email: "local", name: "Guido" } },
@@ -18,7 +63,7 @@ describe("createApiClient", () => {
       "POST /api/dictate": { status: 200, body: { text: "hola" } },
       "POST /api/watch/request": {
         status: 409,
-        body: { error: "Claude atento está apagado: prendelo y probá de nuevo" },
+        body: { error: "Faro está apagado: prendelo y probá de nuevo" },
       },
     });
   });
@@ -89,7 +134,7 @@ describe("createApiClient", () => {
 
     expect(error).toMatchObject({ method: "POST", path: "/api/watch/request", status: 409 });
     expect((error as ApiError).userMessage).toBe(
-      "Reloop respondió: Claude atento está apagado: prendelo y probá de nuevo (error 409).",
+      "Reloop respondió: Faro está apagado: prendelo y probá de nuevo (error 409).",
     );
   });
 

@@ -31,15 +31,15 @@ describe("installCommon", () => {
     expect(window.escapeHtml("<b>")).toBe("&lt;b&gt;");
   });
 
-  it("deja en la ventana lo de Claude atento por video que usan la revisión y la biblioteca", () => {
+  it("deja en la ventana lo de Faro por video que usan la revisión y la biblioteca", () => {
     installCommon(window);
 
     const response = { enabled: true, listening: true, videos: { a1b2c3d4e5: { state: "requested" as const } } };
     expect(window.canAskAttentive(response)).toBe(true);
     expect(window.describeVideoAttentive(response, "a1b2c3d4e5")?.state).toBe("requested");
-    expect(window.VIDEO_ATTENTIVE_TEXTS.boton).toBe("Hacer de nuevo con Claude atento");
+    expect(window.VIDEO_ATTENTIVE_TEXTS.boton).toBe("Hacer de nuevo con Faro");
     expect(window.busyVideoIds(response, ["a1b2c3d4e5", "ffffffffff"])).toEqual(["a1b2c3d4e5"]);
-    expect(window.statusLockedText(1, 1)).toContain("Claude está corrigiendo este video");
+    expect(window.statusLockedText(1, 1)).toContain("Faro está corrigiendo este video");
   });
 
   it("no lee los almacenamientos del navegador: con uno bloqueado define todo igual y sin avisos", () => {

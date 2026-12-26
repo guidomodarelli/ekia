@@ -382,7 +382,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
                 </Tooltip>
               ) : null}
               {hasBuilder ? (
-                <Tooltip label="Claude genera nuevos videos con el estilo que elijas y conserva los anteriores">
+                <Tooltip label="Faro genera nuevos videos con el estilo que elijas y conserva los anteriores">
                   <Button variant="outline" size="xs" onClick={() => void scale.otherStyleForSource(source.id)}>
                     {anyStyled ? "Otro estilo" : "Elegir estilo"}
                   </Button>
@@ -432,7 +432,7 @@ export function SourceBlock({ source }: { source: SheetSource }) {
             </ul>
             {plan?.ready.length ? (
               <div className="pointer-events-none sticky bottom-0 z-(--layer-page-raised) mt-1.5 flex flex-col items-center gap-[5px] bg-linear-to-b from-background/0 to-background to-62% px-3 pt-[30px] pb-3.5 [&>*]:pointer-events-auto">
-                <Tooltip label="Claude hace de a uno los videos de esta lista que están completos y todavía no se hicieron">
+                <Tooltip label="Faro hace de a uno los videos de esta lista que están completos y todavía no se hicieron">
                   <Button
                     variant={focusOnOne ? "outline" : "default"}
                     size="lg"

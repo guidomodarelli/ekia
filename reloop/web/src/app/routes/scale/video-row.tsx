@@ -322,7 +322,7 @@ export function CopyJobButton({ job }: { job: KitJob }) {
         });
       }}
     >
-      {copied ? "¡Copiado!" : "Copiar para Claude"}
+      {copied ? "¡Copiado!" : "Copiar pedido"}
     </DetailButton>
   );
 }
@@ -406,7 +406,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
     tag = (
       <Tag kind="claude" title={textForClaude(job, scale.attentive)}>
         <SparkIcon size={12} />
-        Espera a Claude
+        Espera a Faro
       </Tag>
     );
   } else if (job && jobActive(job)) {
@@ -415,7 +415,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
     tag = (
       <Tag
         kind="render"
-        title={job.estado === "pendiente" ? "En cola: Claude lo arma en cuanto pueda" : "Claude lo está armando"}
+        title={job.estado === "pendiente" ? "En cola: Faro lo arma en cuanto pueda" : "Faro lo está armando"}
       >
         En proceso
       </Tag>
@@ -538,7 +538,7 @@ export function VideoRow({ video }: { video: ListedVideo }) {
               <>
                 <DetailButton onClick={() => scale.openInBuilder(code)}>Abrir en el armador</DetailButton>
                 <DetailButton
-                  title="Claude lo hace con otro estilo, con la misma grabación: sale como un video nuevo"
+                  title="Faro lo hace con otro estilo, con la misma grabación: sale como un video nuevo"
                   onClick={() => void scale.otherStyleForVideo(code)}
                 >
                   Otro estilo

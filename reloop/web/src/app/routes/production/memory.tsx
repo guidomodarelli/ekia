@@ -19,7 +19,7 @@ function Remembered({ rule }: { rule: Preference }) {
     mutationFn: () => api.call(api.rpc.api.production.preferences[":id"].$delete({ param: { id: rule.id } })),
     onSuccess: async () => {
       // This row is gone by the time someone undoes, and callbacks given to `mutate` do not outlive it.
-      notify.undoable("Claude ya no lo va a aplicar.", () =>
+      notify.undoable("Faro ya no lo va a aplicar.", () =>
         remember
           .mutateAsync({ id: rule.id, text: rule.text, source: rule.source })
           .then(undefined, (error: unknown) => void notify.error("No pude recuperarlo. " + reasonForPerson(error))),
@@ -49,7 +49,7 @@ function Remembered({ rule }: { rule: Preference }) {
 export default function Memory({ data, lite }: ScreenProps) {
   return (
     <div className="max-w-3xl">
-      <h1 className="display-title text-4xl sm:text-5xl">Lo que Claude recuerda</h1>
+      <h1 className="display-title text-4xl sm:text-5xl">Lo que Faro recuerda</h1>
       {data.preferences.length ? (
         <>
           <p className="mt-3 text-muted-foreground">
@@ -74,7 +74,7 @@ export default function Memory({ data, lite }: ScreenProps) {
             </Button>
           }
         >
-          Cuando quieras que algo se repita, decíselo a Claude en un pedido: «esto hacelo siempre».
+          Cuando quieras que algo se repita, decíselo a Faro en un pedido: «esto hacelo siempre».
         </EmptyState>
       )}
     </div>

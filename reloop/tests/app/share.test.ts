@@ -67,7 +67,7 @@ const apiError = (serverMessage: string | null) =>
 
 describe("reasonForPerson", () => {
   it("is Reloop's own words when it sent them, the client's message otherwise", () => {
-    expect(reasonForPerson(apiError("Claude está corrigiendo este video"))).toBe("Claude está corrigiendo este video");
+    expect(reasonForPerson(apiError("Faro está corrigiendo este video"))).toBe("Faro está corrigiendo este video");
     expect(reasonForPerson(apiError(null))).toBe("Reloop respondió: un error (error 409).");
     expect(reasonForPerson(new Error("se rompió"))).toBe("La página falló: se rompió");
   });

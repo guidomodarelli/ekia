@@ -57,6 +57,7 @@ export const DOCK_CSS = `
   background:transparent;color:inherit;font:inherit;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;transition:background-color .15s}
 #${DOCK_ROOT_ID} .fa-caption{display:grid;gap:.0625rem;text-align:left;font-size:.8125rem;font-weight:600;line-height:1.25;white-space:nowrap}
 #${DOCK_ROOT_ID} .fa-status{font-size:.75rem;font-weight:400;color:var(--muted-foreground)}
+#${DOCK_ROOT_ID} .fa-engine:not(:empty){display:inline-block;min-inline-size:3.5em}
 #${DOCK_ROOT_ID} .fa-btn::after{content:"";width:.375rem;height:.375rem;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:translateY(.1rem) rotate(-45deg)}
 #${DOCK_ROOT_ID} .fa-btn[aria-expanded=true]::after{transform:translateY(-.1rem) rotate(135deg)}
 #${DOCK_ROOT_ID} .fa-btn:hover{background:var(--muted)}
@@ -66,7 +67,7 @@ export const DOCK_CSS = `
 #${DOCK_ROOT_ID} .fa-pista i{position:absolute;top:50%;left:0;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--background);transition:transform .15s}
 #${DOCK_ROOT_ID} .fa-sw[aria-checked=true] .fa-pista{background:var(--primary)}
 #${DOCK_ROOT_ID} .fa-sw[aria-checked=true] .fa-pista i{-webkit-transform:translateX(14px);transform:translateX(14px)}
-#${DOCK_ROOT_ID} .fa-sw:disabled{opacity:.5;cursor:not-allowed}
+#${DOCK_ROOT_ID} .fa-sw[aria-disabled=true]{cursor:progress}
 #${DOCK_ROOT_ID} .fa-btn:focus-visible{box-shadow:${FOCUS_RING}}
 #${DOCK_ROOT_ID} .fa-sw:focus-visible .fa-pista{border-color:var(--ring);box-shadow:${FOCUS_RING}}
 #${DOCK_ROOT_ID} a:focus-visible,#${DOCK_ROOT_ID} summary:focus-visible{outline:none;border-radius:4px;box-shadow:${FOCUS_RING}}
@@ -77,12 +78,20 @@ export const DOCK_CSS = `
   padding:12px 14px 14px;border-radius:var(--radius);background:var(--popover);font-size:14px;
   -webkit-animation:faAbre .1s ease-out;animation:faAbre .1s ease-out}
 #${DOCK_ROOT_ID} .fa-panel[hidden]{display:none}
+#${DOCK_ROOT_ID} .fa-providers{border:0;padding:0;min-width:0;margin:.625rem 0}
+#${DOCK_ROOT_ID} .fa-providers legend{font-size:.75rem;color:var(--muted-foreground);padding:0;margin-bottom:.375rem}
+#${DOCK_ROOT_ID} .fa-providers div{display:flex;gap:.25rem;background:var(--muted);border-radius:.625rem;padding:.1875rem}
+#${DOCK_ROOT_ID} .fa-providers label{flex:auto;position:relative;cursor:pointer}
+#${DOCK_ROOT_ID} .fa-providers input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:inherit}
+#${DOCK_ROOT_ID} .fa-providers span{display:grid;place-items:center;padding:.375rem;min-height:2.125rem;border-radius:.5rem;font-size:.8125rem;font-weight:500;color:var(--muted-foreground)}
+#${DOCK_ROOT_ID} .fa-providers input:checked+span{background:var(--popover);color:var(--popover-foreground);box-shadow:0 1px 3px #0002}
+#${DOCK_ROOT_ID} .fa-providers input:focus-visible+span{outline:2px solid var(--ring)}
+#${DOCK_ROOT_ID} .fa-providers input[aria-disabled=true]{cursor:progress}
 @-webkit-keyframes faAbre{from{opacity:0;-webkit-transform:scale(.95);transform:scale(.95)}}
 @keyframes faAbre{from{opacity:0;transform:scale(.95)}}
 #${DOCK_ROOT_ID} .fa-cab{display:flex;align-items:center;gap:10px;min-height:32px}
 #${DOCK_ROOT_ID} .fa-cab .fa-nom{font-size:14px;font-weight:500}
 #${DOCK_ROOT_ID} .fa-cab .fa-ind{flex:1;min-width:0;font-size:12.5px;color:var(--muted-foreground);overflow-wrap:anywhere}
-#${DOCK_ROOT_ID}[data-estado=vivo] .fa-cab .fa-ind{color:var(--success-foreground)}
 #${DOCK_ROOT_ID}[data-estado=trab] .fa-cab .fa-ind,#${DOCK_ROOT_ID}[data-estado=sin] .fa-cab .fa-ind,#${DOCK_ROOT_ID}[data-estado=falta] .fa-cab .fa-ind,#${DOCK_ROOT_ID}[data-estado=arranca] .fa-cab .fa-ind{color:var(--warning-foreground)}
 #${DOCK_ROOT_ID} .fa-cab .fa-sw{display:none;margin-right:-8px}
 #${DOCK_ROOT_ID}.fa-light-only .fa-cab .fa-sw{display:flex}

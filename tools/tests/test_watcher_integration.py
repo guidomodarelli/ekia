@@ -43,6 +43,11 @@ FAKE_CLAUDE = r'''
 import ctypes, json, os, sys, time
 record_dir = os.environ["FAKE_CLAUDE_DIR"]
 args = sys.argv[1:]
+if args[:2] == ["login", "status"]:
+    with open(os.path.join(record_dir, "codex-consultado"), "w", encoding="utf-8") as marker:
+        marker.write("1")
+    print("Logged in using API key" if os.path.exists(os.path.join(record_dir,"api")) else "Logged in using ChatGPT", file=sys.stderr)
+    sys.exit(0)
 if args[:2] == ["auth", "status"]:
     authorized_file = os.path.join(record_dir, "autorizado")
     authorized = not os.path.exists(authorized_file) or open(authorized_file).read().strip() == "1"
@@ -53,6 +58,8 @@ if os.name == "nt":
     window = ctypes.windll.kernel32.GetConsoleWindow()
     window_visible = bool(window) and bool(ctypes.windll.user32.IsWindowVisible(window))
 record = {"argv": args, "cwd": os.getcwd(), "pid": os.getpid(), "start": time.time(), "window_visible": window_visible,
+          "faro": os.getenv("RELOOP_FARO_TASK"),
+          "api_keys": sorted(key for key in ("OPENAI_API_KEY","CODEX_API_KEY") if os.getenv(key)),
           "claude_env": sorted(k for k in os.environ if k.startswith("CLAUDE") or k.startswith("ANTHROPIC")),
           "prompt": sys.stdin.read(), "reloop_url": os.environ.get("RELOOP_URL")}
 # What a real Claude would do with an idea: run the kit's tool as is, with the environment Claude atento gave it
@@ -82,7 +89,14 @@ time.sleep(float(open(seconds_file).read()) if os.path.exists(seconds_file) else
 final = "Corregí el video.\nARCHIVO: -\nVIDEO: -\nLISTOS: 1\nRESULTADO: listo"
 if os.path.exists(production_file):
     final = production["result"]
-print(json.dumps({"type": "result", "is_error": False, "result": final}), flush=True)
+if "exec" in args:
+    if os.path.exists(os.path.join(record_dir, "sin_entrega")):
+        final = "No pude abrir el archivo para editarlo."
+    print(json.dumps({"type":"item.completed","item":{"type":"command_execution","aggregated_output":"RELOOP_LISTO video:abcdeabcde"}}))
+    print(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":final}}),flush=True)
+    print(json.dumps({"type":"turn.completed"}),flush=True)
+else:
+    print(json.dumps({"type": "result", "is_error": False, "result": final}), flush=True)
 record["end"] = time.time()
 with open(path, "w", encoding="utf-8") as f:
     json.dump(record, f)
@@ -151,6 +165,7 @@ class ClaudeAtentoCase(unittest.TestCase):
             os.chmod(self.claude, 0o755)
         self.env = {**os.environ, "RELOOP_PORT": str(self.server.port), "RELOOP_ATENTO_DIR": self.state_dir, "EKIA_HOME": self.kit_dir,
                     "RELOOP_WATCHER_CLAUDE": self.claude, "FAKE_CLAUDE_DIR": self.fake_dir,
+                    "RELOOP_WATCHER_CODEX": self.claude,
                     "RELOOP_PHONE_PORT": str(reloop_sandbox.pick_free_port())}
         self.env.pop("RELOOP_URL", None)
         self.switch(False)
@@ -240,6 +255,23 @@ class CardTests(ClaudeAtentoCase):
 
 
 class ProductionQueueTests(ClaudeAtentoCase):
+    def test_codex_uses_the_selected_chatgpt_session_for_automatic_jobs(self):
+        self.env.update({"OPENAI_API_KEY":"clave-de-prueba","CODEX_API_KEY":"otra-clave-de-prueba"})
+        status, _ = self.server.request("PUT", "/api/watch", {"provider": "codex"})
+        self.assertEqual(status, 200)
+        self.addCleanup(self.server.request, "PUT", "/api/watch", {"provider": "claude"})
+        path = self.produce("dd1234567890abcd", json.dumps({"event": "complete", "message": "Revisá la apertura", "outputs": []}))
+        self.assertEqual(self.wait_for_job(path, "completed")["message"], "Revisá la apertura")
+        run, = self.runs()
+        self.assertIn("exec", run["argv"])
+        self.assertEqual(run["faro"], "1")
+        self.assertFalse(run["api_keys"])
+        self.assertNotIn("danger-full-access",run["argv"])
+        self.assertIn("--json", run["argv"])
+        self.assertIn('forced_login_method="chatgpt"', run["argv"])
+        self.assertNotIn('"lease":', run["prompt"])
+        self.assertIn("Proponé un tema sencillo", run["prompt"])
+
     def produce(self, job_id, result, checkpoint=None, seconds=0):
         with open(os.path.join(self.fake_dir, "production.json"), "w", encoding="utf-8") as reply:
             json.dump({"result": result, "checkpoint": checkpoint}, reply)
@@ -418,6 +450,53 @@ class StopTests(ClaudeAtentoCase):
 
 
 class AuthorizationTests(ClaudeAtentoCase):
+    def test_a_codex_turn_without_confirmation_does_not_mark_the_video_done(self):
+        self.server.request("PUT", "/api/watch", {"provider": "codex"})
+        self.addCleanup(self.server.request, "PUT", "/api/watch", {"provider": "claude"})
+        self.set_fake("sin_entrega", 1)
+        self.switch(True)
+        self.start_with_reloop()
+        video = self.ask_to_redo("No hay entrega")
+        wait_for(lambda: self.attentive()["videos"][video]["state"] in ("done", "failed"), 35,
+                 "Faro no cerró el pedido con la respuesta de Codex.")
+        self.assertEqual(self.attentive()["videos"][video]["state"], "failed")
+
+    def test_claude_listens_without_waiting_for_a_codex_login_check(self):
+        self.switch(True)
+        self.start_with_reloop()
+        self.assertFalse(os.path.exists(os.path.join(self.fake_dir, "codex-consultado")),
+                         "La escucha de Claude no necesita consultar la sesión de Codex.")
+
+    def test_expired_codex_session_keeps_the_video_until_chatgpt_is_available(self):
+        self.server.request("PUT", "/api/watch", {"provider": "codex"})
+        self.addCleanup(self.server.request, "PUT", "/api/watch", {"provider": "claude"})
+        self.switch(True)
+        self.start_with_reloop()
+        wait_for(lambda: self.attentive().get("codex") == "ready", 30, "Falta la sesión inicial de ChatGPT.")
+        self.set_fake("api", 1)
+        video = self.ask_to_redo("Se venció la sesión")
+        wait_for(lambda: self.attentive().get("codex") == "needs_authorization", 35,
+                 "Faro siguió anunciando una sesión de ChatGPT vencida.")
+        self.assertEqual(self.attentive()["videos"][video]["state"], "requested")
+        self.assertEqual(self.runs(), [])
+        os.remove(os.path.join(self.fake_dir, "api"))
+        wait_for(lambda: len(self.runs()) == 1, 40, "No retomó el pedido al volver la sesión.")
+        self.assertIn("exec", self.runs()[0]["argv"])
+
+    def test_codex_does_not_dispatch_with_an_api_key_or_switch_to_claude(self):
+        self.set_fake("api",1)
+        status, _ = self.server.request("PUT","/api/watch",{"provider":"codex"})
+        self.assertEqual(status,200)
+        self.addCleanup(self.server.request, "PUT", "/api/watch", {"provider": "claude"})
+        self.switch(True)
+        self.start_with_reloop()
+        wait_for(lambda: self.attentive().get("codex")=="needs_authorization", 30,
+                 "Faro debe pedir una sesión de ChatGPT cuando el CLI solo tiene una clave de API.")
+        video = self.ask_to_redo("Sin ChatGPT")
+        self.wait_until_listened()
+        self.assertEqual(self.runs(), [])
+        self.assertEqual(self.attentive()["videos"][video]["state"], "requested")
+
     def test_without_authorization_the_job_fails_with_the_reason_and_is_not_repeated(self):
         self.set_fake("autorizado", 0)
         self.switch(True)

@@ -346,7 +346,7 @@ export function ScriptEditor({
           // the version of now replaces everything on screen
           settleFields([...refusedFields.current.keys()]);
           notify.info(
-            "Mientras editabas, el guion cambió (lo guardó Claude u otra pestaña). Te muestro la versión de ahora: volvé a hacer tu cambio.",
+            "Mientras editabas, el guion cambió (lo guardó Faro u otra pestaña). Te muestro la versión de ahora: volvé a hacer tu cambio.",
             CONFLICT_TOAST_MS,
           );
           await onConflict();
@@ -815,7 +815,7 @@ export function ScriptEditor({
                     disabled={!online || afterSave !== null || askingClaude}
                     onClick={() => setAfterSave({ action: "description", failures: saving.current.failures })}
                   >
-                    {postDescription.text.trim() ? "Mejorar con Claude" : "Escribir con Claude"}
+                    {postDescription.text.trim() ? "Mejorar con Faro" : "Escribir con Faro"}
                   </AskClaudeButton>
                 </div>
               </div>
@@ -1007,7 +1007,7 @@ export function ScriptEditor({
                       </Button>
                       <Button variant="outline" size="sm" onClick={() => askClaude(extraHookRequest(script.titulo))}>
                         <SparklesIcon />
-                        Pedirle otro a Claude
+                        Pedirle otro a Faro
                       </Button>
                     </>
                   ) : null}

@@ -21,7 +21,7 @@ export type SeriesEdit = Partial<SeriesDraft>;
 
 const SERIES_WORDS: EditorWords = {
   conflict:
-    "Mientras editabas, la serie cambió (la guardó Claude u otra pestaña). Te muestro la de ahora: volvé a hacer tu cambio.",
+    "Mientras editabas, la serie cambió (la guardó Faro u otra pestaña). Te muestro la de ahora: volvé a hacer tu cambio.",
   discardedText: "Tu texto sin guardar se descartó porque la serie cambió: mirá la de ahora y volvé a escribirlo.",
   droppedChange: "Lo que cambiaste después tampoco se guardó: mirá cómo quedó la serie y volvé a hacerlo.",
   logName: "series",

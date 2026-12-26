@@ -200,7 +200,7 @@ describe("«Descripción» y «Recursos para compartir»", () => {
   });
 
   describe("mejorar la descripción", () => {
-    const ask = { name: "Mejorar con Claude" };
+    const ask = { name: "Mejorar con Faro" };
     const diagnosis =
       "ERROR: el pedido de descripción no respeta lo escrito. POR QUÉ: Claude lee el guion guardado y necesita el último cambio. CÓMO: ofrecé completar lo que falte y esperá el guardado en script-editor.tsx.";
 
@@ -745,11 +745,11 @@ describe("«Descripción» y «Recursos para compartir»", () => {
       expect(screen.getByText("PDF · 340 KB")).toBeTruthy();
     });
 
-    it("«Que lo haga Claude» asks for it with the word and what is sent", async () => {
+    it("«Que lo haga Faro» asks for it with the word and what is sent", async () => {
       const user = userWithClipboard();
       openScript(PROMISING_SCRIPT);
       await openPanel("Para compartir");
-      await user.click(await screen.findByRole("button", { name: "Que lo haga Claude" }));
+      await user.click(await screen.findByRole("button", { name: "Que lo haga Faro" }));
       expect(await screen.findByText("En espera")).toBeTruthy();
       expect(jobs.sent).toMatchObject([{ kind: "script", resources: [`script:${SCRIPT_ID}`] }]);
       expect(jobs.sent[0]!.request).toContain("«GUIA»");

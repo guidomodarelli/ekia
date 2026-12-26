@@ -41,7 +41,7 @@ export function CommentAction({
     });
   }
   return (
-    <Button variant="ghost" size={lite ? "sm" : "xs"} aria-label="Pedirle este cambio a Claude" onClick={ask}>
+    <Button variant="ghost" size={lite ? "sm" : "xs"} aria-label="Pedirle este cambio a Faro" onClick={ask}>
       <Send aria-hidden="true" /> Pedir el cambio
     </Button>
   );

@@ -333,7 +333,7 @@ describe("the conversation with Claude about an idea", () => {
     const [, raw] = await chat.json<Idea>("POST", "/api/ideas", { json: { raw: "algo crudo" } });
     expect(await chat.json("POST", `/api/ideas/${raw.id}/messages`, { json: { text: "cambiala" } })).toEqual([
       409,
-      { error: "Esa idea todavía no está ordenada: Claude atento la ordena primero y después le podés pedir cambios." },
+      { error: "Esa idea todavía no está ordenada: Faro la ordena primero y después le podés pedir cambios." },
     ]);
     expect(await chat.json("POST", "/api/ideas/000000000000/messages", { json: { text: "hola" } })).toEqual([
       404,
@@ -529,7 +529,7 @@ describe("relations between ideas and merges", () => {
   });
 });
 
-describe("ideas and Claude atento", () => {
+describe("ideas and Faro", () => {
   let watched: TestServer;
 
   beforeAll(async () => {

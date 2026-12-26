@@ -168,7 +168,7 @@ export function ProjectZone() {
                   onClick={() => scale.goToProject(project.id)}
                 >
                   <span className="truncate">{project.nombre}</span>
-                  {isWaitingForClaude(project) ? <StatusDot tone="working" label="Esperando a Claude" /> : null}
+                  {isWaitingForClaude(project) ? <StatusDot tone="working" label="Esperando a Faro" /> : null}
                 </Button>
                 <ProjectMenu project={project} />
               </span>

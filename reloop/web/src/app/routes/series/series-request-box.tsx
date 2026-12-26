@@ -54,14 +54,14 @@ export function SeriesRequestBox({
 
   return (
     <form
-      aria-label="Pedile una serie a Claude"
+      aria-label="Pedile una serie a Faro"
       className="mt-8"
       onSubmit={(event) => {
         event.preventDefault();
         void ask();
       }}
     >
-      <h2 className="text-[17px] font-medium">Pedile una serie a Claude</h2>
+      <h2 className="text-[17px] font-medium">Pedile una serie a Faro</h2>
       <AutoGrowTextarea
         aria-label="De qué va la serie"
         rows={2}
@@ -104,7 +104,7 @@ export function SeriesRequestBox({
         </div>
         <Button type="submit" disabled={!online || !ready || sending}>
           <Send aria-hidden="true" />
-          Pedírsela a Claude
+          Pedírsela a Faro
         </Button>
       </div>
     </form>

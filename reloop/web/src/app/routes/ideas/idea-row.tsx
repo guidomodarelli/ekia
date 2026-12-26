@@ -118,7 +118,7 @@ export function IdeaRow({
               />
               {raw ? null : (
                 <IconButton
-                  label={`Editar «${name}» con Claude`}
+                  label={`Editar «${name}» con Faro`}
                   icon={<Sparkles className="size-4" />}
                   onClick={onChat}
                 />

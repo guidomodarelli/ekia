@@ -105,6 +105,22 @@ function serverMessageOf(parsedBody: unknown): string | null {
   return null;
 }
 
+/** Solo las acciones que pueden iniciar trabajo necesitan la nueva elección. Cancelar siempre queda disponible. */
+function canStartAssistant(method: ApiMethod, path: string, body: RequestInit["body"]) {
+  if (method === "GET" || method === "DELETE") return false;
+  if (/^\/api\/production\/jobs\/[^/]+$/.test(path)) {
+    if (method === "PUT") return true;
+    if (method !== "PATCH" || typeof body !== "string") return false;
+    const { action } = JSON.parse(body);
+    return action === "resume" || action === "reply";
+  }
+  if (method === "PATCH") return /^\/api\/(?:scale|meta)\//.test(path);
+  return (
+    method === "POST" &&
+    /^\/api\/(?:watch\/request|ideas(?:\/[^/]+\/messages)?|scale(?:\/.*)?|videos\/bulk)$/.test(path)
+  );
+}
+
 /**
  * Reloop's `fetch` for the typed client: it never uses the browser cache (going back must not show a stale answer), and
  * it turns Reloop off, an error status or a body that is not JSON into an {@link ApiError}, with the method and the route
@@ -112,10 +128,29 @@ function serverMessageOf(parsedBody: unknown): string | null {
  */
 function reloopFetch(baseUrl: string): typeof fetch {
   const prefix = baseUrl.replace(/\/+$/, "");
-  return async (input, init) => {
+  let changingAssistant: Promise<Response> | undefined;
+  const send: typeof fetch = async (input, init) => {
     const method = (init?.method ?? "GET").toUpperCase() as ApiMethod;
     const url = String(input instanceof Request ? input.url : input);
     const path = url.startsWith(prefix) ? url.slice(prefix.length) : url;
+    // Estos pedidos pueden despertar a Faro. No entregues material al asistente anterior mientras se confirma el cambio.
+    if (changingAssistant && canStartAssistant(method, path, init?.body)) {
+      try {
+        await changingAssistant;
+      } catch (error) {
+        const reason =
+          "El pedido no se envió porque no se pudo guardar la configuración de Faro. Revisá el asistente y volvé a intentar.";
+        throw new ApiError({
+          method,
+          path,
+          status: 0,
+          serverMessage: reason,
+          userMessage: reason,
+          requestId: null,
+          cause: error,
+        });
+      }
+    }
     // a Blob (the dictation's audio, a video part, a thumbnail) goes as its bytes, with its own type: every fetch takes an
     // ArrayBuffer, not every one a Blob of another realm
     const headers = new Headers(init?.headers);
@@ -170,6 +205,16 @@ function reloopFetch(baseUrl: string): typeof fetch {
       });
     }
     return new Response(JSON.stringify(parsedBody), { status: response.status, headers: response.headers });
+  };
+  return async (input, init) => {
+    const request = send(input, init);
+    if (init?.method?.toUpperCase() !== "PUT" || String(input) !== prefix + "/api/watch") return request;
+    changingAssistant = request;
+    try {
+      return await request;
+    } finally {
+      if (changingAssistant === request) changingAssistant = undefined;
+    }
   };
 }
 

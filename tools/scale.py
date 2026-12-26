@@ -235,7 +235,7 @@ def download_version(vid):
     if not (os.path.exists(p) and os.path.getsize(p) > 0):
         import shutil
         tmp = p + ".parte"
-        with reloop._local.open(reloop.BASE + f"/raw/{vid}", timeout=900) as r, open(tmp, "wb") as f:
+        with reloop.local_http.open(reloop.BASE + f"/raw/{vid}", timeout=900) as r, open(tmp, "wb") as f:
             shutil.copyfileobj(r, f, 1 << 20)
         os.replace(tmp, p)
     return p
@@ -891,7 +891,7 @@ def _get_board(tid):
     """The board if it exists (without exiting the program if it does not)."""
     req = urllib.request.Request(reloop.BASE + f"/api/scale/{tid}", headers={"authorization": "Bearer local"})
     try:
-        with reloop._local.open(req, timeout=60) as r:
+        with reloop.local_http.open(req, timeout=60) as r:
             return json.loads(r.read() or b"null")
     except Exception:
         return None
@@ -1158,7 +1158,7 @@ def _notify_reloop(alive):
         req = urllib.request.Request(reloop.BASE + "/api/scale-helper", data=json.dumps({} if alive else {"alive": False}).encode(), method="POST")
         req.add_header("content-type", "application/json")
         req.add_header("authorization", "Bearer local")
-        reloop._local.open(req, timeout=3).read()
+        reloop.local_http.open(req, timeout=3).read()
     except Exception:
         pass
 

@@ -43,8 +43,8 @@ function summaryOf(board: NonNullable<ReturnType<typeof useScale>["boardData"]>)
     return (
       (request.desde === "guiones" ? "Viene de Guiones. " : "") +
       (board.modo === "estilo"
-        ? "Claude separa la grabación en piezas y arma un video por gancho, editado con el estilo que elegiste."
-        : "Claude se queda con la mejor toma de cada parte y las deja en orden, como el guion. Después armás vos todas las variantes que quieras.")
+        ? "Faro separa la grabación en piezas y arma un video por gancho, editado con el estilo que elegiste."
+        : "Faro se queda con la mejor toma de cada parte y las deja en orden, como el guion. Después armás vos todas las variantes que quieras.")
     );
   }
   if (!board.campana) return board.resumen ?? "";

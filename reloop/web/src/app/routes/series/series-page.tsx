@@ -146,7 +146,7 @@ export function SeriesPage() {
             )
           ) : !series.length ? (
             <EmptyState title="Todavía no tenés series" icon={<CalendarRange />} className="mx-auto max-w-[360px] py-6">
-              Contale a Claude de qué va la primera arriba: él arma los episodios y los ves acá.
+              Contale a Faro de qué va la primera arriba: él arma los episodios y los ves acá.
             </EmptyState>
           ) : (
             series.map((one) => (

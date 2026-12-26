@@ -1,0 +1,110 @@
+{
+  "latest": null,
+  "schemaVersion": 1,
+  "skill": "measured-performance-optimization",
+  "unitId": "claude-attentive.dock",
+  "verified": {
+    "baseline": {
+      "analyzer": "file-level/1",
+      "branch": "feature/faro-providers",
+      "commit": "eb94b994dc343bb793c1ef47ff5e8feb33ac8f97",
+      "files": {
+        "reloop/web/src/attentive-dock/install.ts": "1e05820c8b17783d",
+        "reloop/web/src/attentive-dock/view.ts": "87fd29f3c89d8990",
+        "reloop/web/src/attentive-dock/styles.ts": "1fc48dbcac49a7c8",
+        "reloop/web/src/attentive-dock/store.ts": "f61c8c85032b421f",
+        "reloop/web/src/comun/attentive-status.ts": "f75ca41dabe76e58",
+        "reloop/web/src/comun/assistant-provider.ts": "ee493b0519f8b9db",
+        "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
+      },
+      "fingerprint": "sha256:bba3f4b047ab0b25fb529318d5af147f9894d8dd7f01eeb7a81e0ce60338b7d2",
+      "inputs": {
+        "reloop/web/src/attentive-dock/install.ts#*": "1e05820c8b17783d",
+        "reloop/web/src/attentive-dock/view.ts#*": "87fd29f3c89d8990",
+        "reloop/web/src/attentive-dock/styles.ts#*": "1fc48dbcac49a7c8",
+        "reloop/web/src/attentive-dock/store.ts#*": "f61c8c85032b421f",
+        "reloop/web/src/comun/attentive-status.ts#*": "f75ca41dabe76e58",
+        "reloop/web/src/comun/assistant-provider.ts#*": "ee493b0519f8b9db",
+        "reloop/web/src/attentive-dock/model.ts#*": "6196309819e63d42"
+      },
+      "signals": {},
+      "uncommittedFiles": [
+        "reloop/web/src/attentive-dock/install.ts",
+        "reloop/web/src/attentive-dock/store.ts",
+        "reloop/web/src/attentive-dock/styles.ts",
+        "reloop/web/src/attentive-dock/view.ts",
+        "reloop/web/src/comun/assistant-provider.ts",
+        "reloop/web/src/comun/attentive-status.ts"
+      ]
+    },
+    "evidence": [
+      {
+        "command": "cd reloop && bun run test tests/attentive-status.test.ts tests/attentive-dock.test.ts tests/server/watch.test.ts tests/layout/assistant-dock.test.ts tests/app/api-client.test.ts --maxWorkers=3",
+        "durationMs": 9272,
+        "exitCode": 0,
+        "kind": "test",
+        "outcome": "pass",
+        "outputSha256": "eadaad00cb76c77b2002a50ba162e2e07f66df6d32102b0ac20979184827c25a",
+        "recordedAt": "2026-12-26T20:07:17.617Z",
+        "source": "witnessed",
+        "summary": "exit code 0"
+      },
+      {
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-26T20:07:17.716Z",
+        "source": "attested",
+        "summary": "El lector de pantalla informa los estados. La barra y el panel omiten las confirmaciones repetidas y conservan avisos de bloqueo. Las escrituras que disparan tareas esperan la confirmación y no pierden solicitudes por una sesión vencida."
+      },
+      {
+        "kind": "measurement",
+        "outcome": "measured",
+        "recordedAt": "2026-12-26T20:07:17.797Z",
+        "source": "attested",
+        "summary": "Al quitar el aviso de éxito intermedio la barra conserva la posición. La elección sigue generando un solo PUT.",
+        "tool": "Playwright",
+        "metric": "Desplazamiento vertical en píxeles durante el cambio de asistente",
+        "before": "42.19",
+        "after": "0",
+        "conditions": "Misma vista de Guiones en Chromium 1380x837 con la respuesta del PUT retenida 850 ms y el panel de Faro abierto."
+      }
+    ],
+    "limitations": [],
+    "mode": "full",
+    "pendingChecks": [],
+    "recordedAt": "2026-12-26T20:07:18.238Z",
+    "result": "verified",
+    "runId": "20261226T200708Z-3ccff9",
+    "scope": {
+      "decision": "full",
+      "reasons": [
+        "no previous coverage: the whole unit is analyzed"
+      ],
+      "relevantChangesAtBegin": [],
+      "suggestedScope": [
+        "measure the complete flow claude-attentive.dock before and after, same build, data and throttling; median of 3 for noisy metrics"
+      ]
+    },
+    "skill": {
+      "definitionFiles": {
+        "SKILL.md": "8009d7570e41afa2",
+        "references/bundle-lazy-loading.md": "687fd1107d865e9c",
+        "references/database-queries-n-plus-one.md": "ec9d1142b952aad1",
+        "references/images-fonts-scripts.md": "693a7bf147c99358",
+        "references/incremental-sweep-jobs.md": "c5c8e71bdba2e4a9",
+        "references/large-lists-dom.md": "8c39b8868ea4dc47",
+        "references/main-thread-long-tasks.md": "1b4d1e196e177f07",
+        "references/measurement-tools.md": "09a90a3ad362375e",
+        "references/memory-leaks.md": "c4b83fb18b23d59b",
+        "references/react-doctor-react-scan.md": "eac78118d89eb6b3",
+        "references/requests-caching.md": "e633dece788fb495",
+        "references/ssr-ttfb-streaming.md": "4af4c2c9b2ea71ef",
+        "references/unnecessary-renders.md": "286241722e646774"
+      },
+      "definitionHash": "sha256:5b37c6755ff2c070dfbea07faa90510925b8fd17a47da267f3961777c585ca28",
+      "name": "measured-performance-optimization",
+      "version": "1.8.0"
+    },
+    "report": "runs/20261226T200708Z-3ccff9.json"
+  }
+}

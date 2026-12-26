@@ -286,7 +286,7 @@ describe("library: selection and bulk actions", () => {
       },
     });
     mountAt("/biblioteca", server);
-    expect(await screen.findByText("Claude trabajando")).toBeTruthy(); // the video's line
+    expect(await screen.findByText("Faro trabajando")).toBeTruthy(); // the video's line
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleccionar «Suelto fijado»" }));
     fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar «Suelto sin estado»" }));
@@ -294,7 +294,7 @@ describe("library: selection and bulk actions", () => {
 
     const menu = await screen.findByRole("menu");
     expect(menu.textContent).toContain(
-      "Claude está corrigiendo 1 de los 2 videos elegidos: cuando termine, podés cambiarles el estado.",
+      "Faro está corrigiendo 1 de los 2 videos elegidos: cuando termine, podés cambiarles el estado.",
     );
     expect(within(menu).getByRole("menuitem", { name: "Aprobado" }).getAttribute("aria-disabled")).toBe("true");
     await user.click(within(menu).getByRole("menuitem", { name: "Aprobado" }));
@@ -306,7 +306,7 @@ describe("library: selection and bulk actions", () => {
     const server = await startLibraryReloop({
       "POST /api/videos/bulk": {
         status: 409,
-        body: { error: "Claude está corrigiendo este video: cuando termine, podés cambiarle el estado." },
+        body: { error: "Faro está corrigiendo este video: cuando termine, podés cambiarle el estado." },
       },
     });
     mountAt("/biblioteca", server);
@@ -316,7 +316,7 @@ describe("library: selection and bulk actions", () => {
     await user.click(within(await screen.findByRole("toolbar")).getByRole("button", { name: "Estado" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rechazado" }));
 
-    const alert = await screen.findByText(/No se pudo guardar: Reloop respondió: Claude está corrigiendo este video/);
+    const alert = await screen.findByText(/No se pudo guardar: Reloop respondió: Faro está corrigiendo este video/);
     expect(alert.textContent).toContain("(error 409)");
     const filters = screen.getByRole("group", { name: "Filtrar por estado" });
     await waitFor(() => expect(within(filters).getByRole("button", { name: /Rechazado\s*0/ })).toBeTruthy());
@@ -393,7 +393,7 @@ describe("library: selection and bulk actions", () => {
   });
 });
 
-describe("library: folders, trash and Claude atento", () => {
+describe("library: folders, trash and Faro", () => {
   it("creates a folder with the only «Nueva carpeta», next to the folders", async () => {
     let folders = [...FOLDERS];
     const server = await startLibraryReloop({
@@ -487,7 +487,7 @@ describe("library: folders, trash and Claude atento", () => {
     expect(await screen.findByText("La papelera está vacía.")).toBeTruthy();
   });
 
-  it("shows each video's state with Claude atento and links the new version", async () => {
+  it("shows each video's state with Faro and links the new version", async () => {
     const server = await startLibraryReloop({
       "GET /api/watch": {
         status: 200,
@@ -500,8 +500,8 @@ describe("library: folders, trash and Claude atento", () => {
     });
     mountAt("/biblioteca", server);
 
-    expect(await screen.findByText("Listo de Claude")).toBeTruthy();
-    expect(screen.getByText("Claude no pudo")).toBeTruthy();
+    expect(await screen.findByText("Listo de Faro")).toBeTruthy();
+    expect(screen.getByText("Faro no pudo")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ver la versión nueva" })).toBeTruthy();
     // the lines read the floating button's answer: one GET /api/watch for the whole tab
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -523,7 +523,7 @@ describe("library: folders, trash and Claude atento", () => {
     // Claude atento asks again while Claude works (ATTENTIVE_POLL_MS.ocupado); there is no «Actualizar» to press
     expect(
       await screen.findByText("5 VIDEOS", {}, { timeout: ATTENTIVE_POLL_MS.ocupado + 2000 }),
-      `ERROR: la Biblioteca no mostró la versión nueva cuando Claude terminó. POR QUÉ: no hay botón «Actualizar» (29/11/2026): la lista se pone al día sola cuando /api/watch pasa un video a «done». CÓMO: en library-page.tsx, invalidá LIBRARY_KEYS.videos cuando un video de la respuesta de Claude atento pasa a «done».`,
+      `ERROR: la Biblioteca no mostró la versión nueva cuando Faro terminó. POR QUÉ: no hay botón «Actualizar» (29/11/2026): la lista se pone al día sola cuando /api/watch pasa un video a «done». CÓMO: en library-page.tsx, invalidá LIBRARY_KEYS.videos cuando un video de la respuesta de Faro pasa a «done».`,
     ).toBeTruthy();
   });
 

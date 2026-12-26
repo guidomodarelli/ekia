@@ -162,7 +162,7 @@ describe("scale model: checking a variant", () => {
 
   it("says when Claude builds it (a note, a new scene) and when the same combination already exists", () => {
     expect(texts([{ id: "H1", nota: "título arriba" }, { id: "CTA1" }]).at(-1)).toBe(
-      "claude: Tiene 1 nota: esta variante la arma Claude, no el armado automático.",
+      "claude: Tiene 1 nota: esta variante la arma Faro, no el armado automático.",
     );
     const reloop = { mate_a: { vid: "v000000001", created: "2026-11-01", status: "approved" as const, versiones: 1 } };
     const checks = verify(data({ reloop }), SOURCE, ids("H1", "C1", "C2", "CTA1"));
@@ -203,7 +203,7 @@ describe("scale model: checking a variant", () => {
 });
 
 describe("scale model: the queue", () => {
-  it("shows a plain request as «Espera a Claude» while the automatic render is off or stuck", () => {
+  it("shows a plain request as «Espera a Faro» while the automatic render is off or stuck", () => {
     const now = Date.parse("2026-11-29T12:00:00Z");
     expect(kitJob(job({}), false, now)).toMatchObject({ estado: "aclaude", withoutHelper: true });
     expect(kitJob(job({}), true, now).estado).toBe("pendiente");

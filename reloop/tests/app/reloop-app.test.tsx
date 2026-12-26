@@ -68,7 +68,7 @@ describe("ReloopApp", () => {
     expect(notice.textContent).toContain("No hay conexión con Reloop.");
   });
 
-  it("puts the «Claude atento» button once, from the shared layout, and takes it out when the app leaves", async () => {
+  it("puts the «Faro» button once, from the shared layout, and takes it out when the app leaves", async () => {
     mountAt("/prueba-app", reloop.baseUrl);
     await screen.findByText("Reloop de Guido");
     fireEvent.click(await screen.findByRole("link", { name: "Probar un error de la API" }));
@@ -80,7 +80,7 @@ describe("ReloopApp", () => {
     expect(document.getElementById(DOCK_ROOT_ID)).toBeNull();
   });
 
-  it("asks Reloop for «Claude atento» through the app's own client, the same Reloop the pages talk to", async () => {
+  it("asks Reloop for «Faro» through the app's own client, the same Reloop the pages talk to", async () => {
     localStorage.setItem("auth_token", "local");
     mountAt("/prueba-app", reloop.baseUrl);
 

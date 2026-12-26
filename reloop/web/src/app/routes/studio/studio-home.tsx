@@ -130,7 +130,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
 
   /** What the box can do now: send the request, or dictate the idea. */
   const canSend = !!idea.trim() || (source === "video" && !!vid);
-  const roundButtonLabel = dictation.recording ? "Terminar" : canSend ? "Pedírselo a Claude" : "Dictar tu idea";
+  const roundButtonLabel = dictation.recording ? "Terminar" : canSend ? "Pedírselo a Faro" : "Dictar tu idea";
 
   const chooseSource = (next: StudioSource): void => {
     setSource(next);
@@ -199,7 +199,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
         setCaptureIds([...ids]);
         writeCaptures(mode, ids);
       }
-      notify.info("Listo: Claude las va a mirar.");
+      notify.info("Listo: Faro las va a mirar.");
     } catch (uploadError) {
       console.error(`StudioHome:uploadCaptures failed (${images.length} capturas, modo ${mode})`, uploadError);
       notify.error(`No se pudo subir la captura. ${messageForPerson(uploadError)}`);
@@ -279,8 +279,7 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
         ) : null}
       </div>
       <p className="mx-0.5 mt-3.5 text-[13px] leading-normal text-muted-foreground">
-        Fondos: Claude usa cuadros de tu video o las fotos que pongas en tu carpeta Editar con IA › 1 References ›
-        Fondos.
+        Fondos: Faro usa cuadros de tu video o las fotos que pongas en tu carpeta Editar con IA › 1 References › Fondos.
       </p>
 
       {claude.status}

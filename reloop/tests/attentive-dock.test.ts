@@ -31,9 +31,9 @@ const mouseOver = (target: Element): void => {
 };
 
 describe("statusLockedText y busyVideoIds", () => {
-  it("un video: «Claude está corrigiendo este video» y cuándo se puede cambiar", () => {
+  it("un video: «Faro está corrigiendo este video» y cuándo se puede cambiar", () => {
     expect(statusLockedText(1, 1)).toBe(VIDEO_ATTENTIVE_TEXTS.estadoBloqueado);
-    expect(statusLockedText(1, 1)).toContain("Claude está corrigiendo este video");
+    expect(statusLockedText(1, 1)).toContain("Faro está corrigiendo este video");
   });
 
   it("varios: cuántos de los elegidos tiene Claude", () => {
@@ -73,7 +73,7 @@ describe("describeDock", () => {
       indicador: "Apagado",
       destacado: null,
     });
-    expect(dock.anuncio).toBe("Claude atento: Apagado");
+    expect(dock.anuncio).toBe("Faro: Apagado");
   });
 
   it("atento sin pedidos: solo el estado general", () => {
@@ -84,7 +84,7 @@ describe("describeDock", () => {
   it("falta un paso: lo dice y explica qué hacer en el detalle", () => {
     const dock = describeDock({ enabled: true, listening: true, claude: "needs_authorization" }, { nowMs: NOW });
     expect(dock.indicador).toBe("Falta un paso");
-    expect(dock.detalle).toContain("Autorizá Claude atento");
+    expect(dock.detalle).toContain("iniciá sesión");
   });
 
   it("trabajando en un video: su título, el último paso y la lista de pasos", () => {
@@ -103,14 +103,14 @@ describe("describeDock", () => {
     expect(dock.destacado).toMatchObject({
       vid,
       estado: "working",
-      titulo: "Claude está corrigiendo #4 · gancho 3 · v9",
+      titulo: "Faro está corrigiendo #4 · gancho 3 · v9",
       detalle: "Cortando el gancho",
       pasos: ["Leyendo los comentarios", "Cortando el gancho"],
       enlace: `/v/${vid}`,
     });
     expect(dock.busy).toBe(true);
     expect(dock.finished).toBeNull();
-    expect(dock.anuncio).toBe("Claude está corrigiendo #4 · gancho 3 · v9. Cortando el gancho");
+    expect(dock.anuncio).toBe("Faro está corrigiendo #4 · gancho 3 · v9. Cortando el gancho");
   });
 
   it("en la página de ese mismo video dice «este video» y no ofrece ir a él", () => {
@@ -134,7 +134,7 @@ describe("describeDock", () => {
       },
       { nowMs: NOW },
     );
-    expect(dock.destacado).toMatchObject({ titulo: "Claude no pudo corregir gancho 2 v6", detalle: motivo });
+    expect(dock.destacado).toMatchObject({ titulo: "Faro no pudo corregir gancho 2 v6", detalle: motivo });
     expect(dock.busy).toBe(false);
     expect(dock.finished).toEqual({ state: "failed", key: `${vid}:failed:${minutesAgo(5)}` });
   });
@@ -149,7 +149,7 @@ describe("describeDock", () => {
       { nowMs: NOW },
     );
     expect(dock.destacado).toMatchObject({
-      titulo: "Listo: Claude corrigió Reel",
+      titulo: "Listo: Faro corrigió Reel",
       enlace: "/v/abababab01",
       enlaceTexto: VIDEO_ATTENTIVE_TEXTS.done.verVersion,
     });
@@ -206,12 +206,32 @@ class FakeReloop {
   calls: string[] = [];
   request: AttentiveRequest = async (method, body) => {
     this.calls.push(method);
-    if (method === "PUT" && body) this.response = { ...this.response, enabled: body.enabled };
+    if (method === "PUT" && body && this.status === 200) this.response = { ...this.response, ...body };
     return { status: this.status, body: this.status === 200 ? this.response : { error: "clave incorrecta" } };
   };
 }
 
 describe("createAttentiveStore", () => {
+  it("una lectura anterior no revierte un cambio de motor confirmado", async () => {
+    const issue =
+      "ERROR: Cambió el motor al actualizar. POR QUÉ: El sondeo puede terminar después de guardar. CÓMO: Invalidá la lectura anterior en attentive-dock/store.";
+    let resolveOld!: (answer: { status: number; body: unknown }) => void;
+    const store = createAttentiveStore({
+      isHidden: () => false,
+      request: (method, body) =>
+        method === "GET"
+          ? new Promise((resolve) => {
+              resolveOld = resolve;
+            })
+          : Promise.resolve({ status: 200, body: { enabled: false, ...body } }),
+    });
+    const read = store.refresh();
+    await store.setProvider("codex");
+    resolveOld({ status: 200, body: { enabled: false, provider: "claude" } });
+    await read;
+    expect(store.get(), `${issue}`).toMatchObject({ enabled: false, provider: "codex" });
+  });
+
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -292,14 +312,66 @@ describe("mountAttentiveDock", () => {
   });
   afterEach(() => store.stop());
 
-  it("identifica a Claude y su estado con el panel cerrado, incluso después de una actualización", async () => {
+  it("actualiza el estilo al montar Faro de nuevo sin duplicar la hoja", () => {
     const issue =
-      "ERROR: Falta identificar el interruptor. POR QUÉ: Un punto de color no explica qué se activa. CÓMO: Revisá el botón y paint en attentive-dock/view.ts.";
-    expect(toggle().textContent, `${issue}`).toContain("Claude atento");
-    expect(toggle().textContent, `${issue}`).toContain("Activo");
-    reloop.response = { enabled: false };
+      "ERROR: Faro retuvo los estilos anteriores. POR QUÉ: La recarga en caliente conserva el documento. CÓMO: Actualizá la hoja existente al volver a montar el control.";
+    const sheet = document.getElementById(mounted.root.id + "-css")!;
+    const current = sheet.textContent;
+    sheet.textContent = "";
+    mounted.unmount();
+    mounted = mountAttentiveDock(document, store, { currentVid: null, now: () => NOW });
+    expect(document.querySelectorAll("#" + sheet.id), `${issue}`).toHaveLength(1);
+    expect(sheet.textContent, `${issue}`).toBe(current);
+  });
+
+  it("permite elegir con Faro apagado y conserva la selección si falla el guardado", async () => {
+    const issue =
+      "ERROR: El selector no respeta el motor. POR QUÉ: Cambiar la cuenta y encender Faro son acciones independientes. CÓMO: Revisá las opciones del panel y la reversión del PUT.";
+    reloop.response = { enabled: false, provider: "claude", canChooseProvider: true };
     await store.refresh();
-    expect(toggle().textContent, `${issue}`).toContain("Apagado");
+    toggle().click();
+    const choice = (value: string) =>
+      panel().querySelector<HTMLInputElement>('input[type=radio][value="' + value + '"]')!;
+    expect(toggle().textContent, `${issue}`).toContain("Faro");
+    expect(panel().textContent, `${issue}`).toContain("ChatGPT (Codex)");
+    choice("codex").click();
+    await vi.waitFor(() => expect(choice("codex").getAttribute("aria-disabled"), `${issue}`).toBe("false"));
+    expect(reloop.response, `${issue}`).toMatchObject({ enabled: false, provider: "codex" });
+    reloop.status = 503;
+    choice("claude").click();
+    await vi.waitFor(() => expect(choice("codex").checked, `${issue}`).toBe(true));
+    expect(panel().hidden, `${issue}`).toBe(false);
+    expect(barSwitch().getAttribute("aria-checked"), `${issue}`).toBe("false");
+  });
+
+  it("mantiene el nombre del asistente ocupado aunque el siguiente pedido sea para otro", async () => {
+    const issue =
+      "ERROR: Se atribuyó un trabajo en curso al asistente siguiente. POR QUÉ: La elección solo afecta pedidos futuros. CÓMO: Usá workingProvider en la barra.";
+    reloop.response = {
+      enabled: true,
+      canChooseProvider: true,
+      provider: "codex",
+      working: true,
+      workingProvider: "claude",
+    };
+    await store.refresh();
+    expect(toggle().textContent, `${issue}`).toContain("Trabajando · Claude");
+    expect(panel().querySelector<HTMLInputElement>("input:checked")?.value, `${issue}`).toBe("codex");
+  });
+  it("deja solo el nombre y el asistente a la vista y anuncia el estado a lectores de pantalla", async () => {
+    const issue =
+      "ERROR: La barra repite u oculta el estado. POR QUÉ: El punto y el interruptor ya lo muestran. CÓMO: Conservá el estado accesible sin repetirlo en el rótulo.";
+    expect(toggle().textContent?.trim(), `${issue}`).toBe("Faro");
+    reloop.response = { ...listening, provider: "claude", canChooseProvider: true };
+    await store.refresh();
+    expect(toggle().textContent?.trim(), `${issue}`).toBe("FaroClaude");
+    expect(toggle().getAttribute("aria-label"), `${issue}`).toBe("Faro: Activo · Claude");
+    expect(barSwitch().getAttribute("aria-checked"), `${issue}`).toBe("true");
+    reloop.response = { enabled: false, provider: "codex", canChooseProvider: true };
+    await store.refresh();
+    expect(toggle().textContent?.trim(), `${issue}`).toBe("FaroCodex");
+    expect(toggle().getAttribute("aria-label"), `${issue}`).toBe("Faro: Apagado · Codex");
+    expect(panel().textContent, `${issue}`).not.toContain("Apagado");
     expect(barSwitch().getAttribute("aria-checked"), `${issue}`).toBe("false");
     expect(panel().hidden, `${issue}`).toBe(true);
   });
@@ -314,13 +386,13 @@ describe("mountAttentiveDock", () => {
     expect(toggle().getAttribute("aria-expanded")).toBe("true");
     expect(panel().hidden).toBe(false);
     expect(toggle().getAttribute("aria-controls")).toBe(panel().id);
-    expect(panel().textContent).toContain("Atento");
+    expect(panel().textContent).not.toContain("Atento");
   });
 
   it("la bolita dice qué pasa en su nombre accesible y en su tooltip, con cualquier tamaño", () => {
     const dock = document.getElementById("reloop-atento")!;
-    expect(toggle().getAttribute("aria-label")).toBe("Claude atento: Activo");
-    expect(toggle().dataset.tip).toBe("Ver actividad de Claude atento");
+    expect(toggle().getAttribute("aria-label")).toBe("Faro: Activo");
+    expect(toggle().dataset.tip).toBe("Ver actividad de Faro");
     for (const [size, className] of [
       ["light", "fa-light-only"],
       ["hidden", "fa-hidden"],
@@ -352,21 +424,19 @@ describe("mountAttentiveDock", () => {
   it("el estado va en una región aria-live polite que cambia solo cuando cambia lo que dice", async () => {
     const live = document.querySelector<HTMLElement>("[aria-live]")!;
     expect(live.getAttribute("aria-live")).toBe("polite");
-    expect(live.textContent).toBe("Claude atento: Atento");
+    expect(live.textContent).toBe("Faro: Atento");
     reloop.response = {
       enabled: true,
       working: true,
       videos: { aaaaaaaaaa: { state: "working", title: "Reel <b>largo</b>" } },
     };
     await store.refresh();
-    expect(live.textContent).toBe(
-      `Claude está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.working.detalle}`,
-    );
+    expect(live.textContent).toBe(`Faro está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.working.detalle}`);
     expect([...document.querySelectorAll("b")].map((bold) => bold.textContent)).not.toContain("largo");
     expect(toggle().dataset.tip).toBe(
-      `Claude está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.working.detalle}`,
+      `Faro está corrigiendo Reel <b>largo</b>. ${VIDEO_ATTENTIVE_TEXTS.working.detalle}`,
     );
-    expect(toggle().getAttribute("aria-label")).toBe(`Claude atento: Trabajando. ${toggle().dataset.tip}`);
+    expect(toggle().getAttribute("aria-label")).toBe(`Faro: Trabajando. ${toggle().dataset.tip}`);
   });
 
   describe("tooltip de la barra", () => {
@@ -376,7 +446,7 @@ describe("mountAttentiveDock", () => {
       expect(tip().hidden).toBe(true);
       vi.advanceTimersByTime(DOCK_TOOLTIP_DELAY_MS);
       expect(tip().hidden).toBe(false);
-      expect(tip().textContent).toBe("Ver actividad de Claude atento");
+      expect(tip().textContent).toBe("Ver actividad de Faro");
       expect(toggle().getAttribute("aria-describedby")).toBe(tip().id);
       vi.useRealTimers();
     });
@@ -452,7 +522,7 @@ describe("mountAttentiveDock", () => {
     await vi.waitFor(() => expect(barSwitch().getAttribute("aria-checked")).toBe("false"));
     expect(reloop.calls).toContain("PUT");
     expect(panel().hidden).toBe(true);
-    expect(toggle().getAttribute("aria-label")).toBe("Claude atento: Apagado");
+    expect(toggle().getAttribute("aria-label")).toBe("Faro: Apagado");
   });
 
   it("si el switch no se guarda, vuelve atrás y lo dice a la vista, con el panel cerrado", async () => {
@@ -481,7 +551,7 @@ describe("mountAttentiveDock", () => {
     toggle().click();
     const link = panel().querySelector<HTMLAnchorElement>("a[href='/v/bbbbbbbbbb']");
     expect(link?.textContent).toBe(VIDEO_ATTENTIVE_TEXTS.done.verVersion);
-    expect(panel().textContent).toContain("Listo: Claude corrigió Reel");
+    expect(panel().textContent).toContain("Listo: Faro corrigió Reel");
   });
 });
 
@@ -575,7 +645,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     const dock = mountOverControl(1557, { controlBox: ROW_BOX });
     expect(
       sizeThatFits(document, dock),
-      "ERROR: Claude atento tapa las palabras. POR QUÉ: En Lite las líneas también se leen hasta el final. CÓMO: Protegé las frases de solo lectura.",
+      "ERROR: Faro tapa las palabras. POR QUÉ: En Lite las líneas también se leen hasta el final. CÓMO: Protegé las frases de solo lectura.",
     ).toBe("hidden");
   });
 
@@ -602,7 +672,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     const dock = mountOverControl(1557, { controlBox: ROW_BOX });
     expect(
       sizeThatFits(document, dock),
-      "ERROR: Claude atento tapa la frase. POR QUÉ: El cursor y las palabras necesitan el ancho completo. CÓMO: Revisá los campos editables en install.ts.",
+      "ERROR: Faro tapa la frase. POR QUÉ: El cursor y las palabras necesitan el ancho completo. CÓMO: Revisá los campos editables en install.ts.",
     ).toBe("hidden");
   });
 
@@ -623,7 +693,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     const dock = mountOverControl(1557, { controlBox: ROW_BOX });
     expect(
       sizeThatFits(document, dock),
-      "ERROR: Claude atento tapa parte de la acción principal. POR QUÉ: en el reel de Lite tapaba el tiempo de «Comentar en…» en un celular. CÓMO: contá el botón principal entero en install.ts.",
+      "ERROR: Faro tapa parte de la acción principal. POR QUÉ: en el reel de Lite tapaba el tiempo de «Comentar en…» en un celular. CÓMO: contá el botón principal entero en install.ts.",
     ).toBe("hidden");
   });
 
@@ -632,7 +702,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     const fits = sizeThatFits(document, dock);
     expect(
       fits,
-      `ERROR: el botón quedó «${fits}» sobre una fila de una lista. POR QUÉ: en el celu las filas llenan la pantalla y Claude atento desaparecía (29/11/2026). CÓMO: en install.ts, un control que se va al desplazar cuenta solo si el botón le tapa una buena parte (COVERED_SHARE).`,
+      `ERROR: el botón quedó «${fits}» sobre una fila de una lista. POR QUÉ: en el celu las filas llenan la pantalla y Faro desaparecía (29/11/2026). CÓMO: en install.ts, un control que se va al desplazar cuenta solo si el botón le tapa una buena parte (COVERED_SHARE).`,
     ).toBe("light");
   });
 
@@ -666,7 +736,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     const fits = sizeThatFits(document, dock);
     expect(
       fits,
-      `ERROR: el botón quedó «${fits}» por un control que no se ve. POR QUÉ: en la lista de Lite cada fila esconde su «Eliminar» y Claude atento desaparecía. CÓMO: en install.ts, contar un control solo si es lo primero que se ve en ese punto (sin contar el botón).`,
+      `ERROR: el botón quedó «${fits}» por un control que no se ve. POR QUÉ: en la lista de Lite cada fila esconde su «Eliminar» y Faro desaparecía. CÓMO: en install.ts, contar un control solo si es lo primero que se ve en ese punto (sin contar el botón).`,
     ).toBe("light");
   });
 
@@ -689,6 +759,23 @@ describe("el botón en una página que se desplaza (el celu)", () => {
   it("un control fijo (que no se va al desplazar) sigue contando", () => {
     const dock = mountOverControl(1557, { controlIsFixed: true });
     expect(sizeThatFits(document, dock)).toBe("hidden");
+  });
+
+  it("desconecta la barra anterior al volver a cargar Faro", async () => {
+    const issue =
+      "ERROR: Sigue activa la barra desmontada. POR QUÉ: Cada recarga acumularía respuestas a las teclas y al estado. CÓMO: Liberá la suscripción y los eventos en el desmontaje.";
+    const unmount = mountDockOnPage(window, store);
+    const oldSwitch = barSwitch();
+    const oldPanel = panel();
+    const initial = oldSwitch.getAttribute("aria-checked");
+    toggle().click();
+    expect(oldPanel.hidden, `${issue}`).toBe(false);
+    unmount();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    reloop.response = { enabled: initial !== "true" };
+    await store.refresh();
+    expect(oldSwitch.getAttribute("aria-checked"), `${issue}`).toBe(initial);
+    expect(oldPanel.hidden, `${issue}`).toBe(false);
   });
 
   it("deja lugar abajo de la página para que el último control quede por encima del botón", () => {
@@ -715,7 +802,7 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     window.dispatchEvent(new Event("resize"));
     expect(
       { column: parseFloat(column.style.paddingBottom) || 0, body: document.body.style.paddingBottom },
-      `ERROR: Claude atento reservó su lugar en el body. POR QUÉ: el lugar queda fuera del marco y la barra lateral (sticky) termina antes del final de la página, con un hueco blanco abajo (29/11/2026). CÓMO: en install.ts, reservá el lugar en el elemento [data-attentive-room] (la columna del contenido de SidebarLayout) y en el body solo si la página no tiene uno.`,
+      `ERROR: Faro reservó su lugar en el body. POR QUÉ: el lugar queda fuera del marco y la barra lateral (sticky) termina antes del final de la página, con un hueco blanco abajo (29/11/2026). CÓMO: en install.ts, reservá el lugar en el elemento [data-attentive-room] (la columna del contenido de SidebarLayout) y en el body solo si la página no tiene uno.`,
     ).toEqual({ column: expect.any(Number), body: "" });
     expect(parseFloat(column.style.paddingBottom)).toBeGreaterThanOrEqual(812 - 764);
     unmount();
@@ -809,7 +896,7 @@ describe("el botón junto a un panel lateral (la columna de comentarios del vide
     const shown = dockSize();
     expect(
       { size: shown, besideColumn: barBox.right <= 1482 && barBox.right >= 1482 - 2 * BAR_MARGIN },
-      `ERROR: en la página del video en la compu Claude atento quedó «${shown}» y no al lado de la columna de comentarios (su borde derecho en ${barBox.right}, la columna empieza en 1482). POR QUÉ: abajo a la derecha tapaba «Comentar» en todos sus tamaños y no aparecía nunca (30/11/2026). CÓMO: en install.ts, si un [data-attentive-beside] está debajo del lugar del botón y ocupa el lado derecho, correr el botón a su izquierda (right = ancho de la ventana - left de la columna + margen).`,
+      `ERROR: en la página del video en la compu Faro quedó «${shown}» y no al lado de la columna de comentarios (su borde derecho en ${barBox.right}, la columna empieza en 1482). POR QUÉ: abajo a la derecha tapaba «Comentar» en todos sus tamaños y no aparecía nunca (30/11/2026). CÓMO: en install.ts, si un [data-attentive-beside] está debajo del lugar del botón y ocupa el lado derecho, correr el botón a su izquierda (right = ancho de la ventana - left de la columna + margen).`,
     ).toEqual({ size: "normal", besideColumn: true });
     unmount();
   });
@@ -823,7 +910,7 @@ describe("el botón junto a un panel lateral (la columna de comentarios del vide
     window.dispatchEvent(new Event("resize"));
     expect(
       dockRoot().style.right,
-      "ERROR: en el celu Claude atento se corrió por la columna de comentarios. POR QUÉ: ahí la columna va abajo del video, a todo el ancho, y el botón tiene que quedar abajo a la derecha. CÓMO: en install.ts, correr el botón solo junto a un panel que ocupa el lado derecho de la ventana.",
+      "ERROR: en el celu Faro se corrió por la columna de comentarios. POR QUÉ: ahí la columna va abajo del video, a todo el ancho, y el botón tiene que quedar abajo a la derecha. CÓMO: en install.ts, correr el botón solo junto a un panel que ocupa el lado derecho de la ventana.",
     ).toBe("");
     unmount();
   });

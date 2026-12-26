@@ -288,12 +288,12 @@ describe("Guiones", () => {
     const user = userWithClipboard();
     mountAt("/preproduction#/all", reloop.baseUrl);
     const idea = await screen.findByRole("textbox", { name: "Tu idea" });
-    const intentButton = screen.getByRole("button", { name: "¿Para qué es?: Que Claude proponga" });
-    expect(screen.getByRole("button", { name: "Formato: Que Claude proponga" })).toBeTruthy();
+    const intentButton = screen.getByRole("button", { name: "¿Para qué es?: Que Faro proponga" });
+    expect(screen.getByRole("button", { name: "Formato: Que Faro proponga" })).toBeTruthy();
 
     // nothing chosen: the request asks Claude to propose and to say which it chose
     fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
-    const send = screen.getByRole("button", { name: "Pedírselo a Claude" });
+    const send = screen.getByRole("button", { name: "Pedírselo a Faro" });
     await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false));
     expect(
       send.textContent,
@@ -313,7 +313,7 @@ describe("Guiones", () => {
     expect(localStorage.getItem("preproduction_intent")).toBe("educar");
 
     // the formats: the ones for that intention first, then all the others (22 in all, none hidden)
-    await user.click(screen.getByRole("button", { name: "Formato: Que Claude proponga" }));
+    await user.click(screen.getByRole("button", { name: "Formato: Que Faro proponga" }));
     const suggested = await screen.findByRole("group", { name: "Sugeridos para enseñar" });
     expect(within(suggested).getByRole("menuitemradio", { name: /^Paso a paso/ })).toBeTruthy();
     expect(within(suggested).getByRole("menuitemradio", { name: /^Tip rápido/ })).toBeTruthy();
@@ -328,20 +328,20 @@ describe("Guiones", () => {
     expect(localStorage.getItem("preproduction_shape")).toBe("error_propio");
 
     fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
-    fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Faro" }));
     await waitFor(() => expect(jobs.sent).toHaveLength(2));
     expect(jobs.sent[1]!.request).toContain("Para qué es: Enseñar (intencion educar)");
     expect(jobs.sent[1]!.request).toContain("Formato: Mi error más grande (forma error_propio)");
   });
 
-  it("remembers the choices after a reload, and goes back to «Que Claude proponga» from the menu", async () => {
+  it("remembers the choices after a reload, and goes back to «Que Faro proponga» from the menu", async () => {
     const user = userWithClipboard();
     localStorage.setItem("preproduction_intent", "inspirar");
     localStorage.setItem("preproduction_shape", "caso");
     mountAt("/preproduction#/all", reloop.baseUrl);
     await user.click(await screen.findByRole("button", { name: "Formato: Caso real" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: /^Que Claude proponga/ }));
-    expect(screen.getByRole("button", { name: "Formato: Que Claude proponga" })).toBeTruthy();
+    await user.click(await screen.findByRole("menuitemradio", { name: /^Que Faro proponga/ }));
+    expect(screen.getByRole("button", { name: "Formato: Que Faro proponga" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "¿Para qué es?: Inspirar" })).toBeTruthy();
     expect(localStorage.getItem("preproduction_shape")).toBeNull();
   });
@@ -674,7 +674,7 @@ describe("Guiones", () => {
       // the id stays out of the address once it is read
       await waitFor(() => expect(router.state.location.search).toEqual({}));
 
-      fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
+      fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Faro" }));
 
       await waitFor(() => expect(jobs.sent).toHaveLength(1));
       expect(jobs.sent[0]!.request, `ERROR: se perdió el rango de la idea. ${REQUEST_GUIDE}`).toMatch(
@@ -761,7 +761,7 @@ describe("Guiones", () => {
       // the id stays out of the address once it is read
       await waitFor(() => expect(router.state.location.search).toEqual({}));
 
-      fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
+      fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Faro" }));
 
       await waitFor(() => expect(jobs.sent).toHaveLength(1));
       expect(jobs.sent[0]!.request).toContain("(intencion vender)");
@@ -773,15 +773,15 @@ describe("Guiones", () => {
       expect(screen.queryByText(/Desde el episodio/)).toBeNull();
     });
 
-    it("leaves «Que Claude proponga» for what the episode has not decided, whatever was chosen before", async () => {
+    it("leaves «Que Faro proponga» for what the episode has not decided, whatever was chosen before", async () => {
       localStorage.setItem("preproduction_intent", "inspirar");
       localStorage.setItem("preproduction_shape", "historia");
       routes["GET /api/series"] = { status: 200, body: { series: [SERIES] } };
       mountAt("/preproduction?episode=e1e1e1e1e1e1", reloop.baseUrl);
 
       await screen.findByText(/Desde el episodio: «Es caro»/);
-      expect(screen.getByRole("button", { name: "¿Para qué es?: Que Claude proponga" })).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Formato: Que Claude proponga" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "¿Para qué es?: Que Faro proponga" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Formato: Que Faro proponga" })).toBeTruthy();
     });
 
     it("says so when the episode is not there any more, and leaves the composer as it was", async () => {
@@ -945,7 +945,7 @@ describe("Guiones", () => {
     await screen.findByRole("list", { name: "Tus guiones" });
     const idea = await screen.findByRole("textbox", { name: "Tu idea" });
     fireEvent.input(idea, { target: { value: "Cómo revisar una factura antes de pagarla" } });
-    fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Faro" }));
 
     await waitFor(() => expect(jobs.sent).toHaveLength(1));
     expect(jobs.sent[0]!.request, `ERROR: el pedido nuevo fijó un tiempo. ${REQUEST_GUIDE}`).toMatch(
@@ -1008,7 +1008,7 @@ describe("Guiones", () => {
 
     fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
     expect(localStorage.getItem("preproduction_idea")).toBe("Cómo grabo tres reels en una tarde con el celu");
-    fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Faro" }));
 
     const region = await screen.findByRole("region", { name: "Estado del pedido" });
     expect(
@@ -1058,7 +1058,7 @@ describe("Guiones", () => {
     const idea = await screen.findByRole("textbox", { name: "Tu idea" });
     await screen.findByRole("list", { name: "Tus guiones" });
     fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Pedírselo a Claude" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pedírselo a Faro" }));
 
     expect(await screen.findByText(/No se pudo mandar el pedido/)).toBeTruthy();
     expect((idea as HTMLTextAreaElement).value).toBe("Cómo grabo tres reels en una tarde con el celu");
@@ -1823,7 +1823,7 @@ describe("Guiones", () => {
   it("asks for another hook from the script, shows it when it is done and stays on the script", async () => {
     const router = mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
     await unfold("Otro gancho");
-    fireEvent.click(screen.getByRole("button", { name: "Pedirle otro a Claude" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pedirle otro a Faro" }));
 
     expect(await screen.findByRole("region", { name: "Estado del pedido" })).toBeTruthy();
     expect(jobs.sent[0]).toMatchObject({
@@ -1859,7 +1859,7 @@ describe("Guiones", () => {
     const idea = await screen.findByRole("textbox", { name: "Tu idea" });
     const list = await screen.findByRole("list", { name: "Tus guiones" });
     fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
-    fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Faro" }));
     await waitFor(() => expect(jobs.sent).toHaveLength(1));
     fireEvent.click(within(list).getByRole("button", { name: /^Cómo edito un reel/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Cómo edito un reel en 10 minutos" })).toBeTruthy();

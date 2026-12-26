@@ -97,7 +97,7 @@ export function VideoHeader() {
         return notice("Este video no está en esta compu (se subió desde otra o lo moviste).", REVEAL_RESULT_MS);
       if (status.state === "expired") break;
     }
-    notice("Claude atento no respondió a tiempo. Probá de nuevo en unos segundos.", REVEAL_RESULT_MS);
+    notice("Faro no respondió a tiempo. Probá de nuevo en unos segundos.", REVEAL_RESULT_MS);
   };
 
   const deleteVideo = async (): Promise<void> => {

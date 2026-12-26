@@ -26,7 +26,7 @@ const requestFor = (vid: string, captures: unknown) => ({
   mode: "auto",
 });
 const claim = async (url: string) =>
-  (await server.json<{ lease: string }>("POST", url + "/claim", { json: { agent: "claude" } }))[1].lease;
+  (await server.json<{ lease: string }>("POST", url + "/claim", { json: { agent: "claude", mode: "auto" } }))[1].lease;
 
 it("keeps an image of the video, answers it back and refuses anything else", async () => {
   const vid = await addVideo(server);

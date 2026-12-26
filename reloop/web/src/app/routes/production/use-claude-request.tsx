@@ -131,7 +131,7 @@ export function useClaudeRequest({
   else if (jobs.isError && !jobs.data)
     status = (
       <ApiErrorNotice
-        title="No se pudo ver si Claude ya está con un pedido."
+        title="No se pudo ver si Faro ya está con un pedido."
         error={jobs.error}
         onRetry={() => void jobs.refetch()}
       />

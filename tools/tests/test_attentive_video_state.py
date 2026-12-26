@@ -98,7 +98,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
                          "POR QUÉ: la página muestra «Recibido» con eso. CÓMO: devolvé status(A) en /api/watch/request.")
         self.assertTrue(body["videos"][vid]["requestedAt"].endswith("Z"))
         self.assertEqual(body["videos"][vid].get("title"), "Reel para corregir", "ERROR: videos[vid] no trae el título. "
-                         "POR QUÉ: el botón flotante de Claude atento dice «Claude está corrigiendo <título>» en todas las "
+                         "POR QUÉ: el botón flotante de Claude atento dice «Faro está corrigiendo <título>» en todas las "
                          "páginas sin pedir cada video. CÓMO: guardá title en notifyWatch (setVideoStates, reloop/web/src/server/storage/watch-state.ts).")
         _, meta = self.server.request("GET", f"/api/meta/{vid}")
         self.assertEqual(meta["status"], "redo")
@@ -181,7 +181,7 @@ class AttentiveVideoStateTests(unittest.TestCase):
                              f"({answer}). POR QUÉ: si el estado cambia mientras Claude lo corrige, la persona pierde de vista "
                              "qué está pasando y Claude sube una versión sobre un pedido que ya no existe. CÓMO: rechazá con 409 "
                              "los cambios de status de un video con isClaudeBusyWith en reloop/web/src/server.")
-            self.assertIn("Claude está corrigiendo", answer["error"], f"ERROR: el 409 de {path_name} no le dice a la persona "
+            self.assertIn("Faro está corrigiendo", answer["error"], f"ERROR: el 409 de {path_name} no le dice a la persona "
                           "por qué. POR QUÉ: la página muestra ese texto. CÓMO: usá el mensaje de bloqueo de reloop/web/src/server/storage/watch-state.ts.")
         self.assertEqual(self.status_of(vid), "redo", "ERROR: un cambio rechazado igual tocó el estado. POR QUÉ: "
                          "el 409 tiene que ser todo o nada. CÓMO: chequeá el bloqueo antes de editMeta en reloop/web/src/server.")

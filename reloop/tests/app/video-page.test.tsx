@@ -1,6 +1,6 @@
 /**
  * The video page (`/v/$id`) mounted for real in jsdom against a fake Reloop that answers like the real one: what it
- * shows from the video's meta, commenting, replying, resolving and editing, the owner's «Para Claude» panel (status,
+ * shows from the video's meta, commenting, replying, resolving and editing, the owner's «Para Faro» panel (status,
  * Claude atento, the status locked while Claude has the video), the settings, the transcript, the keyboard and moving to
  * another video. jsdom has no media playback: these tests do not play the video.
  */
@@ -200,7 +200,7 @@ describe("lo que muestra", () => {
     });
     mountVideo(reloop);
     const row = await firstCommentRow();
-    expect(within(row).getByRole("button", { name: "Pedirle este cambio a Claude" }), `${commentError}`).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Pedirle este cambio a Faro" }), `${commentError}`).toBeTruthy();
     expect(lastRequest(reloop, "PUT", "/api/production/"), `${commentError}`).toBeUndefined();
   });
   it("el título, el video y los comentarios como filas de una lista, por tiempo", async () => {
@@ -396,7 +396,7 @@ describe("comentar", () => {
 const refusal = (field: string, length: number, max: number) =>
   `${field} tiene ${length} caracteres y se admiten hasta ${max}: acortá el texto`;
 
-describe("el panel «Para Claude» (solo el dueño)", () => {
+describe("el panel «Para Faro» (solo el dueño)", () => {
   beforeEach(() => {
     localStorage.setItem("auth_token", "local");
   });
@@ -407,7 +407,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     mountVideo(reloop);
     await firstCommentRow();
 
-    expect(screen.queryByRole("region", { name: "Para Claude" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Para Faro" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Ajustes" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Borrar" })).toBeNull();
   });
@@ -415,7 +415,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
   it("cambia el estado del video desde su menú", async () => {
     reloop = await startVideoReloop({ status: "review" });
     mountVideo(reloop);
-    const panel = await screen.findByRole("region", { name: "Para Claude" });
+    const panel = await screen.findByRole("region", { name: "Para Faro" });
 
     await userEvent.click(within(panel).getByRole("button", { name: /Revisar/ }));
     await userEvent.click(await screen.findByRole("menuitemradio", { name: "Aprobado" }));
@@ -430,17 +430,17 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
       {
         [`PATCH /api/meta/${VID}`]: {
           status: 409,
-          body: { error: "Claude está corrigiendo este video: esperá a que termine para cambiarle el estado." },
+          body: { error: "Faro está corrigiendo este video: esperá a que termine para cambiarle el estado." },
         },
       },
     );
     mountVideo(reloop);
-    const panel = await screen.findByRole("region", { name: "Para Claude" });
+    const panel = await screen.findByRole("region", { name: "Para Faro" });
 
     await userEvent.click(within(panel).getByRole("button", { name: /Revisar/ }));
     await userEvent.click(await screen.findByRole("menuitemradio", { name: "Rechazado" }));
 
-    expect(await screen.findByText(/Claude está corrigiendo este video: esperá a que termine/)).toBeTruthy();
+    expect(await screen.findByText(/Faro está corrigiendo este video: esperá a que termine/)).toBeTruthy();
     expect(await within(panel).findByRole("button", { name: /Revisar/ })).toBeTruthy();
   });
 
@@ -455,7 +455,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
       },
     );
     mountVideo(reloop);
-    const panel = await screen.findByRole("region", { name: "Para Claude" });
+    const panel = await screen.findByRole("region", { name: "Para Faro" });
 
     const statusButton = await within(panel).findByRole("button", { name: /Hacer de nuevo/ });
     await vi.waitFor(() => expect((statusButton as HTMLButtonElement).disabled).toBe(true));
@@ -470,7 +470,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
     expect(reloop.requests.filter((request) => request.path === "/api/watch")).toHaveLength(1);
   });
 
-  it("con Claude atento escuchando, «Hacer de nuevo con Claude atento» se lo pide y avisa que comentar solo no alcanza", async () => {
+  it("con Faro escuchando, «Hacer de nuevo con Faro» se lo pide y avisa que comentar solo no alcanza", async () => {
     const listening = { enabled: true, listening: true, claude: "ready" };
     const asked = { ...listening, videos: { [VID]: { state: "requested" } } };
     let askedForIt = false; // like the server: after the request, GET /api/watch has the video «pedido»
@@ -485,37 +485,37 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
       },
     );
     mountVideo(reloop);
-    const panel = await screen.findByRole("region", { name: "Para Claude" });
+    const panel = await screen.findByRole("region", { name: "Para Faro" });
 
     expect(await within(panel).findByText(VIDEO_ATTENTIVE_TEXTS.comentarNoAlcanza)).toBeTruthy();
     fireEvent.click(await within(panel).findByRole("button", { name: `✦ ${VIDEO_ATTENTIVE_TEXTS.boton}` }));
 
     expect((await waitForRequest(reloop, "POST", "/api/watch/request")).json).toEqual({ vid: VID });
     expect(await within(panel).findByText(VIDEO_ATTENTIVE_TEXTS.requested.titulo)).toBeTruthy();
-    expect(within(panel).getByRole("button", { name: /Copiar para Claude/ })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: /Copiar pedido/ })).toBeTruthy();
   });
 
-  it("con Claude atento apagado, prenderlo va antes que copiar y ninguno compite con «Comentar»", async () => {
+  it("con Faro apagado, prenderlo va antes que copiar y ninguno compite con «Comentar»", async () => {
     const attentive = { enabled: false, listening: false, claude: "ready" };
     reloop = await startVideoReloop(
       { comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Pendiente" })] },
       { "GET /api/watch": { status: 200, body: attentive } },
     );
     mountVideo(reloop);
-    const panel = await screen.findByRole("region", { name: "Para Claude" });
+    const panel = await screen.findByRole("region", { name: "Para Faro" });
 
-    const turnOn = await within(panel).findByRole("button", { name: "Prender Claude atento" });
-    const copy = within(panel).getByRole("button", { name: /Copiar para Claude/ });
+    const turnOn = await within(panel).findByRole("button", { name: "Prender Faro" });
+    const copy = within(panel).getByRole("button", { name: /Copiar pedido/ });
     expect(turnOn.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect([turnOn.dataset.variant, copy.dataset.variant]).toEqual(["secondary", "outline"]);
   });
 
-  it("sin Claude atento, «Copiar para Claude» trae los pendientes", async () => {
+  it("sin Faro, «Copiar pedido» trae los pendientes", async () => {
     reloop = await startVideoReloop({ comments: [comment({ id: "c1", name: "Ana", t: 1, text: "Pendiente" })] });
     mountVideo(reloop);
-    const panel = await screen.findByRole("region", { name: "Para Claude" });
+    const panel = await screen.findByRole("region", { name: "Para Faro" });
 
-    const copy = await within(panel).findByRole("button", { name: /Copiar para Claude/ });
+    const copy = await within(panel).findByRole("button", { name: /Copiar pedido/ });
     expect(copy.textContent).toContain("1 pendiente");
     expect(within(panel).queryByRole("button", { name: `✦ ${VIDEO_ATTENTIVE_TEXTS.boton}` })).toBeNull();
   });
@@ -537,7 +537,7 @@ describe("el panel «Para Claude» (solo el dueño)", () => {
       },
     );
     mountVideo(reloop);
-    const panel = await screen.findByRole("region", { name: "Para Claude" });
+    const panel = await screen.findByRole("region", { name: "Para Faro" });
 
     await within(panel).findByRole("option", { name: "Mi skill" });
     await vi.waitFor(() => expect((within(panel).getByRole("combobox") as HTMLSelectElement).value).toBe("mia"));

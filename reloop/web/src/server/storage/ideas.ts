@@ -119,8 +119,7 @@ export const MAX_MESSAGE_LENGTH = 4000;
 const EMPTY_MESSAGE = "El mensaje está vacío: escribí o dictá qué querés cambiar de la idea (text).";
 const EMPTY_REPLY = "A la respuesta le falta el mensaje para la persona (message): qué cambiaste o qué le preguntás.";
 export const NOT_A_MESSAGE = 'Mandá el mensaje como un objeto JSON: {"text": "…"}.';
-const STILL_RAW =
-  "Esa idea todavía no está ordenada: Claude atento la ordena primero y después le podés pedir cambios.";
+const STILL_RAW = "Esa idea todavía no está ordenada: Faro la ordena primero y después le podés pedir cambios.";
 export const ALREADY_ANSWERED =
   "Esa conversación ya está respondida: no hay mensajes de la persona esperando a Claude.";
 

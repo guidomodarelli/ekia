@@ -1,4 +1,5 @@
 /** Claim, checkpoint and resume local editorial work without replaying confirmed results. */
+import { providerOf } from "../../comun/assistant-provider.ts";
 import { jobLimits, taskNames } from "../../comun/production/constants/jobs.ts";
 import { requestedPieces } from "../../comun/production/quantities.ts";
 import { emptyBrief, briefLimits } from "../../comun/production/constants/brief.ts";
@@ -219,10 +220,11 @@ async function releasePiece(env: Bindings, job: Job, stopped = false): Promise<v
 
 export async function claimJob(env: Bindings, id: string, sent: Record<string, unknown>) {
   const { job, etag } = await readJob(env, id);
-  if (job.state !== "queued") fail(409, JOB_CONFLICT);
+  if (job.state !== "queued" || sent.mode !== job.mode) fail(409, JOB_CONFLICT);
   if (job.mode === "auto") {
-    if (sent.agent !== "claude" || !(await readWatchState(env)).state.enabled)
-      fail(409, "Activá Claude atento para tomar este pedido.");
+    const { state } = await readWatchState(env);
+    if (!state.enabled) fail(409, "Activá Faro para tomar este pedido.");
+    if (sent.agent !== providerOf(state)) fail(409, "El pedido espera al motor elegido en Faro.");
   } else if (sent.agent !== "codex" && sent.agent !== "other") fail(409, "El pedido espera al asistente que elegiste.");
   // A missing file or a superseded comparison must not leave the oldest automatic job at the head of the queue.
   try {

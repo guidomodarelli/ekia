@@ -263,7 +263,7 @@ class ProductionRun:
     def finish(self, ok, final, auth_problem):
         if not self.cancelled:
             if not ok:
-                message = ("Revisá el acceso y el uso de Claude en esta compu." if auth_problem else
+                message = ("Revisá el acceso y el uso del asistente elegido en Faro." if auth_problem else
                            "El asistente no pudo terminar. Revisá el material y retomá el pedido.")
                 self.report("fail", message)
             else:
@@ -290,7 +290,7 @@ def run_job(source, job_id, http, run_assistant, log, report_progress):
 
     run = ProductionRun(source["url"].rstrip("/") + "/api/production/jobs/" + job_id, http, activity)
     try:
-        claim = run.exchange("claim", {"agent": "claude"})
+        claim = run.exchange("claim", {"agent": source.get("provider", "claude"), "mode": "auto"})
         job, run.lease = claim["job"], claim["lease"]
         progress["empezo"] = int(time.time() * 1000)
         activity()

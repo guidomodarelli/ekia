@@ -24,11 +24,11 @@ import { awaitsClaude, chatWaitText, formatIdeaDate } from "./ideas-model.ts";
 /** Below this width the panel comes from below, as on the phone. */
 const NARROW_SCREEN = "(max-width: 767px)";
 /** Who wrote each message, as the person reads it. */
-const AUTHOR_LABELS = { person: "Vos", claude: "Claude" } as const;
+const AUTHOR_LABELS = { person: "Vos", claude: "Faro" } as const;
 
 const MESSAGE_TEXTS: DictatedBoxTexts = {
-  form: "Mensaje para Claude",
-  box: "Tu mensaje para Claude",
+  form: "Mensaje para Faro",
+  box: "Tu mensaje para Faro",
   placeholder: "Qué querés cambiar…",
   dictate: "Dictar el mensaje",
   send: "Mandar",
@@ -36,7 +36,7 @@ const MESSAGE_TEXTS: DictatedBoxTexts = {
   sending: "Mandando…",
   notices: {
     listening: "Te escucho…",
-    holding: "Decile a Claude qué cambiar. Soltá ⌃ Control cuando termines.",
+    holding: "Decile a Faro qué cambiar. Soltá ⌃ Control cuando termines.",
     transcribing: "Pasando a texto…",
     review: "Revisá el mensaje y mandalo.",
   },
@@ -93,8 +93,8 @@ export function IdeaChatSheet({
         if (!open) onClose();
       }}
       side={panelSide()}
-      title="Editar con Claude"
-      description="Pedile cambios, contestale sus preguntas o pedile otra vuelta: Claude edita la idea y te cuenta qué cambió."
+      title="Editar con Faro"
+      description="Pedile cambios, contestale sus preguntas o pedile otra vuelta: Faro edita la idea y te cuenta qué cambió."
       onOpenAutoFocus={(event) => {
         // on the phone the keyboard would cover the idea: the person taps the box when they want to write
         event.preventDefault();
@@ -121,7 +121,7 @@ export function IdeaChatSheet({
               ) : null}
             </section>
             {idea.messages.length ? (
-              <ol aria-label="Conversación con Claude" className="mt-6 flex flex-col gap-4 border-t border-border pt-5">
+              <ol aria-label="Conversación con Faro" className="mt-6 flex flex-col gap-4 border-t border-border pt-5">
                 {idea.messages.map((message) => (
                   <li key={message.id} className={cn(message.author === "claude" && "border-l-2 border-primary pl-3")}>
                     <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

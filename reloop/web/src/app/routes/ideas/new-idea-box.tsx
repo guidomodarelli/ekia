@@ -17,7 +17,7 @@ const NEW_IDEA_TEXTS: DictatedBoxTexts = {
     listening: "Te escucho…",
     holding: "Contá tu idea. Soltá ⌃ Control cuando termines.",
     transcribing: "Pasando a texto…",
-    review: "Revisá la idea y guardala: Claude le pone título y etiquetas.",
+    review: "Revisá la idea y guardala: Faro le pone título y etiquetas.",
   },
 };
 

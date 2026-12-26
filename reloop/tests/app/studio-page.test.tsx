@@ -366,7 +366,7 @@ describe("the Studio", () => {
     expect(screen.getByRole("button", { name: "Dictar tu idea" })).toBeTruthy();
     await user.selectOptions(videoPicker, "f1f1f1f1f1");
     await user.type(screen.getByRole("textbox", { name: "Tu idea" }), "lo del final");
-    await user.click(await screen.findByRole("button", { name: "Pedírselo a Claude" }));
+    await user.click(await screen.findByRole("button", { name: "Pedírselo a Faro" }));
 
     expect(await screen.findByText("En espera")).toBeTruthy();
     expect(jobs.sent).toHaveLength(1);
@@ -392,7 +392,7 @@ describe("the Studio", () => {
     localStorage.setItem("studio_source_historias", "inspirado");
     mountAt("/studio", reloop.baseUrl);
     await user.type(await screen.findByRole("textbox", { name: "Tu idea" }), "mi rutina");
-    await user.click(await screen.findByRole("button", { name: "Pedírselo a Claude" }));
+    await user.click(await screen.findByRole("button", { name: "Pedírselo a Faro" }));
 
     expect(await screen.findByText(/No se pudo mandar el pedido/, { selector: "[data-sonner-toast] *" })).toBeTruthy();
     expect((screen.getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement).value).toBe("mi rutina");
@@ -449,7 +449,7 @@ describe("the Studio", () => {
 
     await user.upload(picker, [capture, notAnImage]);
 
-    expect(await toastSaying("Listo: Claude las va a mirar.")).toBeTruthy();
+    expect(await toastSaying("Listo: Faro las va a mirar.")).toBeTruthy();
     const [opened] = requestsTo(reloop, "POST", "/api/upload/open");
     const id = /vid=([a-f0-9]{10})/.exec(opened!.path)?.[1];
     expect(opened!.path).toBe(`/api/upload/open?vid=${id}&type=image%2Fpng&hidden=1`);
@@ -465,7 +465,7 @@ describe("the Studio", () => {
 
     await user.type(screen.getByRole("textbox", { name: "De quién es" }), "@otra");
     await user.type(screen.getByRole("textbox", { name: "Tu idea" }), "mi rutina");
-    await user.click(await screen.findByRole("button", { name: "Pedírselo a Claude" }));
+    await user.click(await screen.findByRole("button", { name: "Pedírselo a Faro" }));
     await waitFor(() => expect(jobs.sent).toHaveLength(1));
     expect(jobs.sent[0]!.request).toBe(
       `Armame una secuencia de historias inspirada en otro creador (@otra). Capturas de referencia: ${id}. Mi tema: mi rutina`,
@@ -484,7 +484,7 @@ describe("the Studio", () => {
     expect(screen.getByText(LONG_COMMENT)).toBeTruthy();
     expect(screen.getByText("(solo marcas)")).toBeTruthy();
     expect(screen.getByText(/1 marca$/)).toBeTruthy();
-    expect(screen.getByText(/lo arregló Claude/)).toBeTruthy(); // fixed in this version
+    expect(screen.getByText(/lo arregló Faro/)).toBeTruthy(); // fixed in this version
     expect(screen.getByText("3 comentarios sin pedir.")).toBeTruthy();
     expect(screen.getByText(/¿Cuál te pasa más\?/)).toBeTruthy();
 
@@ -669,7 +669,7 @@ describe("the Studio", () => {
     await screen.findByRole("heading", { level: 1, name: "Cinco errores al editar" });
 
     await user.click(screen.getByRole("button", { name: "Hacer de nuevo" }));
-    expect(await toastSaying("Dejá al menos un comentario, así Claude sabe qué cambiar.")).toBeTruthy();
+    expect(await toastSaying("Dejá al menos un comentario, así Faro sabe qué cambiar.")).toBeTruthy();
     expect(requestsTo(reloop, "PATCH", `/api/studio/piece/${CAROUSEL}`)).toHaveLength(0);
     expect(jobs.sent).toEqual([]);
 
@@ -703,7 +703,7 @@ describe("the Studio", () => {
     await user.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
     expect(await screen.findByRole("button", { name: "Aprobar" })).toBeTruthy();
     expect(
-      screen.queryByText("Claude está trabajando."),
+      screen.queryByText("Faro está trabajando."),
       "ERROR: La pieza dice que Claude trabaja después de cancelar. POR QUÉ: nadie la está rehaciendo. CÓMO: al terminar el pedido, volvé a leer la pieza, que Reloop ya liberó (onSaved en piece-view.tsx).",
     ).toBeNull();
   });
@@ -731,10 +731,10 @@ describe("the Studio", () => {
   it("a piece left to redo without a request can be asked for again", async () => {
     pieces.get(CAROUSEL)!["estado"] = "hacer_de_nuevo";
     mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
-    await user.click(await screen.findByRole("button", { name: "Pedírselo a Claude" }));
+    await user.click(await screen.findByRole("button", { name: "Pedírselo a Faro" }));
     expect(await screen.findByText("En espera")).toBeTruthy();
     expect(jobs.sent).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Pedírselo a Claude" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pedírselo a Faro" })).toBeNull();
   });
 
   it("when the request to redo could not be sent, the piece stays in review", async () => {
@@ -767,7 +767,7 @@ describe("the Studio", () => {
 
     expect(await screen.findByRole("button", { name: "Descargar todo" })).toBeTruthy();
     expect(
-      screen.getByText(/^Aprobada con 3 comentarios sin pedir\. Para que Claude haga los cambios, volvé a Revisar\./),
+      screen.getByText(/^Aprobada con 3 comentarios sin pedir\. Para que Faro haga los cambios, volvé a Revisar\./),
       "ERROR: Se aprueba con cambios sin pedir y nadie lo dice. POR QUÉ: la persona cree que Claude los va a hacer. CÓMO: revisá el pie de la pieza aprobada en piece-view.tsx.",
     ).toBeTruthy();
     expect(requestsTo(reloop, "PATCH", `/api/studio/piece/${CAROUSEL}`).map((request) => request.json)).toEqual([
@@ -798,9 +798,9 @@ describe("the Studio", () => {
   it("says when Claude is working on the piece, and when the piece is gone", async () => {
     pieces.get(CAROUSEL)!["trabajando"] = { que: "Rehaciendo la placa 2" };
     mountAt(`/studio#/pieza/${CAROUSEL}`, reloop.baseUrl);
-    expect(await screen.findByText("Claude está trabajando.")).toBeTruthy();
+    expect(await screen.findByText("Faro está trabajando.")).toBeTruthy();
     expect(screen.getByText(/Rehaciendo la placa 2/)).toBeTruthy();
-    expect(screen.getAllByText("Claude trabajando").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Faro trabajando").length).toBeGreaterThan(0);
     cleanup();
 
     mountAt("/studio#/pieza/e9999999999", reloop.baseUrl);

@@ -30,6 +30,58 @@ def closed_port():
 
 
 class WatcherSourcesTests(unittest.TestCase):
+    def test_local_reloop_tools_share_the_network_path_of_the_sandbox(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        import threading
+
+        class LocalProxy(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"ok":true}')
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), LocalProxy) as server:
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                proxy = "http://127.0.0.1:" + str(server.server_port)
+                env = {**os.environ, "CODEX_NETWORK_PROXY_ACTIVE": "1", "HTTP_PROXY": proxy, "NO_PROXY": "", "no_proxy": ""}
+                probe = """
+import compare_edits, pauses, reloop
+base = "http://127.0.0.1:" + str(PORT)
+assert pauses.api(base, "GET", "/api/pauses") == {"ok": True}
+with compare_edits._read(base + "/api/edits", "fija", 3) as response:
+    assert response.read() == b'{"ok":true}'
+"""
+                result = subprocess.run([sys.executable, "-c", probe.replace("PORT", str(closed_port()))],
+                                        cwd=TOOLS_DIR, env=env, capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            finally:
+                server.shutdown()
+                worker.join(timeout=2)
+
+    def test_codex_uses_the_path_of_the_work_environment(self):
+        import watcher_codex
+        with tempfile.TemporaryDirectory() as directory:
+            cli = os.path.join(directory, "codex.exe" if os.name == "nt" else "codex")
+            with open(cli, "w", encoding="utf-8") as stream:
+                stream.write("prueba")
+            os.chmod(cli, 0o700)
+            self.assertEqual(watcher_codex.executable({"PATH": directory}), cli)
+
+    def test_codex_only_reports_messages_from_a_complete_turn(self):
+        import watcher_codex
+        stream=watcher_codex.Turn()
+        self.assertIsNone(stream.read({"type":"item.completed","item":{"type":"command_execution","aggregated_output":"datos privados"}}))
+        self.assertIsNone(stream.read({"type":"item.completed","item":None}))
+        reply=stream.read({"type":"item.completed","item":{"type":"agent_message","text":"una propuesta"}})
+        self.assertEqual(reply["message"]["content"],[{"type":"text","text":"una propuesta"}])
+        failed=stream.read({"type":"turn.failed","error":{"message":"datos privados"}})
+        self.assertTrue(failed["is_error"])
+        self.assertNotIn("datos privados",failed["result"])
+        self.assertNotIn("una propuesta",failed["result"])
+        self.assertTrue(watcher_codex.Turn().read({"type":"turn.completed"})["is_error"])
+
     def setUp(self):
         self.folder = tempfile.mkdtemp(prefix="reloop-atento-fuentes-")
         self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)

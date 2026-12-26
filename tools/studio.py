@@ -231,7 +231,7 @@ def _download(file_id, destination):
     import urllib.request
     req = urllib.request.Request(f"{reloop.BASE}/raw/{file_id}")
     req.add_header("authorization", "Bearer local")
-    with reloop._local.open(req, timeout=120) as r, open(destination, "wb") as f:
+    with reloop.local_http.open(req, timeout=120) as r, open(destination, "wb") as f:
         shutil.copyfileobj(r, f)
     return destination
 

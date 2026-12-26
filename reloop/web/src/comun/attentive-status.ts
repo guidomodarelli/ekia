@@ -27,8 +27,7 @@ export interface VideoAttentiveEntry {
   newVersion?: string | null;
 }
 
-/** What the watcher found out about Claude Code on the computer. */
-export type ClaudeInstallState = "ready" | "needs_authorization" | "not_installed";
+import { providerOf, type AssistantProvider, type Installation } from "./assistant-provider";
 
 /** `GET /api/watch` (only the fields the pages read). */
 export interface AttentiveResponse {
@@ -36,7 +35,13 @@ export interface AttentiveResponse {
   listening?: boolean;
   working?: boolean;
   starting?: boolean;
-  claude?: ClaudeInstallState | null;
+  provider?: AssistantProvider;
+  /** Selección local hasta que el equipo confirme el cambio. El proveedor efectivo sigue en provider. */
+  pendingProvider?: AssistantProvider;
+  workingProvider?: AssistantProvider;
+  canChooseProvider?: boolean;
+  claude?: Installation;
+  codex?: Installation;
   /** What Claude is doing now (or did last): its steps and the videos of that job. */
   progress?: {
     task?: string;
@@ -66,28 +71,26 @@ export interface AttentiveDescription {
 
 /** The texts, in one place: the person reads the same thing on both pages. */
 export const ATTENTIVE_TEXTS = {
-  off: { indicador: "Apagado", detalle: "Render manual: se lo pedís vos a Claude en un chat." },
+  off: { indicador: "Apagado", detalle: "Activá Faro para que se ocupe de los pedidos en tu equipo." },
   vivo: {
     indicador: "Atento",
-    detalle:
-      "Cuando apretás Hacer de nuevo, Aprobado, Generar con Claude o armás un proyecto, Claude empieza a trabajar solo en tu compu.",
+    detalle: "Cuando pedís un cambio, Faro empieza a trabajar en tu equipo.",
   },
   trab: {
     indicador: "Trabajando en lo que pediste",
-    detalle: "Claude está haciendo lo que pediste. Cuando termine, vuelve a quedar atento solo.",
+    detalle: "Faro está haciendo lo que pediste. Cuando termine, vuelve a quedar atento solo.",
   },
   arranca: {
     indicador: "Arrancando",
-    detalle: "Claude atento está arrancando en esta compu: en unos segundos se pone verde.",
+    detalle: "Faro está arrancando en esta compu: en unos segundos se pone verde.",
   },
   sin: {
     indicador: "No está corriendo",
-    detalle: "Reloop está prendido pero Claude atento no está corriendo en esta compu: cerrá y abrí Reloop.",
+    detalle: "Reloop está prendido pero Faro no está corriendo en esta compu: cerrá y abrí Reloop.",
   },
   needs_authorization: {
     indicador: "Falta un paso",
-    detalle:
-      "Falta autorizar a Claude: pedile a Claude en un chat «Autorizá Claude atento». Se abre una página de Claude y tocás «Autorizar» (una sola vez).",
+    detalle: "Abrí Claude Code en este equipo e iniciá sesión para que Faro pueda trabajar.",
   },
   not_installed: {
     indicador: "Falta Claude Code",
@@ -95,12 +98,10 @@ export const ATTENTIVE_TEXTS = {
   },
 } as const;
 
-/** The toast after turning the switch on: «se pone verde» only when something is really listening or starting. */
+/** El indicador ya confirma los cambios normales. Solo un bloqueo requiere un aviso adicional. */
 export function attentiveTurnedOnMessage(response: AttentiveResponse): string {
   const { estado, detalle } = describeAttentive(response);
-  if (estado === "vivo" || estado === "trab") return "Claude atento: prendido";
-  if (estado === "arranca") return "Prendido. En unos segundos se pone verde";
-  return detalle;
+  return estado === "sin" || estado === "falta" ? detalle : "";
 }
 
 /**
@@ -112,9 +113,29 @@ export function describeAttentive(response: AttentiveResponse | null | undefined
   if (!response || !response.enabled) return { estado: "off", ...ATTENTIVE_TEXTS.off };
   if (response.working) return { estado: "trab", ...ATTENTIVE_TEXTS.trab };
   if (response.listening) {
-    const claude = response.claude;
-    if (claude === "needs_authorization" || claude === "not_installed")
-      return { estado: "falta", ...ATTENTIVE_TEXTS[claude] };
+    const provider = providerOf(response);
+    const installation = response[provider];
+    if (provider === "codex" && installation !== "ready") {
+      if (installation === "not_installed")
+        return {
+          estado: "falta",
+          indicador: "Falta Codex",
+          detalle: "Instalá Codex CLI en este equipo e iniciá sesión con ChatGPT.",
+        };
+      if (installation === "needs_authorization")
+        return {
+          estado: "falta",
+          indicador: "Falta iniciar sesión",
+          detalle: "Ejecutá codex login en este equipo y elegí iniciar sesión con ChatGPT.",
+        };
+      return {
+        estado: "arranca",
+        indicador: "Verificando Codex",
+        detalle: "Faro espera que tu equipo confirme la sesión de ChatGPT.",
+      };
+    }
+    if (installation === "needs_authorization" || installation === "not_installed")
+      return { estado: "falta", ...ATTENTIVE_TEXTS[installation] };
     return { estado: "vivo", ...ATTENTIVE_TEXTS.vivo };
   }
   if (response.starting) return { estado: "arranca", ...ATTENTIVE_TEXTS.arranca };
@@ -126,37 +147,37 @@ export function describeAttentive(response: AttentiveResponse | null | undefined
  * it and the chip on each video. `chip` is the short one (library), `titulo` and `detalle` the review's.
  */
 export const VIDEO_ATTENTIVE_TEXTS = {
-  boton: "Hacer de nuevo con Claude atento",
-  botonOcupado: "Claude ya está con este video",
-  comentarNoAlcanza: "Comentar solo no le avisa a Claude: cuando termines, apretá «Hacer de nuevo con Claude atento».",
-  pedidoSinEscucha: "Claude atento no está corriendo en esta compu: lo toma apenas vuelva.",
-  noRecibio: "Claude atento no recibió el pedido: probá de nuevo.",
+  boton: "Hacer de nuevo con Faro",
+  botonOcupado: "Faro ya está con este video",
+  comentarNoAlcanza: "Comentar solo no le avisa a Faro: cuando termines, apretá «Hacer de nuevo con Faro».",
+  pedidoSinEscucha: "Faro no está corriendo en esta compu: lo toma apenas vuelva.",
+  noRecibio: "Faro no recibió el pedido: probá de nuevo.",
   /** Why the status control is disabled while Claude has the video (the server answers the same with a 409). */
-  estadoBloqueado: "Claude está corrigiendo este video: cuando termine, podés cambiarle el estado.",
+  estadoBloqueado: "Faro está corrigiendo este video: cuando termine, podés cambiarle el estado.",
   /** «Mostrar en Finder» (review and Variantes de video): the folder is opened by Claude atento, from the floating button. */
-  carpetaPrendelo: "Prendé «Claude atento» (el switch de abajo a la derecha): es el que abre la carpeta en tu compu.",
+  carpetaPrendelo: "Prendé «Faro» (el switch de abajo a la derecha): es el que abre la carpeta en tu compu.",
   carpetaNoResponde:
-    "Claude atento no responde en tu compu. Fijate que esté prendida y que la luz de abajo a la derecha esté verde.",
+    "Faro no responde en tu compu. Fijate que esté prendida y que la luz de abajo a la derecha esté verde.",
   requested: {
-    chip: "Pedido a Claude",
-    titulo: "Recibido: Claude va a corregir este video",
+    chip: "Pedido a Faro",
+    titulo: "Recibido: Faro va a corregir este video",
     detalle: "Lo toma en unos segundos. Podés cerrar la página.",
   },
   working: {
-    chip: "Claude trabajando",
-    titulo: "Claude está corrigiendo este video",
+    chip: "Faro trabajando",
+    titulo: "Faro está corrigiendo este video",
     detalle: "Cuando termine, la versión nueva aparece acá y en la biblioteca.",
   },
   done: {
-    chip: "Listo de Claude",
-    titulo: "Listo: Claude subió la versión nueva",
-    sinVersion: "Listo: Claude terminó, sin versión nueva",
+    chip: "Listo de Faro",
+    titulo: "Listo: Faro subió la versión nueva",
+    sinVersion: "Listo: Faro terminó, sin versión nueva",
     detalle: "Quedó en Revisar para que la mires.",
     verVersion: "Ver la versión nueva",
   },
   failed: {
-    chip: "Claude no pudo",
-    titulo: "Claude no pudo corregir este video",
+    chip: "Faro no pudo",
+    titulo: "Faro no pudo corregir este video",
     detalle: "Probá de nuevo o pedíselo a Claude en un chat.",
   },
 } as const;
@@ -176,8 +197,17 @@ export interface VideoAttentiveDescription {
  * something is listening on the computer (or already working, it takes it next) and Claude can work.
  */
 export function canAskAttentive(response: AttentiveResponse | null | undefined): boolean {
-  const { estado } = describeAttentive(response);
+  const { estado } = describeNextAssistant(response);
   return estado === "vivo" || estado === "trab";
+}
+
+/** El trabajo en curso puede ser de otro asistente. Para el próximo importa la sesión del elegido. */
+export function describeNextAssistant(response: AttentiveResponse | null | undefined) {
+  if (response?.working) {
+    const selected = describeAttentive({ ...response, working: false, listening: true });
+    if (selected.estado !== "vivo") return selected;
+  }
+  return describeAttentive(response);
 }
 
 /**
@@ -197,12 +227,17 @@ export function describeVideoAttentive(
   switch (entry.state) {
     case "requested": {
       const texts = VIDEO_ATTENTIVE_TEXTS.requested;
-      const notListening = describeAttentive(response).estado === "sin";
+      const assistant = describeNextAssistant(response);
       return {
         state: "requested",
         ...busy,
         ...texts,
-        detalle: notListening ? VIDEO_ATTENTIVE_TEXTS.pedidoSinEscucha : texts.detalle,
+        detalle:
+          assistant.estado === "sin"
+            ? VIDEO_ATTENTIVE_TEXTS.pedidoSinEscucha
+            : assistant.estado === "falta" || assistant.estado === "arranca"
+              ? assistant.detalle
+              : texts.detalle,
       };
     }
     case "working": {
@@ -260,7 +295,7 @@ export function statusLockedText(busyCount: number, selectedCount: number): stri
     busyCount >= selectedCount
       ? `estos ${selectedCount} videos`
       : `${busyCount} de los ${selectedCount} videos elegidos`;
-  return `Claude está corrigiendo ${who}: cuando termine, podés cambiarles el estado.`;
+  return `Faro está corrigiendo ${who}: cuando termine, podés cambiarles el estado.`;
 }
 
 /**
@@ -268,25 +303,24 @@ export function statusLockedText(busyCount: number, selectedCount: number): stri
  * the video (`t`: its title, «este video» on its own page or «un video» when the title is missing).
  */
 export const DOCK_TEXTS = {
-  nombre: "Claude atento",
+  nombre: "Faro",
   esteVideo: "este video",
   unVideo: "un video",
-  prender: "Prender Claude atento",
-  apagar: "Apagar Claude atento",
+  prender: "Prender Faro",
+  apagar: "Apagar Faro",
   cerrar: "Cerrar",
   sinNada: "Cuando le pidas algo, acá ves qué está haciendo.",
   verVideo: "Ver el video",
   pasos: "Qué hizo",
-  guardando: "Guardando…",
-  noSeGuardo: "No se pudo guardar el switch de Claude atento: probá de nuevo.",
-  requested: (t: string) => `Recibido: Claude va a corregir ${t}`,
-  working: (t: string) => `Claude está corrigiendo ${t}`,
-  done: (t: string) => `Listo: Claude corrigió ${t}`,
-  listoSinVersion: (t: string) => `Listo: Claude terminó con ${t}, sin versión nueva`,
-  failed: (t: string) => `Claude no pudo corregir ${t}`,
+  noSeGuardo: "No se pudo guardar el switch de Faro: probá de nuevo.",
+  requested: (t: string) => `Recibido: Faro va a corregir ${t}`,
+  working: (t: string) => `Faro está corrigiendo ${t}`,
+  done: (t: string) => `Listo: Faro corrigió ${t}`,
+  listoSinVersion: (t: string) => `Listo: Faro terminó con ${t}, sin versión nueva`,
+  failed: (t: string) => `Faro no pudo corregir ${t}`,
   /** A job that is not one video (Generar, Proyecto nuevo): what `progress.task` says. */
-  trabajandoEn: (que: string) => `Claude está con «${que}»`,
+  trabajandoEn: (que: string) => `Faro está con «${que}»`,
   trabajoListo: (que: string) => `Listo: «${que}»`,
-  trabajoNoPudo: (que: string) => `Claude no pudo terminar «${que}»`,
+  trabajoNoPudo: (que: string) => `Faro no pudo terminar «${que}»`,
   trabajoSinNombre: "lo que pediste",
 } as const;

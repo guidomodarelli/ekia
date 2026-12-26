@@ -1,6 +1,6 @@
 /**
  * The pure rules of the video page (`web/src/app/routes/video/model/`): how it writes times, what the owner's settings
- * allow, how the transcript splits into sentences, what «Copiar para Claude» copies, which videos «Anterior» and
+ * allow, how the transcript splits into sentences, what «Copiar pedido» copies, which videos «Anterior» and
  * «Siguiente» go through, what the keyboard does and where a drawing lands on the video.
  */
 import { describe, expect, it } from "vitest";
@@ -94,7 +94,7 @@ describe("la transcripción", () => {
   });
 });
 
-describe("Copiar para Claude", () => {
+describe("Copiar pedido", () => {
   it("arma el texto con el video, la skill, el estado y cada comentario con su tiempo, ancla, dibujo y respuestas", () => {
     const feedback: VideoFeedback = {
       video: { title: "Reel", url: "http://x/v/abcdef0123", skill_name: "Reel", status: "review" },

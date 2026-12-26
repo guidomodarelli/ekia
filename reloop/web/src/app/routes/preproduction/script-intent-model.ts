@@ -19,7 +19,7 @@ export { SCRIPT_INTENTS, SCRIPT_REQUEST_TYPES, SCRIPT_SHAPES };
 export type { ScriptIntent, ScriptRequestType, ScriptShape };
 
 /** The «no answer» option of the intention and the format menus. */
-export const LET_CLAUDE_PROPOSE = "Que Claude proponga";
+export const LET_CLAUDE_PROPOSE = "Que Faro proponga";
 
 /** Whether a value is one of a list (what the browser kept or the server sent may be anything). */
 const isOneOf = <Value extends string>(list: Record<Value, string>, value: unknown): value is Value =>

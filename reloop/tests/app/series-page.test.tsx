@@ -125,7 +125,7 @@ async function expectNothingPending(): Promise<void> {
   await waitFor(() => expect(screen.queryByText(/No se pudo guardar/)).toBeNull());
 }
 
-const send = () => screen.getByRole("button", { name: "Pedírsela a Claude" });
+const send = () => screen.getByRole("button", { name: "Pedírsela a Faro" });
 async function writeTopic(text: string) {
   const topic = await screen.findByRole("textbox", { name: "De qué va la serie" });
   fireEvent.change(topic, { target: { value: text } });
@@ -1591,7 +1591,7 @@ describe("the series page", () => {
       expect(
         notice.textContent,
         "ERROR: no se avisó que falta leer los pedidos. POR QUÉ: parece que no hay ninguno y la persona pide otra vez. CÓMO: revisá jobs.isError en use-claude-request.tsx.",
-      ).toContain("No se pudo ver si Claude ya está con un pedido.");
+      ).toContain("No se pudo ver si Faro ya está con un pedido.");
       reloop.routes["GET /api/production/jobs"] = working;
       fireEvent.click(within(notice).getByRole("button", { name: "Probar de nuevo" }));
       expect(await screen.findByText("¿A quién le hablás?")).toBeTruthy();
@@ -1620,7 +1620,7 @@ describe("the series page", () => {
       await waitFor(() => expect(screen.queryByRole("region", { name: "Estado del pedido" })).toBeNull());
     });
 
-    it("turns Claude atento on right there when it is off, and says so when it cannot", async () => {
+    it("turns Faro on right there when it is off, and says so when it cannot", async () => {
       let refused = true;
       const off = { status: 200, body: { enabled: false, videos: {} } };
       reloop.routes["GET /api/watch"] = off;
@@ -1632,13 +1632,13 @@ describe("the series page", () => {
       await writeTopic("Un tema");
       fireEvent.click(send());
       const status = within(await screen.findByRole("region", { name: "Estado del pedido" }));
-      const turnOn = await status.findByRole("button", { name: "Prender Claude atento" });
+      const turnOn = await status.findByRole("button", { name: "Prender Faro" });
       fireEvent.click(turnOn);
-      expect(await screen.findByText(/No se pudo prender Claude atento/)).toBeTruthy();
+      expect(await screen.findByText(/No se pudo prender Faro/)).toBeTruthy();
       refused = false;
       fireEvent.click(turnOn);
-      expect(await status.findByText("Claude atento lo va a tomar cuando esté disponible.")).toBeTruthy();
-      expect(status.queryByRole("button", { name: "Prender Claude atento" })).toBeNull();
+      expect(await status.findByText("Faro lo va a tomar cuando esté disponible.")).toBeTruthy();
+      expect(status.queryByRole("button", { name: "Prender Faro" })).toBeNull();
     });
 
     it("answers Claude's question right there", async () => {

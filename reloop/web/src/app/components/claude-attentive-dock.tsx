@@ -6,7 +6,7 @@
  * video from it). It talks to Reloop through the app's {@link ApiClient}, so it reads the same Reloop the pages read.
  */
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { mountDockOnPage } from "../../attentive-dock/install.ts";
+import { FaroDock } from "./faro-dock.tsx";
 import { createAttentiveStore, type AttentiveRequest, type AttentiveStore } from "../../attentive-dock/store.ts";
 import type { AttentiveResponse } from "../../comun/attentive-status.ts";
 import { ApiError, type ApiClient } from "../api/api-client.ts";
@@ -50,7 +50,6 @@ export function ClaudeAttentiveProvider({ children }: { children: ReactNode }) {
     createAttentiveStore({ request: attentiveRequestThrough(api), isHidden: () => document.hidden }),
   );
   useEffect(() => {
-    const unmount = mountDockOnPage(window, store);
     const refreshWhenVisible = (): void => {
       if (!document.hidden) void store.refresh();
     };
@@ -58,11 +57,15 @@ export function ClaudeAttentiveProvider({ children }: { children: ReactNode }) {
     void store.start();
     return () => {
       store.stop();
-      unmount();
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [store]);
-  return <AttentiveContext value={store}>{children}</AttentiveContext>;
+  return (
+    <AttentiveContext value={store}>
+      <FaroDock store={store} />
+      {children}
+    </AttentiveContext>
+  );
 }
 
 /**

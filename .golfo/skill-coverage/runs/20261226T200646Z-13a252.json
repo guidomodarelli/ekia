@@ -1,0 +1,110 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/faro-providers",
+    "commit": "eb94b994dc343bb793c1ef47ff5e8feb33ac8f97",
+    "fingerprint": "sha256:bba3f4b047ab0b25fb529318d5af147f9894d8dd7f01eeb7a81e0ce60338b7d2",
+    "uncommittedFiles": [
+      "reloop/web/src/attentive-dock/install.ts",
+      "reloop/web/src/attentive-dock/store.ts",
+      "reloop/web/src/attentive-dock/styles.ts",
+      "reloop/web/src/attentive-dock/view.ts",
+      "reloop/web/src/comun/assistant-provider.ts",
+      "reloop/web/src/comun/attentive-status.ts"
+    ],
+    "fileCount": 7,
+    "inputCount": 7
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/attentive-status.test.ts tests/attentive-dock.test.ts tests/server/watch.test.ts tests/layout/assistant-dock.test.ts tests/app/api-client.test.ts --maxWorkers=3",
+      "durationMs": 11070,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "6c1b31735d53fd439552898a61be75d8f3c4d8e7b2d4da399c3a9634e65d6207",
+      "recordedAt": "2026-12-26T20:06:58.140Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T20:06:58.217Z",
+      "source": "attested",
+      "summary": "El lector de pantalla informa los estados. La barra y el panel omiten las confirmaciones repetidas y conservan avisos de bloqueo. Las escrituras que disparan tareas esperan la confirmación y no pierden solicitudes por una sesión vencida."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T20:06:58.289Z",
+      "source": "attested",
+      "summary": "Seleccioné Claude y Codex con respuesta demorada en Chromium y WebKit. Controles estables, foco retenido y un único indicador por estado. En la recarga en caliente se mantiene una sola barra.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T20:07:17.945Z",
+  "result": "verified",
+  "runId": "20261226T200646Z-13a252",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "6 of 7 parts changed: the unit is reviewed as a whole"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/install.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/store.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/styles.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/view.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/assistant-provider.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/attentive-status.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "whole unit claude-attentive.dock: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T20:06:46.949Z",
+  "unitId": "claude-attentive.dock"
+}
