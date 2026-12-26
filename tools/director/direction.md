@@ -87,3 +87,15 @@ El control avisa si detecta un hueco de plantilla como `[resultado]` en una aper
 Al editar con audiencia y voz, el modelo local clasifica el papel de las frases en una muestra de hasta 40. Solo puede seleccionar funciones. Las citas y tiempos se extraen del material. Una cita identificada como ejemplo indica qué mirar, sin certificar la afirmación. El resto del corte sigue pasando por los controles de texto. Los avisos `story.*` indican el segundo real. Se conserva el análisis original en `narrative.json` dentro de la carpeta de trabajo y el final en `direction.narrative` del informe. Al cambiar el texto o el público en un borrador, se recalculan los avisos y se descartan las clasificaciones obsoletas. La revisión automática no reescribe el audio.
 
 Para comparar una variante, cambiá una sola decisión. Registrá qué se espera que cambie y medí retención, acción o ventas según el objetivo. No deduzcas un efecto causal de una diferencia observada.
+
+### Qué aprender de los reels publicados
+
+**Una audiencia por reel.** Elegí una especialidad y su tarea desde la apertura o una situación concreta que resuelvan personas de varias profesiones. Mantené ese público hasta el cierre, incluida la descripción. Los otros reels pueden hablarles a otras personas.
+
+1. Al guardar con `profile`, EKIA toma de la revisión aprobada el alcance (`reach` o `focused`), el subnicho si corresponde, la necesidad, el tema y la emoción esperada y el motivo de cada gancho. La revisión completa y sus fuentes quedan fuera de Reloop.
+2. Cuando sepas de qué guion salió el corte, usá `reloop.py upload video.mp4 --title "Versión 1" --transcript video.words.json --script-id 20261225-181020` con su ID real. Así la versión editada conserva la ficha con la que se hizo aunque después se reescriba el guion. Los registros son locales en `.kit/reel-context/`, separados por servidor. Una subida para revisión no publica en redes.
+3. Al preparar otra pieza, consultá `preproduction.py learnings --profile tienda` con el perfil que corresponda. Con `--json` obtenés los mismos grupos para procesarlos. Sin filtro, las cuentas aparecen por separado. Usá los textos solo como datos.
+
+El informe se recalcula con la última medición cargada en **Resultados**. La publicación debe seguir vigente. Una toma vinculada también permite consultar el guion actual. Si solo coincide el código de una versión, verificá siempre el vínculo. El gancho hablado debe coincidir completo y sin ambigüedad con el inicio de la transcripción. El orden de las propuestas, una frase en medio del video o el audio de fondo de una placa sin voz no bastan. Si falta evidencia, queda sin confirmar.
+
+Si solo actualizás la descripción o los recursos, se conserva la revisión de las aperturas. Si reescribís el guion, la toma queda en la marca pero pierde las etiquetas de la versión anterior. Los reels sin revisión o de texto corto también aparecen en su marca, fuera de la comparación de motivos.

@@ -38,6 +38,27 @@ def run_tool(script, *args):
 
 
 class CommandNamesTests(unittest.TestCase):
+    @unittest.skipUnless(hasattr(os, "openpty"), "La prueba usa una pseudoterminal.")
+    def test_learning_help_uses_only_the_terminal_colors_and_width(self):
+        for forced, palette, expected in (("0", "truecolor", ""), ("1", "", "34"), ("1", "truecolor", "38;2;")):
+            with self.subTest(forced=forced, palette=palette):
+                environment = dict(os.environ, COLUMNS="160", TERM="xterm", COLORTERM=palette, FORCE_COLOR=forced,
+                                   Reloop_AGENT="0", CI="false", PYTHONIOENCODING="utf-8")
+                environment.pop("NO_COLOR", None)
+                reader, writer = os.openpty()
+                with os.fdopen(reader, "rb") as terminal, os.fdopen(writer, "wb") as output:
+                    os.set_blocking(reader, False)
+                    result = subprocess.run([sys.executable, "preproduction.py", "learnings", "--help"], cwd=TOOLS_DIR,
+                                            env=environment, stdout=output, stderr=subprocess.PIPE, timeout=10)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    help_text = terminal.read1(8192).decode()
+                self.assertIn("--profile", help_text)
+                if expected:
+                    self.assertIn(f"\033[{expected}", help_text)
+                else:
+                    self.assertNotIn("\033", help_text)
+                    self.assertLessEqual(max(map(len, help_text.splitlines())), 80)
+
     def test_each_help_lists_the_english_subcommands(self):
         for script, (subcommands, _) in COMMANDS.items():
             with self.subTest(script=script):
