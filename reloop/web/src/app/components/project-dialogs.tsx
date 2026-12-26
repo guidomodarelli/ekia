@@ -9,7 +9,7 @@
  * `stayOnPage` (loading raw videos into the project already open) the page stays where it is. Either way, the lists
  * that changed (the projects, the board, the library's folders and videos) are read again.
  */
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useApi } from "../api/api-context.tsx";
@@ -17,17 +17,11 @@ import { LIBRARY_KEYS } from "../api/queries/library.ts";
 import { SCALE_KEYS, stylesQuery, type VideoStyle } from "../api/queries/scale.ts";
 import { ChooseModeDialog, type ChooseModeOptions, type ModeChoice } from "./choose-mode-dialog.tsx";
 import { NewProjectDialog, type OpenProjectOptions, type ProjectLoaded } from "./new-project-dialog.tsx";
+import { ProjectDialogsContext, type ProjectDialogs } from "./project-dialogs-context.ts";
 
+export { useProjectDialogs, type ProjectDialogs } from "./project-dialogs-context.ts";
 export type { ChooseModeOptions, ModeChoice } from "./choose-mode-dialog.tsx";
 export type { OpenProjectOptions, ProjectOrigin, ProjectScript } from "./new-project-dialog.tsx";
-
-/** The dialogs the pages open. */
-export interface ProjectDialogs {
-  /** Creates a project (or loads raw videos into one, with `projectId`); `stayOnPage` keeps the page where it is. */
-  openProject(options: OpenProjectOptions & { stayOnPage?: boolean }): void;
-  /** Asks how Claude works it; `null` when the person closed it. */
-  chooseMode(options: ChooseModeOptions): Promise<ModeChoice | null>;
-}
 
 /** The dialog that is open, and who waits for its answer. */
 type OpenDialog =
@@ -38,8 +32,6 @@ type OpenDialog =
       styles: readonly VideoStyle[];
       answer: (choice: ModeChoice | null) => void;
     };
-
-const ProjectDialogsContext = createContext<ProjectDialogs | null>(null);
 
 /**
  * Makes the project dialogs available to every page under it, and shows the open one.
@@ -108,16 +100,4 @@ export function ProjectDialogsProvider({ children }: { children: ReactNode }) {
       ) : null}
     </ProjectDialogsContext>
   );
-}
-
-/**
- * The project dialogs, for a page.
- *
- * @returns how to open each one.
- * @throws when used outside {@link ProjectDialogsProvider}.
- */
-export function useProjectDialogs(): ProjectDialogs {
-  const dialogs = useContext(ProjectDialogsContext);
-  if (!dialogs) throw new Error("useProjectDialogs: falta <ProjectDialogsProvider> (lo pone AppLayout)");
-  return dialogs;
 }

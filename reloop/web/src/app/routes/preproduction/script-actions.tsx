@@ -10,6 +10,7 @@ import { Tooltip } from "../../../ui/tooltip.tsx";
 import { ScaleIcon, TrashIcon } from "../../components/icons.tsx";
 import { RECORDING_GUIDE_LABEL } from "../recording/recording-links.ts";
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
+import { WithRelatedPieces } from "../production/related-pieces.tsx";
 
 /**
  * The row.
@@ -34,7 +35,7 @@ export function ScriptActions({
   onAnotherVersion,
   onScale,
   onDelete,
-  onRelated,
+  related,
 }: {
   recorded: boolean;
   reviewing: boolean;
@@ -53,7 +54,7 @@ export function ScriptActions({
   onScale: () => void;
   onDelete: () => void;
   /** Opens what goes with the script. Absent where there is no local workspace. */
-  onRelated: (() => void) | undefined;
+  related: { resource: string; open: () => void } | undefined;
 }) {
   const scaleLabel = hasProject ? "Abrir variantes" : "Crear variantes";
   const scaleIsNext = !reviewing && (recorded || hasProject);
@@ -124,12 +125,6 @@ export function ScriptActions({
               Pasar a revisión
             </MenuItem>
           ) : null}
-          {onRelated ? (
-            <MenuItem onSelect={onRelated}>
-              <Layers3 aria-hidden="true" />
-              Lo relacionado
-            </MenuItem>
-          ) : null}
           <MenuItem disabled={!online} onSelect={onAnotherVersion}>
             <RefreshCw aria-hidden="true" />
             Otra versión
@@ -145,6 +140,16 @@ export function ScriptActions({
             <TrashIcon />
             Borrar guion
           </MenuItem>
+          {related ? (
+            <WithRelatedPieces resource={related.resource}>
+              {(label) => (
+                <MenuItem onSelect={related.open}>
+                  <Layers3 aria-hidden="true" />
+                  {label}
+                </MenuItem>
+              )}
+            </WithRelatedPieces>
+          ) : null}
         </MenuContent>
       </Menu>
     </div>

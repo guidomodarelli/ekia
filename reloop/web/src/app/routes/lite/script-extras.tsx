@@ -6,8 +6,6 @@ import { ScriptTabs } from "../preproduction/script-panels.tsx";
 import type { Script } from "./lite-queries.ts";
 import { CopyableBlock, ResourceNotes } from "./recording-notes.tsx";
 
-type PhonePanelId = Exclude<ScriptPanelId, "settings">;
-
 /**
  * Shows only the sections this script has.
  *
@@ -15,9 +13,9 @@ type PhonePanelId = Exclude<ScriptPanelId, "settings">;
  * @returns The script with its available tabs.
  */
 export function ScriptExtras({ script, children }: { script: Script; children: ReactNode }) {
-  const [open, setOpen] = useState<PhonePanelId | null>(null);
+  const [open, setOpen] = useState<ScriptPanelId | null>(null);
   const resources = script.recursos;
-  const shown: PhonePanelId[] = [];
+  const shown: ScriptPanelId[] = [];
   if (script.descripcion.trim()) shown.push("description");
   if (promisesResources(script.pedido?.tipo ?? "", resources)) shown.push("resources");
   return (

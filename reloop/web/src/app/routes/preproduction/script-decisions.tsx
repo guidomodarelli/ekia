@@ -1,5 +1,5 @@
 /**
- * The three decisions of the open script, on its «Idea y pedido» tab: what it is for, its format and what it asks at the end
+ * The three decisions of the open script, in its «Resumen»: what it is for, its format and what it asks at the end
  * (and, for «comenta» and «mensaje», the keyword and what is sent for it). Each one is a menu with the options the
  * intention suggests first (any format and any request goes with any intention) and is corrected right there: the page
  * saves the change like any other edit. Unspecified fields show «Sin elegir».
@@ -66,10 +66,11 @@ export function ScriptDecisions({
 
   return (
     <div>
-      <div role="group" aria-label="Para qué es, formato y pedido" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Para qué es, formato y pedido" className="grid gap-1.5">
         <ChoiceMenu
           question="Para qué es"
           size="sm"
+          className="w-full"
           value={intent}
           disabled={!online}
           noAnswer={NOT_CHOSEN}
@@ -79,6 +80,7 @@ export function ScriptDecisions({
         <ChoiceMenu
           question="Formato"
           size="sm"
+          className="w-full"
           value={isShape(decisions.forma) ? decisions.forma : ""}
           disabled={!online}
           noAnswer={NOT_CHOSEN}
@@ -88,6 +90,7 @@ export function ScriptDecisions({
         <ChoiceMenu
           question="Pedido"
           size="sm"
+          className="w-full"
           value={requestType}
           disabled={!online}
           noAnswer={NOT_CHOSEN}

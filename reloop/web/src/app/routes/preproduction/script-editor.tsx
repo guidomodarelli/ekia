@@ -1,6 +1,6 @@
 /**
- * The open script, with nothing before its lines but what is done with it: the title, how long each version takes at
- * the person's rate, the actions (`script-actions.tsx`) and tabs for the lines and their related sections
+ * The open script, with its status, idea and live timings in a responsive aside.
+ * The title and actions (`script-actions.tsx`) sit above the lines. The aside owns the tabs for the other sections
  * (`script-panels.tsx`: the post description, what is shared, the idea and the request). Then the script: the
  * hook, the body and the closing, ready to say. The other hooks (up to 2, for Trial Reels) and the other closings Claude
  * proposed are folded under theirs. At the right of each phrase with shots, a camera opens how to record it
@@ -23,8 +23,7 @@ import { Check, Lightbulb, Plus, X } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import { closingReviewId, SCRIPT_STATE } from "../../../comun/script-review.ts";
-import { ScriptOverview } from "./script-overview.tsx";
-import { ScriptStatusBadge } from "./script-status.tsx";
+import { ScriptAside } from "./script-overview.tsx";
 import { PhraseReview, type ReviewTools } from "./phrase-review.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
@@ -83,6 +82,7 @@ const CONFLICT_TOAST_MS = 9000;
 export interface ScriptEditorEvents {
   /** The server saved a change: the new version (to keep the cache and the list in step). */
   onSaved: (saved: Script) => void;
+  onCommentClosed: () => void;
   /** The server answered 409: show the version it has now. */
   onConflict: () => Promise<void>;
   /** Saves the change through the API. */
@@ -166,6 +166,7 @@ export function ScriptEditor({
   online,
   projectId,
   onSaved,
+  onCommentClosed,
   onConflict,
   send,
   askClaude,
@@ -620,6 +621,7 @@ export function ScriptEditor({
   const reviewTools: ReviewTools | undefined = reviewing
     ? {
         scriptId: script.id,
+        onClosed: onCommentClosed,
         values: reviewed.phraseReviews,
         disabled: !online || changingStatus,
         async save(phraseReview) {
@@ -673,19 +675,91 @@ export function ScriptEditor({
   const missingResource = panels.includes("resources") && !shareResources.resources.archivos.length;
 
   return (
-    <section id={SCRIPT_SECTION_ID} aria-label="Guion abierto">
+    <section
+      id={SCRIPT_SECTION_ID}
+      aria-label="Guion abierto"
+      className="xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[auto_auto_1fr] xl:gap-x-10"
+    >
       <h1
         className={cn("m-0 display-title text-3xl leading-[1.1] [overflow-wrap:anywhere] sm:text-4xl", KEY_WORDS)}
         dangerouslySetInnerHTML={{ __html: scriptHtml(script.titulo) || "Tu guion" }}
       />
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
-        <ScriptStatusBadge state={status} />
-        {shortText ? (
-          <ReadingTime phrases={[lineTexts.hook, ...lineTexts.parts, lineTexts.closing]} />
-        ) : (
-          <ScriptDurations versions={versions} requestedSeconds={requestedSeconds} />
-        )}
-      </div>
+      <ScriptAside status={status} expanded={unfolded.details} setExpanded={(details) => onUnfold({ details })}>
+        <ScriptTabs
+          panels={panels}
+          missingResource={missingResource}
+          open={unfolded.panel}
+          onChange={(panel) => onUnfold({ panel })}
+          content={{
+            description: (
+              <div className="grid gap-3">
+                <CopyableText
+                  label="Descripción de la publicación"
+                  copyLabel="Copiar descripción"
+                  placeholder="Abrí con algo que le pase a quien mira y adelantá qué va a descubrir en el Reel."
+                  value={postDescription.text}
+                  online={online}
+                  onChange={postDescription.change}
+                  onCommit={postDescription.flush}
+                  onCopy={() => void copyDescription()}
+                />
+                <div>
+                  <AskClaudeButton
+                    disabled={!online || afterSave !== null || askingClaude}
+                    onClick={() => setAfterSave({ action: "description", failures: saving.current.failures })}
+                  >
+                    {postDescription.text.trim() ? "Mejorar con Claude" : "Escribir con Claude"}
+                  </AskClaudeButton>
+                </div>
+              </div>
+            ),
+            resources: (
+              <ShareResourcesSection
+                scriptId={script.id}
+                request={decisions.pedido}
+                resources={shareResources.resources}
+                online={online}
+                uploading={shareResources.uploading}
+                onMessageChange={shareResources.setMessage}
+                onQuestionChange={shareResources.setQuestion}
+                onCommitTexts={shareResources.flushTexts}
+                onCopy={(text, what) => void shareResources.copy(text, what)}
+                onPickFiles={(files) => void shareResources.addFiles(files)}
+                onRemoveFile={(fileId) => void shareResources.removeFile(fileId)}
+                onAskClaude={() => askClaude(resourceRequest(script.titulo, decisions.pedido))}
+              />
+            ),
+          }}
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            {shortText ? (
+              <ReadingTime phrases={[lineTexts.hook, ...lineTexts.parts, lineTexts.closing]} />
+            ) : (
+              <ScriptDurations versions={versions} requestedSeconds={requestedSeconds} />
+            )}
+          </div>
+          <div className="mt-4 border-t border-border pt-4 text-foreground">
+            <ScriptDecisions decisions={decisions} online={online} onChange={changeDecisions} />
+            {script.idea ? (
+              <div className="mt-4">
+                <h3 className="m-0 text-sm font-medium">Tu idea</h3>
+                <p className="mt-1.5 mb-3 text-sm leading-normal whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+                  {script.idea}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="max-w-full h-auto py-1.5 whitespace-normal"
+                  onClick={() => onUseIdea(script.idea ?? "")}
+                >
+                  <Lightbulb aria-hidden="true" />
+                  Escribir otro guion con esta idea
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        </ScriptTabs>
+      </ScriptAside>
       <ScriptActions
         spoken={!shortText}
         recorded={recorded}
@@ -702,77 +776,14 @@ export function ScriptEditor({
         onAnotherVersion={() => askClaude(anotherVersionRequest(script.titulo))}
         onScale={openScale}
         onDelete={onDelete}
-        onRelated={hasLocalWorkspace() ? () => setRelatedOpen(true) : undefined}
+        related={
+          hasLocalWorkspace() ? { resource: "script:" + script.id, open: () => setRelatedOpen(true) } : undefined
+        }
       />
       {relatedOpen ? (
         <RelatedPieces resource={"script:" + script.id} lite={false} close={() => setRelatedOpen(false)} />
       ) : null}
-      <ScriptTabs
-        panels={panels}
-        missingResource={missingResource}
-        open={unfolded.panel}
-        onChange={(panel) => onUnfold({ panel })}
-        content={{
-          description: (
-            <div className="grid gap-3">
-              <CopyableText
-                label="Descripción de la publicación"
-                copyLabel="Copiar descripción"
-                placeholder="Abrí con algo que le pase a quien mira y adelantá qué va a descubrir en el Reel."
-                value={postDescription.text}
-                online={online}
-                onChange={postDescription.change}
-                onCommit={postDescription.flush}
-                onCopy={() => void copyDescription()}
-              />
-              <div>
-                <AskClaudeButton
-                  disabled={!online || afterSave !== null || askingClaude}
-                  onClick={() => setAfterSave({ action: "description", failures: saving.current.failures })}
-                >
-                  {postDescription.text.trim() ? "Mejorar con Claude" : "Escribir con Claude"}
-                </AskClaudeButton>
-              </div>
-            </div>
-          ),
-          resources: (
-            <ShareResourcesSection
-              scriptId={script.id}
-              request={decisions.pedido}
-              resources={shareResources.resources}
-              online={online}
-              uploading={shareResources.uploading}
-              onMessageChange={shareResources.setMessage}
-              onQuestionChange={shareResources.setQuestion}
-              onCommitTexts={shareResources.flushTexts}
-              onCopy={(text, what) => void shareResources.copy(text, what)}
-              onPickFiles={(files) => void shareResources.addFiles(files)}
-              onRemoveFile={(fileId) => void shareResources.removeFile(fileId)}
-              onAskClaude={() => askClaude(resourceRequest(script.titulo, decisions.pedido))}
-            />
-          ),
-          settings: (
-            <>
-              <ScriptDecisions decisions={decisions} online={online} onChange={changeDecisions} />
-              {script.idea ? (
-                <div className="mt-6">
-                  <h3 className="m-0 text-sm font-medium">Tu idea</h3>
-                  <p className="mt-1.5 mb-3 text-[15px] leading-normal whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
-                    {script.idea}
-                  </p>
-                  <Button variant="outline" size="sm" onClick={() => onUseIdea(script.idea ?? "")}>
-                    <Lightbulb aria-hidden="true" />
-                    Escribir otro guion con esta idea
-                  </Button>
-                </div>
-              ) : null}
-            </>
-          ),
-        }}
-      >
-        {!unfolded.panel ? (
-          <ScriptOverview intencion={decisions.intencion} forma={decisions.forma} idea={script.idea} className="mt-4" />
-        ) : null}
+      <div className="min-w-0">
         {hasDeliveryNotes ? (
           <div className="mt-3 -mb-3 flex justify-end">
             <DeliveryToggle shown={deliveryShown} onChange={setDeliveryShown} />
@@ -990,7 +1001,7 @@ export function ScriptEditor({
             </li>
           ) : null}
         </ol>
-      </ScriptTabs>
+      </div>
       {reading ? (
         <ReadingMode
           script={reading}

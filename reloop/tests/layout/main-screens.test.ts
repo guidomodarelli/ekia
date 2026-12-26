@@ -6,7 +6,7 @@
  */
 import { EMPTY_RESOURCES } from "../../web/src/server/storage/script-resources.ts";
 import type { Browser, Page } from "playwright-core";
-import { afterAll, assert, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, assert, beforeAll, describe, expect, it, vi, type TestContext } from "vitest";
 import { CHROME_WITHOUT_TOOLTIP, gapNameOf, ICON_BUTTONS_WITHOUT_TOOLTIP } from "./icon-button-gaps.ts";
 import {
   findIconOnlyControls,
@@ -553,6 +553,7 @@ it.for([
   const { page, context } = await openScreen(browser, { name: "Guiones", width, height: 720 }, routes, app.url);
   onTestFinished(() => context.close());
   await page.goto(app.url + (lite ? `/lite/g/${id}` : `/preproduction#/g/${id}`));
+  if (!lite && width === 320) await page.getByRole("button", { name: "Detalles del guion" }).click();
   const tabs = page.getByRole("tablist", { name: "Partes del guion" });
   await tabs.waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -569,7 +570,8 @@ it.for([
     fits,
     "ERROR: se cortó una pestaña o pasó a otra fila. POR QUÉ: las secciones deben entrar sin desplazar la fila. CÓMO: ajustá los nombres y el espacio entre pestañas al ancho disponible.",
   ).toBe(true);
-  const scriptTab = tabs.getByRole("tab", { name: "Guion", exact: true });
+  const initialTab = lite ? "Guion" : "Resumen";
+  const scriptTab = tabs.getByRole("tab", { name: initialTab, exact: true });
   await scriptTab.focus();
   await page.keyboard.press("ArrowRight");
   await tabs.getByRole("tab", { name: "Descripción", selected: true }).waitFor();
@@ -599,7 +601,7 @@ it.for([
     "ERROR: reapareció la ayuda de una pestaña anterior. POR QUÉ: distrae al recorrer el guion con flechas. CÓMO: mantené oculta la ayuda también mientras se cierra.",
   ).toBe(false);
   await page.keyboard.press("Home");
-  await tabs.getByRole("tab", { name: "Guion", selected: true }).waitFor();
+  await tabs.getByRole("tab", { name: initialTab, selected: true }).waitFor();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const tab = tabs.getByRole("tab", { name: "Descripción" });
   await tab.click();
@@ -614,6 +616,129 @@ it.for([
     gap,
     "ERROR: se oculta el comienzo de la descripción. POR QUÉ: las pestañas quedan fijas al desplazarse. CÓMO: revisá selectSection en script-panels.tsx.",
   ).toBeGreaterThanOrEqual(-1);
+});
+
+it("al reabrir el comentario durante el cierre recupera el foco y guarda con Ctrl+Enter sin mover el guion", async ({
+  onTestFinished,
+}) => {
+  const issue =
+    "ERROR: El comentario perdió el foco o desplazó el cierre. POR QUÉ: Debe poder retomarse y guardarse sin interrumpir la lectura. CÓMO: Revisá la reapertura del popover en PhraseReview.";
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+  onTestFinished(() => page.close());
+  const id = "20261226-193501";
+  const url = app.url + "/api/preproduction/scripts/" + id;
+  const created = await page.request.put(url, {
+    data: {
+      titulo: "Una frase",
+      estado: "en revisión",
+      ganchos: [{ dice: "El resultado." }],
+      partes: [{ texto: "Una explicación." }],
+      cierre: "El cierre.",
+    },
+  });
+  expect(created.status(), `${issue}`).toBe(200);
+  await page.goto(app.url + "/preproduction#/g/" + id);
+  const open = page.getByRole("button", { name: "Comentar la línea 1", exact: true });
+  const field = page.getByRole("textbox", { name: "Comentario sobre la línea 1", exact: true });
+  const closing = page.getByRole("textbox", { name: "Cierre", exact: true });
+  await open.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const position = await closing.evaluate((node) => node.getBoundingClientRect().top);
+  await open.click();
+  await field.fill("Falta la prueba.");
+  expect(await closing.evaluate((node) => node.getBoundingClientRect().top), `${issue}`).toBe(position);
+  await page.keyboard.press("Escape");
+  await open.click();
+  expect(await field.inputValue(), `${issue}`).toBe("Falta la prueba.");
+  await expect.poll(() => field.evaluate((node) => node === document.activeElement), { message: issue }).toBe(true);
+  await page.keyboard.press("Control+Enter");
+  await expect
+    .poll(async () => (await (await page.request.get(url)).json()).phraseReviews?.["body-1"]?.comment, {
+      message: issue,
+    })
+    .toBe("Falta la prueba.");
+});
+
+describe("Resumen del guion", () => {
+  const issue =
+    "ERROR: El resumen desplaza la lectura. POR QUÉ: Los tiempos deben quedar al lado del guion o plegados en una pantalla angosta. CÓMO: Revisá el panel de ScriptEditor.";
+  async function openSummary(width: number, onTestFinished: TestContext["onTestFinished"]) {
+    const id = "20261128-120000";
+    const script = {
+      id,
+      titulo: "Preparar una clase",
+      idea: "Mostrar el ejercicio. ".repeat(100),
+      descripcion: "La introducción. ".repeat(112),
+      recursos: EMPTY_RESOURCES,
+      ganchos: [{ dice: "Así preparo mis clases." }],
+      variantes: [{ dice: "Este es el resultado." }, { dice: "¿Cómo se hace?" }],
+      partes: Array.from({ length: 30 }, (_, index) => ({ texto: `Parte ${index + 1} de la clase de hoy.` })),
+      cierre: "¿Y vos?",
+      editado: 1,
+    };
+    const routes = {
+      ...screenRoutes("scripts"),
+      [`GET /api/preproduction/scripts/${id}`]: { status: 200, body: script },
+    };
+    const { page, context } = await openScreen(browser, { name: "Guiones", width, height: 720 }, routes, app.url);
+    onTestFinished(() => context.close());
+    await page.goto(app.url + `/preproduction#/g/${id}`);
+    const hook = page.getByRole("textbox", { name: "Gancho", exact: true });
+    await hook.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const summary = page.getByRole("complementary", { name: "Resumen del guion" });
+    expect(await summary.isVisible(), `${issue}`).toBe(true);
+    const times = summary.getByRole("table", { name: "Duración por versión" });
+    const expand = summary.getByRole("button", { name: "Detalles del guion" });
+    return { page, hook, summary, times, expand };
+  }
+
+  it("deja los detalles plegados y respeta el ancho del teléfono", async ({ onTestFinished }) => {
+    const width = 320;
+    const { page, times, expand } = await openSummary(width, onTestFinished);
+
+    expect(await times.isVisible(), `${issue}`).toBe(false);
+    await expand.click();
+    expect(await times.isVisible(), `${issue}`).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${issue}`).toBeLessThanOrEqual(width);
+    await expand.click();
+    expect(await times.isVisible(), `${issue}`).toBe(false);
+  });
+
+  it.for([390, 1440])(
+    "abre cada pestaña por el comienzo a %i px sin mover el guion de escritorio",
+    async (width, { onTestFinished }) => {
+      const { page, summary, expand } = await openSummary(width, onTestFinished);
+      if (width < 1280) await expand.click();
+      await summary.evaluate((node) => {
+        if (node.clientHeight < node.scrollHeight) node.scrollTo(0, 250);
+        else window.scrollTo(0, node.getBoundingClientRect().top + 280);
+      });
+      const position = await page.evaluate(() => window.scrollY);
+      const tabs = summary.getByRole("tablist");
+      await summary.getByRole("tab", { name: "Descripción" }).click();
+      const content = summary.getByRole("tabpanel");
+      await content.waitFor();
+      const tabBox = (await tabs.boundingBox())!;
+      expect((await content.boundingBox())!.y, `${issue}`).toBeGreaterThanOrEqual(tabBox.y + tabBox.height - 1);
+      expect(await page.evaluate(() => window.scrollY), `${issue}`).toBeLessThanOrEqual(position);
+    },
+  );
+
+  it("mantiene los tiempos a la derecha y a la misma altura al desplazarse", async ({ onTestFinished }) => {
+    const { page, hook, summary, times, expand } = await openSummary(1280, onTestFinished);
+
+    expect(await expand.isVisible(), `${issue}`).toBe(false);
+    expect(await times.isVisible(), `${issue}`).toBe(true);
+    const line = (await hook.boundingBox())!;
+    const position = (await summary.boundingBox())!;
+    expect(position.x, `${issue}`).toBeGreaterThanOrEqual(line.x + line.width);
+    await page.evaluate(() => window.scrollTo(0, 500));
+    expect((await summary.boundingBox())!.y, `${issue}`).toBe(position.y);
+    expect((await summary.boundingBox())!.y, `${issue}`).toBeGreaterThanOrEqual(
+      (await page.getByRole("banner").boundingBox())!.height,
+    );
+  });
 });
 
 it.for([320, 1360])(

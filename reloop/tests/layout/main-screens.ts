@@ -200,6 +200,8 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
       {
         description: "la pestaña «Descripción»",
         open: async (page) => {
+          const details = page.getByRole("button", { name: "Detalles del guion" });
+          if (await details.isVisible()) await details.click();
           await page.getByRole("tab", { name: "Descripción" }).click();
           await page.getByRole("tabpanel", { name: "Descripción" }).waitFor({ state: "visible" });
         },
@@ -215,8 +217,11 @@ export const MAIN_SCREENS: readonly MainScreen[] = [
         await box.fill(written);
         await box.blur();
         await fold.click(); // folds it
-        await page.getByRole("tab", { name: "Idea y pedido" }).click();
-        await page.getByRole("tab", { name: "Guion", exact: true }).click();
+        const details = page.getByRole("button", { name: "Detalles del guion" });
+        if (await details.isVisible()) await details.click();
+        await page.getByRole("tab", { name: "Descripción" }).click();
+        await page.getByRole("tab", { name: "Resumen", exact: true }).click();
+        if (await details.isVisible()) await details.click();
         await fold.click(); // unfolds it
         const reopened = await page
           .getByRole("textbox", { name: "Gancho 2" })

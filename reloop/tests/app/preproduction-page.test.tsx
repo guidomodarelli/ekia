@@ -212,10 +212,10 @@ function holdSaves(routes: FakeRoutes, script: object, failFirst = false) {
   };
   return { releases };
 }
-/** Selects the idea and request tab. */
+/** Selects the summary. */
 async function openSettings(): Promise<void> {
-  fireEvent.mouseDown(await screen.findByRole("tab", { name: "Idea y pedido" }), { button: 0 });
-  await screen.findByRole("tab", { name: "Idea y pedido", selected: true });
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: "Resumen" }), { button: 0 });
+  await screen.findByRole("tab", { name: "Resumen", selected: true });
 }
 /** Picks an option of «Más acciones» of the script. */
 async function pickAction(name: string): Promise<void> {
@@ -271,6 +271,7 @@ describe("Guiones", () => {
     };
     installClipboard();
     localStorage.clear();
+    sessionStorage.clear();
     localStorage.setItem("auth_token", "local");
   });
 
@@ -394,6 +395,15 @@ describe("Guiones", () => {
       });
     });
 
+    it("indica la pestaña vigente para completar una palabra clave", async () => {
+      routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = {
+        status: 200,
+        body: { ...SOLD, pedido: { tipo: "comenta", palabra: "", que: "Guía en PDF" } },
+      };
+      mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+      fireEvent.mouseDown(await screen.findByRole("tab", { name: /Para compartir/ }), { button: 0 });
+      expect(screen.getByText(/Sin elegir.*se escribe/).textContent, `${reviewFailure}`).toContain("Resumen");
+    });
     it("shows them and corrects each one on the page", async () => {
       const user = userWithClipboard();
       mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
@@ -450,6 +460,23 @@ describe("Guiones", () => {
         ).toHaveLength(1);
       });
 
+      it("conserva los detalles abiertos al llegar otra versión del mismo guion", async () => {
+        mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+        const label = "Detalles del guion";
+        fireEvent.click(await screen.findByRole("button", { name: label }));
+        routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = { status: 200, body: NEWER };
+        document.dispatchEvent(new Event("visibilitychange"));
+        await waitFor(() =>
+          expect(
+            (screen.getByRole("textbox", { name: "Palabra clave" }) as HTMLInputElement).value,
+            `${reviewFailure}`,
+          ).toBe("OTRA"),
+        );
+        expect(screen.getByRole("button", { name: label }).getAttribute("aria-expanded"), `${reviewFailure}`).toBe(
+          "true",
+        );
+      });
+
       it("on leaving the field, a newer version from Claude wins and says so, as with a line", async () => {
         const user = userWithClipboard();
         routes[`POST /api/preproduction/scripts/${OPEN_ID}`] = {
@@ -470,7 +497,7 @@ describe("Guiones", () => {
         const user = userWithClipboard();
         mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
         await openSettings();
-        await user.click(screen.getByRole("tab", { name: "Idea y pedido" }));
+        await user.click(screen.getByRole("tab", { name: "Resumen" }));
         routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = { status: 200, body: NEWER };
 
         document.dispatchEvent(new Event("visibilitychange"));
@@ -488,7 +515,7 @@ describe("Guiones", () => {
       expect(screen.queryByRole("textbox", { name: "Pregunta final" })).toBeNull();
 
       await openSettings();
-      // the script stays mounted behind the current tab
+      // the script stays mounted alongside the summary
       await user.click(screen.getByRole("button", { name: /^Pedido:/ }));
       await user.click(await screen.findByRole("menuitemradio", { name: "Sin pedido" }));
       await waitFor(() =>
@@ -1266,7 +1293,7 @@ describe("Guiones", () => {
   const reviewFailure =
     "ERROR: La revisión perdió la marca. POR QUÉ: Cada frase tiene una opinión y un comentario propios. CÓMO: Revisá el guardado por versión en script-editor.tsx.";
 
-  it("muestra una vista rápida de intención y formato en la lista y junto al guion, y refleja la edición", async () => {
+  it("mantiene la vista rápida en la lista y reúne estado, tiempos e idea en el lateral del guion", async () => {
     const issue =
       "ERROR: Falta la vista rápida. POR QUÉ: La intención y el formato deben identificarse sin abrir ajustes. CÓMO: Revisá el resumen compartido y la decisión actual.";
     const path = `/api/preproduction/scripts/${OPEN_ID}`;
@@ -1281,33 +1308,151 @@ describe("Guiones", () => {
     expect(list.getByText("Antes y después"), `${issue}`).toBeTruthy();
     await user.click(list.getByRole("button", { name: /Cómo edito un reel/ }));
 
-    const guion = within(await screen.findByRole("tabpanel", { name: "Guion" }));
-    expect(guion.getByText("Enseñar"), `${issue}`).toBeTruthy();
-    expect(guion.getByText("Antes y después"), `${issue}`).toBeTruthy();
-    expect(guion.getByText(SCRIPT.idea), `${issue}`).toBeTruthy();
+    const summary = within(await screen.findByRole("complementary", { name: "Resumen del guion" }));
+    expect(summary.getByText("Enseñar"), `${issue}`).toBeTruthy();
+    expect(summary.getByText("Antes y después"), `${issue}`).toBeTruthy();
+    expect(summary.getByText(SCRIPT.idea), `${issue}`).toBeTruthy();
+    expect(summary.getByText("En revisión"), `${issue}`).toBeTruthy();
+    expect(summary.getByRole("table", { name: "Duración por versión" }), `${issue}`).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Tu guion" })).queryByText(SCRIPT.idea), `${issue}`).toBeNull();
     await openSettings();
     await user.click(screen.getByRole("button", { name: "Para qué es: Enseñar" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Inspirar" }));
-    await user.click(screen.getByRole("tab", { name: "Guion" }));
-    const edited = within(await screen.findByRole("tabpanel", { name: "Guion" }));
+    await user.click(screen.getByRole("tab", { name: "Resumen" }));
+    const edited = within(await screen.findByRole("complementary", { name: "Resumen del guion" }));
     expect(edited.getByText("Inspirar"), `${issue}`).toBeTruthy();
     expect(edited.queryByText("Enseñar"), `${issue}`).toBeNull();
   });
 
-  it("conserva un comentario de revisión al plegarlo y lo descarta solo al cancelar", async () => {
+  it("conserva el comentario en edición durante la actualización del guion", async () => {
+    const path = `/api/preproduction/scripts/${OPEN_ID}`;
+    routes[`GET ${path}`] = { status: 200, body: { ...SCRIPT, estado: "en revisión" } };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Comentar la línea 1" }));
+    const field = screen.getByRole("textbox", { name: "Comentario sobre la línea 1" });
+    fireEvent.change(field, { target: { value: "Mostrar el resultado." } });
+    const before = listRequestsOf(reloop);
+    routes[`GET ${path}`] = { status: 200, body: { ...SCRIPT, estado: "en revisión", editado: 201 } };
+    document.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => expect(listRequestsOf(reloop), `${reviewFailure}`).toBeGreaterThan(before));
+    expect(
+      reloop.requests.filter((request) => request.path === path),
+      `${reviewFailure}`,
+    ).toHaveLength(1);
+    expect(document.activeElement, `${reviewFailure}`).toBe(field);
+  });
+
+  it.each(["Escape", "Cancelar"])(
+    "aplica al cerrar el comentario con %s la versión que llegó mientras tenía el foco",
+    async (action) => {
+      const path = `/api/preproduction/scripts/${OPEN_ID}`;
+      const original = { ...SCRIPT, estado: "en revisión" };
+      routes[`GET ${path}`] = { status: 200, body: original };
+      mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+      const trigger = await screen.findByRole("button", { name: "Comentar la línea 1" });
+      let release!: () => void;
+      routes[`GET ${path}`] = async () => {
+        await new Promise<void>((done) => {
+          release = done;
+        });
+        return { status: 200, body: { ...original, titulo: "Actualizado desde otra pestaña", editado: 201 } };
+      };
+      document.dispatchEvent(new Event("visibilitychange"));
+      await waitFor(() => expect(release, `${reviewFailure}`).toBeTypeOf("function"));
+      fireEvent.click(trigger);
+      const field = await screen.findByRole("textbox", { name: "Comentario sobre la línea 1" });
+      release();
+      await userWithClipboard().type(field, "Falta la demostración.");
+      await waitFor(() => expect(document.activeElement, `${reviewFailure}`).toBe(field));
+      if (action === "Escape") fireEvent.keyDown(field, { key: "Escape" });
+      else {
+        const cancel = screen.getByRole("button", { name: "Cancelar" });
+        cancel.focus();
+        fireEvent.click(cancel);
+      }
+      expect(
+        await screen.findByRole("heading", { name: "Actualizado desde otra pestaña" }),
+        `${reviewFailure}`,
+      ).toBeTruthy();
+      fireEvent.click(await screen.findByRole("button", { name: "Comentar la línea 1" }));
+      expect(
+        (await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Comentario sobre la línea 1" })).value,
+        `${reviewFailure}`,
+      ).toBe(action === "Escape" ? "Falta la demostración." : "");
+    },
+  );
+
+  it("impide abrir el comentario de una frase hasta que se confirme su voto", async () => {
+    const revised = {
+      ...SCRIPT,
+      estado: "en revisión",
+      phraseReviews: { "body-1": { comment: "Falta el beneficio." } },
+    };
+    routes[`GET /api/preproduction/scripts/${OPEN_ID}`] = { status: 200, body: revised };
+    const pending = holdSaves(routes, revised);
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Me gusta la línea 1" }));
+    await waitFor(() => expect(pending.releases, `${reviewFailure}`).toHaveLength(1));
+    try {
+      expect(
+        screen.getByRole("button", { name: "Editar comentario sobre la línea 1" }).getAttribute("aria-disabled"),
+        `${reviewFailure}`,
+      ).toBe("true");
+    } finally {
+      pending.releases[0]!();
+    }
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Editar comentario sobre la línea 1" }).getAttribute("aria-disabled"),
+        `${reviewFailure}`,
+      ).toBe("false"),
+    );
+  });
+
+  it("permite consultar un comentario guardado sin conexión", async () => {
+    const path = `/api/preproduction/scripts/${OPEN_ID}`;
+    routes[`GET ${path}`] = {
+      status: 200,
+      body: { ...SCRIPT, estado: "en revisión", phraseReviews: { "body-1": { comment: "Falta el beneficio." } } },
+    };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    const trigger = await screen.findByRole("button", { name: "Editar comentario sobre la línea 1" });
+    routes["GET /api/preproduction"] = { status: 503, body: { error: "Sin conexión" } };
+    document.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Me gusta la línea 1" }).getAttribute("aria-disabled"),
+        `${reviewFailure}`,
+      ).toBe("true"),
+    );
+    fireEvent.click(trigger);
+    const field = screen.queryByRole<HTMLTextAreaElement>("textbox", { name: "Comentario sobre la línea 1" });
+    expect(field?.value, `${reviewFailure}`).toBe("Falta el beneficio.");
+    expect(field?.readOnly, `${reviewFailure}`).toBe(true);
+  });
+
+  it("abre un comentario de revisión fuera del guion y solo descarta el borrador al cancelar", async () => {
     const path = `/api/preproduction/scripts/${OPEN_ID}`;
     routes[`GET ${path}`] = { status: 200, body: { ...SCRIPT, estado: "en revisión" } };
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
     const trigger = await screen.findByRole("button", { name: "Comentar la línea 1" });
-    const line = within(phraseOf("Línea 1").parentElement!);
-    const comment = () => line.getByRole<HTMLTextAreaElement>("textbox", { name: "Comentario sobre la línea 1" });
+    const line = phraseOf("Línea 1").parentElement!;
+    const label = "Comentario sobre la línea 1";
+    const comment = () =>
+      within(screen.getByRole("dialog", { name: label })).getByRole<HTMLTextAreaElement>("textbox", { name: label });
     fireEvent.click(trigger);
+    expect(line.contains(comment()), `${reviewFailure}`).toBe(false);
+    expect(document.activeElement, `${reviewFailure}`).toBe(comment());
     fireEvent.change(comment(), { target: { value: "Falta el resultado." } });
     fireEvent.click(trigger);
     expect(trigger.getAttribute("aria-expanded"), `${reviewFailure}`).toBe("false");
     fireEvent.click(trigger);
     expect(comment().value, `${reviewFailure}`).toBe("Falta el resultado.");
     fireEvent.keyDown(comment(), { key: "Escape" });
+    await waitFor(() => expect(trigger.getAttribute("aria-expanded"), `${reviewFailure}`).toBe("false"));
+    fireEvent.click(trigger);
+    expect(comment().value, `${reviewFailure}`).toBe("Falta el resultado.");
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     fireEvent.click(trigger);
     expect(comment().value, `${reviewFailure}`).toBe("");
     expect(bodiesOf(reloop, "POST", path), `${reviewFailure}`).toStrictEqual([]);
@@ -1432,6 +1577,7 @@ describe("Guiones", () => {
     fireEvent.click(opener);
     fireEvent.click(screen.getByRole("button", { name: "Quitar el gancho 2" }));
     await waitFor(() => expect(bodiesOf(reloop, "POST", path), `${reviewFailure}`).toHaveLength(1));
+    fireEvent.click(await screen.findByRole("button", { name: "Comentar el gancho 2" }));
     const comment = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Comentario sobre el gancho 2" });
     expect(comment.value, `${reviewFailure}`).toBe("Cambiá solo esta alternativa.");
     expect(screen.queryByRole("textbox", { name: "Comentario sobre el gancho" }), `${reviewFailure}`).toBeNull();
@@ -1457,6 +1603,7 @@ describe("Guiones", () => {
     fireEvent.click(button);
     fireEvent.click(screen.getByRole("button", { name: "Elegir" }));
     await screen.findByText("Listo: esa opción quedó como el cierre.");
+    fireEvent.click(await screen.findByRole("button", { name: "Comentar el cierre" }));
     const comment = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Comentario sobre el cierre" });
     expect(comment.value, `${reviewFailure}`).toBe(text);
     expect(screen.queryByRole("textbox", { name: "Comentario sobre el cierre 2" }), `${reviewFailure}`).toBeNull();
@@ -1495,9 +1642,11 @@ describe("Guiones", () => {
     routes[`GET ${path}`] = { status: 200, body: draft };
     routes[`POST ${path}`] = { status: 503, body: { error: "No se guardó la frase." } };
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
-    await screen.findByText(comment);
+    fireEvent.click(await screen.findByRole("button", { name: "Editar comentario sobre la línea 1" }));
+    expect(screen.getByDisplayValue(comment), `${reviewFailure}`).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     editLine(screen.getByText("Primera línea del guion."), "Otra propuesta para el inicio.");
-    expect(screen.queryByText(comment), `${reviewFailure}`).toBeNull();
+    expect(screen.queryByRole("button", { name: "Editar comentario sobre la línea 1" }), `${reviewFailure}`).toBeNull();
     await screen.findByText(/No se guardó la frase\./);
     expect(
       screen.getByRole("button", { name: "Me gusta la línea 1" }).getAttribute("aria-pressed"),
@@ -1507,7 +1656,7 @@ describe("Guiones", () => {
       screen.getByRole("button", { name: "No me gusta la línea 2" }).getAttribute("aria-pressed"),
       `${reviewFailure}`,
     ).toBe("true");
-    expect(screen.queryByText(comment), `${reviewFailure}`).toBeNull();
+    expect(screen.queryByRole("button", { name: "Editar comentario sobre la línea 1" }), `${reviewFailure}`).toBeNull();
   });
 
   it("conserva el comentario largo en revisión hasta que entre en el límite, incluso al usar el teclado", async () => {
@@ -1538,7 +1687,8 @@ describe("Guiones", () => {
     fireEvent.change(input, { target: { value: valid } });
     expect(screen.queryByRole("alert"), `${reviewFailure}`).toBeNull();
     fireEvent.keyDown(input, { key: "Enter", metaKey: true });
-    await screen.findByText(valid, { selector: "p" });
+    fireEvent.click(await screen.findByRole("button", { name: "Editar comentario sobre el gancho" }));
+    expect(screen.getByDisplayValue(valid), `${reviewFailure}`).toBeTruthy();
     expect(bodiesOf(reloop, "POST", path), `${reviewFailure}`).toStrictEqual([
       { editado_base: 100, phraseReview: { id: "hook-1", comment: valid } },
     ]);
@@ -1558,10 +1708,11 @@ describe("Guiones", () => {
     const input = screen.getByRole("textbox", { name: "Comentario sobre el gancho" });
     fireEvent.change(input, { target: { value: comment } });
     fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
-    await screen.findByText(comment, { selector: "p" });
-    expect(document.activeElement, `${reviewFailure}`).toBe(
-      screen.getByRole("button", { name: "Editar comentario sobre el gancho" }),
-    );
+    const trigger = await screen.findByRole("button", { name: "Editar comentario sobre el gancho" });
+    await waitFor(() => expect(document.activeElement, `${reviewFailure}`).toBe(trigger));
+    expect(screen.queryByText(comment), `${reviewFailure}`).toBeNull();
+    fireEvent.click(trigger);
+    expect(screen.getByDisplayValue(comment), `${reviewFailure}`).toBeTruthy();
   });
 
   it("mantiene el comentario de revisión ante un error y permite reintentarlo sin perder el voto", async () => {
@@ -1586,7 +1737,8 @@ describe("Guiones", () => {
     await waitFor(() =>
       expect(screen.queryByRole("textbox", { name: "Comentario sobre el gancho" }), `${reviewFailure}`).toBeNull(),
     );
-    expect(screen.getByText(comment), `${reviewFailure}`).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Editar comentario sobre el gancho" }));
+    expect(screen.getByDisplayValue(comment), `${reviewFailure}`).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "No me gusta el gancho" }).getAttribute("aria-pressed"),
       `${reviewFailure}`,

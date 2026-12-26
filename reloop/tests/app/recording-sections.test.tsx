@@ -501,8 +501,8 @@ describe("«Descripción» y «Recursos para compartir»", () => {
         "La pregunta que sigue",
         (saved) => saved.recursos.pregunta,
       ],
-      ["Idea y pedido", "Palabra clave", MAX_KEYWORD_LENGTH, "La palabra clave", (saved) => saved.pedido.palabra],
-      ["Idea y pedido", "Qué reciben", MAX_WHAT_IS_SENT_LENGTH, "Lo que reciben", (saved) => saved.pedido.que],
+      ["Resumen", "Palabra clave", MAX_KEYWORD_LENGTH, "La palabra clave", (saved) => saved.pedido.palabra],
+      ["Resumen", "Qué reciben", MAX_WHAT_IS_SENT_LENGTH, "Lo que reciben", (saved) => saved.pedido.que],
     ])(
       "%s, «%s»: stays whole and says why; shortened, it saves and the notice goes",
       async (tab, name, max, where, stored) => {
@@ -522,7 +522,7 @@ describe("«Descripción» y «Recursos para compartir»", () => {
         expect(stored(served as Saved)).toBe(before);
 
         // it is kept when the person looks at another tab and comes back
-        await openTab("Guion");
+        await openTab(tab === "Resumen" ? "Descripción" : "Resumen");
         await openTab(tab);
         expect(boxNamed(name).value).toBe(long);
 
@@ -545,7 +545,7 @@ describe("«Descripción» y «Recursos para compartir»", () => {
     it("another field that saves neither takes the notice nor the text away, and leaving asks first", async () => {
       const user = userEvent.setup();
       const router = openScript(SHARING_SCRIPT);
-      await openTab("Idea y pedido");
+      await openTab("Resumen");
       const long = "P".repeat(MAX_KEYWORD_LENGTH + 5);
       await pasteInto(user, "Palabra clave", long);
       await refusalOnScreen("La palabra clave tiene 35 caracteres");
@@ -554,7 +554,7 @@ describe("«Descripción» y «Recursos para compartir»", () => {
       await pasteInto(user, "Descripción de la publicación", "Otro motivo");
       await waitFor(() => expect((served as Saved).descripcion).toBe("Otro motivo"));
       await waitFor(() => expect(screen.getAllByText(/La palabra clave tiene 35 caracteres/)).toHaveLength(1));
-      await openTab("Idea y pedido");
+      await openTab("Resumen");
       expect(boxNamed("Palabra clave").value).toBe(long);
 
       // Claude saved another version meanwhile: it does not take away what is not saved

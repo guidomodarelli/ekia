@@ -43,22 +43,26 @@ export function catalogQuery(api: ApiClient) {
       api.call(api.rpc.api.production.catalog.$get(undefined, { init: { signal } })),
   });
 }
-export function useProduction() {
+/** A sheet opened from a freshly checked link can reuse the data the action just read. */
+export function useProduction({ reuseSources = false }: { reuseSources?: boolean } = {}) {
+  const onMount = reuseSources ? { staleTime: 1000, retryOnMount: false } : {};
   const api = useApi();
   const cache = useQueryClient();
   const service = api.rpc.api.production;
   const workspace = useQuery({
+    ...onMount,
     queryKey: keys.workspace,
     queryFn: ({ signal }): Promise<Workspace> => api.call(service.$get(undefined, { init: { signal } })),
   });
-  const catalog = useQuery(catalogQuery(api));
-  const queue = useQuery(jobsQuery(api));
+  const catalog = useQuery({ ...catalogQuery(api), ...onMount });
+  const queue = useQuery({ ...jobsQuery(api), ...onMount });
   const signature = queue.data?.map((job) => job.id + "/" + job.revision + "/" + job.outputs.length).join("|");
   const previous = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (signature === undefined) return;
     if (previous.current !== undefined && previous.current !== signature) {
       // A request that finishes can also leave what Claude understood and has to remember.
+      // El gesto de actualización ya puede haber iniciado esas lecturas.
       void cache.invalidateQueries({ queryKey: keys.workspace });
       void cache.invalidateQueries({ queryKey: keys.catalog });
       void cache.invalidateQueries({ queryKey: LIBRARY_KEYS.videos });

@@ -7,7 +7,7 @@ import { EMPTY_RESOURCES } from "../../web/src/server/storage/script-resources.t
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
@@ -80,18 +80,46 @@ const savesOf = (id: string) =>
 const scriptTab = (name: RegExp) =>
   within(screen.getByRole("tablist", { name: "Partes del guion" })).getByRole("tab", { name });
 
+function serveRelatedTake(exists: boolean) {
+  const take = {
+    key: "video:abcdeabcde",
+    kind: "video",
+    title: "Toma vinculada",
+    parents: [],
+    stage: "review",
+    updatedAt: "2026-12-19T08:30:00Z",
+  };
+  const script = { ...take, key: `script:${FIRST_ID}`, kind: "script", title: "El primero", takes: [take.key] };
+  const other = { ...take, key: "video:eeeeeeeeee", title: "Sin relación" };
+  reloop.routes["GET /api/production/catalog"] = {
+    status: 200,
+    body: { assets: exists ? [script, take, other] : [script, other], unavailable: [] },
+  };
+}
+
+const catalogCalls = () => reloop.requests.filter((request) => request.path === "/api/production/catalog");
+async function openScriptActions(exists: boolean) {
+  serveRelatedTake(exists);
+  const user = newUser();
+  mountAt(`/preproduction#/g/${FIRST_ID}`);
+  await titleOf("El primero");
+  const before = catalogCalls().length;
+  await user.click(screen.getByRole("button", { name: "Más acciones" }));
+  return { user, before };
+}
+
 describe("Guiones: el guion primero", () => {
-  beforeAll(async () => {
+  beforeEach(async () => {
+    // Una lectura en vuelo del caso anterior nunca debe contar como la nueva consulta de catálogo.
     reloop = await startFakeReloop({});
-  });
-  beforeEach(() => {
     scripts = {
       [RECORDED_ID]: scriptOf(RECORDED_ID, "El grabado"),
       [FIRST_ID]: scriptOf(FIRST_ID, "El primero"),
       [SECOND_ID]: scriptOf(SECOND_ID, "El segundo"),
     };
-    for (const key of Object.keys(reloop.routes)) delete reloop.routes[key];
     Object.assign(reloop.routes, {
+      "GET /api/production": { status: 200, body: { projects: [], preferences: [] } },
+      "GET /api/production/catalog": { status: 200, body: { assets: [], unavailable: [] } },
       "GET /api/videos": { status: 200, body: [] },
       "GET /api/folders": { status: 200, body: [] },
       "GET /api/storage": { status: 200, body: { bytes: 0, limit: 10 * 1024 ** 3 } },
@@ -110,16 +138,13 @@ describe("Guiones: el guion primero", () => {
         return { status: 200, body: scripts[id] };
       };
     }
-    reloop.requests.length = 0;
     copied = [];
     localStorage.clear();
     localStorage.setItem("auth_token", "local");
   });
-  afterEach(() => {
+  afterEach(async () => {
     act(() => notify.clear());
     cleanup();
-  });
-  afterAll(async () => {
     await reloop.stop();
   });
 
@@ -218,6 +243,94 @@ describe("Guiones: el guion primero", () => {
       expect(jobs.sent).toMatchObject([{ kind: "script", resources: [`script:${FIRST_ID}`] }]);
     });
 
+    describe("Lo relacionado", () => {
+      const issue =
+        "ERROR: El menú ofrece una pieza ausente o esconde la toma real. POR QUÉ: Los vínculos no garantizan que exista el video. CÓMO: Revisá el catálogo y los grupos de Lo relacionado.";
+      it("omite Lo relacionado también en Lite si no hay material", async () => {
+        serveRelatedTake(false);
+        mountAt(`/lite/g/${FIRST_ID}`);
+        await titleOf("El primero");
+        expect(screen.queryByRole("button", { name: "Lo relacionado" }), `${issue}`).toBeNull();
+      });
+      it("actualiza los vínculos al tirar del guion en Lite", async () => {
+        serveRelatedTake(false);
+        const first = reloop.routes["GET /api/production/catalog"]!;
+        let finish!: () => void;
+        const loading = new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+        reloop.routes["GET /api/production/catalog"] = async (request) => {
+          await loading;
+          return typeof first === "function" ? first(request) : first;
+        };
+        try {
+          mountAt(`/lite/g/${FIRST_ID}`);
+          const heading = await titleOf("El primero");
+          await waitFor(() => expect(catalogCalls(), `${issue}`).toHaveLength(1));
+          serveRelatedTake(true);
+          fireEvent.mouseDown(heading, { button: 0, clientX: 135, clientY: 40 });
+          fireEvent.mouseMove(window, { buttons: 1, clientX: 135, clientY: 290 });
+          fireEvent.mouseUp(window);
+          await waitFor(() => expect(catalogCalls(), `${issue}`).toHaveLength(2));
+        } finally {
+          finish();
+        }
+        expect(await screen.findByRole("button", { name: "Lo relacionado" }), `${issue}`).toBeTruthy();
+      });
+      it("al abrir el panel en Lite vuelve a comprobar si se retiró el video", async () => {
+        serveRelatedTake(true);
+        mountAt(`/lite/g/${FIRST_ID}`);
+        const open = await screen.findByRole("button", { name: "Lo relacionado" });
+        serveRelatedTake(false);
+        fireEvent.click(open);
+        const sheet = within(await screen.findByRole("dialog", { name: "Lo relacionado" }));
+        await waitFor(() => expect(catalogCalls(), `${issue}`).toHaveLength(2));
+        expect(await sheet.findByText("Todavía no hay nada relacionado con esta pieza."), `${issue}`).toBeTruthy();
+        expect(sheet.queryByRole("link", { name: /Toma vinculada/ }), `${issue}`).toBeNull();
+      });
+      it("desde Lite abre el video vinculado en esa misma versión", async () => {
+        serveRelatedTake(true);
+        mountAt(`/lite/g/${FIRST_ID}`);
+        const user = newUser();
+        await user.click(await screen.findByRole("button", { name: "Lo relacionado" }));
+        const sheet = within(await screen.findByRole("dialog", { name: "Lo relacionado" }));
+        expect((await sheet.findByRole("link", { name: /Toma vinculada/ })).getAttribute("href"), `${issue}`).toBe(
+          "/lite/v/abcdeabcde",
+        );
+        // En el teléfono la consulta del encabezado puede haber sido hace minutos.
+        expect(catalogCalls(), `${issue}`).toHaveLength(2);
+      });
+      it("ofrece reintentar si el catálogo falla sin declarar que no hay vínculos", async () => {
+        serveRelatedTake(false);
+        reloop.routes["GET /api/production/catalog"] = { status: 503, body: { error: "Catálogo no disponible" } };
+        mountAt(`/lite/g/${FIRST_ID}`);
+        const user = newUser();
+        await user.click(await screen.findByRole("button", { name: "Revisar vínculos" }));
+        const sheet = within(await screen.findByRole("dialog", { name: "Lo relacionado" }));
+        serveRelatedTake(true);
+        await user.click(await sheet.findByRole("button", { name: /Reintentar|Probar de nuevo/ }));
+        expect(await sheet.findByRole("link", { name: /Toma vinculada/ }), `${issue}`).toBeTruthy();
+      });
+      it("muestra solo la toma vinculada disponible", async () => {
+        const { user } = await openScriptActions(true);
+
+        await user.click(await screen.findByRole("menuitem", { name: "Lo relacionado" }));
+        const sheet = within(await screen.findByRole("dialog", { name: "Lo relacionado" }));
+        expect((await sheet.findByRole("link", { name: /Toma vinculada/ })).getAttribute("href"), `${issue}`).toBe(
+          "/v/abcdeabcde",
+        );
+        expect(sheet.queryByText("Sin relación"), `${issue}`).toBeNull();
+        expect(catalogCalls(), `${issue}`).toHaveLength(1);
+      });
+      it("omite el acceso si la toma vinculada ya no existe", async () => {
+        const { before } = await openScriptActions(false);
+
+        expect(screen.queryByRole("menuitem", { name: "Lo relacionado" }), `${issue}`).toBeNull();
+        await waitFor(() => expect(catalogCalls().length, `${issue}`).toBeGreaterThan(before));
+        expect(screen.queryByRole("menuitem", { name: "Lo relacionado" }), `${issue}`).toBeNull();
+      });
+    });
+
     it("deleting the open script from its menu goes to the list, with «Deshacer»", async () => {
       reloop.routes["POST /api/preproduction/delete"] = {
         status: 200,
@@ -227,10 +340,6 @@ describe("Guiones: el guion primero", () => {
       const router = mountAt(`/preproduction#/g/${FIRST_ID}`);
       await titleOf("El primero");
       await user.click(screen.getByRole("button", { name: "Más acciones" }));
-      expect(
-        await screen.findByRole("menuitem", { name: "Lo relacionado" }),
-        "ERROR: El guion no ofrece lo relacionado. POR QUÉ: Proyectos ya no está en el menú. CÓMO: Revisá script-actions.tsx.",
-      ).toBeTruthy();
       await user.click(await screen.findByRole("menuitem", { name: "Borrar guion" }));
       expect(await screen.findByRole("list", { name: "Tus guiones" })).toBeTruthy();
       expect(router.state.location.hash).toBe("/all");
@@ -250,8 +359,8 @@ describe("Guiones: el guion primero", () => {
     });
   });
 
-  describe("inline script tabs", () => {
-    it("starts on the script and switches sections in place without opening a dialog", async () => {
+  describe("El guion y los detalles laterales", () => {
+    it("mantiene las frases a la vista mientras se consultan y editan los detalles del guion", async () => {
       const user = newUser();
       mountAt(`/preproduction#/g/${FIRST_ID}`);
       await titleOf("El primero");
@@ -259,10 +368,13 @@ describe("Guiones: el guion primero", () => {
         expect(screen.queryByRole("region", { name: part })).toBeNull();
 
       expect(
-        screen.queryByRole("tab", { name: "Guion", selected: true }),
-        "ERROR: El guion no quedó seleccionado. POR QUÉ: al entrar se necesita el texto. CÓMO: iniciá en Guion.",
+        screen.queryByRole("tab", { name: "Resumen", selected: true }),
+        "ERROR: Falta el resumen lateral. POR QUÉ: al entrar se necesitan los tiempos. CÓMO: iniciá en Resumen.",
       ).toBeTruthy();
-      const script = within(screen.getByRole("tabpanel", { name: "Guion" }));
+      const script = within(screen.getByRole("region", { name: "Guion abierto" }));
+      const aside = within(script.getByRole("complementary", { name: "Resumen del guion" }));
+      expect(aside.getByRole("tablist", { name: "Partes del guion" })).toBeTruthy();
+      expect(script.queryByRole("tab", { name: "Guion" })).toBeNull();
       expect(
         script.getByRole("list", { name: "Tu guion" }),
         "ERROR: Faltan las líneas. POR QUÉ: son el contenido principal. CÓMO: montá la lista en Guion.",
@@ -274,8 +386,8 @@ describe("Guiones: el guion primero", () => {
       ).toBeNull();
       expect(
         screen.queryByRole("list", { name: "Tu guion" }),
-        "ERROR: Quedaron dos secciones a la vista. POR QUÉ: las notas reemplazan las líneas. CÓMO: ocultá el guion sin desmontarlo.",
-      ).toBeNull();
+        "ERROR: Se ocultó el guion. POR QUÉ: las frases siguen siendo lo principal. CÓMO: mantenelas fuera de las pestañas.",
+      ).toBeTruthy();
       const plan = within(screen.getByRole("tabpanel", { name: "Descripción" }));
       expect(
         plan.getByRole("textbox", { name: "Descripción de la publicación" }),
@@ -283,15 +395,12 @@ describe("Guiones: el guion primero", () => {
       ).toBeTruthy();
       expect(screen.queryByRole("tab", { name: /^Historias/ })).toBeNull();
       expect(reloop.requests.some((request) => request.path.startsWith("/api/stories"))).toBe(false);
-      await user.keyboard("{End}");
-      expect(
-        screen.queryByRole("tab", { name: "Idea y pedido", selected: true }),
-        "ERROR: La flecha no seleccionó la pestaña anterior. POR QUÉ: debe poder recorrerse la fila con el teclado. CÓMO: conservá el foco en la pestaña elegida.",
-      ).toBeTruthy();
-      const settings = within(screen.getByRole("tabpanel", { name: "Idea y pedido" }));
+      await user.keyboard("{Home}");
+      expect(aside.queryByRole("tab", { name: "Idea y pedido" })).toBeNull();
+      const settings = within(aside.getByRole("tabpanel", { name: "Resumen" }));
       expect(
         settings.getByRole("group", { name: "Para qué es, formato y pedido" }),
-        "ERROR: Faltan las decisiones. POR QUÉ: el pedido define el cierre. CÓMO: mostrá las opciones en Idea y pedido.",
+        "ERROR: Faltan las decisiones. POR QUÉ: el pedido define el cierre. CÓMO: mostrá las opciones en Resumen.",
       ).toBeTruthy();
       expect(
         settings.getByRole("button", { name: "Escribir otro guion con esta idea" }),
@@ -300,10 +409,10 @@ describe("Guiones: el guion primero", () => {
       await user.keyboard("{Home}");
       expect(
         screen.getByRole("list", { name: "Tu guion" }),
-        "ERROR: Inicio no volvió al guion. POR QUÉ: es la primera pestaña. CÓMO: revisá el orden del teclado.",
+        "ERROR: Se ocultaron las frases. POR QUÉ: se deben poder leer al consultar el resumen. CÓMO: revisá ScriptEditor.",
       ).toBeTruthy();
       expect(
-        scriptTab(/^Guion$/),
+        scriptTab(/^Resumen$/),
         "ERROR: Se perdió el foco. POR QUÉ: el teclado debe seguir en la fila. CÓMO: dejá que las pestañas manejen el foco.",
       ).toBe(document.activeElement);
     });
@@ -315,7 +424,7 @@ describe("Guiones: el guion primero", () => {
       line.focus();
       line.innerHTML = "Una línea recién editada.";
       fireEvent.input(line);
-      await user.click(scriptTab(/^Idea y pedido/));
+      await user.click(scriptTab(/^Descripción/));
       await user.click(screen.getByRole("button", { name: "Copiar guion" }));
       await waitFor(() =>
         expect(
@@ -332,9 +441,9 @@ describe("Guiones: el guion primero", () => {
       ])
         expect(
           copied[0],
-          "ERROR: Falta una parte al copiar. POR QUÉ: la copia incluye las líneas y ganchos plegados. CÓMO: mantené montada la pestaña Guion.",
+          "ERROR: Falta una parte al copiar. POR QUÉ: la copia incluye las líneas y ganchos plegados. CÓMO: mantené montado el guion.",
         ).toContain(expected);
-      await user.click(scriptTab(/^Guion$/));
+      await user.click(scriptTab(/^Resumen$/));
       expect(
         screen.getByRole("textbox", { name: "Línea 1" }).textContent,
         "ERROR: Desapareció la edición. POR QUÉ: volver debe mostrar el texto actual. CÓMO: evitá reconstruir las líneas al cambiar de pestaña.",
@@ -370,7 +479,7 @@ describe("Guiones: el guion primero", () => {
       (document.activeElement as HTMLElement).blur();
       document.dispatchEvent(new Event("visibilitychange"));
       expect(
-        await screen.findByRole("tab", { name: "Guion", selected: true }),
+        await screen.findByRole("tab", { name: "Resumen", selected: true }),
         "ERROR: el guion quedó oculto. POR QUÉ: la pestaña activa dejó de existir. CÓMO: volvé a Guion si se retira el recurso.",
       ).toBeTruthy();
       expect(screen.queryByRole("tab", { name: "Para compartir" })).toBeNull();
@@ -383,7 +492,7 @@ describe("Guiones: el guion primero", () => {
       document.dispatchEvent(new Event("visibilitychange"));
       await screen.findByRole("tab", { name: /^Para compartir/ });
       expect(
-        screen.queryByRole("tab", { name: "Guion", selected: true }),
+        screen.queryByRole("tab", { name: "Resumen", selected: true }),
         "ERROR: reapareció una pestaña y se abrió sola. POR QUÉ: la sección había dejado de estar disponible y ya se veía el guion. CÓMO: en script-panels.tsx descartá la selección que dejó de existir.",
       ).toBeTruthy();
     });
@@ -392,7 +501,7 @@ describe("Guiones: el guion primero", () => {
       const user = newUser();
       mountAt(`/preproduction#/g/${FIRST_ID}`);
       await titleOf("El primero");
-      await user.click(scriptTab(/^Idea y pedido/));
+      await user.click(scriptTab(/^Resumen$/));
       await screen.findByRole("textbox", { name: "Palabra clave" });
       scripts[FIRST_ID] = {
         ...scripts[FIRST_ID]!,
@@ -406,7 +515,7 @@ describe("Guiones: el guion primero", () => {
     });
 
     it.each([
-      ["returning to the script", async (user: ReturnType<typeof newUser>) => user.click(scriptTab(/^Guion$/))],
+      ["returning to the script", async (user: ReturnType<typeof newUser>) => user.click(scriptTab(/^Resumen$/))],
       [
         "switching tabs",
         async (user: ReturnType<typeof newUser>) => user.click(screen.getByRole("tab", { name: "Descripción" })),
@@ -415,7 +524,7 @@ describe("Guiones: el guion primero", () => {
       const user = newUser();
       mountAt(`/preproduction#/g/${FIRST_ID}`);
       await titleOf("El primero");
-      await user.click(scriptTab(/^Idea y pedido/));
+      await user.click(scriptTab(/^Resumen$/));
       const keyword = await screen.findByRole("textbox", { name: "Palabra clave" });
       await user.clear(keyword);
       await user.type(keyword, "TABLA");

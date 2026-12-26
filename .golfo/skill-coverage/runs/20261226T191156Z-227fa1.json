@@ -1,0 +1,215 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": null,
+    "commit": "ca64fa9d619e602219ed80d704c81b91d4e29bcb",
+    "fingerprint": "sha256:db8b47cb5b4d5b48055e2b527a52dbb4ec4ebddbd68ec9335c8e24265d8f6c54",
+    "uncommittedFiles": [
+      "reloop/web/src/app/components/project-dialogs-context.ts",
+      "reloop/web/src/app/components/project-dialogs.tsx",
+      "reloop/web/src/app/routes/lite/script-extras.tsx",
+      "reloop/web/src/app/routes/lite/script-page.tsx",
+      "reloop/web/src/app/routes/preproduction/phrase-review.tsx",
+      "reloop/web/src/app/routes/preproduction/script-actions.tsx",
+      "reloop/web/src/app/routes/preproduction/script-decisions.tsx",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx",
+      "reloop/web/src/app/routes/preproduction/script-overview.tsx",
+      "reloop/web/src/app/routes/preproduction/script-panel-model.ts",
+      "reloop/web/src/app/routes/preproduction/script-panels.tsx",
+      "reloop/web/src/app/routes/preproduction/script-view.ts",
+      "reloop/web/src/app/routes/preproduction/share-resources-section.tsx",
+      "reloop/web/src/app/routes/production/data.ts",
+      "reloop/web/src/app/routes/production/related-pieces.tsx",
+      "reloop/web/src/server/routes/pages.ts"
+    ],
+    "fileCount": 262,
+    "inputCount": 275
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/script-first.test.tsx tests/app/video-page.test.tsx tests/app/preproduction-page.test.tsx tests/server/files-and-pages.test.ts -t 'Lo relacionado|comentario|descripción|pestaña|guion|no existe|video inexistente' --maxWorkers=3",
+      "durationMs": 11002,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "dd513ab20fddb001751989a68c416272557ffb59b6328f56bc2960466416211b",
+      "recordedAt": "2026-12-26T19:12:07.308Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T19:12:07.376Z",
+      "source": "attested",
+      "summary": "El guion queda al frente. El panel unifica tiempos e idea, la navegación verifica los vínculos y el contexto de diálogos conserva su identidad en recarga. Comentar mantiene el borrador fuera del flujo del texto y solo guarda al enviar."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T19:12:07.449Z",
+      "source": "attested",
+      "summary": "Chromium y WebKit en 375 y 1440 px. Reabrir tras Escape recupera el borrador y el foco, Ctrl+Enter genera una escritura. La frase siguiente queda en su lugar.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T19:12:27.901Z",
+  "result": "verified",
+  "runId": "20261226T191156Z-227fa1",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "21 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/library.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/new-project-dialog.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/project-dialogs-context.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/project-dialogs.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/lite/script-extras.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/lite/script-page.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/phrase-review.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-actions.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-decisions.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-overview.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-panel-model.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-panels.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-view.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/share-resources-section.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/data.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/related-pieces.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/install.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/styles.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/view.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/pages.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/api/queries/library.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/new-project-dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/project-dialogs-context.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/project-dialogs.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/lite/script-extras.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/lite/script-page.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/phrase-review.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-actions.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-decisions.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-overview.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-panel-model.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-panels.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-view.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/share-resources-section.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/production/data.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/production/related-pieces.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/attentive-dock/install.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/attentive-dock/styles.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/attentive-dock/view.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/pages.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T19:11:56.241Z",
+  "unitId": "scripts.review"
+}

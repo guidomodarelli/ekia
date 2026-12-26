@@ -4,7 +4,7 @@
  * Claude atento, the status locked while Claude has the video), the settings, the transcript, the keyboard and moving to
  * another video. jsdom has no media playback: these tests do not play the video.
  */
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -244,13 +244,36 @@ describe("lo que muestra", () => {
     ).toBeTruthy();
   });
 
-  it("si Reloop no tiene el video lo dice, con lo que respondió", async () => {
+  it("si falta el video ofrece volver a la biblioteca o los guiones y volver a buscarlo", async () => {
     reloop = await startVideoReloop({}, { [`GET /api/meta/${VID}`]: { status: 404, body: { error: "no existe" } } });
     mountVideo(reloop);
 
+    const issue =
+      "ERROR: El enlace queda sin salida. POR QUÉ: Aún puede faltar grabar o subir la pieza. CÓMO: Mostrá el estado sin video y las acciones disponibles.";
+    expect(await screen.findByText("Video no disponible"), `${issue}`).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ir a la biblioteca" }).getAttribute("href"), `${issue}`).toBe(
+      "/biblioteca",
+    );
+    expect(screen.getByRole("link", { name: "Ver guiones" }).getAttribute("href"), `${issue}`).toBe(
+      "/preproduction#/all",
+    );
+    expect(screen.queryByRole("alert"), `${issue}`).toBeNull();
+    const metaPath = `/api/meta/${VID}`;
+    const reads = () => reloop.requests.filter((request) => request.path === metaPath).length;
+    const before = reads();
+    fireEvent.click(screen.getByRole("button", { name: "Volver a buscar" }));
+    await waitFor(() => expect(reads(), `${issue}`).toBe(before + 1));
+  });
+
+  it("conserva el error y el reintento cuando el servidor no responde", async () => {
+    reloop = await startVideoReloop(
+      {},
+      { [`GET /api/meta/${VID}`]: { status: 503, body: { error: "servicio ocupado" } } },
+    );
+    mountVideo(reloop);
     const notice = await screen.findByRole("alert");
     expect(notice.textContent).toContain("No se pudo cargar el video.");
-    expect(notice.textContent).toContain("Reloop respondió: no existe (error 404).");
+    expect(notice.textContent).toContain("Reloop respondió: servicio ocupado (error 503).");
   });
 
   it("la leyenda de personas aparece solo con dos o más", async () => {

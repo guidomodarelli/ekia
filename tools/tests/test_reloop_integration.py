@@ -276,8 +276,13 @@ class ReloopPromisesTests(unittest.TestCase):
         for missing_video in ("/v/abcdef0123", "/v/no-es-un-id"):   # one that does not exist, one that is not an id
             with self.subTest(missing_video=missing_video):
                 status, _, missing = self.server.fetch_text(missing_video)
-                self.assertEqual(status, 404, f"ERROR: {missing_video} sirve la app. POR QUÉ: un video que no existe "
-                                 f"responde 404, como antes. CÓMO: la app va solo para un video con meta. {missing[:120]}")
+                self.assertEqual(status, 404, f"ERROR: {missing_video} perdió el 404. POR QUÉ: los enlaces ausentes "
+                                 f"deben indicar que falta el video. CÓMO: revisá pageRoutes. {missing[:120]}")
+        status, content_type, missing = self.server.fetch_text("/v/abcdef0123")
+        self.assertEqual((status, content_type.split(";")[0]), (404, "text/html"))
+        self.assertIn('src="/reloop-app/reloop-app.js"', missing)
+        self.assertIn("Video no disponible", missing)
+        self.assertNotIn("og:image", missing)
 
     def test_the_old_video_page_and_its_scripts_are_gone(self):
         """review.html, its fullscreen script and its ☰ menu were replaced by the app's video page (29/11/2026): they are

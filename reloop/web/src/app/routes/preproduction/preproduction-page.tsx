@@ -127,6 +127,7 @@ function savedSeconds(): number {
  * («Palabra clave», «Qué reciben»), which save on leaving. A refresh then does not replace them.
  */
 const isEditingOpenScript = () => {
+  if (document.querySelector('[data-script-comment][data-state="open"]')) return true;
   const focused = document.activeElement as HTMLElement | null;
   if (!focused) return false;
   if (focused.isContentEditable) return true;
@@ -332,17 +333,23 @@ function ScriptWorkspace() {
   }, [openId, showsList]);
 
   // The script in the address, each new version from the server (unless the person is typing or reading it).
-  const onScriptData = useEffectEvent((id: string | null, data: Script | undefined) => {
+  function showIfNewer(id: string | null, data: Script | undefined) {
     if (!id || !data || data.id !== id) return;
     const current = onScreen.current;
     if (
       data.id === current.id &&
-      (data.editado === current.editado || isEditingOpenScript() || current.reading || current.unsaved)
+      ((current.editado !== undefined && data.editado <= current.editado) ||
+        isEditingOpenScript() ||
+        current.reading ||
+        current.unsaved)
     )
       return;
     show(data);
-  });
-  useEffect(() => onScriptData(openId, script.data), [openId, script.data]);
+  }
+  const onScriptData = useEffectEvent(showIfNewer);
+  useEffect(() => {
+    onScriptData(openId, script.data);
+  }, [openId, script.data]);
 
   // The open script was deleted elsewhere (from the trash of another tab, or by Claude).
   const onScriptError = useEffectEvent((id: string | null, error: unknown) => {
@@ -644,7 +651,7 @@ function ScriptWorkspace() {
           />
         </main>
       ) : (
-        <main className="mx-auto max-w-[760px] px-4 pt-6 sm:px-6 sm:pt-8">
+        <main className="mx-auto max-w-[760px] px-4 pt-6 sm:px-6 sm:pt-8 xl:max-w-[70rem]">
           {offNotice}
           {aboutScript.status}
           {opened && shown ? (
@@ -655,8 +662,14 @@ function ScriptWorkspace() {
               online={online}
               projectId={projectIdOf(opened.id)}
               send={(id, edit) => saveScript.mutateAsync({ id, edit })}
+              onCommentClosed={() => {
+                // Esperá el cierre real. Pasar del campo a Guardar o Cancelar todavía es parte de la edición.
+                if (onScreen.current.id === opened.id)
+                  showIfNewer(opened.id, queryClient.getQueryData<Script>(scriptKeys.one(opened.id)));
+              }}
               onSaved={(saved) => {
                 onScreen.current.editado = saved.editado;
+                void queryClient.cancelQueries({ queryKey: scriptKeys.one(saved.id), exact: true });
                 queryClient.setQueryData(scriptKeys.one(saved.id), saved);
                 void queryClient.invalidateQueries({ queryKey: scriptKeys.list });
               }}

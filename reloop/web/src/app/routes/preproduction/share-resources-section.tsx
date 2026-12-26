@@ -1,7 +1,7 @@
 /**
  * «Recursos para compartir», a tab of a script that promises to send something (it asks to comment a word, or
  * it already has something loaded here): the word they comment and what they receive (both are the script's request,
- * `pedido`, edited in «Idea y pedido»: shown from there, never repeated), the files to see and download (also from the
+ * `pedido`, edited in «Resumen»: shown from there, never repeated), the files to see and download (also from the
  * phone), the message to send with them and the question that follows when they answer, each with its «Copiar». While a
  * video promises something and has no file yet, a warning says the resource has to be made before publishing.
  */
@@ -77,7 +77,7 @@ export function ShareResourcesSection({
         <dt className="text-muted-foreground">Palabra que comentan</dt>
         <dd className="m-0 font-medium [overflow-wrap:anywhere]">
           {request.palabra || (
-            <span className="font-normal text-muted-foreground">Sin elegir: se escribe en «Idea y pedido»</span>
+            <span className="font-normal text-muted-foreground">Sin elegir, se escribe en «Resumen»</span>
           )}
         </dd>
         {request.que ? (

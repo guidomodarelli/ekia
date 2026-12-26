@@ -147,12 +147,11 @@ Convenciones:
 - **Guiones: el guion primero** (`routes/preproduction/`): la página tiene dos vistas según la dirección
   (`script-view.ts`): un guion (`#/g/<id>`) o todos, con el compositor (`#/all`). Sin ninguna de las dos abre sola el
   último guion que se miró en ese navegador o, si ya no está, el primero por grabar. La vista del guion
-  (`script-editor.tsx`) muestra el título, una línea de datos, las acciones (`script-actions.tsx`) y las líneas
-  (`script-lines.tsx`). La barra lateral lleva a la lista. Al abrir un guion queda seleccionada la pestaña «Guion»,
-  con los demás ganchos y cierres plegados. Al lado aparecen «Descripción», «Para compartir» (si hay un recurso
-  o el video promete algo, con «Falta» si no hay archivo), e «Idea y pedido». La página conserva la
-  selección cuando recibe otra versión. Al cambiar de pestaña los campos guardan al perder el foco y las líneas
-  siguen montadas para que copiar, leer y grabar usen el texto actual. Lo que se le pide a Claude (un guion nuevo desde el
+  (`script-editor.tsx`) deja a la vista las acciones y las frases, con los otros ganchos y cierres plegados.
+  «Resumen» reúne los tiempos y las decisiones sobre la idea. «Descripción» guarda el texto de la publicación.
+  «Para compartir» aparece solo si hay un recurso o el video promete algo. El guion sigue visible al cambiar
+  de pestaña y los campos se guardan al perder el foco. «Lo relacionado» aparece si hay otra pieza disponible
+  en el mismo proyecto. Lo que se le pide a Claude (un guion nuevo desde el
   compositor; otra versión, otro gancho, la descripción o los recursos desde un guion) sale con `useClaudeRequest`
   (`routes/production/use-claude-request.tsx`): la página manda solo lo que eligió la persona, el estado, las preguntas y
   la respuesta quedan ahí mismo y al terminar se abre el guion nuevo o se actualiza el que está abierto. Cómo se hace cada
@@ -247,6 +246,9 @@ Convenciones:
   que jsdom no tiene (`matchMedia` según `innerWidth`, lo que Radix llama). Los de `ui/` en `tests/ui/`.
 
 ## Páginas con barra lateral
+
+En Guiones, el resumen del guion abierto reúne estado, tiempos por gancho, intención, formato e idea a la derecha.
+Con poco ancho, «Detalles del guion» permite consultarlos sin achicar las frases.
 
 En la instalación local, **Hoy** abre en `/`. Los filtros `?carpeta=` y `?estado=` pertenecen a `/biblioteca`.
 Los accesos sin espacio de trabajo local entran a la biblioteca. Las vistas de producción se sirven desde

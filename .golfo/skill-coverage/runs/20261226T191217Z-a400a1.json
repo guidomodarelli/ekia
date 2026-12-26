@@ -1,0 +1,226 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": null,
+    "commit": "ca64fa9d619e602219ed80d704c81b91d4e29bcb",
+    "fingerprint": "sha256:db8b47cb5b4d5b48055e2b527a52dbb4ec4ebddbd68ec9335c8e24265d8f6c54",
+    "uncommittedFiles": [
+      "reloop/web/src/app/components/project-dialogs-context.ts",
+      "reloop/web/src/app/components/project-dialogs.tsx",
+      "reloop/web/src/app/routes/lite/script-extras.tsx",
+      "reloop/web/src/app/routes/lite/script-page.tsx",
+      "reloop/web/src/app/routes/preproduction/phrase-review.tsx",
+      "reloop/web/src/app/routes/preproduction/script-actions.tsx",
+      "reloop/web/src/app/routes/preproduction/script-decisions.tsx",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx",
+      "reloop/web/src/app/routes/preproduction/script-overview.tsx",
+      "reloop/web/src/app/routes/preproduction/script-panel-model.ts",
+      "reloop/web/src/app/routes/preproduction/script-panels.tsx",
+      "reloop/web/src/app/routes/preproduction/script-view.ts",
+      "reloop/web/src/app/routes/preproduction/share-resources-section.tsx",
+      "reloop/web/src/app/routes/production/data.ts",
+      "reloop/web/src/app/routes/production/related-pieces.tsx",
+      "reloop/web/src/server/routes/pages.ts"
+    ],
+    "fileCount": 262,
+    "inputCount": 275
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/app/script-first.test.tsx tests/app/video-page.test.tsx tests/app/preproduction-page.test.tsx tests/server/files-and-pages.test.ts -t 'Lo relacionado|comentario|descripción|pestaña|guion|no existe|video inexistente' --maxWorkers=3",
+      "durationMs": 10094,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "65301e19ebe917c518020cf63360fc2f60fd9822d42094997441536e774486a9",
+      "recordedAt": "2026-12-26T19:12:27.636Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T19:12:27.706Z",
+      "source": "attested",
+      "summary": "El guion queda al frente. El panel unifica tiempos e idea, la navegación verifica los vínculos y el contexto de diálogos conserva su identidad en recarga. Comentar mantiene el borrador fuera del flujo del texto y solo guarda al enviar."
+    },
+    {
+      "kind": "measurement",
+      "outcome": "measured",
+      "recordedAt": "2026-12-26T19:12:27.771Z",
+      "source": "attested",
+      "summary": "El popover no mueve la sección siguiente. Abrirlo tampoco solicita ni guarda datos.",
+      "tool": "Playwright",
+      "metric": "Desplazamiento de la sección siguiente al abrir un comentario en píxeles",
+      "before": "104",
+      "after": "0",
+      "conditions": "Mismo guion de prueba, abrir el comentario de la primera frase con Playwright en Chromium y WebKit, 375 y 1440 px"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T19:12:28.175Z",
+  "result": "verified",
+  "runId": "20261226T191217Z-a400a1",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "21 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/library.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/new-project-dialog.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/project-dialogs-context.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/project-dialogs.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/lite/script-extras.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/lite/script-page.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/phrase-review.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-actions.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-decisions.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-overview.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-panel-model.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-panels.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-view.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/share-resources-section.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/data.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/related-pieces.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/install.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/styles.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/view.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/pages.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "measure the complete flow /preproduction, /lite/g/:id: before = the first revision that contains the last measured code (it was recorded over uncommitted changes on top of 35ff1a0dc9cd, which does not include them), or the revision without the new load, after = working tree",
+      "reloop/web/src/app/api/queries/library.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/components/new-project-dialog.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/components/project-dialogs-context.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/components/project-dialogs.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/lite/script-extras.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/lite/script-page.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/phrase-review.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/script-actions.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/script-decisions.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/script-overview.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/script-panel-model.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/script-panels.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/script-view.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/share-resources-section.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/production/data.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/production/related-pieces.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/attentive-dock/install.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/attentive-dock/styles.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/attentive-dock/view.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/server/routes/pages.ts (whole file) — file tracked as a whole: load cannot be classified"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "8009d7570e41afa2",
+      "references/bundle-lazy-loading.md": "687fd1107d865e9c",
+      "references/database-queries-n-plus-one.md": "ec9d1142b952aad1",
+      "references/images-fonts-scripts.md": "693a7bf147c99358",
+      "references/incremental-sweep-jobs.md": "c5c8e71bdba2e4a9",
+      "references/large-lists-dom.md": "8c39b8868ea4dc47",
+      "references/main-thread-long-tasks.md": "1b4d1e196e177f07",
+      "references/measurement-tools.md": "09a90a3ad362375e",
+      "references/memory-leaks.md": "c4b83fb18b23d59b",
+      "references/react-doctor-react-scan.md": "eac78118d89eb6b3",
+      "references/requests-caching.md": "e633dece788fb495",
+      "references/ssr-ttfb-streaming.md": "4af4c2c9b2ea71ef",
+      "references/unnecessary-renders.md": "286241722e646774"
+    },
+    "definitionHash": "sha256:5b37c6755ff2c070dfbea07faa90510925b8fd17a47da267f3961777c585ca28",
+    "name": "measured-performance-optimization",
+    "version": "1.8.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T19:12:17.483Z",
+  "unitId": "scripts.review"
+}

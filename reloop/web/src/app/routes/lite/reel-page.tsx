@@ -5,6 +5,8 @@
  * Scrolling down: the skill that learns from the comments, copy the link and download to Photos.
  */
 import { ThemeToggle } from "../../components/theme-toggle.tsx";
+import { ApiError } from "../../api/api-client.ts";
+import { VideoUnavailable } from "../../components/video-unavailable.tsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AudioLines,
@@ -116,7 +118,7 @@ export function ReelPage({ id }: { id: string }) {
   const attentive = useAttentiveResponse();
   const skills = useQuery(skillsQuery(api));
 
-  const loadedMeta: VideoMeta | undefined = meta.isSuccess ? meta.data : undefined;
+  const loadedMeta: VideoMeta | undefined = meta.data;
   const comments: VideoComment[] = loadedMeta?.comments ?? [];
   const fps = !loadedMeta
     ? DEFAULT_FPS
@@ -226,7 +228,7 @@ export function ReelPage({ id }: { id: string }) {
         player.load?.();
       }
     };
-  }, []);
+  }, [meta.isSuccess]);
 
   const onLoadedMetadata = (player: HTMLVideoElement): void => {
     if (player.videoWidth && player.videoHeight) setVideoAspect(player.videoWidth / player.videoHeight);
@@ -432,6 +434,9 @@ export function ReelPage({ id }: { id: string }) {
   const percentOf = (seconds: number) => (duration ? (seconds / duration) * 100 : 0);
   const commentPoint = inPoint ?? currentTime;
 
+  if (meta.error instanceof ApiError && meta.error.status === 404)
+    return <VideoUnavailable lite retry={() => void meta.refetch()} />;
+
   return (
     <section>
       {/* the fold: video and controls in exactly one phone screen, following Safari's bars (dvh) */}
@@ -526,8 +531,8 @@ export function ReelPage({ id }: { id: string }) {
             playsInline
             webkit-playsinline=""
             preload="metadata"
-            poster={`/thumb/${id}`}
-            src={`/raw/${id}`}
+            poster={loadedMeta ? `/thumb/${id}` : undefined}
+            src={loadedMeta ? `/raw/${id}` : undefined}
             onLoadedMetadata={(event) => onLoadedMetadata(event.currentTarget)}
             onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
             onSeeking={(event) => setCurrentTime(event.currentTarget.currentTime)}
