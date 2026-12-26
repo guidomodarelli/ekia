@@ -17,12 +17,13 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
+from director.project import CUTS_SUFFIX, PROJECT_FILE
+
 PAUSES_SUFFIX = ".pauses.json"
 PAUSES_SCHEMA = "slate.cut_pauses/1"
 MARKS_SUFFIX = ".pause_marks.json"
 MARKS_SCHEMA = "slate.pause_marks/1"
-CUTS_SUFFIXES = (".cuts.json", ".cortes.json")   # in order of preference, as slate's reel_contracts.py
-PROJECT_FILES = ("project.txt", "proyecto.txt")
+
 CUTS_FOLDER = "cuts"   # where a project keeps its crude transcripts, cuts and marks (slate's reel_contracts.py)
 DECISIONS = ("ok", "keep", "shorten")
 CLAUDE_AUTHOR = "claude"
@@ -109,20 +110,19 @@ def _raw_of(pauses_file, document):
 
 
 def person_of(folder):
-    """The person the project is for (`para: <name>` of project.txt or proyecto.txt), or None. The cuts folder
+    """The person the project is for (`para: <name>` of project.txt), or None. The cuts folder
     (`<project>/cuts`) looks in its project too."""
     folders = [folder]
     if os.path.basename(os.path.abspath(folder)) == CUTS_FOLDER:
         folders.append(os.path.dirname(os.path.abspath(folder)))
     for candidate in folders:
-        for name in PROJECT_FILES:
-            path = os.path.join(candidate, name)
-            if os.path.exists(path):
-                with open(path, encoding="utf-8") as handle:
-                    for line in handle:
-                        match = re.match(r"\s*para\s*:\s*(\S.*)$", line, re.IGNORECASE)
-                        if match:
-                            return match.group(1).strip().lower()
+        path = os.path.join(candidate, PROJECT_FILE)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as handle:
+                for line in handle:
+                    match = re.match(r"\s*para\s*:\s*(\S.*)$", line, re.IGNORECASE)
+                    if match:
+                        return match.group(1).strip().lower()
     return None
 
 
@@ -130,9 +130,9 @@ def person_of(folder):
 def reel_pieces(video):
     """The reel's pieces from its cuts list: ([(raw, [[start, end], …], offset in the reel)], None) or ([], why not)."""
     stem = os.path.splitext(video)[0]
-    manifest_path = next((stem + suffix for suffix in CUTS_SUFFIXES if os.path.exists(stem + suffix)), None)
-    if not manifest_path:
-        return [], f"el reel no tiene su lista de cortes ({os.path.basename(stem)}{CUTS_SUFFIXES[0]}): no se puede ubicar"
+    manifest_path = stem + CUTS_SUFFIX
+    if not os.path.isfile(manifest_path):
+        return [], f"el reel no tiene su lista de cortes ({os.path.basename(manifest_path)}): no se puede ubicar"
     manifest = _read_json(manifest_path, "la lista de cortes")
     folder = os.path.dirname(os.path.abspath(manifest_path))
     if isinstance(manifest, dict) and manifest.get("fuente"):

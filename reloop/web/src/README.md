@@ -251,8 +251,8 @@ Convenciones:
 
 ## Páginas con barra lateral
 
-En la instalación local, **Hoy** abre en `/`. Los enlaces anteriores con `?carpeta=` o `?estado=` siguen abriendo
-`/biblioteca`. Los accesos sin espacio de trabajo local entran a la biblioteca. Las vistas de producción se sirven desde
+En la instalación local, **Hoy** abre en `/`. Los filtros `?carpeta=` y `?estado=` pertenecen a `/biblioteca`.
+Los accesos sin espacio de trabajo local entran a la biblioteca. Las vistas de producción se sirven desde
 `app/routes/production/`. En Lite, el inicio de producción está en `/lite/hoy` y `/lite` conserva los videos.
 **Hoy** prioriza lo pendiente y **Tus piezas** (`/proyectos`, `/lite/proyectos`) permite buscar y filtrar todo.
 El menú local muestra Hoy, Crear, Ideas, Guiones y Biblioteca. Desde Biblioteca se abre Tus piezas.

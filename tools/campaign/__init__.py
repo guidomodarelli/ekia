@@ -8,7 +8,7 @@ import sys
 import preproduction
 from director.drafts import save_json
 from director.profile_data import identifier, local_path
-from director.project import reserve
+from director.project import PROJECT_FILE, reserve
 from director.runtime import local_model
 from director.schema import choice_schema, object_schema
 from reloop import work_folder
@@ -75,7 +75,7 @@ def produce(folder, *, writer, sources=None, brief="", profile="default"):
     project = reserve(folder, Path("campaign"))
     output = project.output
     save_json(output.parent / "copy.json", copy)
-    (output.parent / "project.txt").write_text(f"Para: {profile}\n", encoding="utf-8")
+    (output.parent / PROJECT_FILE).write_text(f"Para: {profile}\n", encoding="utf-8")
     job = project.work / "campaign.json"
     save_json(job, dict(input=str(background), output=str(output), lines=copy["lines"], text_zone="top"))
     subprocess.run([sys.executable, str(renderer), str(job)], cwd=workspace, check=True,

@@ -5,7 +5,7 @@
  *
  * ```tsx
  * <SidebarMenuSub aria-label="Carpetas">
- *   <li><SidebarItem asChild compact><a href="/?carpeta=reels">Reels</a></SidebarItem></li>
+ *   <li><SidebarItem asChild compact><a href="/biblioteca?carpeta=reels">Reels</a></SidebarItem></li>
  * </SidebarMenuSub>
  * ```
  */

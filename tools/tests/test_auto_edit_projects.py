@@ -110,3 +110,17 @@ def test_project_identity_is_found_from_a_version_folder_and_never_above_the_edi
     assert project_settings(Project(tmp_path / "3 Edited/Otro/v1/reel_v1.mp4"), None, None) == (None, None), (
         "ERROR: se heredó la identidad de una carpeta fuera de «3 Edited». POR QUÉ: mezcla personas. "
         "CÓMO: _project_file en tools/director/project.py se detiene en «3 Edited».")
+
+
+def test_project_settings_use_only_the_current_metadata_name(tmp_path):
+    from director.project import Project, project_settings
+
+    version = Project(tmp_path / "reel.mp4")
+    (tmp_path / "proyecto.txt").write_text("para: otra\nestilo: kinetic\n", encoding="utf-8")
+    assert project_settings(version, None, None) == (None, None), (
+        "ERROR: se leyó un perfil de un archivo retirado. POR QUÉ: podría aplicar el estilo de otra persona. "
+        "CÓMO: usá solo project.txt en tools/director/project.py.")
+    (tmp_path / "project.txt").write_text("para: prueba\nestilo: kinetic\n", encoding="utf-8")
+    assert project_settings(version, None, None) == ("prueba", "kinetic"), (
+        "ERROR: se perdió la configuración vigente. POR QUÉ: el perfil y el estilo definen el resultado. "
+        "CÓMO: revisá project_settings en tools/director/project.py.")

@@ -1,3 +1,4 @@
+import { EMPTY_RESOURCES } from "../../../web/src/server/storage/script-resources.ts";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, it, expect } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -9,7 +10,7 @@ import { startFakeReloop, type FakeReloop, type FakeRoutes } from "../fake-reloo
 const todayError =
   "ERROR: Hoy perdió la acción recomendada o un destino principal. POR QUÉ: Hay que poder retomar el guion y seguir navegando después de reintentar. CÓMO: Revisá today.tsx y production-page.tsx.";
 const bookmarkError =
-  "ERROR: El enlace anterior perdió su carpeta o su filtro. POR QUÉ: Los favoritos guardados antes del cambio deben abrir la misma selección. CÓMO: Revisá la redirección a Biblioteca en production-routes.tsx.";
+  "ERROR: Se perdió la selección. POR QUÉ: la carpeta y el filtro corresponden a la biblioteca. CÓMO: revisá library-routes.tsx y production-routes.tsx.";
 const shortcutError =
   "ERROR: El atajo perdió texto, buscó otro tema o escribió datos. POR QUÉ: Abrir el panel debe respetar la consulta sin generar pedidos. CÓMO: Revisá quick-request.tsx y la clave de búsqueda de production-page.tsx.";
 const phoneError =
@@ -107,8 +108,14 @@ it("opens the saved comparison revision with both literal video identifiers", as
   ).toMatchObject({ comparison: "1234e00006", revision: 2, alternative: "12345e6789" });
 });
 
-it("preserves old folder bookmarks and makes the active library reachable", async () => {
+it("keeps the local home on Today even with unrelated query parameters", async () => {
   const router = await openPage("/?carpeta=reels&estado=approved");
+  expect(await screen.findByRole("link", { name: "Hoy" }), `${bookmarkError}`).toBeTruthy();
+  expect(router.state.location.pathname, `${bookmarkError}`).toBe("/");
+});
+
+it("applies the folder and status filters on the library route", async () => {
+  const router = await openPage("/biblioteca?carpeta=reels&estado=approved");
   await waitFor(() => expect(router.state.location.pathname, `${bookmarkError}`).toBe("/biblioteca"));
   expect(router.state.location.search, `${bookmarkError}`).toMatchObject({ carpeta: "reels", estado: "approved" });
   expect(await screen.findByRole("heading", { name: "Reels" }), `${bookmarkError}`).toBeTruthy();
@@ -136,7 +143,7 @@ it("recovers a failed catalog without presenting an empty account", async () => 
   fireEvent.click(within(alert).getByRole("button", { name: /Probar de nuevo|Reintentar/ }));
   expect(await screen.findByRole("heading", { name: script.title, level: 1 }), `${todayError}`).toBeTruthy();
 });
-it("keeps Lite one tap from capture and recording without losing the old links", async () => {
+it("keeps Lite one tap from capture and recording with direct links", async () => {
   localStorage.setItem("auth_token", "local");
   await openPage("/lite/hoy");
   expect((await screen.findByRole("link", { name: "Guía de grabación" })).getAttribute("href"), `${phoneError}`).toBe(
@@ -203,7 +210,9 @@ it("opens what goes with a script from its own page", async () => {
     "GET /api/preproduction/scripts/20261219-123456": ok({
       id: "20261219-123456",
       titulo: script.title,
-      ganchos: [],
+      recursos: EMPTY_RESOURCES,
+      descripcion: "",
+      ganchos: [{ dice: "Un ejemplo de apertura." }],
       partes: [],
       estado: "por grabar",
     }),

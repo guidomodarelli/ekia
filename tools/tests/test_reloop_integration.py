@@ -724,7 +724,7 @@ class ReloopPromisesTests(unittest.TestCase):
         """The library (`/biblioteca`, with its `?carpeta=` and `?estado=`) is served by the React app, the old page and its
         scripts are gone, the classic scripts it still loads on demand are there, and the calls it makes reach the real
         server: create a folder, move to it, send to the trash and back, and the 409 while Claude has the video."""
-        for route in ("/biblioteca", "/biblioteca?carpeta=abc12345&estado=review", "/?carpeta=abc12345&estado=review"):
+        for route in ("/biblioteca", "/biblioteca?carpeta=abc12345&estado=review"):
             with self.subTest(route=route):
                 status, content_type, page = self.server.fetch_text(route)
                 self.assertEqual((status, content_type.split(";")[0]), (200, "text/html"), page[:300])
@@ -733,6 +733,9 @@ class ReloopPromisesTests(unittest.TestCase):
                 self.assertIn("<title>Biblioteca | Reloop</title>", page)
                 self.assertTrue(page.startswith('<!doctype html><html lang="es"><head><script>window.RELOOP_LOCAL=1;'))
                 self.assertNotIn("/claude-atento.js", page)   # the app's layout puts the floating button
+        status, _, home = self.server.fetch_text("/?carpeta=abc12345&estado=review")
+        self.assertEqual(status, 200, home[:300])
+        self.assertIn("<title>Hoy | Reloop</title>", home)
         for removed in ("/app.js", "/rec.js", "/index.html"):
             with self.subTest(removed=removed):
                 status, content_type, _ = self.server.fetch_text(removed)

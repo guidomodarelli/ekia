@@ -10,7 +10,7 @@ from .delivery import UnsuitableShot, check_attempt, invoke, measurements, prepa
 from .library import validate_folder
 from .profile_data import DEFAULT_STYLE, KINETIC, validate_preferences
 from .perspective import notices, review_direction
-from .project import REPORT_SUFFIX, orientation, project_settings, reserve, validate_output
+from .project import PROJECT_FILE, REPORT_SUFFIX, orientation, project_settings, reserve, validate_output
 from .runtime import local_model
 
 
@@ -49,9 +49,9 @@ def _prepare(options, console):
     for warning in context["warnings"]:
         console.status("warn", warning)
     metadata = f"para: {profile or ''}\nestilo: {context['style']}\n"
-    (project.work / "project.txt").write_text(metadata, encoding="utf-8")
-    if not options.output and not any((project.root / name).exists() for name in ("project.txt", "proyecto.txt")):
-        with (project.root / "project.txt").open("x", encoding="utf-8") as record:
+    (project.work / PROJECT_FILE).write_text(metadata, encoding="utf-8")
+    if not options.output and not (project.root / PROJECT_FILE).exists():
+        with (project.root / PROJECT_FILE).open("x", encoding="utf-8") as record:
             record.write(metadata)
     return project, context, selected
 
