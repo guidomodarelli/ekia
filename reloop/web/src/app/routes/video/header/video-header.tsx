@@ -137,7 +137,7 @@ export function VideoHeader() {
 
   return (
     <header className="sticky top-0 z-(--layer-bar) border-b bg-background/90 backdrop-blur-sm">
-      <div className="flex items-center gap-1.5 px-4 py-3 min-[381px]:gap-2 sm:px-8">
+      <div className="flex items-center gap-1 py-3 pr-2 pl-3 min-[381px]:gap-2 min-[381px]:px-4 sm:px-8">
         {review.isOwner ? <SidebarToggle /> : null}
         <Tooltip label="Biblioteca">
           <Link to="/biblioteca" className="mr-auto flex items-center" aria-label="Biblioteca">

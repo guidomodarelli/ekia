@@ -460,43 +460,67 @@ it.for(["rejected", "approved", "redo"])(
   },
 );
 
-it.for(["/", "/memoria", "/ideas", "/series", "/lite", "/lite/guiones", "/preproduction#/all", "/biblioteca"])(
-  "mantiene el tema arriba a la derecha en %s a 320 px",
-  async (path, { onTestFinished }) => {
-    const viewport = { name: "teléfono angosto", width: 320, height: 720 };
-    const { page, context } = await openScreen(
-      browser,
-      viewport,
-      { ...screenRoutes("lite"), ...screenRoutes("production"), ...screenRoutes("scripts") },
-      app.url,
-    );
-    onTestFinished(() => context.close());
-    await page.goto(app.url + path);
-    const toggle = page.getByRole("button", { name: "Cambiar a modo claro", exact: true });
-    await toggle.waitFor();
-    await page.evaluate(() => document.fonts.ready);
-    const fits = await toggle.evaluate((element) => {
-      const bounds = element.getBoundingClientRect();
-      const topBar = element.closest("header");
-      return (
-        bounds.top >= 0 &&
-        bounds.bottom <= 66 &&
-        bounds.right <= window.innerWidth &&
-        bounds.right >= window.innerWidth - 24 &&
-        !!topBar &&
-        topBar.scrollWidth <= topBar.clientWidth
-      );
+const ownerVideoPath = MAIN_SCREENS.find((screen) => screen.routePath === "/v/$id")!.url;
+
+const themePaths = [
+  "/",
+  "/memoria",
+  "/ideas",
+  "/series",
+  "/lite",
+  "/lite/guiones",
+  "/preproduction#/all",
+  "/biblioteca",
+  ownerVideoPath,
+];
+
+it.for(themePaths)("mantiene el tema arriba a la derecha en %s a 320 px", async (path, { onTestFinished }) => {
+  const viewport = { name: "teléfono angosto", width: 320, height: 720 };
+  const { page, context } = await openScreen(
+    browser,
+    viewport,
+    { ...screenRoutes("lite"), ...screenRoutes("production"), ...screenRoutes("scripts"), ...screenRoutes("video") },
+    app.url,
+  );
+  onTestFinished(() => context.close());
+  await page.goto(app.url + path);
+  if (path === ownerVideoPath) {
+    await page.getByRole("button", { name: "Más opciones", exact: true }).waitFor({ timeout: 5000 });
+    const logo = page.getByRole("link", { name: "Biblioteca", exact: true }).locator("img");
+    const logoFits = await logo.evaluate(async (image: HTMLImageElement) => {
+      await image.decode();
+      const box = image.getBoundingClientRect();
+      return box.width >= box.height * (image.naturalWidth / image.naturalHeight) - 1;
     });
     assert.isTrue(
-      fits,
-      "ERROR: El tema no quedó al extremo derecho de la barra. POR QUÉ: En un teléfono chico puede perderse fuera de la pantalla o tapar otras acciones. CÓMO: Revisá los anchos de la cabecera y sus acciones a 320 px.",
+      logoFits,
+      "ERROR: el logo de la biblioteca se comprime. POR QUÉ: la barra de quien subió el video tiene más acciones. CÓMO: ajustá los espacios de la barra en teléfonos angostos.",
     );
-    await toggle.click();
-    await page.getByRole("button", { name: "Cambiar a modo oscuro", exact: true }).waitFor();
-    await page.reload();
-    await page.getByRole("button", { name: "Cambiar a modo oscuro", exact: true }).waitFor();
-  },
-);
+  }
+  const toggle = page.getByRole("button", { name: "Cambiar a modo claro", exact: true });
+  await toggle.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const fits = await toggle.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    const topBar = element.closest("header");
+    return (
+      bounds.top >= 0 &&
+      bounds.bottom <= 66 &&
+      bounds.right <= window.innerWidth &&
+      bounds.right >= window.innerWidth - 24 &&
+      !!topBar &&
+      topBar.scrollWidth <= topBar.clientWidth
+    );
+  });
+  assert.isTrue(
+    fits,
+    "ERROR: El tema no quedó al extremo derecho de la barra. POR QUÉ: En un teléfono chico puede perderse fuera de la pantalla o tapar otras acciones. CÓMO: Revisá los anchos de la cabecera y sus acciones a 320 px.",
+  );
+  await toggle.click();
+  await page.getByRole("button", { name: "Cambiar a modo oscuro", exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: "Cambiar a modo oscuro", exact: true }).waitFor();
+});
 
 it.for([
   { lite: false, width: 1440 },
