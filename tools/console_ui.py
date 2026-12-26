@@ -3,7 +3,9 @@
 Everything visual lives here so command logic never builds escape codes. Output degrades to plain text when stderr is
 not a terminal, when NO_COLOR or TERM=dumb is set, under CI, or when an agent (Claude Code, Codex) runs the command.
 """
+import argparse
 import os
+import re
 import shutil
 import sys
 import threading
@@ -14,6 +16,7 @@ ACCENT = "38;2;42;63;216"
 OK = "38;2;34;160;94"
 WARN = "38;2;214;142;24"
 ERROR = "38;2;229;72;77"
+BASIC_COLORS = {ACCENT: "34", OK: "32", WARN: "33", ERROR: "31"}
 DIM = "2"
 BOLD = "1"
 
@@ -51,7 +54,9 @@ def stream_is_tty(stream):
 def supports_color(stream=None):
     """Color and animation only for a person looking at a real terminal."""
     stream = stream or sys.stderr
-    if os.environ.get("NO_COLOR") is not None or os.environ.get("TERM") == "dumb" or is_ci() or is_agent():
+    if "NO_COLOR" in os.environ or os.environ.get("FORCE_COLOR") == "0":
+        return False
+    if os.environ.get("TERM") == "dumb" or is_ci() or is_agent():
         return False
     if not stream_is_tty(stream):
         return False
@@ -74,6 +79,19 @@ def can_prompt(no_input=False):
             and os.environ.get("TERM") != "dumb")
 
 
+class CommandHelp(argparse.HelpFormatter):
+    """Let argparse wrap before highlighting headings and options on interactive terminals."""
+
+    def __init__(self, prog):
+        self.console = Console(sys.stdout)
+        super().__init__(prog, width=max(20, self.console.width() - 2))
+
+    def format_help(self):
+        text = super().format_help()
+        return re.sub(r"^\S[^\n]*?:|(?<!\w)--?[a-z][\w-]*", lambda match: self.console.paint(
+            match.group(), ACCENT, BOLD), text, flags=re.MULTILINE)
+
+
 class Console:
     """Human-facing output on stderr. Data (if any) goes to stdout from the caller, never through here."""
 
@@ -89,6 +107,8 @@ class Console:
     def paint(self, text, *codes):
         if not self.color or not codes:
             return text
+        if os.environ.get("COLORTERM", "").lower() not in ("truecolor", "24bit"):
+            codes = [BASIC_COLORS.get(code, code) for code in codes]
         return f"\033[{';'.join(codes)}m{text}\033[0m"
 
     def width(self):

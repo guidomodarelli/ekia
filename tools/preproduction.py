@@ -15,9 +15,9 @@
       leyó: si la persona corrigió el guion mientras tanto, no pisa nada y lo dice (volvé a mirarlo con «show»).
   python preproduction.py list
       Tus guiones, tus estilos y tu ritmo.
-  python preproduction.py learnings
-      Los reels publicados con sus números: intención, formato, ganchos y pedido de cada uno y cuántas veces superó la
-      mediana de la cuenta. Leelo antes de proponer otro guion.
+  python preproduction.py learnings [--profile ID] [--json]
+      Consultá los resultados de una marca antes de proponer otra idea. Separá alcance y subnichos.
+      Solo se atribuye una apertura si coincide con el inicio de la transcripción del video publicado.
   python preproduction.py show <id>
       El guion completo para escribir otra versión o sumar un gancho.
   python preproduction.py hook <id> --says "…" --card "Línea uno<br>con <em>clave</em>" [--angle "desde el dolor"]
@@ -150,7 +150,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, reloop
 from text_limits import has_text, one_line, paragraphs, too_long, visible_text
 from pathlib import Path
-from console_ui import ACCENT, BOLD, Console
+from console_ui import ACCENT, BOLD, CommandHelp, Console
 from director.profile_data import identifier, local_path, read_record
 from editorial.audience import normalized, unexplained, validate_audience
 from editorial.narrative import review_script
@@ -1297,7 +1297,13 @@ if __name__ == "__main__":
     s = commands.add_parser("recording", help="actualiza la descripción y los recursos sin cambiar el texto del guion")
     s.add_argument("id"); s.add_argument("file", help="un JSON con «descripcion» o «recursos» (sintaxis en la ayuda de este archivo)")
     commands.add_parser("list", help="tus guiones, estilos y ritmo")
-    commands.add_parser("learnings", help="qué enseñan los reels publicados, con sus números")
+    learnings = commands.add_parser("learnings", allow_abbrev=False, help="resultados de los reels publicados por perfil",
+                                    formatter_class=CommandHelp,
+                                    description="Compara aperturas verificadas. Sin filtro separa las cuentas.",
+                                    epilog="Ejemplo con una marca · preproduction.py learnings --profile tienda --json. "
+                                           "Salidas 0 informe, 1 lectura fallida, 2 opción inválida.")
+    learnings.add_argument("--profile", metavar="ID", help="limitá el informe a esta ficha privada")
+    learnings.add_argument("--json", action="store_true", help="devolvé solo el informe estructurado")
     s = commands.add_parser("show", help="un guion completo"); s.add_argument("id")
     s = commands.add_parser("hook", allow_abbrev=False, help="suma un gancho y estima cada versión por separado")
     s.add_argument("id"); s.add_argument("--says", required=True); s.add_argument("--card", default=""); s.add_argument("--angle", default="")
@@ -1329,7 +1335,15 @@ if __name__ == "__main__":
         list_all()
     elif a.command == "learnings":
         import reel_learnings   # it reads this module: only when the command asks for it
-        reel_learnings.show_learnings()
+        try:
+            if a.profile is not None:
+                identifier(a.profile, "profile")
+        except ValueError as error:
+            learnings.error(str(error))
+        try:
+            reel_learnings.show_learnings(a.profile, a.json)
+        except (ValueError, OSError) as error:
+            raise SystemExit(f"No pude leer los resultados de los reels. {error}") from error
     elif a.command == "show":
         show(a.id)
     elif a.command == "style":

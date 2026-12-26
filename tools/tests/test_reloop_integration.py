@@ -1167,11 +1167,11 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(status, 404)
 
     def test_the_numbers_of_a_reel_reach_claude_next_to_the_script_it_came_from(self):
-        """`preproduction.py learnings` (22/12/2026): the results the person saves for a video reach Claude with the
-        intention, the format and the hooks of the script that video is linked to."""
+        """Only an opening heard in the actual published video can be credited with its measurements."""
         script_id = "20261222-160000"
         script = {"titulo": "La multa", "intencion": "vender", "forma": "caso", "pedido": {"tipo": "ninguno"},
-                  "gancho": {"dice": "Te llegó una multa.", "como_decirlo": "Serio, sin sonreír"}, "lineas": ["Mirá la fecha."]}
+                  "gancho": {"dice": "Te llegó una multa.", "como_decirlo": "Serio, sin sonreír"},
+                  "ganchos_extra": ["¿Ya la pagaste?"], "lineas": ["Mirá la fecha."]}
         script_file = os.path.join(self.workspace, "guion-con-numeros.json")
         with open(script_file, "w", encoding="utf-8") as file:
             json.dump(script, file, ensure_ascii=False)
@@ -1184,10 +1184,19 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200, linked)
         status, measured = self.server.request("PUT", f"/api/outcomes/{vid}", {"revision": 0, "values": {"views": 1234, "saves": 9}})
         self.assertEqual(status, 200, measured)
+        missing = self.run_preproduction("learnings")
+        reason = ("ERROR: se atribuyeron resultados sin verificar la apertura. POR QUÉ: una toma puede incluir varias. "
+                  "CÓMO: contrastá el comienzo con GET /api/meta en tools/reel_learnings.py.")
+        self.assertNotIn("G1: Te llegó una multa.", missing.stdout, reason)
+        self.assertIn("Gancho sin confirmar", missing.stdout, reason)
+        status, meta = self.server.request("PATCH", f"/api/meta/{vid}", {"tx": {"segments": [
+            {"s": 0, "e": 1, "t": "Te llegó"}, {"s": 1, "e": 4, "t": "una multa. Mirá la fecha."}]}})
+        self.assertEqual(status, 200, meta)
         learned = self.run_preproduction("learnings")
         self.assertEqual(learned.returncode, 0, learned.stdout + learned.stderr)
+        self.assertNotIn("¿Ya la pagaste?", learned.stdout, reason)
         for expected in ("Reel de la multa", "Vender · Caso real · Sin pedido", "G1: Te llegó una multa.",
-                         "Reproducciones: 1.234", "Guardados: 9", "la comparación todavía no dice nada"):
+                         "Reproducciones: 1.234", "Guardados: 9", "Sin perfil"):
             self.assertIn(expected, learned.stdout, "ERROR: learnings no le cuenta a Claude cómo le fue a un reel. POR QUÉ: lo lee "
                           "antes de proponer otro guion. CÓMO: revisá tools/reel_learnings.py y readAsset en "
                           "reloop/web/src/server/production/asset-readers.ts.")
@@ -1211,6 +1220,36 @@ class ReloopPromisesTests(unittest.TestCase):
         saved = self.run_preproduction("save", str(source), "--id", script_id, "--review", str(notes), kit=kit)
         self.assertEqual(saved.returncode, 0, saved.stderr)
         return kit
+
+    def test_editorial_feedback_credits_only_the_confirmed_profile_and_opening(self):
+        """Go from a verified save through a real recording link and outcomes to the next writing brief."""
+        script_id = "20261225-181020"
+        kit = self.reviewed_script(script_id)
+        vid = self.new_video_with_file("Audios dispersos")
+        _, session = self.server.request("GET", f"/api/recording/{script_id}")
+        status, linked = self.server.request("POST", f"/api/recording/{script_id}",
+                                             {"action": "video", "videoId": vid, "linked": True, "version": session["version"]})
+        self.assertEqual(status, 200, linked)
+        status, meta = self.server.request("PATCH", f"/api/meta/{vid}", {"tx": {"segments": [
+            {"s": 0, "e": 4, "t": "Cinco audios para un dato. Ordená los mensajes."}]}})
+        self.assertEqual(status, 200, meta)
+        status, result = self.server.request("PUT", f"/api/outcomes/{vid}",
+                                             {"revision": 0, "values": {"views": 720, "reach": 502, "shares": 0}})
+        self.assertEqual(status, 200, result)
+        reason = ("ERROR: se perdió la relación de la publicación con su cuenta y apertura. "
+                  "POR QUÉ: la siguiente idea necesita evidencia de la misma marca. "
+                  "CÓMO: revisá la ficha local y el filtro de preproduction.py learnings.")
+        learned = self.run_preproduction("learnings", "--profile", "tienda", kit=kit)
+        self.assertEqual(learned.returncode, 0, reason + learned.stderr)
+        for expected in ("Alcance", "Audios de clientes", "G2: ¿Cinco audios para un dato?", "sorpresa", "contraste",
+                         "Compartidos: 0", "Cuentas alcanzadas: 502"):
+            self.assertIn(expected, learned.stdout, reason)
+        for private in ("Mirá el adjunto", "Persona de prueba", "interna"):
+            self.assertNotIn(private, learned.stdout, reason)
+        other = self.run_preproduction("learnings", "--profile", "otra", "--json", kit=kit)
+        self.assertEqual(other.returncode, 0, other.stderr)
+        self.assertEqual(json.loads(other.stdout)["groups"], [], reason)
+        self.assertNotIn("Audios", other.stdout, reason)
 
     def test_editorial_feedback_survives_a_new_script_edit_after_upload(self):
         """The reviewed cut is a new video ID, independent of raw recordings or later script edits."""
@@ -1238,6 +1277,17 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual((linked["scriptId"], linked["snapshot"]["profile"]), (script_id, "tienda"), reason)
         self.assertNotIn("interna", str(linked), reason)
         self.assertNotIn("Persona de prueba", str(linked), reason)
+        status, measured = self.server.request("PUT", f"/api/outcomes/{vid}", {"revision": 0, "values": {"reach": 425}})
+        self.assertEqual(status, 200, measured)
+        status, edited = self.server.request("POST", f"/api/preproduction/scripts/{script_id}",
+                                             {"variantes": [{"dice": "Otra apertura"}]})
+        self.assertEqual(status, 200, edited)
+        learned = self.run_preproduction("learnings", "--profile", "tienda", "--json", kit=kit)
+        self.assertEqual(learned.returncode, 0, learned.stderr)
+        group, = json.loads(learned.stdout)["groups"]
+        row, = group["reels"]
+        self.assertEqual((row["id"], row["opening"]["number"], row["opening"]["emotion"]), (vid, 2, "sorpresa"), reason)
+        self.assertNotIn("Otra apertura", learned.stdout, reason)
 
     def test_a_series_claude_saves_reaches_the_page_and_its_episodes_link_to_their_scripts(self):
         """Series (`/series`, 08/12/2026): `series.py save` puts a series in Reloop with its episodes (ids, days from
