@@ -390,6 +390,8 @@ def simple_to_full(document):
     hook, direction = text_and_direction(opening, "dice", "gancho")
     card = str(opening.get("placa") or "") if isinstance(opening, dict) else ""
     g["ganchos"] = [{"placa": card, "dice": hook, **direction}]
+    if isinstance(opening, dict) and opening.get("angulo"):
+        g["ganchos"][0]["angulo"] = str(opening["angulo"])
     g["partes"] = []
     for index, line in enumerate(document["lineas"], 1):
         text, direction = text_and_direction(line, "texto", f"lineas · {index}")
@@ -777,6 +779,8 @@ def script_text_errors(g):
     request = g.get("pedido") if isinstance(g.get("pedido"), dict) else {}
     style = g.get("estilo") if isinstance(g.get("estilo"), dict) else {}
     texts = [(visible_text, g.get("titulo"), MAX_TITLE_LENGTH, "El título")]
+    texts += [(visible_text, hook.get("angulo"), MAX_ANGLE_LENGTH, "El ángulo del gancho")
+              for hook in g.get("ganchos") or [] if isinstance(hook, dict)]
     texts += [(visible_text, variant.get("angulo"), MAX_ANGLE_LENGTH, f"El gancho extra {number}: el ángulo")
               for number, variant in enumerate(g.get("variantes") or [], 2) if isinstance(variant, dict)]
     texts += [(str, g.get("idea"), MAX_IDEA_LENGTH, "La idea"),

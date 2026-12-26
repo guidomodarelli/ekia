@@ -166,6 +166,90 @@ describe("shared recording progress", () => {
     expect(recordingSummary(saved), `${progressError}`).toMatchObject({ pendingSupports: 0 });
   });
 
+  it("al mover dos ganchos de igual texto conserva qué toma se grabó y cuál falta", async () => {
+    const id = "20261226-201030";
+    const path = `/api/preproduction/scripts/${id}`;
+    await save(id, { variantes: [{ dice: script.ganchos[0]!.dice, angulo: "Perfil" }] });
+    const first = await viewOf(id);
+    const [, next] = await change(id, first.version, { action: "complete", blockId: "hook-1" });
+    expect(next.currentBlock, `${progressError}`).toBe("hook-2");
+    const [, current] = await server.json<{ editado: number }>("GET", path);
+    const [status] = await server.json("POST", path, {
+      json: { editado_base: current.editado, moveOption: { group: "hook", from: 1, to: 0 } },
+    });
+    expect(status, `${progressError}`).toBe(200);
+    expect(await viewOf(id), `${progressError}`).toMatchObject({ currentBlock: "hook-1", completedBlocks: ["hook-2"] });
+  });
+
+  it.each(["manual", "seleccionado"])(
+    "restaura el progreso del cierre %s aunque falten otras tomas",
+    async (scenario) => {
+      const id = scenario === "manual" ? "20261226-201040" : "20261226-201041";
+      const path = `/api/preproduction/scripts/${id}`;
+      await save(id, {
+        estado: scenario === "manual" ? "grabado" : "por grabar",
+        cierres_extra: ["El cierre alternativo."],
+      });
+      let view = await viewOf(id);
+      if (scenario === "seleccionado")
+        view = (await change(id, view.version, { action: "select", blockId: "closing" }))[1];
+      const move = async (version: number) => {
+        const [status] = await server.json("POST", path, {
+          json: { editado_base: version, moveOption: { group: "closing", from: 1, to: 0 } },
+        });
+        expect(status, `${progressError}`).toBe(200);
+        return viewOf(id);
+      };
+      const promoted = await move(view.version);
+      expect(promoted.state, `${progressError}`).toBe("por grabar");
+      expect(promoted.completedBlocks, `${progressError}`).not.toContain("closing");
+      const restored = await move(promoted.version);
+      expect(restored, `${progressError}`).toMatchObject({
+        state: view.state,
+        currentBlock: view.currentBlock,
+        completedBlocks: view.completedBlocks,
+      });
+    },
+  );
+
+  it("recupera las repeticiones y el estado grabado al deshacer el cambio de cierre", async () => {
+    const id = "20261226-201039";
+    const path = `/api/preproduction/scripts/${id}`;
+    await save(id, { variantes: [], partes: [{ texto: "El ejemplo." }], cierres_extra: ["Otro cierre"] });
+    let view = await viewOf(id);
+    for (const [action, blockId] of [
+      ["complete", "hook-1"],
+      ["complete", "body-1"],
+      ["repeat", "closing"],
+      ["complete", "closing"],
+    ]) {
+      view = (await change(id, view.version, { action, blockId }))[1];
+    }
+    expect(view, `${editError}`).toMatchObject({ state: "grabado", retakes: { closing: 1 } });
+    const reorder = async (version: number) => {
+      await server.json("POST", path, {
+        json: { editado_base: version, moveOption: { group: "closing", from: 1, to: 0 } },
+      });
+      return viewOf(id);
+    };
+    const another = await reorder(view.version);
+    expect(another, `${editError}`).toMatchObject({ currentBlock: "closing", state: "por grabar" });
+    expect(another.retakes, `${editError}`).toStrictEqual({});
+    const restored = await reorder(another.version);
+    expect(restored, `${editError}`).toMatchObject({
+      state: "grabado",
+      currentBlock: null,
+      retakes: { closing: 1 },
+    });
+    const secondTake = await reorder(restored.version);
+    const [, both] = await change(id, secondTake.version, { action: "complete", blockId: "closing" });
+    expect(both.state, `${editError}`).toBe("grabado");
+    await server.json("POST", path, { json: { editado_base: both.version, estado: "por grabar" } });
+    const restarted = await reorder((await viewOf(id)).version);
+    expect(restarted.completedBlocks, `${editError}`).toStrictEqual([]);
+    expect(restarted.retakes, `${editError}`).toStrictEqual({ closing: 1 });
+  });
+
   it("resumes on the phone, repeats one block and exposes the same counts to the scripts list", async () => {
     const id = "20261221-100003";
     await save(id);

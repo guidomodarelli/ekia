@@ -1,5 +1,7 @@
 /** Script and resource limits shared by the editor and the API. */
 export const MAX_HOOK_NUMBER = 3;
+/** El cierre elegido se guarda aparte en `cierre`. */
+export const MAX_EXTRA_CLOSINGS = 2;
 /** The message that goes with the files and the question that follows when they answer. */
 export const MAX_SHARE_MESSAGE_LENGTH = 1000;
 export const MAX_FOLLOW_UP_QUESTION_LENGTH = 300;

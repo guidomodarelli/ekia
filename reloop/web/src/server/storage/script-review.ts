@@ -41,11 +41,16 @@ function reviewablePhrases(script: Script) {
  * Replacements from the kit never supply the owner's feedback.
  * @param previous - Stored script before the edit.
  * @param script - Validated next script.
+ * @param moved - Exact positions of the options moved without changing their text.
  * @returns The same updated document with only relevant feedback.
  */
-export function carryPhraseReviews(previous: Script | null, script: Script): Script {
+export function carryPhraseReviews(
+  previous: Script | null,
+  script: Script,
+  moved?: ReadonlyMap<string, string>,
+): Script {
   if (!previous?.phraseReviews) return script;
-  const positions = followItems(reviewablePhrases(previous), reviewablePhrases(script));
+  const positions = followItems(reviewablePhrases(previous), reviewablePhrases(script), moved);
   const retained: Record<string, PhraseFeedback> = {};
   for (const [id, feedback] of Object.entries(previous.phraseReviews)) {
     const next = positions.get(id);

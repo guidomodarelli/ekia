@@ -1,0 +1,182 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/order-script-options",
+    "commit": "4295bf4c93c15d51f8275086dfbc012efa20a0a1",
+    "fingerprint": "sha256:ef7947215ffbc495d56e41fa30ee43b3b60bffe4caf1225bdebeb2139d1ea1ca",
+    "uncommittedFiles": [
+      "reloop/web/src/app/lib/reorder.js",
+      "reloop/web/src/app/routes/lite/script-page.tsx",
+      "reloop/web/src/app/routes/preproduction/option-order.tsx",
+      "reloop/web/src/app/routes/preproduction/phrase-review.tsx",
+      "reloop/web/src/app/routes/preproduction/review-drafts.ts",
+      "reloop/web/src/app/routes/preproduction/script-actions.tsx",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx",
+      "reloop/web/src/server/storage/preproduction.ts",
+      "reloop/web/src/server/storage/recording-session.ts",
+      "reloop/web/src/server/storage/script-options.ts",
+      "reloop/web/src/server/storage/script-review.ts",
+      "reloop/web/src/ui/toaster.tsx"
+    ],
+    "fileCount": 266,
+    "inputCount": 281
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/layout/main-screens.test.ts tests/server/recording-session.test.ts tests/server/script-saves.test.ts -t 'reordena ganchos y cierres|borradores de revisión|Reordenar las opciones|recupera las repeticiones|al mover dos' --maxWorkers=3",
+      "durationMs": 7846,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "22e2a260693368b4229edf9c8348e4a757604c4bd5ed7e83c84c04e5592e1bdf",
+      "recordedAt": "2026-12-26T19:38:02.657Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T19:38:02.720Z",
+      "source": "attested",
+      "summary": "El texto y el bloque se pueden arrastrar. El menú ordena por teclado y en pantalla táctil. Deshacer exige la misma versión y conserva las tomas y el foco. Las escrituras esperan las ediciones pendientes."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T19:38:02.785Z",
+      "source": "attested",
+      "summary": "Chromium y WebKit a 375 y 1440 px. Verifiqué arrastre sobre las letras, mover con el menú táctil, deshacer, recargar y conservar el comentario.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T19:38:19.625Z",
+  "result": "verified",
+  "runId": "20261226T193754Z-5676f6",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "16 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "pkg:@atlaskit/pragmatic-drag-and-drop",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "pkg:@atlaskit/pragmatic-drag-and-drop-hitbox",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/reorder.js#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/lite/script-page.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/option-order.tsx#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/phrase-review.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/review-drafts.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-actions.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-overview.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/data.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/preproduction.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/recording-session.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/script-options.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-review.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/toaster.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "package @atlaskit/pragmatic-drag-and-drop — components and hooks used from this package: states, feedback and accessibility after the upgrade",
+      "package @atlaskit/pragmatic-drag-and-drop-hitbox — components and hooks used from this package: states, feedback and accessibility after the upgrade",
+      "reloop/web/src/app/lib/reorder.js (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/lite/script-page.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/option-order.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/phrase-review.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/review-drafts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-actions.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-overview.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/production/data.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/preproduction.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/recording-session.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/script-options.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/script-review.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/ui/toaster.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T19:37:54.735Z",
+  "unitId": "scripts.review"
+}

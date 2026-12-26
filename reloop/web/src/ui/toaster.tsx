@@ -37,16 +37,24 @@ export const notify = {
     return toast.error(text, { duration: Number.POSITIVE_INFINITY, closeButton: true });
   },
   /**
-   * Something that can be undone, with a «Deshacer» button. It replaces the other notices.
+   * Something that can be undone, with a «Deshacer» button.
    *
    * @param text what happened.
    * @param undo what «Deshacer» does.
+   * @param notice Reemplaza solo la acción activa y avisa cuando empieza a cerrarse.
    */
-  undoable(text: ReactNode, undo: () => void | Promise<void>): void {
-    toast.dismiss();
+  undoable(text: ReactNode, undo: () => void | Promise<void>, notice?: { id: string; onClose: () => void }): void {
+    if (!notice) toast.dismiss();
     toast(text, {
+      ...(notice ? { id: notice.id, onDismiss: notice.onClose, onAutoClose: notice.onClose } : {}),
       duration: NOTICE_DURATION_MS.undo,
-      action: { label: "Deshacer", onClick: () => void undo() },
+      action: {
+        label: "Deshacer",
+        onClick: () => {
+          notice?.onClose();
+          void undo();
+        },
+      },
     });
   },
   /** Takes one notice off the screen (what it said is solved). */

@@ -179,6 +179,7 @@ function ScriptDetail({ id }: { id: string }) {
     script.isSuccess && reviewing
       ? {
           scriptId: id,
+          hooks: [script.data.ganchos[0], ...script.data.variantes],
           values: script.data.phraseReviews,
           disabled: edit.isPending,
           save: (phraseReview) => save(script.data, { phraseReview }),

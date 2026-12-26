@@ -2,7 +2,7 @@
  * Derives the spoken blocks and supporting material from the same script on both devices.
  * @module recording-session
  */
-import { REVIEW_IN_PROGRESS, SCRIPT_STATE } from "../../comun/script-review.ts";
+import { closingReviewId, REVIEW_IN_PROGRESS, SCRIPT_STATE } from "../../comun/script-review.ts";
 import type { Script, Shot } from "./preproduction.ts";
 import { fail } from "../http.ts";
 import { isVideoId } from "./video-meta.ts";
@@ -30,6 +30,8 @@ export type RecordingCommand =
   | { action: "support"; supportId: string; ready: boolean };
 
 export interface RecordingProgress {
+  /** Los cierres alternativos guardan sus marcas sin sumarse a la duración ni a los bloques visibles. */
+  otherClosings?: Record<string, { complete: boolean; retakes: number; selected?: boolean }>;
   currentBlock: string | null;
   completedBlocks: string[];
   retakes: Record<string, number>;
@@ -127,6 +129,20 @@ function progressOf(script: Script) {
   };
 }
 
+/** Incluye las marcas implícitas de «Ya lo grabé» aunque todavía no se haya abierto la guía. */
+function recordingProgress(script: Script, view = progressOf(script)): RecordingProgress {
+  return {
+    ...(script.recording?.otherClosings ? { otherClosings: script.recording.otherClosings } : {}),
+    currentBlock: view.currentBlock,
+    completedBlocks: view.completedBlocks,
+    retakes: view.retakes,
+    readySupports: view.readySupports,
+    supportVideos: view.supportVideos,
+    videoIds: view.videoIds,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 /**
  * Opens the last confirmed block, or the first spoken block before the first save.
  * @param script - The stored script.
@@ -177,15 +193,7 @@ export function applyRecordingCommand(script: Script, sent: Record<string, unkno
   if (sent.version !== script.editado)
     fail(409, "El guion o la grabación cambió en otro dispositivo. Actualizá para continuar.");
   const view = progressOf(script);
-  const progress: RecordingProgress = {
-    currentBlock: view.currentBlock,
-    completedBlocks: view.completedBlocks,
-    retakes: view.retakes,
-    readySupports: view.readySupports,
-    supportVideos: view.supportVideos,
-    videoIds: view.videoIds,
-    updatedAt: new Date().toISOString(),
-  };
+  const progress = recordingProgress(script, view);
   const { action, blockId, supportId } = sent;
   if (script.estado === SCRIPT_STATE.review && (action === "repeat" || action === "complete"))
     fail(409, REVIEW_IN_PROGRESS);
@@ -231,13 +239,28 @@ export function applyRecordingCommand(script: Script, sent: Record<string, unkno
     } else {
       fail(400, "Esa acción no corresponde al bloque que estás grabando.");
     }
+    // Un avance deliberado en la guía tiene prioridad sobre un cierre que quedó fuera de la lectura.
+    for (const closing of Object.values(progress.otherClosings ?? {})) delete closing.selected;
   }
   script.recording = progress;
   return script;
 }
 
-/** Match identical occurrences in order, including repeated lines in one script. */
-export function followItems(previous: RecordingSupport[], current: RecordingSupport[]): Map<string, string> {
+/** An explicit move disambiguates identical phrases. Other edits match occurrences in reading order. */
+export function followItems(
+  previous: RecordingSupport[],
+  current: RecordingSupport[],
+  moved?: ReadonlyMap<string, string>,
+): Map<string, string> {
+  if (moved) {
+    const available = new Set(current.map((item) => item.id));
+    const result = new Map<string, string>();
+    for (const { id } of previous) {
+      const destination = moved.get(id) ?? id;
+      if (available.has(destination)) result.set(id, destination);
+    }
+    return result;
+  }
   const keyOf = (item: RecordingSupport) => `${item.id.split("-")[0]}:${item.text.replace(/<\/?em>/g, "")}`;
   const waiting = new Map<string, string[]>();
   for (let i = current.length - 1; i >= 0; i--) {
@@ -259,20 +282,49 @@ export function followItems(previous: RecordingSupport[], current: RecordingSupp
  * Keeps the owner's progress across a save by the editor or the kit. Changed words become pending.
  * @param previous - The version before editing.
  * @param current - The clean new document, never the caller's own recording data.
+ * @param positions - Exact positions for a pure reorder, when known.
  * @returns The new document with only still-applicable marks, or without a session if none existed.
  */
-export function carryRecording(previous: Script | null, current: Script): Script {
-  const saved = previous?.recording;
-  if (!previous || !saved) return current;
+export function carryRecording(
+  previous: Script | null,
+  current: Script,
+  positions?: ReadonlyMap<string, string>,
+): Script {
+  if (!previous) return current;
+  const saved =
+    previous.recording ??
+    (positions?.has("closing") && previous.estado === SCRIPT_STATE.recorded ? recordingProgress(previous) : undefined);
+  if (!saved) return current;
   const blocks = recordingBlocks(current);
-  const blockMap = followItems(recordingBlocks(previous), blocks);
+  const allOptions = (script: Script) => [
+    ...recordingBlocks(script),
+    ...script.cierres_extra.map((text, index) => ({ id: closingReviewId(index + 2), text })),
+  ];
+  const blockMap = followItems(allOptions(previous), allOptions(current), positions);
   const supportMap = followItems(recordingSupports(previous), recordingSupports(current));
-  const completed = new Set(saved.completedBlocks.flatMap((id) => blockMap.get(id) ?? []));
+  const completed = new Set<string>();
+  const retakes: Record<string, number> = {};
+  const otherClosings: NonNullable<RecordingProgress["otherClosings"]> = {};
+  let restored: string | undefined;
+  for (const [from, to] of blockMap) {
+    const prior = saved.otherClosings?.[from];
+    const complete = prior?.complete ?? saved.completedBlocks.includes(from);
+    const count = prior?.retakes ?? saved.retakes[from] ?? 0;
+    if (to.startsWith("closing-")) {
+      const selected = from === saved.currentBlock || prior?.selected;
+      if (complete || count || selected)
+        otherClosings[to] = { complete, retakes: count, ...(selected && { selected }) };
+    } else {
+      if (prior?.selected && !complete) restored = to;
+      if (complete) completed.add(to);
+      if (count) retakes[to] = count;
+    }
+  }
   const active = saved.currentBlock && blockMap.get(saved.currentBlock);
   const next = blocks.find((block) => !completed.has(block.id))?.id ?? null;
   const progress: RecordingProgress = {
     ...saved,
-    currentBlock: active ?? next,
+    currentBlock: restored ?? (active && !active.startsWith("closing-") ? active : next),
     completedBlocks: [...completed],
     readySupports: saved.readySupports.flatMap((id) => supportMap.get(id) ?? []),
     supportVideos: Object.fromEntries(
@@ -281,15 +333,17 @@ export function carryRecording(previous: Script | null, current: Script): Script
         return moved ? [[moved, videoId]] : [];
       }),
     ),
-    retakes: Object.fromEntries(
-      Object.entries(saved.retakes).flatMap(([id, count]) => {
-        const moved = blockMap.get(id);
-        return moved ? [[moved, count]] : [];
-      }),
-    ),
+    retakes,
   };
+  if (Object.keys(otherClosings).length) progress.otherClosings = otherClosings;
+  else delete progress.otherClosings;
   const finished = current.estado === SCRIPT_STATE.recorded;
   if (finished !== (previous.estado === SCRIPT_STATE.recorded)) {
+    // Un reinicio manual también invalida lo grabado en los cierres que en este momento no se leen.
+    for (const closing of Object.values(otherClosings)) {
+      delete closing.selected;
+      if (!finished) closing.complete = false;
+    }
     progress.completedBlocks = finished ? blocks.map((block) => block.id) : [];
     progress.currentBlock = finished ? null : blocks[0]!.id;
     progress.updatedAt = new Date().toISOString();

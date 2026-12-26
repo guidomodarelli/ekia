@@ -1,0 +1,193 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/order-script-options",
+    "commit": "4295bf4c93c15d51f8275086dfbc012efa20a0a1",
+    "fingerprint": "sha256:ef7947215ffbc495d56e41fa30ee43b3b60bffe4caf1225bdebeb2139d1ea1ca",
+    "uncommittedFiles": [
+      "reloop/web/src/app/lib/reorder.js",
+      "reloop/web/src/app/routes/lite/script-page.tsx",
+      "reloop/web/src/app/routes/preproduction/option-order.tsx",
+      "reloop/web/src/app/routes/preproduction/phrase-review.tsx",
+      "reloop/web/src/app/routes/preproduction/review-drafts.ts",
+      "reloop/web/src/app/routes/preproduction/script-actions.tsx",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx",
+      "reloop/web/src/server/storage/preproduction.ts",
+      "reloop/web/src/server/storage/recording-session.ts",
+      "reloop/web/src/server/storage/script-options.ts",
+      "reloop/web/src/server/storage/script-review.ts",
+      "reloop/web/src/ui/toaster.tsx"
+    ],
+    "fileCount": 266,
+    "inputCount": 281
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && bun run test tests/layout/main-screens.test.ts tests/server/recording-session.test.ts tests/server/script-saves.test.ts -t 'reordena ganchos y cierres|borradores de revisión|Reordenar las opciones|recupera las repeticiones|al mover dos' --maxWorkers=3",
+      "durationMs": 7875,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "0ebaa98e6cf3794da2a44fc4656ac3069f6a0a3fef16d27976cec2b636cd9770",
+      "recordedAt": "2026-12-26T19:38:19.368Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-26T19:38:19.430Z",
+      "source": "attested",
+      "summary": "El texto y el bloque se pueden arrastrar. El menú ordena por teclado y en pantalla táctil. Deshacer exige la misma versión y conserva las tomas y el foco. Las escrituras esperan las ediciones pendientes."
+    },
+    {
+      "kind": "measurement",
+      "outcome": "measured",
+      "recordedAt": "2026-12-26T19:38:19.497Z",
+      "source": "attested",
+      "summary": "No agrega lecturas al abrir. Cada movimiento confirmado requiere una sola escritura.",
+      "tool": "Playwright",
+      "metric": "Lecturas iniciales del editor en escritorio",
+      "before": "8",
+      "after": "8",
+      "conditions": "La misma pieza de prueba en Chromium a 1440 px con el panel lateral y luego con arrastre de opciones."
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-26T19:38:19.877Z",
+  "result": "verified",
+  "runId": "20261226T193811Z-50b4c0",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "16 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "pkg:@atlaskit/pragmatic-drag-and-drop",
+        "reason": "new package in the flow (bundle or server cost)"
+      },
+      {
+        "change": "added",
+        "key": "pkg:@atlaskit/pragmatic-drag-and-drop-hitbox",
+        "reason": "new package in the flow (bundle or server cost)"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/reorder.js#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/lite/script-page.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/option-order.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/phrase-review.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/review-drafts.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-actions.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-overview.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/data.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/preproduction.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/recording-session.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/script-options.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-review.ts#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/toaster.tsx#*",
+        "reason": "file tracked as a whole: load cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "measure the complete flow /preproduction, /lite/g/:id: before = the first revision that contains the last measured code (it was recorded over uncommitted changes on top of ca64fa9d619e, which does not include them), or the revision without the new load, after = working tree",
+      "package @atlaskit/pragmatic-drag-and-drop — new package in the flow (bundle or server cost)",
+      "package @atlaskit/pragmatic-drag-and-drop-hitbox — new package in the flow (bundle or server cost)",
+      "reloop/web/src/app/lib/reorder.js (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/lite/script-page.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/option-order.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/phrase-review.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/review-drafts.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/script-actions.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/preproduction/script-overview.tsx (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/app/routes/production/data.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/server/storage/preproduction.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/server/storage/recording-session.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/server/storage/script-options.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/server/storage/script-review.ts (whole file) — file tracked as a whole: load cannot be classified",
+      "reloop/web/src/ui/toaster.tsx (whole file) — file tracked as a whole: load cannot be classified"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "8009d7570e41afa2",
+      "references/bundle-lazy-loading.md": "687fd1107d865e9c",
+      "references/database-queries-n-plus-one.md": "ec9d1142b952aad1",
+      "references/images-fonts-scripts.md": "693a7bf147c99358",
+      "references/incremental-sweep-jobs.md": "c5c8e71bdba2e4a9",
+      "references/large-lists-dom.md": "8c39b8868ea4dc47",
+      "references/main-thread-long-tasks.md": "1b4d1e196e177f07",
+      "references/measurement-tools.md": "09a90a3ad362375e",
+      "references/memory-leaks.md": "c4b83fb18b23d59b",
+      "references/react-doctor-react-scan.md": "eac78118d89eb6b3",
+      "references/requests-caching.md": "e633dece788fb495",
+      "references/ssr-ttfb-streaming.md": "4af4c2c9b2ea71ef",
+      "references/unnecessary-renders.md": "286241722e646774"
+    },
+    "definitionHash": "sha256:5b37c6755ff2c070dfbea07faa90510925b8fd17a47da267f3961777c585ca28",
+    "name": "measured-performance-optimization",
+    "version": "1.8.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-26T19:38:11.428Z",
+  "unitId": "scripts.review"
+}
