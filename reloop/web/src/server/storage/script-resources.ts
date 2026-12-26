@@ -7,8 +7,15 @@
 import { fail, isPlainObject } from "../http.ts";
 import { paragraphText, shown, withinLimit } from "./document-text.ts";
 import { MAX_FOLLOW_UP_QUESTION_LENGTH, MAX_RESOURCE_FILES, MAX_SHARE_MESSAGE_LENGTH } from "./recording-limits.ts";
-import { textField } from "./recording-plan.ts";
 import { cleanFileName, isFileId } from "./script-files.ts";
+
+/** Omission preserves the field during a partial update. Null clears it. */
+function textField(sent: unknown, field: string, previous: string, clean: (text: string) => string): string {
+  if (sent === undefined) return previous;
+  if (sent === null) return "";
+  if (typeof sent !== "string") fail(400, `«${field}» tiene que ser un texto`);
+  return clean(sent);
+}
 
 /** What the script shares (`recursos`). */
 export interface ShareResources {
@@ -38,7 +45,7 @@ export interface ResourcesEdit {
   pregunta?: string | null;
 }
 
-/** A script that shares nothing (what one saved before this field has). */
+/** A script that shares nothing. */
 export const EMPTY_RESOURCES: ShareResources = { archivos: [], mensaje: "", pregunta: "" };
 
 /**
@@ -84,7 +91,7 @@ function filesOf(sent: unknown, previous: ResourceFile[]): ResourceFile[] {
  * The resources as they come: absent keeps the script's, an object changes only the fields it brings.
  *
  * @param sent the `recursos` that came.
- * @param previous the script's, or undefined when it has none (a new script, or one saved before this field).
+ * @param previous the script's, or undefined when it has none.
  * @throws a 400 that says the field and what goes.
  */
 export function resourcesOf(sent: unknown, previous: ShareResources | undefined): ShareResources {

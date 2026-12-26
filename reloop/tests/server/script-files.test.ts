@@ -28,7 +28,7 @@ afterAll(async () => {
 const SCRIPT_ID = "20261208-140000";
 const script = {
   titulo: "Guion con recursos",
-  ganchos: [{ dice: "Primer gancho", sugerido: true }],
+  ganchos: [{ dice: "Primer gancho" }],
   partes: [{ texto: "Primera línea" }, { texto: "Segunda línea" }],
   cierre: "Comentá GUIA.",
   segundos: 30,

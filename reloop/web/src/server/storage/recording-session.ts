@@ -56,7 +56,7 @@ const deliveryOf = (note: string | undefined) => (note ? { delivery: note } : {}
  * @returns Each opening in full, followed by the shared lines and the selected closing once.
  */
 export function recordingBlocks(script: Script): RecordingBlock[] {
-  const openings = [script.ganchos[0]!, ...script.variantes];
+  const openings = [script.ganchos[0], ...script.variantes];
   const blocks: RecordingBlock[] = openings.map((hook, index) => ({
     id: `hook-${index + 1}`,
     label: `Apertura ${index + 1}`,

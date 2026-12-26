@@ -22,7 +22,7 @@ afterAll(async () => {
 
 const claudeScript = {
   titulo: "Guion de prueba",
-  ganchos: [{ dice: "Primer gancho", sugerido: true }],
+  ganchos: [{ dice: "Primer gancho" }],
   partes: [{ texto: "Primera línea" }, { texto: "Segunda línea" }],
   cierre: "Comentá GUIA.",
   segundos: 30,
@@ -90,7 +90,7 @@ describe("saving a script that another save crosses", () => {
 
   it("a save of Claude crossed by an edit of the page keeps both: it is evaluated on what the page left", async () => {
     const id = "20261208-100100";
-    const original = await saveAsClaude(id, { para_grabar: { porque: "Primera razón" } });
+    const original = await saveAsClaude(id, { recursos: { mensaje: "Una guía" } });
     const env = bucketWithWriteAfterRead(scriptKey(id), async () => {
       await reloop.json("POST", `/api/preproduction/scripts/${id}`, {
         json: { estado: "grabado", editado_base: original.editado },
@@ -106,7 +106,7 @@ describe("saving a script that another save crosses", () => {
       [stored.titulo, stored.estado, stored.editado],
       "ERROR: un guardado de Claude cruzado por la página perdió el cambio de la página. POR QUÉ: «Ya lo grabé» se desharía solo. CÓMO: changeScript (web/src/server/storage/script-documents.ts) vuelve a leer y evalúa el cambio sobre lo que hay.",
     ).toEqual(["Reescrito", "grabado", saved.editado]);
-    expect(stored.para_grabar?.porque).toBe("Primera razón");
+    expect(stored.recursos?.mensaje).toBe("Una guía");
   });
 
   it("every save moves «editado» strictly forward, even two in the same millisecond", async () => {
