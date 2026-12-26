@@ -44,16 +44,8 @@ import { CopyableText } from "./copyable-text.tsx";
 import { usePostDescription } from "./use-post-description.ts";
 import { ReadingTime, ScriptDurations } from "./script-durations.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
-import type { RecordingPlan } from "../../api/queries/scripts.ts";
 import { AskClaudeButton } from "./ask-claude-button.tsx";
-import {
-  followHook,
-  planOf,
-  descriptionRequest,
-  promisesResources,
-  resourceRequest,
-  resourcesOf,
-} from "./recording-model.ts";
+import { descriptionRequest, promisesResources, resourceRequest } from "./recording-model.ts";
 import {
   EditableLine,
   KEY_WORDS,
@@ -68,7 +60,6 @@ import { scriptPanelIds } from "./script-panel-model.ts";
 import { ScriptTabs } from "./script-panels.tsx";
 import { scriptHash, type ScriptUnfolded } from "./script-view.ts";
 import { ShareResourcesSection } from "./share-resources-section.tsx";
-import { useRecordingPlan } from "./use-recording-plan.ts";
 import { useShareResources } from "./use-share-resources.ts";
 import { closingTexts } from "./script-intent-model.ts";
 import {
@@ -141,7 +132,7 @@ const DECISION_KEYS = ["intencion", "forma", "pedido"] as const;
 const decisionKeysOf = (edit: ScriptEdit): (typeof DECISION_KEYS)[number][] =>
   DECISION_KEYS.filter((key) => key in edit);
 
-/** The intention, the format and the request a script has ("" and an empty request in one saved before them). */
+/** Decisions may still be open while drafting. */
 const decisionsOf = (script: Script): ScriptDecisionValues => ({
   intencion: script.intencion ?? "",
   forma: script.forma ?? "",
@@ -226,24 +217,16 @@ export function ScriptEditor({
     (script.variantes ?? []).map((saved) => plainTextOf(saved.dice)),
   );
   const variantFilled = variantTexts.map(Boolean);
-  /**
-   * The keys of the extra hook rows that have text, in order: G2 is the first. «Para grabar» keeps its recommended hook
-   * by that number, so when this list changes the recommendation follows the same row (`followHook`).
-   */
-  const hookKeys = useRef<number[]>(
-    (script.variantes ?? []).flatMap((saved, index) => (saved.dice ? [-1 - index] : [])),
-  );
   const [reading, setReading] = useState<ReadingScript | null>(null);
   /** «Movimiento de cámara» open: the lines as they were on screen and the phrase and shot it opened on. */
   const [camera, setCamera] = useState<{ lines: CameraLine[]; start: string } | null>(null);
 
-  const recordingPlan = useRecordingPlan(planOf(script), save);
-  const shareResources = useShareResources(script.id, resourcesOf(script), save);
+  const shareResources = useShareResources(script.id, script.recursos, save);
 
-  const postDescription = usePostDescription(script.descripcion ?? "", save);
+  const postDescription = usePostDescription(script.descripcion, save);
 
   const [deliveryShown, setDeliveryShown] = useDeliveryNotes();
-  const chosenHook = script.ganchos[script.elegido ?? 0];
+  const [chosenHook] = script.ganchos;
   const hasDeliveryNotes =
     !!script.cierre_como_decirlo ||
     [chosenHook, ...script.partes, ...variants.map((row) => row.saved)].some((phrase) => phrase?.como_decirlo);
@@ -367,11 +350,7 @@ export function ScriptEditor({
     });
   }
 
-  function saveVariants(
-    rows: readonly VariantRow[] = variants,
-    together: ScriptEdit = {},
-    report?: (saved: boolean) => void,
-  ): Promise<void> {
+  function saveVariants(rows: readonly VariantRow[] = variants): Promise<void> {
     clearTimeout(autosave.current.variantsTimer);
     const key = variantsKey(rows);
     if (key === autosave.current.lastVariants) return saving.current.queue;
@@ -379,7 +358,6 @@ export function ScriptEditor({
     const filled = readVariants(rows).filter((variant) => variant.dice);
     return save(
       {
-        ...together,
         // what Claude saved with each one goes back as it was: its card, its angle, how to record it and how to say it
         variantes: filled.map((variant) => ({
           dice: variant.dice ?? "",
@@ -391,7 +369,6 @@ export function ScriptEditor({
       },
       (saved) => {
         if (!saved && autosave.current.lastVariants === key) autosave.current.lastVariants = "";
-        report?.(saved);
       },
     );
   }
@@ -401,41 +378,9 @@ export function ScriptEditor({
     clearTimeout(autosave.current.textsTimer);
     autosave.current.textsTimer = setTimeout(() => void saveTexts(), AUTOSAVE_DELAY_MS);
   }
-  /**
-   * The plan after the extra hooks that have text changed to `rows` (null when its hook does not move). It also takes
-   * the new list of hooks as the one the numbers refer to.
-   */
-  function planFollowing(keysAfter: number[]): RecordingPlan | null {
-    const plan = recordingPlan.current();
-    const moved = followHook(plan.gancho, hookKeys.current, keysAfter);
-    hookKeys.current = keysAfter;
-    return moved === plan.gancho ? null : { ...plan, gancho: moved };
-  }
-
-  /** Saves the extra hooks together with the plan whose recommended hook moved with them (the same change). */
-  function saveVariantsWithPlan(rows: readonly VariantRow[], moved: RecordingPlan | null): void {
-    if (!moved) {
-      void saveVariants(rows);
-      return;
-    }
-    recordingPlan.adopt(moved);
-    void saveVariants(rows, { para_grabar: moved }, (saved) => {
-      if (saved) recordingPlan.markSaved(moved);
-    });
-  }
-
-  const keysWithText = (rows: readonly VariantRow[]) =>
-    rows.filter((row) => textOf(lines.current.variants.get(row.key))).map((row) => row.key);
-
   function onVariantInput(): void {
     refreshMeter();
     clearTimeout(autosave.current.variantsTimer);
-    const moved = planFollowing(keysWithText(variants));
-    if (moved) {
-      // a hook was emptied or filled in the middle: the numbers moved, so the hooks and the plan go out together now
-      saveVariantsWithPlan(variants, moved);
-      return;
-    }
     autosave.current.variantsTimer = setTimeout(() => void saveVariants(), AUTOSAVE_DELAY_MS);
   }
 
@@ -443,7 +388,6 @@ export function ScriptEditor({
     const kept = readVariants().filter((variant) => variant.dice);
     if (kept.length >= MAX_EXTRA_HOOKS) return;
     const keptRows = kept.map(variantRow);
-    hookKeys.current = keptRows.map((row) => row.key);
     const rows = [...keptRows, variantRow({ dice: "" })];
     flushSync(() => setVariants(rows));
     refreshMeter(rows);
@@ -453,13 +397,10 @@ export function ScriptEditor({
 
   function removeVariant(key: number): void {
     const remainingRows = variants.filter((row) => row.key !== key);
-    // the recommendation follows its hook (the hooks after the removed one move up a number); an empty row has none
-    const moved = planFollowing(keysWithText(remainingRows));
     const rows = readVariants(remainingRows).map(variantRow);
-    hookKeys.current = rows.filter((row) => row.saved.dice).map((row) => row.key);
     flushSync(() => setVariants(rows));
     refreshMeter(rows);
-    saveVariantsWithPlan(rows, moved);
+    void saveVariants(rows);
   }
 
   function chooseClosing(index: number): void {
@@ -513,7 +454,6 @@ export function ScriptEditor({
   const flushScript = useEffectEvent(() => {
     void saveTexts();
     void saveVariants();
-    recordingPlan.flush();
     shareResources.flushTexts();
     postDescription.flush();
     return saving.current.queue;
