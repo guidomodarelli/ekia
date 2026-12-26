@@ -240,14 +240,14 @@ def review_state(pause, marks):
 # ---------------------------------------------------------------- Reloop
 def api(base, method, path, data=None):
     """Calls Reloop; raises ReloopAnswer with its message (never exits: sync goes on with the other videos)."""
+    from reloop import local_http
     body = json.dumps(data).encode() if data is not None else None
     request = urllib.request.Request(base + path, data=body, method=method)
     if body is not None:
         request.add_header("content-type", "application/json")
     request.add_header("authorization", "Bearer local")
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
-        with opener.open(request, timeout=60) as answer:
+        with local_http.open(request, timeout=60) as answer:
             return json.loads(answer.read() or b"{}")
     except urllib.error.HTTPError as error:
         text = error.read()[:500].decode(errors="ignore")

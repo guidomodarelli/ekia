@@ -81,20 +81,22 @@ export function RequestSteps() {
     !!progress &&
     !progress.finishedAt &&
     String(progress.task ?? "") === String(board?.nombre ?? "");
-  const attentiveOn = attentive.on && (attentive.listening || attentive.working);
+  const attentiveOn =
+    isThisProject || (attentive.on && !attentive.unavailable && (attentive.listening || attentive.working));
   const whatItDoes =
     board?.modo === "estilo"
       ? "separa la grabación en piezas y arma un video por gancho con ese estilo"
       : "se queda con la mejor toma de cada parte y las deja en orden";
   const claudeText = (() => {
-    if (!ready) return "Cuando cargues la grabación y elijas cómo, se lo pasás a Claude.";
-    if (isThisProject) return `Claude atento lo está haciendo ahora: ${whatItDoes}. Cuando esté, aparece acá solo.`;
-    if (attentive.listening) return `Claude atento ya lo tiene: ${whatItDoes}. Cuando esté, aparece acá solo.`;
+    if (!ready) return "Cuando cargues la grabación y elijas cómo, se lo pasás a Faro.";
+    if (isThisProject) return `Faro lo está haciendo ahora: ${whatItDoes}. Cuando esté, aparece acá solo.`;
+    if (attentive.unavailable) return attentive.unavailable;
+    if (attentive.listening) return `Faro ya lo tiene: ${whatItDoes}. Cuando esté, aparece acá solo.`;
     if (attentive.working) {
       const doing = progress?.task && !progress.finishedAt ? ` («${shortText(progress.task, 40)}»)` : "";
-      return `Claude atento lo toma apenas termine lo que está haciendo${doing}. Cuando esté, aparece acá solo.`;
+      return `Faro lo toma apenas termine lo que está haciendo${doing}. Cuando esté, aparece acá solo.`;
     }
-    return "Listo para Claude. Empieza cuando Claude atento esté prendido.";
+    return "Listo para Faro. Empieza cuando Faro esté prendido.";
   })();
   const copy = async () => {
     setCopied(await scale.copyRequest());
@@ -146,7 +148,7 @@ export function RequestSteps() {
             </Button>
           </div>
         </Step>
-        <Step number={2} state={board?.modo ? "ok" : "todo"} title="Cómo lo trabaja Claude">
+        <Step number={2} state={board?.modo ? "ok" : "todo"} title="Cómo lo trabaja Faro">
           <p className={TEXT}>
             {board?.modo ? (
               <EditingLabel
@@ -170,14 +172,14 @@ export function RequestSteps() {
         <Step
           number={3}
           state={ready ? "now" : "todo"}
-          title={board?.modo === "estilo" ? "Claude arma la ficha y los videos" : "Claude separa las piezas"}
+          title={board?.modo === "estilo" ? "Faro arma la ficha y los videos" : "Faro separa las piezas"}
         >
           <p className={TEXT}>{claudeText}</p>
           {ready && !attentiveOn ? (
             <div className={ACTIONS}>
               <TurnOnAttentiveButton />
               <Button variant="outline" onClick={() => void copy()}>
-                {copied ? "¡Copiado!" : "Copiar para Claude"}
+                {copied ? "¡Copiado!" : "Copiar pedido"}
               </Button>
             </div>
           ) : null}

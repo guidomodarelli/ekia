@@ -53,8 +53,8 @@ const CHECK_LOOKS: Record<Check["kind"], { text: string; mark: BadgeProps["varia
 
 /** Why «Generar con Claude» goes to Claude by hand, or to the automatic render. */
 export const RENDER_BY_HAND =
-  "Tiene notas, escenas nuevas o partes de otro contenido: lo arma Claude y lo deja en Reloop para revisar";
-export const RENDER_AUTOMATIC = "Claude arma el video de verdad y lo deja en Reloop para revisar";
+  "Tiene notas, escenas nuevas o partes de otro contenido: lo arma Faro y lo deja en Reloop para revisar";
+export const RENDER_AUTOMATIC = "Faro arma el video de verdad y lo deja en Reloop para revisar";
 
 /** The builder's (and the preview's) check, one line per finding. */
 export function Checks({ checks }: { checks: readonly Check[] }) {
@@ -285,10 +285,10 @@ export function Builder({
             <Button variant="secondary" size="sm" onClick={() => scale.setPreviewSource(source.id)}>
               ▶ Ver cómo queda
             </Button>
-            <Tooltip label="Cómo lo hace Claude: solo cortes, o editado con un estilo">
+            <Tooltip label="Cómo lo hace Faro: solo cortes, o editado con un estilo">
               <SelectField
                 compact
-                aria-label="Cómo lo hace Claude"
+                aria-label="Cómo lo hace Faro"
                 className="max-w-[220px]"
                 options={styleOptions}
                 value={scale.draftStyle(source.id)}
@@ -296,7 +296,7 @@ export function Builder({
               />
             </Tooltip>
             <Button variant="outline" size="sm" onClick={() => void copy()}>
-              {copied ? "¡Copiado!" : "Copiar para Claude"}
+              {copied ? "¡Copiado!" : "Copiar pedido"}
             </Button>
             <Button variant="outline" size="sm" onClick={() => scale.setDraft(source.id, [])}>
               Vaciar
@@ -310,15 +310,15 @@ export function Builder({
       </div>
       <Checks checks={checks} />
       {notice ? (
-        <Notice tone="success" title="Mandado a Claude." className="col-span-full mt-2.5 mb-0">
+        <Notice tone="success" title="Mandado a Faro." className="col-span-full mt-2.5 mb-0">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             {notice.chat?.link ? (
               <ChatLink chat={notice.chat} text="Ir al chat que lo hace" />
             ) : scale.attentive.listening || scale.attentive.working ? (
-              "Claude atento lo toma."
+              "Faro lo toma."
             ) : notice.estado === "aclaude" ? (
               <>
-                <span>Empieza cuando Claude atento esté prendido.</span>
+                <span>Empieza cuando Faro esté prendido.</span>
                 <TurnOnAttentiveButton size="sm" />
                 <CopyJobButton job={notice} />
               </>
@@ -328,7 +328,7 @@ export function Builder({
           </span>
         </Notice>
       ) : null}
-      {sending ? <SendingOverlay text="Mandando a Claude…" /> : null}
+      {sending ? <SendingOverlay text="Mandando a Faro…" /> : null}
     </section>
   );
 }

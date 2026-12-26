@@ -170,12 +170,22 @@ it("asks for a video before an edit that was opened without one", async () => {
     `${requestError}`,
   ).toBe(false);
 });
+it("distingue la sesión pendiente de ChatGPT de Faro apagado", async () => {
+  const issue =
+    "ERROR: Crear indica que Faro está apagado. POR QUÉ: La cuenta de ChatGPT está pendiente. CÓMO: Usá la descripción del motor elegido en Crear.";
+  await openPage("/crear", {
+    "GET /api/watch": ok({ enabled: true, provider: "codex", listening: true, codex: "needs_authorization" }),
+  });
+  const content = within(await screen.findByRole("main"));
+  expect(await content.findByText(/codex login/), `${issue}`).toBeTruthy();
+  expect(content.queryByText(/Faro está apagado/), `${issue}`).toBeNull();
+});
 it("sends what the person wrote without asking for a format, a project or an assistant", async () => {
   await openPage("/crear");
   const request = await screen.findByRole("textbox", { name: "Tu pedido" });
   fireEvent.change(request, { target: { value: "Quiero contar cómo sacar un turno" } });
   expect(within(screen.getByRole("main")).queryAllByRole("combobox"), `${oneBoxError}`).toHaveLength(0);
-  expect(screen.getByText(/Claude atento está apagado/), `${oneBoxError}`).toBeTruthy();
+  expect(screen.getByText(/Faro está apagado/), `${oneBoxError}`).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
   await waitFor(() =>
     expect(server.requests.find((call) => call.method === "PUT")?.json, `${oneBoxError}`).toMatchObject({
@@ -194,7 +204,7 @@ it.each([
   await openPage("/crear");
   fireEvent.change(await screen.findByRole("textbox", { name: "Tu pedido" }), { target: { value: text } });
   expect(screen.getByRole("button", { name: guessed }), `${oneBoxError}`).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Faro" }));
   fireEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
   await waitFor(() =>
     expect(server.requests.find((call) => call.method === "PUT")?.json, `${oneBoxError}`).toMatchObject({
@@ -497,7 +507,7 @@ it("shows what Claude understood as soon as the request finishes, without leavin
   finished = true;
   expect(
     await screen.findByText("Docentes", {}, { timeout: 9000 }),
-    "ERROR: La página sigue mostrando el contexto viejo. POR QUÉ: Lo que entendió Claude se guarda al terminar el pedido. CÓMO: Invalidá keys.workspace cuando cambia un pedido, en useProduction (data.ts).",
+    "ERROR: La página sigue mostrando el contexto viejo. POR QUÉ: Lo que entendió Faro se guarda al terminar el pedido. CÓMO: Invalidá keys.workspace cuando cambia un pedido, en useProduction (data.ts).",
   ).toBeTruthy();
 }, 15000);
 it("turns a comment into a request with its exact range, without saving anything until it is sent", async () => {
@@ -509,7 +519,7 @@ it("turns a comment into a request with its exact range, without saving anything
   const router = await openPage("/v/abcdeabcde", {
     "GET /api/meta/abcdeabcde": ok({ vid: "abcdeabcde", title: "Un cierre nuevo", isOwner: true, comments }),
   });
-  const buttons = await screen.findAllByRole("button", { name: "Pedirle este cambio a Claude" });
+  const buttons = await screen.findAllByRole("button", { name: "Pedirle este cambio a Faro" });
   fireEvent.click(buttons[0]!);
   const field = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Tu pedido" });
   expect(field.value, `${rangeError}`).toBe("Dejá aire.");

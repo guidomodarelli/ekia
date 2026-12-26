@@ -104,7 +104,7 @@ export function ScriptActions({
       {scaleIsNext ? (
         <Tooltip
           label={
-            hasProject ? "Este guion ya tiene su proyecto" : "Cargá lo que grabaste y Claude lo corta en muchos videos"
+            hasProject ? "Este guion ya tiene su proyecto" : "Cargá lo que grabaste y Faro lo corta en muchos videos"
           }
           side="bottom"
         >

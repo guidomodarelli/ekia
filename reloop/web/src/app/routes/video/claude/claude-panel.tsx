@@ -1,8 +1,8 @@
 /**
- * «Para Claude» (owner only): what Claude needs, together and at hand. The video's status with its menu (locked while
+ * «Para Faro» (owner only): what Claude needs, together and at hand. The video's status with its menu (locked while
  * Claude has the video: the server also answers 409), «Anterior · N de M · Siguiente», the skill, «Hacer de nuevo con
- * Claude atento» when Claude atento listens («Prender Claude atento» while it is off), «Copiar para Claude» with the
- * pending ones, what Claude atento is doing with this video, and the notice that commenting alone does not tell Claude.
+ * Faro» when Faro listens («Prender Faro» while it is off), «Copiar pedido» with the
+ * pending ones, what Faro is doing with this video, and the notice that commenting alone does not tell Claude.
  */
 import { SCALE_TITLE } from "../../../../comun/scale-labels.ts";
 import { useQuery } from "@tanstack/react-query";
@@ -57,7 +57,7 @@ const KIT_SKILLS: readonly SkillOption[] = [
 /** Where a status change is noted, so the library shows it at once when the person goes back. */
 const PENDING_CHANGES_KEY = "library_pending_changes";
 
-/** The status dot of what Claude atento is doing with the video (while it works, it pulses). */
+/** The status dot of what Faro is doing with the video (while it works, it pulses). */
 const ATTENTIVE_TONE: Record<VideoAttentiveState, StatusTone> = {
   requested: "working",
   working: "working",
@@ -268,10 +268,10 @@ export function ClaudePanel({ navigation }: { navigation: FolderNavigation }) {
 
   return (
     <section
-      aria-label="Para Claude"
+      aria-label="Para Faro"
       className="flex flex-none flex-col gap-3.5 border-b pb-5 [@media(min-width:1024px)_and_(max-height:820px)]:gap-2.5 [@media(min-width:1024px)_and_(max-height:820px)]:pb-4"
     >
-      <p className="m-0 text-xs font-medium text-muted-foreground">Para Claude</p>
+      <p className="m-0 text-xs font-medium text-muted-foreground">Para Faro</p>
       <StatusMenu locked={busy} onChanged={refreshAttentive} />
       <FolderNavigationRow navigation={navigation} />
       <label className="flex items-center gap-3">
@@ -340,7 +340,7 @@ export function ClaudePanel({ navigation }: { navigation: FolderNavigation }) {
         title="Claude aprende en esa skill: qué, dónde, cuándo, bien o mal y por qué."
         onClick={() => void copyForClaude()}
       >
-        <span className="whitespace-nowrap">✦ Copiar para Claude</span>
+        <span className="whitespace-nowrap">✦ Copiar pedido</span>
         {pendingText ? (
           <Badge variant="secondary" radius="full">
             {pendingText}

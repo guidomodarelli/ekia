@@ -2,7 +2,7 @@
  * The page of ideas' pure logic: the filters, the status names, the tags typed in one box, the raw ideas (saved as
  * the person said them, waiting for Claude atento to organize them) and the conversation with Claude about an idea.
  */
-import { describeAttentive, type AttentiveResponse, type AttentiveState } from "../../../comun/attentive-status.ts";
+import { describeNextAssistant, type AttentiveResponse, type AttentiveState } from "../../../comun/attentive-status.ts";
 import type { Idea, IdeaStatus } from "../../api/queries/ideas.ts";
 import { formatScriptDate } from "../preproduction/script-text.ts";
 
@@ -154,7 +154,7 @@ export const hasIdeasWaitingForClaude = (ideas: readonly Idea[]): boolean =>
 
 /** True while Claude atento is on and can work (listening, working or starting). */
 const attentiveCanWork = (response: AttentiveResponse | null): boolean =>
-  ATTENTIVE_STATES_THAT_WORK.includes(describeAttentive(response).estado);
+  ATTENTIVE_STATES_THAT_WORK.includes(describeNextAssistant(response).estado);
 
 /**
  * The idea's name for its row, its buttons and the confirmation: its title or, while it is raw, the start of what the
@@ -177,18 +177,17 @@ export const rawIdeaMark = (response: AttentiveResponse | null): string =>
 
 /** What the conversation says while a message of the person waits for Claude. */
 export const CHAT_WAIT_TEXTS = {
-  editing: "Claude está editando…",
-  off: "Claude atento está apagado: prendelo para que te responda.",
+  editing: "Faro está editando…",
+  off: "Faro está apagado: prendelo para que te responda.",
 } as const;
 
-/**
- * What the conversation says while it waits for Claude: «Claude está editando…» while Claude atento can work,
- * otherwise that it is off (off, not running, or Claude needs a step).
- *
- * @param response the last `GET /api/watch` (null while there is none).
- */
-export const chatWaitText = (response: AttentiveResponse | null): string =>
-  attentiveCanWork(response) ? CHAT_WAIT_TEXTS.editing : CHAT_WAIT_TEXTS.off;
+/** Una sesión vencida se recupera desde el asistente, aunque el interruptor ya esté encendido. */
+export function chatWaitText(response: AttentiveResponse | null): string {
+  const { estado, detalle } = describeNextAssistant(response);
+  if (estado === "off") return CHAT_WAIT_TEXTS.off;
+  if (estado === "arranca" && response?.provider === "codex") return detalle;
+  return ATTENTIVE_STATES_THAT_WORK.includes(estado) ? CHAT_WAIT_TEXTS.editing : detalle;
+}
 
 /** The tags as the box shows them («público, pymes»). */
 export const tagsText = (tags: readonly string[]): string => tags.join(", ");

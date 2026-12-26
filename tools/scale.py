@@ -212,7 +212,7 @@ def assemble(plan, code, output, winner):
 # «Generar con Claude»: the helper cuts those pieces from the already edited versions, joins them and uploads the video to Reloop.
 H = os.path.dirname(os.path.abspath(__file__))
 SCALE_DIR = os.path.join(ff.KIT_DIR, "scale")
-CACHE = os.path.join(SCALE_DIR, "versions")
+CACHE = os.path.join(ff.EDITORIAL_DATA, "scale", "versions")
 HELPER_STATE_FILE = os.path.join(SCALE_DIR, "helper.json")   # {"enabled": bool}: the automatic render was left on
 HELPER_PID_FILE = os.path.join(SCALE_DIR, "helper.pid")
 HELPER_LOG_FILE = os.path.join(SCALE_DIR, "helper.log")
@@ -229,13 +229,13 @@ def _norm(w):
 
 
 def download_version(vid):
-    """The Reloop video, saved once in ~/ekia/scale/versions/<vid>.mp4: the helper cuts from there."""
+    """Descarga una sola vez el original en la caché de versiones de este espacio."""
     os.makedirs(CACHE, exist_ok=True)
     p = os.path.join(CACHE, f"{vid}.mp4")
     if not (os.path.exists(p) and os.path.getsize(p) > 0):
         import shutil
         tmp = p + ".parte"
-        with reloop._local.open(reloop.BASE + f"/raw/{vid}", timeout=900) as r, open(tmp, "wb") as f:
+        with reloop.local_http.open(reloop.BASE + f"/raw/{vid}", timeout=900) as r, open(tmp, "wb") as f:
             shutil.copyfileobj(r, f, 1 << 20)
         os.replace(tmp, p)
     return p
@@ -891,7 +891,7 @@ def _get_board(tid):
     """The board if it exists (without exiting the program if it does not)."""
     req = urllib.request.Request(reloop.BASE + f"/api/scale/{tid}", headers={"authorization": "Bearer local"})
     try:
-        with reloop._local.open(req, timeout=60) as r:
+        with reloop.local_http.open(req, timeout=60) as r:
             return json.loads(r.read() or b"null")
     except Exception:
         return None
@@ -1158,7 +1158,7 @@ def _notify_reloop(alive):
         req = urllib.request.Request(reloop.BASE + "/api/scale-helper", data=json.dumps({} if alive else {"alive": False}).encode(), method="POST")
         req.add_header("content-type", "application/json")
         req.add_header("authorization", "Bearer local")
-        reloop._local.open(req, timeout=3).read()
+        reloop.local_http.open(req, timeout=3).read()
     except Exception:
         pass
 

@@ -275,6 +275,6 @@ export function mountDockOnPage(win: Window, store: AttentiveStore): () => void 
     win.clearInterval(fitTimer);
     win.removeEventListener("resize", fitToPage);
     room.remove();
-    dock.root.remove();
+    dock.unmount();
   };
 }

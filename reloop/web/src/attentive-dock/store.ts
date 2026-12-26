@@ -4,6 +4,7 @@
  * review's «Hacer de nuevo con Claude atento»). It also saves the switch (`PUT /api/watch`).
  */
 import type { AttentiveResponse } from "../comun/attentive-status";
+import type { AssistantProvider, WatchUpdate } from "../comun/assistant-provider";
 
 /** How often it asks: while Claude has something (`ocupado`) and otherwise (`quieto`). */
 export const ATTENTIVE_POLL_MS = { ocupado: 3000, quieto: 15000 } as const;
@@ -11,7 +12,7 @@ export const ATTENTIVE_POLL_MS = { ocupado: 3000, quieto: 15000 } as const;
 /** The store's port to Reloop: one call to `/api/watch` (GET, or PUT with the switch). */
 export type AttentiveRequest = (
   method: "GET" | "PUT",
-  body?: { enabled: boolean },
+  body?: WatchUpdate,
 ) => Promise<{ status: number; body: unknown }>;
 
 /** What the store needs from the page. */
@@ -31,6 +32,7 @@ export interface AttentiveStore {
   refresh(): Promise<AttentiveResponse | null>;
   /** Turns the switch on or off; on failure it goes back and throws with Reloop's message. */
   setSwitch(on: boolean): Promise<AttentiveResponse>;
+  setProvider(provider: AssistantProvider): Promise<AttentiveResponse>;
   /** Hears every new answer (and a switch change while it saves). Returns how to stop hearing. */
   subscribe(listener: (response: AttentiveResponse | null) => void): () => void;
   /** Starts asking on its own. */
@@ -57,6 +59,8 @@ function errorMessage(method: string, status: number, body: unknown): string {
 export function createAttentiveStore(options: AttentiveStoreOptions): AttentiveStore {
   const listeners = new Set<(response: AttentiveResponse | null) => void>();
   const isBusy = options.isBusy || defaultIsBusy;
+  let revision = 0;
+  let saving = false;
   let current: AttentiveResponse | null = null,
     timer: ReturnType<typeof setTimeout> | null = null,
     running = false;
@@ -76,8 +80,11 @@ export function createAttentiveStore(options: AttentiveStoreOptions): AttentiveS
   };
 
   async function refresh(): Promise<AttentiveResponse | null> {
+    if (saving) return current;
+    const read = ++revision;
     try {
       const { status, body } = await options.request("GET");
+      if (revision !== read) return current;
       if (status === 401 || status === 403) {
         // not the owner (a shared link) or signed out: nothing to show; it asks again slowly, in case the person signs in
         const wasShown = current !== null;
@@ -96,26 +103,32 @@ export function createAttentiveStore(options: AttentiveStoreOptions): AttentiveS
     return current;
   }
 
+  async function update(change: WatchUpdate): Promise<AttentiveResponse> {
+    if (saving) throw new Error("Faro todavía está guardando el cambio anterior.");
+    saving = true;
+    revision++;
+    const previous = current;
+    current = "provider" in change ? { ...current, pendingProvider: change.provider } : { ...current, ...change };
+    publish();
+    try {
+      const { status, body } = await options.request("PUT", change);
+      if (status !== 200 || !body || typeof body !== "object") throw new Error(errorMessage("PUT", status, body));
+      current = body as AttentiveResponse;
+      return current;
+    } catch (saveError) {
+      current = previous;
+      throw saveError;
+    } finally {
+      saving = false;
+      publish();
+      schedule();
+    }
+  }
   return {
     get: () => current,
     refresh,
-    async setSwitch(on) {
-      const previous = current;
-      current = { ...current, enabled: on };
-      publish();
-      try {
-        const { status, body } = await options.request("PUT", { enabled: on });
-        if (status !== 200 || !body || typeof body !== "object") throw new Error(errorMessage("PUT", status, body));
-        current = body as AttentiveResponse;
-        return current;
-      } catch (saveError) {
-        current = previous;
-        throw saveError;
-      } finally {
-        publish();
-        schedule();
-      }
-    },
+    setSwitch: (enabled) => update({ enabled }),
+    setProvider: (provider) => update({ provider }),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

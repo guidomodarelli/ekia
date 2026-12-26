@@ -384,7 +384,7 @@ it("binds the queued job to the reviewed revision even after another decision", 
   expect((await server.json("PUT", path, { json: { ...job, comparisonRevision: 2 } }))[0], `${revisionError}`).toBe(
     409,
   );
-  const [, claimed] = await server.json("POST", path + "/claim", { json: { agent: "codex" } });
+  const [, claimed] = await server.json("POST", path + "/claim", { json: { agent: "codex", mode: "manual" } });
   expect(claimed, `${revisionError}`).toMatchObject({
     job: {
       comparisonRevision: 1,

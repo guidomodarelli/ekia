@@ -66,7 +66,7 @@ export function ShareResourcesSection({
           tone="warning"
           title="Falta hacer el recurso antes de publicar"
           className="mb-4"
-          action={<AskClaudeButton onClick={onAskClaude}>Que lo haga Claude</AskClaudeButton>}
+          action={<AskClaudeButton onClick={onAskClaude}>Que lo haga Faro</AskClaudeButton>}
         >
           {request.tipo === "comenta"
             ? `El video promete mandar ${promised} a quien comente, y todavía no hay archivos para mandar.`

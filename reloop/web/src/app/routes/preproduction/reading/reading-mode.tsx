@@ -275,7 +275,7 @@ export function ReadingMode({
           {doneCount >= sentences.length
             ? `Dijiste las ${sentences.length} frases.`
             : `Dijiste ${doneCount} de ${sentences.length} frases; las otras las pasaste con la flecha.`}{" "}
-          Pasá el video del teléfono a la compu y pedile a Claude que lo edite.
+          Pasá el video del teléfono a la compu y pedile a Faro que lo edite.
         </p>
         <div className={cn(ACTIONS_ROW, "justify-center")}>
           {!view.recordedAtEnd ? (

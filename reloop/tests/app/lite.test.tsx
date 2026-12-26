@@ -548,7 +548,7 @@ describe("Reloop Lite", () => {
 
     routes[`PATCH /api/meta/${REEL}`] = {
       status: 409,
-      body: { error: "Claude está corrigiendo este video: esperá a que termine para cambiarle el estado." },
+      body: { error: "Faro está corrigiendo este video: esperá a que termine para cambiarle el estado." },
     };
     fireEvent.change(status, { target: { value: "rejected" } });
 
@@ -556,7 +556,7 @@ describe("Reloop Lite", () => {
     await waitFor(() => expect(status.value).toBe("approved"));
   });
 
-  it("locks the status while Claude atento has the video, and tapping it says why", async () => {
+  it("locks the status while Faro has the video, and tapping it says why", async () => {
     routes["GET /api/watch"] = { status: 200, body: { enabled: true, videos: { [REEL]: { state: "working" } } } };
     const requestsBefore = reloop.requests.length;
     mountAt(`/lite/v/${REEL}`, reloop.baseUrl);
@@ -582,7 +582,7 @@ describe("Reloop Lite", () => {
     expect(items.map((item) => item.textContent?.includes("Ana"))).toEqual([true, false]);
     expect(within(drawer).getByText("Arranca bien")).toBeTruthy();
     expect(
-      within(drawer).getAllByRole("button", { name: "Pedirle este cambio a Claude" }),
+      within(drawer).getAllByRole("button", { name: "Pedirle este cambio a Faro" }),
       "ERROR: Lite no deja pedir el cambio de un comentario. POR QUÉ: Es el camino para corregir sin volver a escribirlo. CÓMO: Revisá CommentAction en comments-drawer.tsx.",
     ).toHaveLength(2);
 

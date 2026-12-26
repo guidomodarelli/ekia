@@ -31,6 +31,7 @@ import {
 } from "../../api/queries/scale.ts";
 import { messageForPerson, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
+import { describeNextAssistant } from "../../../comun/attentive-status.ts";
 import { useProjectDialogs } from "../../components/project-dialogs.tsx";
 import { useConfirm } from "../../../ui/confirm-dialog.tsx";
 import { animateArrival } from "./arrival.ts";
@@ -215,10 +216,15 @@ export function useScaleController(deps: ScaleControllerDeps) {
   }, [watchBoard, observedVersion, queueVersion, queryClient]);
 
   // ---- «Claude atento»: the same state as the floating button
+  const assistantStatus = describeNextAssistant(attentiveResponse);
   const attentive: AttentiveNow = {
     on: !!attentiveResponse?.enabled,
-    listening: !!attentiveResponse?.listening,
+    listening: assistantStatus.estado === "vivo",
     working: !!attentiveResponse?.working,
+    unavailable:
+      assistantStatus.estado === "falta" || assistantStatus.estado === "arranca" || assistantStatus.estado === "sin"
+        ? assistantStatus.detalle
+        : "",
     progress: attentiveResponse?.progress ?? null,
   };
 
@@ -450,7 +456,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
   async function chooseProjectMode(current: Board | null = boardData) {
     if (!current) return;
     const choice = await projectDialogs.chooseMode({
-      title: "¿Cómo lo trabaja Claude?",
+      title: "¿Cómo lo trabaja Faro?",
       current: { mode: current.modo ?? null, style: current.estilo ?? null },
       confirmLabel: current.fuentes.length ? "Listo" : "Listo, que lo arme",
       text: "Podés combinar las mejores tomas o pedir un video por gancho con el estilo que elijas. Podés cambiarlo después.",
@@ -463,10 +469,10 @@ export function useScaleController(deps: ScaleControllerDeps) {
     if (answer?.tablero.pedido?.estado === "aclaude")
       notify.info(
         attentive.listening
-          ? "Listo: Claude atento ya lo toma"
+          ? "Listo: Faro ya lo toma"
           : attentive.working
-            ? "Listo: Claude atento lo toma cuando termine lo que está haciendo"
-            : "Listo: empieza cuando Claude atento esté prendido",
+            ? "Listo: Faro lo toma cuando termine lo que está haciendo"
+            : "Listo: empieza cuando Faro esté prendido",
       );
   }
 
@@ -488,7 +494,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
     if (!loadedBoardId) return;
     if (sheetReady && waitingBoard.current === loadedBoardId) {
       notify.info(
-        boardMode === "estilo" ? "Listo: Claude armó la ficha y los videos" : "Listo: Claude ya separó las piezas",
+        boardMode === "estilo" ? "Listo: Faro armó la ficha y los videos" : "Listo: Faro ya separó las piezas",
       );
       void queryClient.invalidateQueries({ queryKey: SCALE_KEYS.projects });
     }
@@ -586,7 +592,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
     if (!onlyCode) {
       const yes = await deps.confirm.ask(renderAllContent(current, plan));
       if (!yes) return;
-      deps.confirm.sending(`Mandando ${chosen.length} video${chosen.length > 1 ? "s" : ""} a Claude…`);
+      deps.confirm.sending(`Mandando ${chosen.length} video${chosen.length > 1 ? "s" : ""} a Faro…`);
     }
     setSending(sourceId);
     const started = performance.now();
@@ -617,7 +623,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
     const leftovers = (answer.omitidos ?? []).filter((skipped) => skipped.motivo !== "ya estaba en la cola");
     if (leftovers.length || answer.lleno)
       notify.error(
-        `${answer.creados} video${answer.creados === 1 ? "" : "s"} mandado${answer.creados === 1 ? "" : "s"} a Claude. ` +
+        `${answer.creados} video${answer.creados === 1 ? "" : "s"} mandado${answer.creados === 1 ? "" : "s"} a Faro. ` +
           [answer.lleno ?? "", ...leftovers.map((skipped) => `${skipped.nombre}: ${skipped.motivo}`)]
             .filter(Boolean)
             .join(" · "),
@@ -648,11 +654,11 @@ export function useScaleController(deps: ScaleControllerDeps) {
   function askStyle(title: string, text: string, cutsDescription: string) {
     return projectDialogs.chooseMode({
       title,
-      confirmLabel: "Pedírselo a Claude",
+      confirmLabel: "Pedírselo a Faro",
       current: { mode: "estilo" },
       text,
       cutsDescription,
-      styledDescription: "Claude los edita completos con la skill que elijas: subtítulos, zooms, cortes con ritmo.",
+      styledDescription: "Faro los edita completos con la skill que elijas: subtítulos, zooms, cortes con ritmo.",
     });
   }
 
@@ -661,12 +667,12 @@ export function useScaleController(deps: ScaleControllerDeps) {
     const video = current && videoByCode(current, code);
     if (!current || !video) return;
     const source = sourceById(current.board, video.fuente);
-    if (!source?.versiones) return notify.error("Este contenido no tiene armador: pedíselo a Claude en un chat");
+    if (!source?.versiones) return notify.error("Este contenido no tiene armador: pedíselo a Faro en un chat");
     if (piecesOf(current.board, video).some((piece) => piece.winner))
       return notify.error("Falta elegir el gancho ganador de este video");
     const choice = await askStyle(
       "Este video con otro estilo",
-      "Claude lo hace de nuevo, con la misma grabación y el estilo que elijas. El que ya está no se toca: sale como un video nuevo.",
+      "Faro lo hace de nuevo, con la misma grabación y el estilo que elijas. El que ya está no se toca: sale como un video nuevo.",
       "Este mismo video, solo con los cortes: sin zoom, sin subtítulos, sin retoques.",
     );
     if (!choice) return;
@@ -682,7 +688,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
         estilo: style,
       });
       putJobs([answer.trabajo]);
-      notify.info(`Listo: Claude lo hace ${style ? `con estilo ${styleName(style, styleList)}` : "solo con cortes"}.`);
+      notify.info(`Listo: Faro lo hace ${style ? `con estilo ${styleName(style, styleList)}` : "solo con cortes"}.`);
     } catch (renderError) {
       console.error(`scale:otherStyleForVideo no se pudo pedir ${current.board.id}/${code}`, renderError);
       notify.error(`No se pudo pedir: ${messageForPerson(renderError)}`);
@@ -705,8 +711,8 @@ export function useScaleController(deps: ScaleControllerDeps) {
           ? `Los ${batch.length} videos con otro estilo`
           : "Este video con otro estilo",
       fromHooks
-        ? "Claude arma un video por gancho (cada gancho con el cuerpo y el primer cierre) editado con el estilo que elijas. Después los podés cambiar en el armador."
-        : `Claude hace de nuevo ${many ? `los ${batch.length} videos de esta grabación` : "el video de esta grabación"} con el estilo que elijas. Los que ya están no se tocan: salen como videos nuevos.`,
+        ? "Faro arma un video por gancho (cada gancho con el cuerpo y el primer cierre) editado con el estilo que elijas. Después los podés cambiar en el armador."
+        : `Faro hace de nuevo ${many ? `los ${batch.length} videos de esta grabación` : "el video de esta grabación"} con el estilo que elijas. Los que ya están no se tocan: salen como videos nuevos.`,
       fromHooks
         ? "Un video por gancho, solo con los cortes: sin zoom, sin subtítulos, sin retoques."
         : "Los mismos videos, solo con los cortes: sin zoom, sin subtítulos, sin retoques.",
@@ -725,7 +731,7 @@ export function useScaleController(deps: ScaleControllerDeps) {
       putJobs(answer.trabajos ?? []);
       const skipped = answer.omitidos ?? [];
       notify.info(
-        `${answer.creados || 0} pedido${answer.creados === 1 ? "" : "s"} a Claude` +
+        `${answer.creados || 0} pedido${answer.creados === 1 ? "" : "s"} a Faro` +
           (skipped.length ? ` · ${skipped.length} no: ${skipped[0]?.motivo ?? ""}` : ""),
       );
     } catch (renderError) {

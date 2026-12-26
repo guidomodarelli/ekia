@@ -571,7 +571,7 @@ export function alreadyDone(data: ScaleData, sourceId: string, ids: readonly str
 
 /** How an existing combination is, in words. */
 export function doneText(match: DoneMatch): string {
-  if (match.active) return "ya está en la cola de Claude";
+  if (match.active) return "ya está en la cola de Faro";
   return match.state === "ok"
     ? "ya aprobado en Reloop"
     : match.state === "redo"
@@ -664,7 +664,7 @@ export function verify(data: ScaleData, source: SheetSource, items: readonly Dra
         `${pieceLabel(piece.id)} viene de "${piece.imported.boardName}" (otra grabación: quizás otra ropa o otra luz). Fijate cómo ` +
           "queda la unión." +
           (piece.imported.source && !piece.imported.source.versiones
-            ? " No tiene versión editada: en la vista previa es un cartel y Claude la corta de la grabación."
+            ? " No tiene versión editada: en la vista previa es un cartel y Faro la corta de la grabación."
             : ""),
       );
     }
@@ -694,7 +694,7 @@ export function verify(data: ScaleData, source: SheetSource, items: readonly Dra
     ].filter(Boolean);
     out.push({
       kind: "claude",
-      text: `Tiene ${listInWords(what)}: esta variante la arma Claude, no el armado automático.`,
+      text: `Tiene ${listInWords(what)}: esta variante la arma Faro, no el armado automático.`,
     });
   }
   // what was already made with this same combination, at the very top (variants with notes or new scenes are unique)
@@ -1050,10 +1050,10 @@ export function editingLabel(editing: Editing, styles: readonly VideoStyle[]): {
       text: CUTS_ONLY,
       title: "Solo cortes: cada pieza tal cual se grabó, sin zoom, sin subtítulos ni retoques",
     };
-  if (!editing.estilo) return { text: "Editado", title: "Editado por Claude" };
+  if (!editing.estilo) return { text: "Editado", title: "Editado por Faro" };
   return {
     text: `Editado · ${styleName(editing.estilo, styles)}`,
-    title: `Editado por Claude con la skill ${editing.estilo}`,
+    title: `Editado por Faro con la skill ${editing.estilo}`,
   };
 }
 
@@ -1136,6 +1136,7 @@ export function otherStyleBatch(
 /** What «Claude atento» is doing, as the page reads it. */
 export interface AttentiveNow {
   on: boolean;
+  unavailable?: string;
   listening: boolean;
   working: boolean;
   progress: { task?: string; steps?: string[]; finishedAt?: number | null } | null;
@@ -1144,18 +1145,19 @@ export interface AttentiveNow {
 /** What a request waiting for Claude needs, when nobody is taking it on the computer. */
 export function textWithoutAttentive(job: KitJob): string {
   const why = job.withoutHelper
-    ? "El armado automático está apagado. Este video lo arma Claude."
-    : `Esta la arma Claude${job.aMano?.length ? ` (tiene ${job.aMano.join(", ")})` : ""}.`;
-  return `${why} Empieza cuando Claude atento esté prendido. Cuando esté, acá vas a ver "Revisar".`;
+    ? "El armado automático está apagado. Este video lo arma Faro."
+    : `Esta la arma Faro${job.aMano?.length ? ` (tiene ${job.aMano.join(", ")})` : ""}.`;
+  return `${why} Empieza cuando Faro esté prendido. Cuando esté, acá vas a ver "Revisar".`;
 }
 
 /** What a request waiting for Claude says, with Claude atento listening or not. */
 export function textForClaude(job: KitJob, attentive: AttentiveNow): string {
   const progress = attentive.progress;
   if (attentive.working && progress && !progress.finishedAt && progress.task && progress.task === job.nombre)
-    return `Claude lo está armando en tu compu: ${(progress.steps ?? []).slice(-1)[0] || "arrancando"}. Cuando esté, acá vas a ver "Revisar".`;
+    return `Faro lo está armando en tu compu: ${(progress.steps ?? []).slice(-1)[0] || "arrancando"}. Cuando esté, acá vas a ver "Revisar".`;
+  if (attentive.unavailable) return attentive.unavailable;
   if (attentive.on && (attentive.listening || attentive.working))
-    return 'Claude atento lo toma solo y lo arma en tu compu. Cuando esté, acá vas a ver "Revisar".';
+    return 'Faro lo toma solo y lo arma en tu compu. Cuando esté, acá vas a ver "Revisar".';
   return textWithoutAttentive(job);
 }
 
@@ -1171,8 +1173,8 @@ export function jobMessage(job: KitJob, attentive: AttentiveNow): string {
   if (job.estado === "aclaude") return textForClaude(job, attentive);
   if (!job.vid)
     return job.estado === "pendiente"
-      ? "En cola. Claude lo arma en cuanto pueda y lo deja en Reloop: cuando esté, acá vas a ver «Revisar»."
-      : "Claude lo está armando. Cuando termine, acá vas a ver «Revisar».";
+      ? "En cola. Faro lo arma en cuanto pueda y lo deja en Reloop: cuando esté, acá vas a ver «Revisar»."
+      : "Faro lo está armando. Cuando termine, acá vas a ver «Revisar».";
   return "";
 }
 

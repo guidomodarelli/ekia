@@ -1,4 +1,5 @@
 /** One box and the videos. Claude decides the format; the person only corrects a wrong shortcut. */
+import { describeNextAssistant } from "../../../comun/attentive-status.ts";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Paperclip, Send, Upload, X } from "lucide-react";
@@ -98,8 +99,7 @@ function Editor({
   const linkedKind = allowedKind(requestedKind) ? requestedKind : undefined;
   // The shortcuts guess from the words. The person can overrule them and hand the text to Claude.
   const [forClaude, setForClaude] = useState(false);
-  const listening =
-    !!attentive?.enabled && attentive.claude === "ready" && !!(attentive.listening || attentive.working);
+  const { estado, detalle } = describeNextAssistant(attentive);
   const hasVideo =
     !!files.length ||
     selected.some(
@@ -129,7 +129,7 @@ function Editor({
         ? "Reintentar"
         : "Enviar pedido";
   function submit() {
-    if (submission.pending || !text.trim()) return;
+    if (submission.pending || attentive?.pendingProvider || !text.trim()) return;
     if (destination) {
       clear();
       void navigate({ href: destination });
@@ -212,7 +212,7 @@ function Editor({
           }}
           send={send}
           pending={submission.pending}
-          blocked={!!issue && !destination}
+          blocked={!!attentive?.pendingProvider || (!!issue && !destination)}
           submit={submit}
           // on a phone the keyboard would cover the videos
           autoFocus={mediaMatches(HOVER_QUERY)}
@@ -231,16 +231,18 @@ function Editor({
             }}
           >
             <Send />
-            Pedírselo a Claude
+            Pedírselo a Faro
           </Button>
         </div>
       ) : (
         <p className="mt-3 text-sm text-muted-foreground">
-          {listening
-            ? "Claude lo hace en esta compu y te deja el resultado acá."
-            : "Claude atento está apagado. El pedido queda guardado y empieza cuando lo enciendas."}
+          {estado === "vivo" || estado === "trab"
+            ? "Faro lo hace en esta compu y te deja el resultado acá."
+            : estado === "off"
+              ? "Faro está apagado. El pedido queda guardado y empieza cuando lo enciendas."
+              : detalle}
           <LocalLink className="mt-1 block w-fit font-medium text-primary" href={address("memory", lite)}>
-            Lo que Claude recuerda
+            Lo que Faro recuerda
           </LocalLink>
         </p>
       )}

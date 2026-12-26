@@ -74,7 +74,7 @@ export const SOURCES: Record<StudioMode, readonly { source: StudioSource; title:
       title: "De un video tuyo",
       description: "Salen de lo que decís en un video que ya está en Reloop.",
     },
-    { source: "tema", title: "De un tema", description: "Contás de qué querés hablar y Claude arma la secuencia." },
+    { source: "tema", title: "De un tema", description: "Contás de qué querés hablar y Faro arma la secuencia." },
     {
       source: "inspirado",
       title: "Inspiradas en otro creador",
@@ -104,7 +104,7 @@ export const STATUS_CHIPS: Record<PieceStatus, { label: string }> = {
   rechazado: { label: "Descartado" },
 };
 /** The chip while Claude is working on the piece. */
-export const WORKING_CHIP = { label: "Claude trabajando" } as const;
+export const WORKING_CHIP = { label: "Faro trabajando" } as const;
 
 /** Each kind's name, the same across Reloop (its color is a ReUI token, `studio-ui.tsx`). */
 export const KIND_PILLS: Record<StudioMode, { label: string }> = {

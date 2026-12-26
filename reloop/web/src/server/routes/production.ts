@@ -41,7 +41,7 @@ export const productionRoutes = new Hono<ReloopEnv>()
   .put("/api/production/jobs/:id", jsonBody<JobRequest>(), async (context) =>
     sendJson(context, await createJob(context.env, context.req.param("id"), objectOrEmpty(context.req.valid("json")))),
   )
-  .post("/api/production/jobs/:id/claim", jsonBody<{ agent: JobAgent }>(), async (context) =>
+  .post("/api/production/jobs/:id/claim", jsonBody<{ agent: JobAgent; mode: JobRequest["mode"] }>(), async (context) =>
     sendJson(context, await claimJob(context.env, context.req.param("id"), objectOrEmpty(context.req.valid("json")))),
   )
   .post("/api/production/jobs/:id/report", jsonBody<JobReport>(), async (context) =>

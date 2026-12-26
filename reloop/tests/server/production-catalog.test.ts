@@ -295,7 +295,9 @@ it("keeps supporting shots separate from speech in the catalog and the request",
     mode: "manual",
   };
   expect((await server.json("PUT", url, { json: job }))[0], `${supportError}`).toBe(200);
-  const [claimStatus, claimed] = await server.json<{ job: Job }>("POST", url + "/claim", { json: { agent: "codex" } });
+  const [claimStatus, claimed] = await server.json<{ job: Job }>("POST", url + "/claim", {
+    json: { agent: "codex", mode: "manual" },
+  });
   expect(claimStatus, `${supportError}`).toBe(200);
   expect(claimed.job.context.recordings, `${supportError}`).toStrictEqual([
     { script: key, takes: ["video:" + take], supports: { "body-1": "video:" + support } },

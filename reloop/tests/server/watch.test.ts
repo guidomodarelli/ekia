@@ -33,12 +33,62 @@ async function listen(since = 0): Promise<string> {
 }
 
 describe("switch and listener", () => {
+  it("guarda el motor sin encender Faro y espera a Codex sin dar el pedido a Claude", async () => {
+    const issue =
+      "ERROR: El trabajo se entregó con otra cuenta. POR QUÉ: Elegir un motor no autoriza al otro. CÓMO: Revisá PUT /api/watch y el estado del motor en listen.";
+    const local = await startTestServer({ LOCAL_MODE: "1" });
+    try {
+      for (const json of [{ provider: "otro" }, { provider: "codex", enabled: true }]) {
+        expect((await local.json("PUT", "/api/watch", { json }))[0], `${issue}`).toBe(400);
+      }
+      expect(await local.json("PUT", "/api/watch", { json: { provider: "codex" } }), `${issue}`).toMatchObject([
+        200,
+        { enabled: false, provider: "codex" },
+      ]);
+      expect((await local.json("GET", "/api/watch"))[1], `${issue}`).toMatchObject({
+        provider: "codex",
+        enabled: false,
+      });
+      await local.json("PUT", "/api/watch", { json: { enabled: true } });
+      const vid = await addVideo(local);
+      await local.json("POST", "/api/watch/request", { json: { vid } });
+      const poll = async (extra: string) =>
+        (await local.request("GET", "/api/watch/listen?since=0&claude=ready" + extra)).text();
+      for (const extra of ["", "&codex=needs_authorization", "&codex=desconocido"]) {
+        expect(await poll(extra), `${issue}`).toMatch(/^wait /);
+      }
+      expect((await local.json("GET", "/api/watch"))[1], `${issue}`).toMatchObject({
+        provider: "codex",
+        codex: "needs_authorization",
+        videos: { [vid]: { state: "requested" } },
+      });
+      // Un pedido pendiente sobrevive incluso si ya hay más avisos que el límite del historial.
+      for (let index = 0; index < 41; index++) {
+        const [status] = await local.json("POST", "/api/ideas", { json: { raw: "Prueba de idea " + index } });
+        expect(status, `${issue}`).toBe(200);
+      }
+      expect(await poll("&codex=ready"), `${issue}`).toMatch(/^changes \d+ provider:codex\n- Hacer de nuevo:/);
+      expect((await local.json("GET", "/api/watch"))[1], `${issue}`).toMatchObject({
+        provider: "codex",
+        codex: "ready",
+        videos: { [vid]: { state: "working" } },
+      });
+      const [changed, status] = await local.json("PUT", "/api/watch", { json: { provider: "claude" } });
+      expect([changed, status], `${issue}`).toMatchObject([
+        200,
+        { provider: "claude", workingProvider: "codex", working: true },
+      ]);
+    } finally {
+      await local.stop();
+    }
+  });
+
   it("sleeps while the switch is off, and asks for a request with it off", async () => {
     expect((await listen()).startsWith("sleep 30\n")).toBe(true);
     const vid = await addVideo(reloop);
     expect(await reloop.json("POST", "/api/watch/request", { json: { vid } })).toEqual([
       409,
-      { error: "Claude atento está apagado: prendelo y probá de nuevo" },
+      { error: "Faro está apagado: prendelo y probá de nuevo" },
     ]);
   });
 
@@ -66,7 +116,7 @@ describe("switch and listener", () => {
     expect(meta.status).toBe("redo");
     expect(await reloop.json("POST", "/api/watch/request", { json: { vid } })).toEqual([
       409,
-      { error: "Claude ya está con este video: esperá a que termine" },
+      { error: "Faro ya está con este video: esperá a que termine" },
     ]);
 
     const changes = await listen();
@@ -82,11 +132,52 @@ describe("switch and listener", () => {
     expect(finished.videos[vid]!.state).toBe("done");
   });
 
+  it("divide la cola en lotes que puede cerrar sin dejar videos en curso", async () => {
+    const issue =
+      "ERROR: Quedaron videos ocupados. POR QUÉ: Faro solo registra el cierre de un lote por vez. CÓMO: Limitá los cambios antes de avanzar el cursor.";
+    const local = await startTestServer({ LOCAL_MODE: "1" });
+    try {
+      await local.json("PUT", "/api/watch", { json: { provider: "codex" } });
+      await local.json("PUT", "/api/watch", { json: { enabled: true } });
+      const vids: string[] = [];
+      for (let index = 0; index < 41; index++) vids.push(await addVideo(local));
+      // Dos selecciones distintas por debajo del tope de avisos de la biblioteca.
+      for (const group of [vids.slice(0, 21), vids.slice(21)]) {
+        const [status] = await local.json("POST", "/api/videos/bulk", {
+          json: { vids: group, action: "status", value: "redo" },
+        });
+        expect(status, `${issue}`).toBe(200);
+      }
+      let since = 0;
+      const taken: string[] = [];
+      for (const expected of [30, 11]) {
+        const response = await local.request("GET", `/api/watch/listen?since=${since}&codex=ready`);
+        const change = await response.text();
+        const videos = Array.from(change.matchAll(/\(video ([a-f0-9]{10})\)/g), (match) => match[1]!);
+        expect(videos, `${issue}`).toHaveLength(expected);
+        taken.push(...videos);
+        since = Number(change.split(" ")[1]);
+        const report = await local.request("POST", "/api/watch/progress", {
+          json: { task: "Revisar", videos, finishedAt: Date.now(), ok: true },
+        });
+        expect(report.status, `${issue}`).toBe(200);
+      }
+      expect(new Set(taken), `${issue}`).toEqual(new Set(vids));
+      const [, finished] = await local.json<Status>("GET", "/api/watch");
+      expect(
+        vids.every((vid) => finished.videos[vid]?.state === "done"),
+        `${issue}`,
+      ).toBe(true);
+    } finally {
+      await local.stop();
+    }
+  });
+
   it("keeps a video's status while Claude has it, by every path", async () => {
     const vid = await addVideo(reloop, { title: "Ocupado" });
     await reloop.json("PUT", "/api/watch", { json: { enabled: true } });
     await reloop.json("POST", "/api/watch/request", { json: { vid } });
-    const locked = "Claude está corrigiendo este video: esperá a que termine para cambiarle el estado.";
+    const locked = "Faro está corrigiendo este video: esperá a que termine para cambiarle el estado.";
     expect(await reloop.json("PATCH", `/api/meta/${vid}`, { json: { status: "approved" } })).toEqual([
       409,
       { error: locked, busy: [vid] },
@@ -102,7 +193,7 @@ describe("switch and listener", () => {
     ).toEqual([
       409,
       {
-        error: "Claude está corrigiendo «Ocupado»: esperá a que termine para cambiarles el estado. No cambié ninguno.",
+        error: "Faro está corrigiendo «Ocupado»: esperá a que termine para cambiarles el estado. No cambié ninguno.",
         busy: [vid],
       },
     ]);

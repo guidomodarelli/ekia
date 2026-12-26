@@ -1,7 +1,7 @@
 /** Names shared by the board, the variant builder and the queue. Stored identifiers stay unchanged. */
 export const SCALE_TITLE = "Variantes de video";
 export const CUTS_ONLY = "Solo cortes";
-export const GENERATE_VIDEO = "Generar con Claude";
+export const GENERATE_VIDEO = "Generar con Faro";
 /** Maximum title length for a variant sent to the queue. */
 export const JOB_NAME_LENGTH = 120;
 

@@ -208,7 +208,7 @@ function DraftComposer() {
 
 function AttentiveSwitch() {
   const [on, setOn] = useState(false);
-  return <Switch label="Claude atento" checked={on} onCheckedChange={setOn} />;
+  return <Switch label="Faro" checked={on} onCheckedChange={setOn} />;
 }
 
 describe("form fields", () => {
@@ -244,7 +244,7 @@ describe("form fields", () => {
 
   it("the switch is named by its visible label and says whether it is on", () => {
     render(<AttentiveSwitch />);
-    const control = screen.getByRole("switch", { name: "Claude atento" });
+    const control = screen.getByRole("switch", { name: "Faro" });
     expect(control.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(control);
     expect(control.getAttribute("aria-checked")).toBe("true");

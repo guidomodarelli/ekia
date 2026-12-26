@@ -41,7 +41,7 @@ describe("describeAttentive", () => {
   it("si falta autorizar a Claude o no está instalado, lo dice y cómo arreglarlo", () => {
     const missingAuthorization = describeAttentive({ enabled: true, listening: true, claude: "needs_authorization" });
     expect(missingAuthorization.estado).toBe("falta");
-    expect(missingAuthorization.detalle).toMatch(/^Falta autorizar a Claude: .*Autorizar/);
+    expect(missingAuthorization.detalle).toMatch(/Claude Code.*iniciá sesión/);
     expect(describeAttentive({ enabled: true, listening: true, claude: "not_installed" }).detalle).toContain(
       "No encuentro Claude Code",
     );
@@ -53,11 +53,9 @@ describe("describeAttentive", () => {
 });
 
 describe("attentiveTurnedOnMessage", () => {
-  it("«en unos segundos se pone verde» solo si de verdad está arrancando", () => {
-    expect(attentiveTurnedOnMessage({ enabled: true, starting: true })).toBe(
-      "Prendido. En unos segundos se pone verde",
-    );
-    expect(attentiveTurnedOnMessage({ enabled: true, listening: true })).toBe("Claude atento: prendido");
+  it("solo avisa cuando hace falta intervenir", () => {
+    expect(attentiveTurnedOnMessage({ enabled: true, starting: true })).toBe("");
+    expect(attentiveTurnedOnMessage({ enabled: true, listening: true })).toBe("");
     expect(attentiveTurnedOnMessage({ enabled: true })).toBe(ATTENTIVE_TEXTS.sin.detalle);
   });
 });
@@ -66,7 +64,14 @@ const VID = "a1b2c3d4e5";
 const listening = { enabled: true, listening: true, claude: "ready" as const };
 
 describe("canAskAttentive", () => {
-  it("ofrece «Hacer de nuevo con Claude atento» solo si alguien escucha (o ya trabaja) y Claude puede", () => {
+  it("distingue el asistente disponible para los próximos pedidos del trabajo actual", () => {
+    const issue =
+      "ERROR: Se habilitaron pedidos sin sesión. POR QUÉ: Un asistente ocupado no acredita al siguiente. CÓMO: Comprobá el proveedor elegido en canAskAttentive.";
+    const current = { enabled: true, working: true, provider: "codex" as const, workingProvider: "claude" as const };
+    expect(canAskAttentive({ ...current, codex: "not_installed" }), `${issue}`).toBe(false);
+    expect(canAskAttentive({ ...current, codex: "ready" }), `${issue}`).toBe(true);
+  });
+  it("ofrece «Hacer de nuevo con Faro» solo si alguien escucha (o ya trabaja) y Claude puede", () => {
     expect(canAskAttentive(listening)).toBe(true);
     expect(canAskAttentive({ enabled: true, working: true })).toBe(true);
     expect(canAskAttentive(null)).toBe(false);
@@ -77,6 +82,20 @@ describe("canAskAttentive", () => {
 });
 
 describe("describeVideoAttentive", () => {
+  it("explica cómo destrabar un video recibido si falta la sesión elegida", () => {
+    const issue =
+      "ERROR: El video parece en marcha sin sesión. POR QUÉ: El pedido quedó en espera. CÓMO: Mostrá el paso pendiente del asistente seleccionado.";
+    const description = describeVideoAttentive(
+      {
+        ...listening,
+        provider: "codex",
+        codex: "needs_authorization",
+        videos: { [VID]: { state: "requested" } },
+      },
+      VID,
+    );
+    expect(description?.detalle, `${issue}`).toContain("codex login");
+  });
   it("sin pedido para ese video no dice nada", () => {
     expect(describeVideoAttentive(listening, VID)).toBeNull();
     expect(describeVideoAttentive({ ...listening, videos: { ffffffffff: { state: "requested" } } }, VID)).toBeNull();
@@ -89,7 +108,7 @@ describe("describeVideoAttentive", () => {
     expect(description?.titulo).toMatch(/^Recibido/);
   });
 
-  it("pedido con Claude atento sin correr: avisa que lo toma cuando vuelva", () => {
+  it("pedido con Faro sin correr: avisa que lo toma cuando vuelva", () => {
     const description = describeVideoAttentive(
       { enabled: true, listening: false, videos: { [VID]: { state: "requested" } } },
       VID,
@@ -128,7 +147,7 @@ describe("describeVideoAttentive", () => {
     expect(withoutVersion).toMatchObject({ nueva: null, titulo: VIDEO_ATTENTIVE_TEXTS.done.sinVersion });
   });
 
-  it("no pudo: dice el motivo que reportó Claude atento", () => {
+  it("no pudo: dice el motivo que reportó Faro", () => {
     const description = describeVideoAttentive(
       { ...listening, videos: { [VID]: { state: "failed", reason: "Se terminó el plan" } } },
       VID,

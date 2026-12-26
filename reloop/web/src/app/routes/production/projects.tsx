@@ -199,7 +199,7 @@ function ProjectDetail({ project, lite, params }: ScreenProps & { project: Proje
       {understood.length ? (
         <section className="my-6 max-w-2xl" aria-labelledby="understood">
           <h2 id="understood" className="font-semibold">
-            Lo que entendió Claude
+            Lo que entendió Faro
           </h2>
           <dl className="mt-2 space-y-1 text-sm">
             {understood.map((field) => (

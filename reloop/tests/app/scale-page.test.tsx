@@ -1,7 +1,7 @@
 /**
  * Variantes de video (`/scale`) in the React app, mounted for real in jsdom against a server that answers like Reloop:
  * the projects zone and its menu, a board with its sheet, videos and render queue in every state, the tabs, the
- * variant builder and «Generar con Claude», «Generar los completos», a new project waiting for Claude, and the
+ * variant builder and «Generar con Faro», «Generar los completos», a new project waiting for Claude, and the
  * errors the person sees. No mocks of fetch, React or TanStack.
  */
 import { pieceLabel } from "../../web/src/comun/scale-labels.ts";
@@ -445,7 +445,7 @@ describe("scale: the board", () => {
     const row = (name: RegExp) => within(videos).getByRole("listitem", { name });
     expect(within(row(/^Versión A/)).getByText("Para revisar")).toBeTruthy();
     expect(within(row(/^Versión C sin gancho/)).getByText("Sin hacer")).toBeTruthy();
-    expect(within(row(/^Variante esperando/)).getByText("Espera a Claude")).toBeTruthy();
+    expect(within(row(/^Variante esperando/)).getByText("Espera a Faro")).toBeTruthy();
     expect(within(row(/^Variante en curso/)).getByText("En proceso")).toBeTruthy();
     expect(
       within(row(/^Variante en curso/))
@@ -484,11 +484,11 @@ describe("scale: the board", () => {
     mountAt("/scale?p=mate", server);
     const row = await screen.findByRole("listitem", { name: "Versión A" });
     fireEvent.click(within(row).getByRole("button", { name: "Versión A" }));
-    const generate = within(row).queryByRole("button", { name: "Generar con Claude" });
+    const generate = within(row).queryByRole("button", { name: "Generar con Faro" });
     assert.isNotNull(generate, deliveryDiagnosis);
     assert.isNull(within(row).queryByRole("link"), deliveryDiagnosis);
     fireEvent.click(generate);
-    await within(row).findByText("Espera a Claude");
+    await within(row).findByText("Espera a Faro");
     assert.deepEqual(
       sent(server, "POST", "/api/scale/mate/render"),
       [{ fuente: "f1", lote: [{ codigo: "mate_a", piezas: ["H1", "C1", "CTA1"], nombre: "Versión A" }] }],
@@ -513,7 +513,7 @@ describe("scale: the board", () => {
     const regenerate = within(row).getByRole("button", { name: "Volver a generar" });
     fireEvent.click(regenerate);
     fireEvent.click(regenerate);
-    await within(row).findByText("Espera a Claude");
+    await within(row).findByText("Espera a Faro");
     assert.deepEqual(
       sent(server, "POST", path),
       [{ vid: job.vid }],
@@ -542,7 +542,7 @@ describe("scale: the board", () => {
       body: { trabajos: [{ ...job, vid: undefined, estado: "aclaude" }], queueVersion: "pedido" },
     };
     fireEvent.click(again);
-    await within(row).findByText("Espera a Claude");
+    await within(row).findByText("Espera a Faro");
     assert.isNull(screen.queryByRole("button", { name: "Probar de nuevo" }), diagnosis);
   });
 
@@ -573,11 +573,11 @@ describe("scale: the board", () => {
     };
     const incomplete = open("Versión C sin gancho");
     expect(
-      within(incomplete).queryByRole("button", { name: "Generar con Claude" }),
+      within(incomplete).queryByRole("button", { name: "Generar con Faro" }),
       "ERROR: ofrece renderizar un video al que le falta una pieza. POR QUÉ: Claude no lo puede hacer. CÓMO: usá renderAllPlan en video-row.tsx.",
     ).toBeNull();
     const ready = open("Versión B lista para hacer");
-    fireEvent.click(await within(ready).findByRole("button", { name: "Generar con Claude" }));
+    fireEvent.click(await within(ready).findByRole("button", { name: "Generar con Faro" }));
 
     await waitFor(() =>
       expect(sent(server, "POST", "/api/scale/mate/render")).toEqual([
@@ -587,7 +587,7 @@ describe("scale: the board", () => {
         },
       ]),
     );
-    expect(await within(ready).findByText("Espera a Claude")).toBeTruthy();
+    expect(await within(ready).findByText("Espera a Faro")).toBeTruthy();
     expect(
       JSON.parse(localStorage.getItem("scale_draft_mate_f1") ?? "[]"),
       "ERROR: pedir un video vació el armador. POR QUÉ: la persona pierde la variante que estaba armando. CÓMO: revisá renderVideo en scale-controller.tsx.",
@@ -644,7 +644,7 @@ describe("scale: the builder", () => {
     fireEvent.click(within(lane).getByRole("button", { name: "Sacar Gancho 1" }));
     fireEvent.click(within(sheet).getByRole("button", { name: /^Gancho 2 / }));
     await waitFor(() => expect(within(lane).getAllByRole("listitem")).toHaveLength(3));
-    fireEvent.click(within(builder).getByRole("button", { name: /Generar con Claude/ }));
+    fireEvent.click(within(builder).getByRole("button", { name: /Generar con Faro/ }));
 
     await waitFor(() =>
       expect(sent(server, "POST", "/api/scale/mate/render")).toEqual([
@@ -653,9 +653,9 @@ describe("scale: the builder", () => {
     );
     const videos = screen.getByRole("list", { name: "Videos de Mate en 30 segundos" });
     const row = await within(videos).findByRole("listitem", { name: /^Variante · Cuerpo 1 \+ Cierre 1 \+ Gancho 2/ });
-    expect(within(row).getByText("Espera a Claude")).toBeTruthy();
+    expect(within(row).getByText("Espera a Faro")).toBeTruthy();
     expect(within(lane).queryAllByRole("listitem")).toHaveLength(0);
-    expect(within(builder).getByText(/Mandado a Claude/)).toBeTruthy();
+    expect(within(builder).getByText(/Mandado a Faro/)).toBeTruthy();
   });
 
   it("does not offer a duplicate batch while waiting for the queue", async () => {
@@ -702,7 +702,7 @@ describe("scale: the builder", () => {
     // the confirmation is a modal: the page is reachable again once it closes after sending
     const videos = await screen.findByRole("list", { name: "Videos de Mate en 30 segundos" });
     const row = within(videos).getByRole("listitem", { name: /^Versión B lista para hacer/ });
-    expect(await within(row).findByText("Espera a Claude")).toBeTruthy();
+    expect(await within(row).findByText("Espera a Faro")).toBeTruthy();
   });
 
   it("shows a refused render in the builder's check", async () => {
@@ -716,7 +716,7 @@ describe("scale: the builder", () => {
     fireEvent.click(within(sheet).getByRole("button", { name: /^Cuerpo 1 / }));
     fireEvent.click(within(sheet).getByRole("button", { name: /^Cierre 1 / }));
     const builder = screen.getByRole("region", { name: "Armá una variante" });
-    fireEvent.click(await within(builder).findByRole("button", { name: /Generar con Claude/ }));
+    fireEvent.click(await within(builder).findByRole("button", { name: /Generar con Faro/ }));
 
     expect(await within(builder).findByText(/Ya hay 40 videos esperando a Claude/)).toBeTruthy();
   });
@@ -812,15 +812,15 @@ describe("scale: a text over its limit", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: /Ver cómo queda/ }));
     const preview = await screen.findByRole("dialog", { name: "Vista previa de la variante" });
-    await user.click(within(preview).getAllByRole("button", { name: "Nota para Claude" })[0]!);
-    const note = (await within(preview).findByRole("textbox", { name: /Nota para Claude/ })) as HTMLTextAreaElement;
+    await user.click(within(preview).getAllByRole("button", { name: "Nota para Faro" })[0]!);
+    const note = (await within(preview).findByRole("textbox", { name: /Nota para Faro/ })) as HTMLTextAreaElement;
     await user.click(note);
     await user.paste("n".repeat(450));
     expect(note.value.length, "ERROR: la caja cortó la nota pegada").toBe(450);
     await user.click(within(preview).getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(draft()[0]?.nota).toHaveLength(450));
 
-    await user.click(within(preview).getByRole("button", { name: /Generar con Claude/ }));
+    await user.click(within(preview).getByRole("button", { name: /Generar con Faro/ }));
     await user.click(await screen.findByRole("button", { name: /Mandar|Sí/ }));
     await waitFor(() =>
       expect(
@@ -831,8 +831,8 @@ describe("scale: a text over its limit", () => {
     expect(draft()[0]?.nota).toHaveLength(450);
 
     // shorter: the notice goes away and it can be sent again
-    await user.click(covering().getAllByRole("button", { name: "Nota para Claude" })[0]!);
-    const again = await covering().findByRole("textbox", { name: /Nota para Claude/ });
+    await user.click(covering().getAllByRole("button", { name: "Nota para Faro" })[0]!);
+    const again = await covering().findByRole("textbox", { name: /Nota para Faro/ });
     await user.clear(again);
     await user.paste("más corto");
     await user.click(covering().getByRole("button", { name: "Guardar" }));
@@ -856,7 +856,51 @@ describe("scale: a new project", () => {
     expect(screen.getByText(/Viene de Guiones/)).toBeTruthy();
   });
 
-  it("turns Claude atento on right there once the request is ready and nobody listens", async () => {
+  it("conserva el progreso del proyecto que trabaja Claude si la próxima cuenta no está lista", async () => {
+    const issue =
+      "ERROR: Se ocultó una edición activa. POR QUÉ: El cambio de asistente solo afecta nuevos pedidos. CÓMO: Verificá el progreso del proyecto en Escala.";
+    const server = await startScaleReloop({
+      "GET /api/scale/espera": {
+        status: 200,
+        body: { ...WAITING, modo: "cortes", pedido: { ...WAITING.pedido, estado: "aclaude", crudos: ["c000000005"] } },
+      },
+      "GET /api/watch": {
+        status: 200,
+        body: {
+          enabled: true,
+          listening: true,
+          working: true,
+          workingProvider: "claude",
+          provider: "codex",
+          codex: "needs_authorization",
+          progress: { task: WAITING.nombre },
+        },
+      },
+    });
+    mountAt("/scale?p=espera", server);
+    expect(await screen.findByText(/Faro lo está haciendo ahora/), `${issue}`).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copiar pedido" }), `${issue}`).toBeNull();
+  });
+
+  it("permite copiar el pedido si falta la sesión del asistente seleccionado", async () => {
+    const issue =
+      "ERROR: Escala afirma que el pedido ya está en marcha. POR QUÉ: El equipo escucha pero falta la cuenta elegida. CÓMO: Revisá el estado de Faro en scale-controller.";
+    const server = await startScaleReloop({
+      "GET /api/scale/espera": {
+        status: 200,
+        body: { ...WAITING, modo: "cortes", pedido: { ...WAITING.pedido, estado: "aclaude", crudos: ["c000000005"] } },
+      },
+      "GET /api/watch": {
+        status: 200,
+        body: { enabled: true, listening: true, provider: "codex", codex: "needs_authorization" },
+      },
+    });
+    mountAt("/scale?p=espera", server);
+    expect(await screen.findByRole("button", { name: "Copiar pedido" }), `${issue}`).toBeTruthy();
+    expect(screen.queryByText(/Faro ya lo tiene/), `${issue}`).toBeNull();
+  });
+
+  it("turns Faro on right there once the request is ready and nobody listens", async () => {
     const user = userEvent.setup();
     const watching = { enabled: false, listening: false, videos: {} };
     const server = await startScaleReloop({
@@ -872,15 +916,15 @@ describe("scale: a new project", () => {
     });
     mountAt("/scale?p=espera", server);
 
-    expect(await screen.findByRole("button", { name: "Copiar para Claude" })).toBeTruthy();
-    expect(screen.getByText(/Listo para Claude/)).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Copiar pedido" })).toBeTruthy();
+    expect(screen.getByText(/Listo para Faro/)).toBeTruthy();
     expect(screen.getByText("Solo cortes")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Prender Claude atento" }));
+    await user.click(screen.getByRole("button", { name: "Prender Faro" }));
     expect(
-      await screen.findByText(/Claude atento ya lo tiene/),
-      "ERROR: el proyecto no se entera de que Claude atento quedó prendido. POR QUÉ: la persona no sabe si su pedido empezó. CÓMO: revisá request-steps.tsx y turn-on-attentive.tsx.",
+      await screen.findByText(/Faro ya lo tiene/),
+      "ERROR: el proyecto no se entera de que Faro quedó prendido. POR QUÉ: la persona no sabe si su pedido empezó. CÓMO: revisá request-steps.tsx y turn-on-attentive.tsx.",
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Prender Claude atento" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Prender Faro" })).toBeNull();
   });
 });
 
@@ -943,7 +987,7 @@ describe("scale: the project dialogs", () => {
     });
 
     // it goes to the new project, which asks how Claude works it
-    const modeDialog = await screen.findByRole("dialog", { name: "¿Cómo lo trabaja Claude?" });
+    const modeDialog = await screen.findByRole("dialog", { name: "¿Cómo lo trabaja Faro?" });
     expect(router.state.location.pathname).toBe("/scale");
     const ready = within(modeDialog).getByRole("button", { name: "Listo, que lo arme" });
     expect((ready as HTMLButtonElement).disabled).toBe(true);
@@ -1023,7 +1067,7 @@ describe("scale: the project dialogs", () => {
     await screen.findByRole("heading", { level: 1, name: "Proyecto que espera a Claude" });
 
     await user.click(screen.getByRole("button", { name: "Elegir" }));
-    const dialog = await screen.findByRole("dialog", { name: "¿Cómo lo trabaja Claude?" });
+    const dialog = await screen.findByRole("dialog", { name: "¿Cómo lo trabaja Faro?" });
     expect(within(dialog).getByRole("radio", { name: "Solo cortes" })).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Después" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

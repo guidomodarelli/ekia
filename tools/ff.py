@@ -19,6 +19,10 @@ def kit_folder():
 
 
 KIT_DIR = kit_folder()
+# El intérprete, las fuentes y los modelos quedan en el kit de solo lectura.
+# Las herramientas de un pedido usan la misma raíz aunque cambien de directorio.
+FARO_WORKSPACE = os.environ.get("RELOOP_FARO_WORKSPACE") if os.environ.get("RELOOP_FARO_TASK") == "1" else None
+EDITORIAL_DATA = os.path.join(FARO_WORKSPACE, ".editorial") if FARO_WORKSPACE else KIT_DIR
 BIN = os.path.join(KIT_DIR, "bin")
 MODEL_NAME = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
 # On Windows the transcriber cannot open paths with accents (C:\Users\María): then the model goes to a folder without accents.

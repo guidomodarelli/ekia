@@ -53,7 +53,7 @@ it("lets a touch reach the right edge of the search when the floating switch mov
     });
     expect(
       point,
-      "ERROR: El control no recibe el toque. POR QUÉ: queda una zona invisible sobre su borde. CÓMO: comprobá el área interactiva de Claude atento en Lite.",
+      "ERROR: El control no recibe el toque. POR QUÉ: queda una zona invisible sobre su borde. CÓMO: comprobá el área interactiva de Faro en Lite.",
     ).toStrictEqual({ overlaps: true, receivesTap: true });
   } finally {
     await page.close();

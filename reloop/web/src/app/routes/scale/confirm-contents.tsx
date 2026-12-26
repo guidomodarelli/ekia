@@ -45,7 +45,7 @@ export function StateChip({ state }: { state: keyof typeof REVIEW_STATES }) {
 export function confirmRepeatedContent(matches: DoneMatch[], inQueue: boolean): ConfirmContent {
   return {
     label: inQueue ? "Ya está en la cola" : "Ojo, esto ya se hizo",
-    title: inQueue ? "Claude ya lo está haciendo" : "Esta combinación ya existe",
+    title: inQueue ? "Faro ya lo está haciendo" : "Esta combinación ya existe",
     no: inQueue ? "Entendido" : "Cancelar",
     ...(inQueue ? {} : { yes: "Generar igual" }),
     body: (
@@ -103,13 +103,13 @@ export function confirmForClaudeContent(data: ScaleData, items: readonly DraftIt
   const imported = items.filter((item) => isImported(item, boardId));
   return {
     label: GENERATE_VIDEO,
-    title: "Esta variante la arma Claude",
-    yes: "Mandar a Claude",
+    title: "Esta variante la arma Faro",
+    yes: "Mandar a Faro",
     yesSpark: true,
     focusYes: true,
     body: (
       <>
-        <p className={TEXT}>Además de cortar y unir las piezas, Claude se ocupa de lo siguiente.</p>
+        <p className={TEXT}>Además de cortar y unir las piezas, Faro se ocupa de lo siguiente.</p>
         <ul className={LIST}>
           {noted.length
             ? claudeRow(
@@ -136,8 +136,7 @@ export function confirmForClaudeContent(data: ScaleData, items: readonly DraftIt
             : null}
         </ul>
         <p className={ASIDE}>
-          Queda en la cola como <b>"Espera a Claude"</b> hasta que la tome Claude atento. Cuando esté, la tarjeta dice
-          "Revisar →".
+          Queda en la cola como <b>"Espera a Faro"</b> hasta que la tome Faro. Cuando esté, la tarjeta dice "Revisar →".
         </p>
       </>
     ),
@@ -171,8 +170,7 @@ export function renderAllContent(data: ScaleData, plan: RenderAllPlan): ConfirmC
     body: (
       <>
         <p className={TEXT}>
-          Claude los hace <b>de a uno</b> y esto puede tardar bastante. Tu compu tiene que quedar prendida mientras
-          tanto.
+          Faro los hace <b>de a uno</b> y esto puede tardar bastante. Tu compu tiene que quedar prendida mientras tanto.
         </p>
         <p className="m-0 mt-3.5 flex items-baseline justify-between gap-3 border-y border-warning/30 py-2.5">
           <span className="text-[11px] font-medium text-warning-foreground">Tiempo estimado</span>

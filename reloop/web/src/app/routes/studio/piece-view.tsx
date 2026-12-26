@@ -336,7 +336,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
   async function redo(): Promise<void> {
     if (!piece || hasUnsavedComment()) return;
     if (!pendingCount) {
-      notify.info("Dejá al menos un comentario, así Claude sabe qué cambiar.", UNSAVED_NOTICE_MS);
+      notify.info("Dejá al menos un comentario, así Faro sabe qué cambiar.", UNSAVED_NOTICE_MS);
       return;
     }
     // Reloop marks it «Hacer de nuevo» when it takes the request
@@ -407,7 +407,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
             className="mt-3.5 mb-2.5"
             title={
               <span className="font-normal">
-                <b className="font-semibold">Claude está trabajando.</b> {working.que ?? ""}
+                <b className="font-semibold">Faro está trabajando.</b> {working.que ?? ""}
               </span>
             }
           />
@@ -561,7 +561,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
                   disabled={claude.sending}
                   onClick={() => void claude.send(redoRequest(shown))}
                 >
-                  Pedírselo a Claude
+                  Pedírselo a Faro
                 </Button>
               </>
             )
@@ -569,7 +569,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
             <>
               <FooterText>
                 {pendingCount
-                  ? `Aprobada con ${plural(pendingCount, "comentario")} sin pedir. Para que Claude haga los cambios, volvé a Revisar.`
+                  ? `Aprobada con ${plural(pendingCount, "comentario")} sin pedir. Para que Faro haga los cambios, volvé a Revisar.`
                   : "Aprobada. Descargá las placas y publicalas desde Instagram. También están en tu carpeta 3 Edited › Estudio."}
               </FooterText>
               <Button
@@ -668,7 +668,7 @@ function CommentRow({ comment, onDelete }: { comment: StudioComment; onDelete: (
         />
         <span>
           {comment.name ?? ""}
-          {comment.resuelto ? " · lo arregló Claude" : ""}
+          {comment.resuelto ? " · lo arregló Faro" : ""}
           {comment.draw?.length ? ` · ${plural(comment.draw.length, "marca")}` : ""}
         </span>
         {comment.resuelto ? null : (

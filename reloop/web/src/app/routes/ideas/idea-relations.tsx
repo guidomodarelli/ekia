@@ -76,14 +76,14 @@ function RelationLine({ icon, label, others }: { icon: ReactNode; label: string;
 export function IdeaMergeNotes({ merges }: { merges: Idea["merges"] }) {
   if (!merges.length) return null;
   return (
-    <ul aria-label="Lo que Claude sumó a esta idea" className="mt-3 flex flex-col gap-2 text-[13.5px]">
+    <ul aria-label="Lo que Faro sumó a esta idea" className="mt-3 flex flex-col gap-2 text-[13.5px]">
       {merges.map((merge) => (
         <li key={merge.at} className="border-l-2 border-primary pl-3">
           <p className="flex items-start gap-1.5 leading-snug">
             <Sparkles aria-hidden className="mt-0.5 size-3.5 shrink-0 text-primary" />
             <span>
               <span className="text-muted-foreground">
-                Claude sumó acá algo que dijiste ({formatIdeaDate(merge.at)}):{" "}
+                Faro sumó acá algo que dijiste ({formatIdeaDate(merge.at)}):{" "}
               </span>
               {merge.note}
             </span>

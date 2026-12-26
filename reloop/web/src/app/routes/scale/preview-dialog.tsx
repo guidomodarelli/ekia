@@ -68,7 +68,7 @@ function Slate({ clip, item }: { clip: PreviewClip; item: DraftItem | undefined 
       {clip.slate === "nuevo" ? (
         <>
           <Badge variant="secondary" size="lg">
-            Escena nueva · {decimalComma(item?.d ?? piece?.d)} s · la hace Claude
+            Escena nueva · {decimalComma(item?.d ?? piece?.d)} s · la hace Faro
           </Badge>
           <p className="m-0 text-[22px] leading-[1.3] font-semibold">
             {item?.texto || piece?.texto || "Escribí qué querés que pase acá"}
@@ -87,7 +87,7 @@ function Slate({ clip, item }: { clip: PreviewClip; item: DraftItem | undefined 
           <p className="m-0">{piece?.texto}</p>
           <small className="text-[13px] leading-[1.45] text-muted-foreground">
             {piece?.imported
-              ? `Viene de "${piece.imported.boardName}" y todavía no tiene una versión editada: Claude la corta de la grabación.`
+              ? `Viene de "${piece.imported.boardName}" y todavía no tiene una versión editada: Faro la corta de la grabación.`
               : "Todavía no tiene una versión editada."}
           </small>
         </>
@@ -438,7 +438,7 @@ function PreviewBody({
           </Tooltip>
         </div>
       </div>
-      {sending ? <SendingOverlay text="Mandando a Claude…" withBar={false} className="rounded-[inherit]" /> : null}
+      {sending ? <SendingOverlay text="Mandando a Faro…" withBar={false} className="rounded-[inherit]" /> : null}
     </>
   );
 }
@@ -493,13 +493,13 @@ function PartLine({
             {piece?.imported ? <FromBadge boardName={piece.imported.boardName} className="ml-1.5" /> : null}
           </span>
         </button>
-        <Tooltip label={item.nota ? "Ver o cambiar la nota para Claude" : "Dejarle una nota a Claude sobre esta parte"}>
+        <Tooltip label={item.nota ? "Ver o cambiar la nota para Faro" : "Dejarle una nota a Faro sobre esta parte"}>
           <IconButton
             variant={item.nota ? "outline" : "ghost"}
             size="icon-sm"
             noTooltip
             className="mt-px mr-1 flex-none"
-            label="Nota para Claude"
+            label="Nota para Faro"
             aria-expanded={noteOpen}
             icon={
               <span className={cn("inline-flex", item.nota && "text-warning-foreground")}>
@@ -548,11 +548,11 @@ function NoteEditor({
   const [note, setNote] = useState(saved);
   return (
     <div className="mt-1.5 mb-1 ml-2.5 border-l-2 border-warning py-2 pl-3">
-      <p className={EYEBROW}>Nota para Claude · {pieceName}</p>
+      <p className={EYEBROW}>Nota para Faro · {pieceName}</p>
       <AutoGrowTextarea
         autoFocus
-        aria-label={`Nota para Claude sobre ${pieceName ?? "esta parte"}`}
-        placeholder="Qué querés que Claude haga en esta parte. Ej.: poné un mate blanco con las letras animadas, porque acá aparezco con otra ropa"
+        aria-label={`Nota para Faro sobre ${pieceName ?? "esta parte"}`}
+        placeholder="Qué querés que Faro haga en esta parte. Ej.: poné un mate blanco con las letras animadas, porque acá aparezco con otra ropa"
         className="mt-1.5 min-h-[84px] w-full"
         value={note}
         onFocus={(event) => {
@@ -607,7 +607,7 @@ function NewScene({
     >
       <div className="flex items-center gap-2">
         <b className="text-xs font-semibold whitespace-nowrap">✦ Escena nueva</b>
-        <small className="text-[11.5px] text-muted-foreground">la crea Claude para esta variante</small>
+        <small className="text-[11.5px] text-muted-foreground">la crea Faro para esta variante</small>
         <IconButton size="icon-xs" className="ml-auto" label="Sacar la escena nueva" icon={<X />} onClick={onRemove} />
       </div>
       <div className="mt-2.5 flex items-center gap-3">
@@ -649,7 +649,7 @@ function NewScene({
         data-scene-text={index}
         rows={2}
         aria-label="Qué querés que pase en la escena nueva"
-        placeholder="Qué querés que pase acá. Ej.: pantalla de 3 s con texto animado: comentá la palabra Claude"
+        placeholder="Qué querés que pase acá. Ej.: pantalla de 3 s con texto animado: comentá la palabra Faro"
         className="mt-2 min-h-[58px] w-full"
         value={item.texto ?? ""}
         onChange={(event) => onChange({ texto: event.currentTarget.value })}

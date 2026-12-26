@@ -220,7 +220,7 @@ class ReloopPromisesTests(unittest.TestCase):
         payload = {"request": "Mantené el cierre", "projectId": "video:" + base, "resources": ["video:" + base, "video:" + other],
                    "kind": "compare", "mode": "manual", "comparisonRevision": 1}
         self.assertEqual(self.server.request("PUT", job, payload)[0], 200)
-        status, claimed = self.server.request("POST", job + "/claim", {"agent": "codex"})
+        status, claimed = self.server.request("POST", job + "/claim", {"agent": "codex", "mode": "manual"})
         self.assertEqual(status, 200, claimed)
         plan = claimed["job"]["context"]["comparison"]
         self.assertEqual((plan["revision"], plan["baseId"], plan["alternativeId"]), (1, base, other))
@@ -389,7 +389,7 @@ class ReloopPromisesTests(unittest.TestCase):
             status, answer = self.server.request("PATCH", f"/api/meta/{vid}", {"status": "approved"})
 
             self.assertEqual(status, 409, answer)
-            self.assertIn("Claude está corrigiendo este video", answer["error"],
+            self.assertIn("Faro está corrigiendo este video", answer["error"],
                           "ERROR: el 409 no dice por qué. POR QUÉ: la página del video muestra este mensaje. CÓMO: "
                           "revisá statusLockedReply en reloop/web/src/server.")
             status, meta = self.server.request("GET", f"/api/meta/{vid}")
@@ -424,7 +424,7 @@ class ReloopPromisesTests(unittest.TestCase):
     def test_contenido_a_escala_is_the_react_app_and_its_queue_reaches_reloop(self):
         """Variantes de video (`/scale`, with its `?p=` and `?elegir=1`) is served by the React app and the old page is
         gone; the calls the page makes reach the real server: create a project, give it a sheet with a builder, ask
-        «Generar con Claude» and read its state back as the page does (and as Claude moves it), and the errors the
+        «Generar con Faro» and read its state back as the page does (and as Claude moves it), and the errors the
         page shows (an unknown piece, a missing board)."""
         for route in ("/scale", "/scale?p=mi-proyecto&elegir=1"):
             with self.subTest(route=route):
@@ -438,7 +438,7 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertNotIn('<script src="/proyecto.js">', old_page, "ERROR: la página vieja de Variantes de video se sigue "
                          "sirviendo. POR QUÉ: se migró a la app. CÓMO: borrá reloop/web/scale.html.")
         _, _, bundle = self.server.fetch_text("/reloop-app/reloop-app.js")
-        for text in ("Armá una variante", "Generar con Claude", "Todavía no armaste ningún proyecto"):
+        for text in ("Armá una variante", "Generar con Faro", "Todavía no armaste ningún proyecto"):
             self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/scale.")
 
         # the page creates a project («+ Nuevo proyecto»), which waits for Claude, and lists it
@@ -785,7 +785,7 @@ class ReloopPromisesTests(unittest.TestCase):
             self.assertEqual(status, 200, body)
             status, body = self.server.request("POST", "/api/videos/bulk", {"vids": [vid], "action": "status", "value": "approved"})
             self.assertEqual(status, 409, body)
-            self.assertIn("Claude está corrigiendo", body.get("error", ""), "ERROR: el 409 no trae el motivo para la "
+            self.assertIn("Faro está corrigiendo", body.get("error", ""), "ERROR: el 409 no trae el motivo para la "
                           "persona. POR QUÉ: la biblioteca lo muestra tal cual. CÓMO: revisá statusLockedReply en reloop/web/src/server.")
             self.assertEqual(body.get("busy"), [vid])
         finally:
@@ -856,7 +856,7 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertNotEqual(status, 200, "ERROR: /preproduction.html se sigue sirviendo. POR QUÉ: la página vieja se "
                             "borró al migrarla a la app. CÓMO: borrá reloop/web/preproduction.html.")
         _, _, bundle = self.server.fetch_text("/reloop-app/reloop-app.js")
-        for text in ("Tu próximo guion", "Leer mientras grabo", "Pedírselo a Claude"):
+        for text in ("Tu próximo guion", "Leer mientras grabo", "Pedírselo a Faro"):
             self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/preproduction.")
 
         script = {"titulo": "Guion de la app", "ganchos": [{"dice": "Arranco fuerte"}], "partes": [{"texto": "Una línea"}],
@@ -1565,7 +1565,7 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertIn("Enseñar · Tip rápido · Que lo guarde", shown.stdout, shown.stdout[:600] + shown.stderr)
         self.assertIn("Cierre: Guardalo para cuando grabes.", shown.stdout)
         _, _, bundle = self.server.fetch_text("/reloop-app/reloop-app.js")
-        for text in ("¿Para qué es?", "Que Claude proponga", "Sugeridos para"):
+        for text in ("¿Para qué es?", "Que Faro proponga", "Sugeridos para"):
             self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá el compositor de web/src/app/routes/preproduction.")
 
         # saved again with --id by another round of Claude that does not send them: they stay
@@ -1889,7 +1889,7 @@ class ReloopPromisesTests(unittest.TestCase):
                           "busyVideoIds(videos[vid].state). CÓMO: revisá videoAttentiveStates en reloop/web/src/server.")
             status, answer = self.server.request("PATCH", f"/api/meta/{vid}", {"status": "approved"})
             self.assertEqual(status, 409, answer)
-            self.assertIn("Claude está corrigiendo este video", answer.get("error", ""),
+            self.assertIn("Faro está corrigiendo este video", answer.get("error", ""),
                           "ERROR: el 409 no trae el motivo. POR QUÉ: Lite lo muestra en el aviso (reasonOf). CÓMO: "
                           "statusLockedReply en reloop/web/src/server.")
         finally:

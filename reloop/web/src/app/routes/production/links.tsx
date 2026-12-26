@@ -6,7 +6,7 @@ import { recordingHref } from "../recording/recording-links.ts";
 import { scriptHash } from "../preproduction/script-view.ts";
 import type { Focus } from "./project-model.ts";
 
-export const sections = { today: "Hoy", create: "Crear", projects: "Tus piezas", memory: "Lo que Claude recuerda" };
+export const sections = { today: "Hoy", create: "Crear", projects: "Tus piezas", memory: "Lo que Faro recuerda" };
 export type Section = keyof typeof sections;
 const paths = { today: "/", create: "/crear", projects: "/proyectos", memory: "/memoria" };
 

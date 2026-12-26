@@ -20,8 +20,11 @@ export function useTurnOnAttentive() {
   const turnOn = useMutation({
     mutationKey: TURN_ON_KEY,
     mutationFn: () => store.setSwitch(true),
-    onSuccess: (response) => notify.info(attentiveTurnedOnMessage(response)),
-    onError: (switchError) => notify.error(`No se pudo prender Claude atento: ${reasonForPerson(switchError)}`),
+    onSuccess: (response) => {
+      const problem = attentiveTurnedOnMessage(response);
+      if (problem) notify.info(problem);
+    },
+    onError: (switchError) => notify.error(`No se pudo prender Faro: ${reasonForPerson(switchError)}`),
   });
   // shared by the button and the text next to it
   const isTurningOn = useIsMutating({ mutationKey: TURN_ON_KEY }) > 0;
@@ -65,7 +68,7 @@ export function TurnOnAttentiveButton({
       }}
     >
       <Power />
-      Prender Claude atento
+      Prender Faro
     </Button>
   );
 }

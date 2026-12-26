@@ -18,6 +18,7 @@
  * Turning the switch off drops the «requested» ones. Finished ones show for a day; at most 100.
  */
 import type { ExecutionContext } from "@cloudflare/workers-types/index.ts";
+import type { AssistantProvider } from "../../comun/assistant-provider.ts";
 import type { Bindings } from "../env.ts";
 import { ApiFailure } from "../http.ts";
 import { awaitsClaude, isRawIdea, readIdeas, type Idea } from "./ideas.ts";
@@ -30,10 +31,6 @@ const MAX_VIDEOS = 100;
 const VIDEO_DONE_MS = 24 * 3600e3;
 const UPDATE_ATTEMPTS = 4;
 const VIDEO_ID = /^[a-f0-9]{10}$/;
-
-/** What `watcher.py` says about Claude Code on the computer. */
-export const CLAUDE_STATES = ["ready", "needs_authorization", "not_installed"] as const;
-export type ClaudeState = (typeof CLAUDE_STATES)[number];
 
 /** The kinds of change the listener gets, with the label it reads. */
 export const CHANGE_LABELS = {
@@ -101,12 +98,17 @@ export interface RevealRequestEntry {
 export interface WatchState {
   enabled: boolean;
   heartbeatAt?: number;
+  provider?: AssistantProvider;
+  codex?: string;
   claude?: string;
   startingAt?: number;
   workingAt?: number;
+  workingProvider?: AssistantProvider;
   fastPollAt?: number;
   progress?: WatchProgress;
   changes: WatchChange[];
+  /** Último aviso que el programa confirmó en su siguiente consulta. */
+  acknowledgedThrough?: number;
   videos?: Record<string, VideoAttentiveState>;
   reveals?: RevealRequestEntry[];
   revealed?: Record<string, { path: string; ms: number }>;
@@ -148,7 +150,10 @@ export async function updateWatchState(
   for (let attempt = 0; attempt < UPDATE_ATTEMPTS; attempt++) {
     const { state, etag } = await readWatchState(env);
     if (change(state) === false) return state;
-    state.changes = (state.changes || []).slice(-MAX_CHANGES);
+    // Se limita el historial leído. Un video en cola no puede quedar sin aviso mientras se recupera una sesión.
+    const changes = state.changes ?? [];
+    const acknowledged = state.acknowledgedThrough ?? 0;
+    state.changes = changes.filter((entry, index) => index >= changes.length - MAX_CHANGES || entry.ms > acknowledged);
     const condition = etag ? { etagMatches: etag } : { etagDoesNotMatch: "*" };
     if (
       await env.VIDEOS.put(WATCH_KEY, JSON.stringify(state), {
@@ -176,7 +181,7 @@ export async function notePauseMark(env: Bindings, vid: string): Promise<void> {
     if (!saved)
       console.warn(`watch-state:notePauseMark no pude anotar la marca de pausa de ${vid}: se cruzaron otros cambios`);
   } catch (saveError) {
-    console.error(`watch-state:notePauseMark no pude anotar la marca de pausa de ${vid} para Claude atento`, saveError);
+    console.error(`watch-state:notePauseMark no pude anotar la marca de pausa de ${vid} para Faro`, saveError);
   }
 }
 
@@ -241,7 +246,10 @@ export function notifyWatch(
   const titleOf = Object.fromEntries(changes.map((change) => [String(change.vid || ""), change.title || null]));
   const saving = updateWatchState(env, (state) => {
     if (!state.enabled) return false;
-    state.changes = [...(state.changes || []), ...changes];
+    // El cursor es exclusivo. Dos selecciones seguidas no pueden compartir un instante en el corte entre lotes.
+    const previous = state.changes ?? [];
+    const first = Math.max(ms, (previous.at(-1)?.ms ?? 0) + 1);
+    state.changes = [...previous, ...changes.map((entry, index) => ({ ...entry, ms: first + index }))];
     setVideoStates(state, Object.keys(titleOf), (_, at, vid) => ({
       state: "requested",
       title: titleOf[vid] ?? null,
@@ -252,7 +260,7 @@ export function notifyWatch(
       newVersion: null,
     }));
   }).catch((saveError: unknown) => {
-    console.error(`watch-state:notifyWatch no pude guardar ${changes.length} cambio(s) para Claude atento`, saveError);
+    console.error(`watch-state:notifyWatch no pude guardar ${changes.length} cambio(s) para Faro`, saveError);
     return null;
   });
   if (ctx) ctx.waitUntil(saving);
@@ -329,7 +337,7 @@ export async function watchPendingJobs(env: Bindings): Promise<WatchNotice[]> {
 }
 
 /** The message of the 409 while Claude has a video. */
-const STATUS_LOCKED = "Claude está corrigiendo este video: esperá a que termine para cambiarle el estado.";
+const STATUS_LOCKED = "Faro está corrigiendo este video: esperá a que termine para cambiarle el estado.";
 
 /**
  * While Claude has a video (requested or working) its status does not change by any path: the review's status menu,
@@ -348,7 +356,7 @@ export async function refuseWhileClaudeHas(env: Bindings, vids: string[]): Promi
   );
   const more = busy.length > 3 ? ` y ${busy.length - 3} más` : "";
   throw new ApiFailure(409, {
-    error: `Claude está corrigiendo ${titles.join(", ")}${more}: esperá a que termine para cambiarles el estado. No cambié ninguno.`,
+    error: `Faro está corrigiendo ${titles.join(", ")}${more}: esperá a que termine para cambiarles el estado. No cambié ninguno.`,
     busy,
   });
 }

@@ -241,14 +241,14 @@ it("muestra la ficha sin reservar espacio para una miniatura rota", async ({ onT
     "ERROR: la primera variante está fuera de alcance en el celular. POR QUÉ: la ficha breve y el armador vacío dejan el video debajo del botón fijo. CÓMO: revisá source-block.tsx y builder.tsx a 390 × 844.",
   );
   await row.click();
-  const action = await inViewWithoutScrolling(page.getByRole("button", { name: "Generar con Claude", exact: true }));
+  const action = await inViewWithoutScrolling(page.getByRole("button", { name: "Generar con Faro", exact: true }));
   assert.isTrue(
     action.inView && !action.coveredBy,
     "ERROR: se abre la fila y la acción queda fuera de la vista. POR QUÉ: hay que buscar el botón aunque se acaba de elegir el video. CÓMO: en video-row.tsx mantené a la vista las acciones al desplegar.",
   );
   assert.deepEqual(
     await mainActionsInView(page),
-    ["Generar con Claude"],
+    ["Generar con Faro"],
     "ERROR: se destacan a la vez la versión y el lote. POR QUÉ: es fácil pedir todos los videos sin querer. CÓMO: en source-block.tsx dejá la acción del lote en segundo plano al desplegar una versión pendiente.",
   );
 });
@@ -262,15 +262,15 @@ it.for(VIEWPORTS)(
     const sheet = page.getByRole("list", { name: /Piezas de Mate/ });
     await sheet.getByRole("button", { name: /^Gancho 1/ }).click();
     await sheet.getByRole("button", { name: /^Cierre 1/ }).click();
-    const generate = page.getByRole("button", { name: "Generar con Claude", exact: true });
+    const generate = page.getByRole("button", { name: "Generar con Faro", exact: true });
     const action = await inViewWithoutScrolling(generate);
     assert.isTrue(
       action.inView && !action.coveredBy && action.bottom <= action.viewportHeight,
-      "ERROR: no se puede tocar Generar con Claude sin desplazar la ficha. POR QUÉ: Generar todos tapa la acción de la variante. CÓMO: revisá el orden de builder.tsx y el alcance del botón de lote en source-block.tsx.",
+      "ERROR: no se puede tocar Generar con Faro sin desplazar la ficha. POR QUÉ: Generar todos tapa la acción de la variante. CÓMO: revisá el orden de builder.tsx y el alcance del botón de lote en source-block.tsx.",
     );
     assert.deepEqual(
       await mainActionsInView(page),
-      ["Generar con Claude"],
+      ["Generar con Faro"],
       "ERROR: hay más de una acción principal al armar una variante. POR QUÉ: Generar todos manda otro pedido. CÓMO: mantené la acción del lote como secundaria en source-block.tsx.",
     );
     await page.getByRole("button", { name: "Vaciar", exact: true }).click();

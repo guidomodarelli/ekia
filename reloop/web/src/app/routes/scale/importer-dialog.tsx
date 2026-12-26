@@ -197,7 +197,7 @@ function ImporterBody({ sourceId }: { sourceId: string }) {
           label={
             span
               ? "Escuchar"
-              : "Todavía no hay una versión editada: en la vista previa se ve como un cartel y Claude la corta de la grabación"
+              : "Todavía no hay una versión editada: en la vista previa se ve como un cartel y Faro la corta de la grabación"
           }
         >
           <span className="inline-flex flex-none" tabIndex={span ? undefined : 0}>

@@ -38,13 +38,34 @@ const jobs = "/api/production/jobs";
 const id = "abcd1234abcd1234";
 const jobUrl = jobs + "/" + id;
 const request = { projectId: "project:" + id, request: "Prepará un reel", kind: "edit", resources: [], mode: "auto" };
-const claim = async (url = jobUrl, agent = "claude") =>
-  server.json<{ lease: string; job: { revision: number } }>("POST", url + "/claim", { json: { agent } });
+const claim = async (url = jobUrl, agent = "claude", mode = agent === "claude" ? "auto" : "manual") =>
+  server.json<{ lease: string; job: { revision: number } }>("POST", url + "/claim", { json: { agent, mode } });
 const report = (lease: string, event: string, message: string, outputs: string[] = [], url = jobUrl) =>
   server.json("POST", url + "/report", { json: { lease, event, message, outputs } });
 const command = (revision: number, action: string, url = jobUrl, text = "") =>
   server.json("PATCH", url, { json: { revision, action, text } });
 describe("durable jobs", () => {
+  it("reserva el pedido automático solo para el motor elegido, aunque ambos estén disponibles", async () => {
+    const url = jobs + "/b000000011112222";
+    await server.json("PUT", "/api/watch", { json: { enabled: true } });
+    await server.json("PUT", "/api/watch", { json: { provider: "codex" } });
+    try {
+      await server.json("PUT", url, { json: request });
+      const poll = async (extra: string) =>
+        (await server.request("GET", "/api/watch/listen?since=1&claude=ready" + extra)).text();
+      expect(await poll(""), `${workerError}`).not.toContain("production:");
+      expect(await poll("&codex=ready"), `${workerError}`).toMatch(/production:b000000011112222 provider:codex/);
+      expect((await claim(url, "claude"))[0], `${workerError}`).toBe(409);
+      expect((await claim(url, "codex", "manual"))[0], `${workerError}`).toBe(409);
+      const [status, { lease }] = await claim(url, "codex", "auto");
+      expect(status, `${workerError}`).toBe(200);
+      const [reported, failed] = await report(lease, "fail", "Prueba finalizada", [], url);
+      expect([reported, failed.state], `${workerError}`).toEqual([200, "failed"]);
+    } finally {
+      await server.json("PUT", "/api/watch", { json: { provider: "claude" } });
+    }
+  });
+
   it("deduplicates an uncertain request and rejects different data with the same key", async () => {
     const result = await server.json("PUT", jobUrl, { json: request });
     expect(result[0], `${submissionError}`).toBe(200);
@@ -125,6 +146,7 @@ describe("durable jobs", () => {
     const url = jobs + "/bb11223344556677";
     await server.json("PUT", url, { json: { ...request, mode: "manual" } });
     expect((await claim(url))[0], `${workerError}`).toBe(409);
+    expect((await claim(url, "codex", "auto"))[0], `${workerError}`).toBe(409);
     const [, taken] = await claim(url, "codex");
     const [, pending] = await report(taken.lease, "question", "¿Qué te dijo?", [], url);
     expect(pending.state, `${replyError}`).toBe("waiting");

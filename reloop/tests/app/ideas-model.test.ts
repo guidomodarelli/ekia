@@ -59,7 +59,7 @@ describe("raw ideas", () => {
     expect(hasIdeasWaitingForClaude([withMessages("person", "claude")])).toBe(false);
   });
 
-  it("says «Ordenando…» only while Claude atento is on and can work, and «Sin ordenar» otherwise", () => {
+  it("says «Ordenando…» only while Faro is on and can work, and «Sin ordenar» otherwise", () => {
     expect(rawIdeaMark({ enabled: true, listening: true, claude: "ready" })).toBe("Ordenando…");
     expect(rawIdeaMark({ enabled: true, working: true })).toBe("Ordenando…");
     expect(rawIdeaMark({ enabled: true, starting: true })).toBe("Ordenando…");
@@ -78,12 +78,16 @@ describe("the conversation with Claude", () => {
     expect(awaitsClaude(withMessages("person", "claude", "person"))).toBe(true);
   });
 
-  it("says Claude is editing while Claude atento can work, and that it is off otherwise", () => {
-    expect(chatWaitText({ enabled: true, listening: true, claude: "ready" })).toBe("Claude está editando…");
-    expect(chatWaitText({ enabled: true, working: true })).toBe("Claude está editando…");
-    expect(chatWaitText({ enabled: true, starting: true })).toBe("Claude está editando…");
-    for (const off of [{ enabled: false }, { enabled: true, listening: false }, null])
-      expect(chatWaitText(off)).toBe("Claude atento está apagado: prendelo para que te responda.");
+  it("distingue el interruptor apagado, la conexión y la sesión necesaria para editar", () => {
+    expect(chatWaitText({ enabled: true, listening: true, claude: "ready" })).toBe("Faro está editando…");
+    expect(chatWaitText({ enabled: true, working: true })).toBe("Faro está editando…");
+    expect(chatWaitText({ enabled: true, starting: true })).toBe("Faro está editando…");
+    expect(chatWaitText({ enabled: true, listening: false })).toContain("no está corriendo");
+    expect(chatWaitText({ enabled: true, listening: true, provider: "codex", codex: "needs_authorization" })).toContain(
+      "codex login",
+    );
+    for (const off of [{ enabled: false }, null])
+      expect(chatWaitText(off)).toBe("Faro está apagado: prendelo para que te responda.");
   });
 });
 

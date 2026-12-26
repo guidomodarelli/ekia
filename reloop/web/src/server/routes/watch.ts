@@ -4,6 +4,13 @@
  */
 import type { Context } from "hono";
 import { Hono } from "hono";
+import {
+  installationOf,
+  isAssistantProvider,
+  providerOf,
+  type AssistantProvider,
+  type WatchUpdate,
+} from "../../comun/assistant-provider.ts";
 import type { ReloopEnv } from "../env.ts";
 import { fail, jsonBody, objectOrEmpty, queryOf, sendJson, sendText } from "../http.ts";
 import { requireOwner } from "../middleware.ts";
@@ -12,7 +19,6 @@ import { readIdeas } from "../storage/ideas.ts";
 import { editMeta, getMeta } from "../storage/video-meta.ts";
 import {
   CHANGE_LABELS,
-  CLAUDE_STATES,
   PAUSES_TOKEN,
   isClaudeBusyWith,
   notifyWatch,
@@ -22,7 +28,6 @@ import {
   visibleVideoStates,
   watchPendingJobs,
   withIdeaJobsStillPending,
-  type ClaudeState,
   type WatchChange,
   type WatchProgress,
   type WatchState,
@@ -36,11 +41,13 @@ const REVEAL_TTL_MS = 30e3;
 const STARTING_MS = 60e3;
 const FAST_POLL_MS = 120e3;
 const HEARTBEAT_EVERY_MS = 20e3;
+/** Cada lote debe poder cerrarse entero con un solo informe de progreso. */
+const MAX_BATCH_VIDEOS = 30;
 const VIDEO_ID = /^[a-f0-9]{10}$/;
 const CROSSED = "Se cruzaron dos cambios: probá de nuevo";
 
 /** What the pages get: the switch, whether the listener is listening, working or starting, Claude's state and each video. */
-function statusOf(state: WatchState, nowMs: number) {
+function statusOf(c: Context<ReloopEnv>, state: WatchState, nowMs: number) {
   const secondsAgo = state.heartbeatAt ? Math.max(0, Math.round((nowMs - state.heartbeatAt) / 1000)) : null;
   // it took work and has not gone back to listening yet
   const working =
@@ -67,7 +74,11 @@ function statusOf(state: WatchState, nowMs: number) {
     working,
     starting,
     heartbeatSecondsAgo: secondsAgo,
-    claude: CLAUDE_STATES.includes(state.claude as ClaudeState) ? (state.claude as ClaudeState) : null,
+    canChooseProvider: c.env.LOCAL_MODE === "1",
+    provider: providerOf(state),
+    ...(working && state.workingProvider ? { workingProvider: state.workingProvider } : {}),
+    claude: installationOf(state.claude),
+    codex: installationOf(state.codex),
     progress,
     videos: visibleVideoStates(state, nowMs),
   };
@@ -113,7 +124,7 @@ function cleanProgress(sent: Record<string, unknown>, nowMs: number): WatchProgr
     videos: (Array.isArray(sent.videos) ? sent.videos : [])
       .map(String)
       .filter((vid) => VIDEO_ID.test(vid))
-      .slice(0, 30),
+      .slice(0, MAX_BATCH_VIDEOS),
   };
 }
 
@@ -179,76 +190,92 @@ const revealWaiting = (state: WatchState, nowMs: number) =>
 async function listen(c: Context<ReloopEnv>) {
   const nowMs = Date.now();
   const since = Math.max(0, Number(c.req.query("since")) || 0);
-  const askedClaude = c.req.query("claude");
-  const claudeState = CLAUDE_STATES.includes(askedClaude as ClaudeState) ? askedClaude : null;
+  const installations = { claude: installationOf(c.req.query("claude")), codex: installationOf(c.req.query("codex")) };
   let newChanges: WatchChange[] = [];
   const ideas = await readIdeas(c.env);
-  const state =
-    (await updateWatchState(c.env, (current) => {
-      newChanges = current.enabled
-        ? withIdeaJobsStillPending(
-            (current.changes || [])
-              .filter((change) => Number(change.ms) > since)
-              .sort((first, second) => first.ms - second.ms),
-            ideas,
-          )
-        : [];
-      const claudeChanged = claudeState && claudeState !== current.claude;
+  const state = savedOrConflict(
+    await updateWatchState(c.env, (current) => {
+      // Solo cuenta la sesión de quien está consultando ahora. Un dato guardado puede estar vencido.
+      newChanges =
+        current.enabled && (providerOf(current) === "claude" || installations.codex === "ready")
+          ? withIdeaJobsStillPending(
+              (current.changes || [])
+                .filter((change) => Number(change.ms) > since)
+                .sort((first, second) => first.ms - second.ms),
+              ideas,
+            ).slice(0, MAX_BATCH_VIDEOS)
+          : [];
+      const changed =
+        (installations.claude && installations.claude !== current.claude) ||
+        (installations.codex && installations.codex !== current.codex);
       // the heartbeat is saved every ~20 s (not on every poll)
-      if (
-        !claudeChanged &&
-        !newChanges.length &&
-        current.heartbeatAt &&
-        nowMs - current.heartbeatAt < HEARTBEAT_EVERY_MS
-      )
+      if (!changed && !newChanges.length && current.heartbeatAt && nowMs - current.heartbeatAt < HEARTBEAT_EVERY_MS)
         return false;
       current.heartbeatAt = nowMs;
-      if (claudeState) current.claude = claudeState;
-      if (newChanges.length) current.workingAt = nowMs + 1; // it takes work: until it listens again, the page says «trabajando»
+      current.acknowledgedThrough = Math.max(current.acknowledgedThrough ?? 0, Math.min(nowMs, since));
+      if (installations.claude) current.claude = installations.claude;
+      if (installations.codex) current.codex = installations.codex;
+      if (newChanges.length) {
+        current.workingAt = nowMs + 1;
+        current.workingProvider = providerOf(current);
+      }
       // 29-11: it took them
       const taken = newChanges
         .filter((change) => change.vid && current.videos?.[change.vid]?.state === "requested")
         .map((change) => change.vid as string);
       setVideoStates(current, taken, (entry, at) => ({ ...entry!, state: "working", takenAt: at }));
-    })) || (await readWatchState(c.env)).state;
+    }),
+  );
   // 03/12/2026: the last pause mark, on every first line (switch on or off): the watcher syncs the marks files by itself
   const pausesSuffix = state.pauseMarkedAt ? ` ${PAUSES_TOKEN}${state.pauseMarkedAt}` : "";
   if (!state.enabled) {
     return sendText(
       c,
-      `sleep ${SLEEP_SECONDS}${pausesSuffix}\nEl switch «Claude atento» está apagado en Reloop: el escucha espera sin hacer nada hasta que lo prendas (en Contenido a escala).\n`,
+      `sleep ${SLEEP_SECONDS}${pausesSuffix}\nEl switch «Faro» está apagado en Reloop: el escucha espera sin hacer nada hasta que lo prendas (en Contenido a escala).\n`,
     );
   }
   // 23-11: there is a «Mostrar en Finder» waiting
   const revealSuffix = revealWaiting(state, nowMs) ? " reveal" : "";
   const last = newChanges[newChanges.length - 1];
+  const provider = providerOf(state);
+  const providerSuffix = provider === "codex" ? " provider:codex" : "";
   if (!last) {
-    const production = claudeState === "ready" ? await nextProductionJob(c.env) : undefined;
+    const production = installations[provider] === "ready" ? await nextProductionJob(c.env) : undefined;
     const productionSuffix = production ? " production:" + production : "";
     return sendText(
       c,
-      `wait ${state.fastPollAt && nowMs - state.fastPollAt < FAST_POLL_MS ? FAST_WAIT_SECONDS : WAIT_SECONDS}${revealSuffix}${pausesSuffix}${productionSuffix}\n`,
+      `wait ${state.fastPollAt && nowMs - state.fastPollAt < FAST_POLL_MS ? FAST_WAIT_SECONDS : WAIT_SECONDS}${revealSuffix}${pausesSuffix}${productionSuffix}${providerSuffix}\n`,
     );
   }
   return sendText(
     c,
-    `${[`changes ${last.ms}${pausesSuffix}`, ...newChanges.map(changeLine), ...WHAT_TO_DO].join("\n")}\n`,
+    `${[`changes ${last.ms}${pausesSuffix}${providerSuffix}`, ...newChanges.map(changeLine), ...WHAT_TO_DO].join("\n")}\n`,
   );
 }
 
 export const watchRoutes = new Hono<ReloopEnv>()
   .use("/api/watch", requireOwner)
   .use("/api/watch/*", requireOwner)
-  .get("/api/watch", async (c) => sendJson(c, statusOf((await readWatchState(c.env)).state, Date.now())))
-  .put("/api/watch", jsonBody<{ enabled: boolean }>(), async (c) => {
+  .get("/api/watch", async (c) => sendJson(c, statusOf(c, (await readWatchState(c.env)).state, Date.now())))
+  .put("/api/watch", jsonBody<WatchUpdate>(), async (c) => {
     const sent = objectOrEmpty(c.req.valid("json"));
+    if ("provider" in sent) {
+      const provider = sent.provider;
+      if (c.env.LOCAL_MODE !== "1") fail(403, "Solo podés cambiar el motor de Faro en tu equipo.");
+      if (!isAssistantProvider(provider) || "enabled" in sent)
+        fail(400, "Elegí un motor de Faro válido en un pedido separado.");
+      const saved = await updateWatchState(c.env, (current) => {
+        current.provider = provider;
+      });
+      return sendJson(c, statusOf(c, savedOrConflict(saved), Date.now()));
+    }
     if (typeof sent.enabled !== "boolean") fail(400, "Falta enabled (true o false)");
     const enabled = sent.enabled;
     const nowMs = Date.now();
     // 23-11 (a render requested with the switch off was left waiting): when turning it on, Claude also takes what was already waiting
     const pendingJobs = enabled
       ? await watchPendingJobs(c.env).catch((readError: unknown) => {
-          console.warn("watch: no pude leer las colas de Contenido a escala al prender Claude atento", readError);
+          console.warn("watch: no pude leer las colas de Contenido a escala al prender Faro", readError);
           return [];
         })
       : [];
@@ -257,6 +284,7 @@ export const watchRoutes = new Hono<ReloopEnv>()
       current.enabled = enabled;
       if (!enabled) {
         current.changes = [];
+        delete current.acknowledgedThrough;
         // 29-11: nobody will take the requested ones
         current.videos = Object.fromEntries(
           Object.entries(current.videos || {}).filter(([, entry]) => entry.state !== "requested"),
@@ -268,22 +296,22 @@ export const watchRoutes = new Hono<ReloopEnv>()
         ];
       }
     });
-    return sendJson(c, statusOf(savedOrConflict(state), nowMs));
+    return sendJson(c, statusOf(c, savedOrConflict(state), nowMs));
   })
   // 29-11 · «Hacer de nuevo con Claude atento» (review): puts the video in «redo» and tells the listener, even if it already was
   .post("/api/watch/request", jsonBody<{ vid: string }>(), async (c) => {
     const vid = String(objectOrEmpty(c.req.valid("json")).vid || "");
     if (!VIDEO_ID.test(vid)) fail(400, "Falta el video (vid)");
     const current = (await readWatchState(c.env)).state;
-    if (!current.enabled) fail(409, "Claude atento está apagado: prendelo y probá de nuevo");
-    if (isClaudeBusyWith((current.videos || {})[vid])) fail(409, "Claude ya está con este video: esperá a que termine");
+    if (!current.enabled) fail(409, "Faro está apagado: prendelo y probá de nuevo");
+    if (isClaudeBusyWith((current.videos || {})[vid])) fail(409, "Faro ya está con este video: esperá a que termine");
     const meta = await editMeta(c.env, vid, (each) => {
       each.status = "redo";
     });
     if (!meta) fail(404, "Ese video ya no está en Reloop");
     const state = await notifyWatch(c.env, null, { kind: "redo", vid, title: meta.title, skill: meta.skill || null });
-    if (state?.videos?.[vid]?.state !== "requested") fail(409, "Claude atento no recibió el pedido: probá de nuevo");
-    return sendJson(c, statusOf(state, Date.now()));
+    if (state?.videos?.[vid]?.state !== "requested") fail(409, "Faro no recibió el pedido: probá de nuevo");
+    return sendJson(c, statusOf(c, state, Date.now()));
   })
   // 29-11 · reloop.py launched watcher.py
   .post("/api/watch/starting", async (c) => {
@@ -291,20 +319,23 @@ export const watchRoutes = new Hono<ReloopEnv>()
     const state = await updateWatchState(c.env, (current) => {
       current.startingAt = nowMs;
     });
-    return sendJson(c, statusOf(savedOrConflict(state), nowMs));
+    return sendJson(c, statusOf(c, savedOrConflict(state), nowMs));
   })
   // 23-11 · the computer helper reports what Claude is doing
   .post(
     "/api/watch/progress",
-    jsonBody<Partial<Omit<WatchProgress, "videos">> & { videos?: string[] }>(),
+    jsonBody<Partial<Omit<WatchProgress, "videos">> & { videos?: string[]; provider?: AssistantProvider }>(),
     async (c) => {
       const nowMs = Date.now();
-      const progress = cleanProgress(objectOrEmpty(c.req.valid("json")), nowMs);
+      const sent = objectOrEmpty(c.req.valid("json"));
+      const progress = cleanProgress(sent, nowMs);
       // 23-11 · where each video Claude made ended up («Mostrar en Finder» opens it directly)
       const revealed = String(progress.video || "").match(/\/v\/([a-f0-9]{10})/)?.[1] ?? null;
       await updateWatchState(c.env, (current) => {
         current.progress = progress;
         current.workingAt = progress.finishedAt ? 0 : nowMs + 1;
+        if (progress.finishedAt) delete current.workingProvider;
+        else if (isAssistantProvider(sent.provider)) current.workingProvider = sent.provider;
         if (progress.finishedAt && progress.ok !== false && progress.file && revealed) {
           current.paths = Object.fromEntries(
             Object.entries({ ...current.paths, [revealed]: progress.file }).slice(-100),
@@ -425,9 +456,9 @@ export const watchRoutes = new Hono<ReloopEnv>()
         },
       ].slice(-5);
     });
-    return sendJson(c, { id: queued ? id : null, ...statusOf(savedOrConflict(state), nowMs) });
+    return sendJson(c, { id: queued ? id : null, ...statusOf(c, savedOrConflict(state), nowMs) });
   })
   // the listener: plain text, the first line says what to do → «wait 5» · «sleep 30» · «changes <until>» + one line per change;
   // after it, optional tokens: «reveal» (wait only) and «pauses:<ms>» (the last pause mark, 03/12/2026)
-  .get("/api/watch/listen", queryOf<{ since?: string; claude?: string }>(), listen)
+  .get("/api/watch/listen", queryOf<{ since?: string; claude?: string; codex?: string }>(), listen)
   .all("/api/watch/*", () => fail(404, "no existe"));

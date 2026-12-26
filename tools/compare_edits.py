@@ -10,13 +10,11 @@ import shutil
 import subprocess
 import tempfile
 import urllib.error
-import urllib.request
 
 import ff
-from reloop import BASE
+from reloop import BASE, local_http
 
 
-_local = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 # Container and video durations can differ by the final frame or AAC packet.
 _DURATION_TOLERANCE_SECONDS = 0.05
 _VIDEO_ID = re.compile(r"[a-f0-9]{10}")
@@ -26,7 +24,7 @@ _VIDEO_ID = re.compile(r"[a-f0-9]{10}")
 def _read(url, revision, timeout):
     """Report the specific reason a pinned revision can no longer be read."""
     try:
-        with _local.open(url, timeout=timeout) as response:
+        with local_http.open(url, timeout=timeout) as response:
             yield response
     except urllib.error.HTTPError as error:
         with error:

@@ -7,6 +7,7 @@
  * (titles, steps, reasons) goes in as plain text.
  */
 import { DOCK_TEXTS, attentiveTurnedOnMessage } from "../comun/attentive-status";
+import { ASSISTANT_PROVIDERS, isAssistantProvider, providerOf, type WatchUpdate } from "../comun/assistant-provider";
 import { type DockDescription, type DockItem, describeDock } from "./model";
 import type { AttentiveStore } from "./store";
 import {
@@ -28,6 +29,7 @@ export interface DockOptions {
 /** The mounted button. */
 export interface AttentiveDock {
   root: HTMLElement;
+  unmount(): void;
   /** The closed bar (the light and the switch): what must not cover the page's controls. */
   bar: HTMLElement;
   open(): void;
@@ -49,6 +51,15 @@ const SWITCH = `<button type="button" class="fa-sw" role="switch" aria-checked="
 const SKELETON = `
 <div class="fa-panel ${DOCK_FLOATING_CLASSES}" id="${PANEL_ID}" data-atento-panel role="region" aria-label="${DOCK_TEXTS.nombre}" hidden>
   <div class="fa-cab"><span class="fa-luz" aria-hidden="true"></span><span class="fa-nom">${DOCK_TEXTS.nombre}</span><span class="fa-ind"></span>${SWITCH}</div>
+  <fieldset class="fa-providers" hidden>
+    <legend>Asistente para los próximos pedidos</legend>
+    <div>${Object.entries(ASSISTANT_PROVIDERS)
+      .map(
+        ([value, label]) =>
+          `<label><input type="radio" name="faro-provider" value="${value}"><span>${label}</span></label>`,
+      )
+      .join("")}</div>
+  </fieldset>
   <p class="fa-det"></p>
   <ol class="fa-lista"></ol>
   <p class="fa-vacio">${DOCK_TEXTS.sinNada}</p>
@@ -57,7 +68,7 @@ const SKELETON = `
 <div class="fa-barra ${DOCK_FLOATING_CLASSES}" data-atento-barra>
   <button type="button" class="fa-btn" data-atento-abrir aria-expanded="false" aria-controls="${PANEL_ID}">
     <span class="fa-luz" aria-hidden="true"></span>
-    <span class="fa-caption"><span>${DOCK_TEXTS.nombre}</span><span class="fa-status"></span></span>
+    <span class="fa-caption"><span>${DOCK_TEXTS.nombre}</span><span class="fa-status"><span class="fa-state"></span><span class="fa-engine"></span></span></span>
   </button>
   ${SWITCH}
   <p class="fa-tip" id="${DOCK_ROOT_ID}-tip" role="tooltip" data-slot="tooltip-content" hidden></p>
@@ -110,12 +121,12 @@ const tipTargetOf = (event: Event): HTMLElement | null =>
  * @param options this page's video and the clock.
  */
 export function mountAttentiveDock(doc: Document, store: AttentiveStore, options: DockOptions): AttentiveDock {
-  if (!doc.getElementById(`${DOCK_ROOT_ID}-css`)) {
-    const style = doc.createElement("style");
-    style.id = `${DOCK_ROOT_ID}-css`;
-    style.textContent = DOCK_CSS;
-    doc.head.appendChild(style);
-  }
+  const styleId = `${DOCK_ROOT_ID}-css`;
+  const style = doc.getElementById(styleId) ?? doc.createElement("style");
+  style.id = styleId;
+  // Vite conserva el documento al actualizar la barra. Refrescá también la hoja que ya estaba montada.
+  if (style.textContent !== DOCK_CSS) style.textContent = DOCK_CSS;
+  if (!style.isConnected) doc.head.appendChild(style);
   const root = doc.createElement("div");
   root.id = DOCK_ROOT_ID;
   root.hidden = true;
@@ -127,6 +138,8 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     bar = $<HTMLElement>("[data-atento-barra]"),
     toggle = $<HTMLButtonElement>("[data-atento-abrir]"),
     switches = [...root.querySelectorAll<HTMLButtonElement>("[data-atento-switch]")],
+    providers = $<HTMLFieldSetElement>(".fa-providers"),
+    choices = [...providers.querySelectorAll("input")],
     live = $<HTMLElement>(".fa-vivo"),
     tooltip = $<HTMLElement>(".fa-tip"),
     message = $<HTMLElement>(".fa-msg");
@@ -190,10 +203,23 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     if (dock.finished && isOpen()) seenFinished = dock.finished.key; // the person is looking at it
     if (dock.finished && dock.finished.key !== seenFinished) root.dataset.finished = dock.finished.state;
     else delete root.dataset.finished;
-    $(".fa-cab .fa-ind").textContent = dock.indicador;
+    const idle = dock.estado === "vivo" || dock.estado === "off";
+    $(".fa-cab .fa-ind").textContent = idle ? "" : dock.indicador;
     const status = dock.estado === "vivo" ? "Activo" : dock.estado === "trab" ? "Trabajando" : dock.indicador;
-    $(".fa-status").textContent = status;
-    const name = `${DOCK_TEXTS.nombre}: ${status}`;
+    const response = store.get();
+    const provider = providerOf(response);
+    providers.hidden = !response?.canChooseProvider;
+    for (const choice of choices) {
+      choice.checked = choice.value === (response?.pendingProvider ?? provider);
+      choice.setAttribute("aria-disabled", String(saving));
+    }
+    const shown = response?.working ? response.workingProvider : provider;
+    const engine = providers.hidden || !shown ? "" : shown === "codex" ? "Codex" : "Claude";
+    const prefix = engine ? `${status} · ` : status;
+    $<HTMLElement>(".fa-status").hidden = idle && !engine;
+    $(".fa-state").textContent = idle ? "" : prefix;
+    $(".fa-engine").textContent = engine;
+    const name = `${DOCK_TEXTS.nombre}: ${prefix}${engine}`;
     const detail = dock.destacado ? `${dock.destacado.titulo}. ${dock.destacado.detalle}` : "";
     toggle.dataset.tip = detail || `Ver actividad de ${DOCK_TEXTS.nombre}`;
     toggle.setAttribute("aria-label", detail ? `${name}. ${detail}` : name);
@@ -201,7 +227,7 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     for (const switchButton of switches) {
       switchButton.setAttribute("aria-checked", String(dock.enabled));
       switchButton.dataset.tip = dock.enabled ? DOCK_TEXTS.apagar : DOCK_TEXTS.prender;
-      switchButton.disabled = saving;
+      switchButton.setAttribute("aria-disabled", String(saving));
     }
     $(".fa-det").textContent = dock.detalle;
     const listSignature = JSON.stringify(dock.videos);
@@ -233,37 +259,64 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     if (focusButton) toggle.focus();
   }
   toggle.addEventListener("click", () => (isOpen() ? close() : open()));
-  doc.addEventListener("keydown", (event) => {
+  function onKeyDown(event: KeyboardEvent) {
     if (event.key === "Escape") hideTooltip();
     if (event.key === "Escape" && isOpen()) close(true);
-  });
-  doc.addEventListener("pointerdown", (event) => {
+  }
+  function onPointerDown(event: PointerEvent) {
     if (isOpen() && event.target instanceof Node && !root.contains(event.target)) close();
-  });
-  async function flipSwitch(switchButton: HTMLButtonElement): Promise<void> {
-    const turnOn = switchButton.getAttribute("aria-checked") !== "true";
+  }
+  doc.addEventListener("keydown", onKeyDown);
+  doc.addEventListener("pointerdown", onPointerDown);
+  async function save(change: WatchUpdate): Promise<void> {
+    if (saving) return;
     saving = true;
-    showMessage(DOCK_TEXTS.guardando, true);
+    root.setAttribute("aria-busy", "true");
+    showMessage("", true);
     try {
-      const response = await store.setSwitch(turnOn);
-      showMessage(turnOn ? attentiveTurnedOnMessage(response) : "", false);
+      if ("provider" in change) {
+        await store.setProvider(change.provider);
+      } else {
+        const response = await store.setSwitch(change.enabled);
+        if (change.enabled && !isOpen()) showMessage(attentiveTurnedOnMessage(response), false);
+      }
     } catch (saveError) {
-      console.error(
-        `attentive-dock:view no se pudo ${turnOn ? "prender" : "apagar"} Claude atento (PUT /api/watch)`,
-        saveError,
-      );
+      console.error("attentive-dock:view no se pudo guardar la configuración de Faro (PUT /api/watch)", saveError);
       showMessage(saveError instanceof Error && saveError.message ? saveError.message : DOCK_TEXTS.noSeGuardo, true);
     } finally {
       saving = false;
+      root.setAttribute("aria-busy", "false");
       repaint();
     }
   }
-  for (const switchButton of switches) switchButton.addEventListener("click", () => void flipSwitch(switchButton));
+  for (const switchButton of switches)
+    switchButton.addEventListener(
+      "click",
+      () => void save({ enabled: switchButton.getAttribute("aria-checked") !== "true" }),
+    );
+  for (const choice of choices) {
+    // No deshabilitar el radio nativo durante el envío. El foco debe seguir ahí para la próxima flecha.
+    choice.addEventListener("click", (event) => {
+      if (saving) event.preventDefault();
+    });
+    choice.addEventListener("change", () => {
+      if (saving) return repaint();
+      if (choice.checked && isAssistantProvider(choice.value)) void save({ provider: choice.value });
+    });
+  }
 
-  store.subscribe(repaint);
+  const unsubscribe = store.subscribe(repaint);
   repaint();
   return {
     root,
+    unmount() {
+      unsubscribe();
+      doc.removeEventListener("keydown", onKeyDown);
+      doc.removeEventListener("pointerdown", onPointerDown);
+      hideTooltip();
+      if (messageTimer) clearTimeout(messageTimer);
+      root.remove();
+    },
     bar,
     open,
     close,

@@ -143,7 +143,7 @@ export function QuickRequest() {
         </Button>
         <Button variant="ghost" size="sm" onClick={() => go({ action: "memory" })}>
           <NotebookPen />
-          Lo que Claude recuerda
+          Lo que Faro recuerda
         </Button>
       </div>
     </Panel>

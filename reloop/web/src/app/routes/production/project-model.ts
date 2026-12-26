@@ -89,7 +89,7 @@ export function jobFocus(job: JobSummary): Focus | undefined {
       return task(
         job.mode === "manual" ? 1 : 12,
         job.mode === "manual" ? "Pasar pedido" : "Ver pedido",
-        job.mode === "manual" ? "Esperando al asistente" : "Esperando a Claude atento",
+        job.mode === "manual" ? "Esperando al asistente" : "Esperando a Faro",
       );
     case "running":
     case "cancelling":

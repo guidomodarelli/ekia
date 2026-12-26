@@ -1,5 +1,5 @@
 // @vitest-environment node
-/** Variantes de video: the projects (boards), the render queue «Generar con Claude», the helper and the styles. */
+/** Variantes de video: the projects (boards), the render queue «Generar con Faro», the helper and the styles. */
 import { afterAll, assert, beforeAll, describe, expect, it } from "vitest";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
 

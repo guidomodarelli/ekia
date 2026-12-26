@@ -100,7 +100,7 @@ export function IdeaComposer({
 
   const hasText = !!idea.trim();
   const asksNow = hasText && !dictation.recording;
-  const buttonLabel = dictation.recording ? "Terminar" : hasText ? "Pedírselo a Claude" : "Dictar tu idea";
+  const buttonLabel = dictation.recording ? "Terminar" : hasText ? "Pedírselo a Faro" : "Dictar tu idea";
 
   return (
     <div className="sticky bottom-0 z-(--layer-page-raised) mt-auto bg-[linear-gradient(transparent,var(--background)_28px)] pt-6 pb-[calc(16px+env(safe-area-inset-bottom))] sm:pt-8 group-data-selecting/page:invisible">
@@ -126,14 +126,14 @@ export function IdeaComposer({
         <ChoiceMenu
           question="¿Para qué es?"
           value={intent}
-          noAnswer={{ value: "", label: LET_CLAUDE_PROPOSE, hint: "Claude te muestra opciones y recomienda una." }}
+          noAnswer={{ value: "", label: LET_CLAUDE_PROPOSE, hint: "Faro te muestra opciones y recomienda una." }}
           groups={intentGroups}
           onValueChange={onIntentChange}
         />
         <ChoiceMenu
           question="Formato"
           value={shape}
-          noAnswer={{ value: "", label: LET_CLAUDE_PROPOSE, hint: "Claude te muestra opciones y recomienda una." }}
+          noAnswer={{ value: "", label: LET_CLAUDE_PROPOSE, hint: "Faro te muestra opciones y recomienda una." }}
           groups={shapeGroups(isIntent(intent) ? intent : "")}
           onValueChange={onShapeChange}
         />
