@@ -363,14 +363,13 @@ def saved_pace():
 
 
 # ---------------------------------------------------------------- scripts
-def text_and_direction(item, text_field):
-    """A line of the simple script: a plain text, or an object with its text (`texto` for the lines and the
-    closing, `dice` for the hooks) and its direction: how to record it (`tomas`) and how to say it (`como_decirlo`).
-    Returns (text, direction): only what it has (anything else goes on, for check_script)."""
-    if not isinstance(item, dict):
-        return ("" if item is None else str(item)), {}
-    return str(item.get(text_field) or ""), {field: item[field] for field in DIRECTION_FIELDS
-                                             if item.get(field) not in (None, [], "")}
+def text_and_direction(item, text_field, location):
+    """Read a spoken line without turning malformed JSON into text for the camera."""
+    if item is None or isinstance(item, str):
+        return item or "", {}
+    if not isinstance(item, dict) or not isinstance(item.get(text_field), str):
+        raise ValueError(f"En «{location}» usá texto o un objeto con texto en «{text_field}».")
+    return item[text_field], {field: item[field] for field in DIRECTION_FIELDS if item.get(field) not in (None, [], "")}
 
 
 def simple_to_full(document):
@@ -383,27 +382,31 @@ def simple_to_full(document):
             raise ValueError(f"Usá una lista para «{field}» o quitá ese campo si no hay alternativas.")
     g = {key: document[key] for key in SCRIPT_FIELDS if key in document}
     opening = document["gancho"]
-    hook, direction = text_and_direction(opening, "dice")
+    hook, direction = text_and_direction(opening, "dice", "gancho")
     card = str(opening.get("placa") or "") if isinstance(opening, dict) else ""
     g["ganchos"] = [{"placa": card, "dice": hook, **direction}]
     g["partes"] = []
-    for line in document["lineas"]:
-        text, direction = text_and_direction(line, "texto")
+    for index, line in enumerate(document["lineas"], 1):
+        text, direction = text_and_direction(line, "texto", f"lineas · {index}")
         if text.strip():
             screen = str(line.get("pantalla") or "").strip() if isinstance(line, dict) else ""
             g["partes"].append({"texto": text, "formato": "cara", "pantalla": screen, "dato": False, **direction})
     g["variantes"] = []
-    for extra in document.get("ganchos_extra") or []:
-        text, direction = text_and_direction(extra, "dice")
+    for index, extra in enumerate(document.get("ganchos_extra", []), 1):
+        text, direction = text_and_direction(extra, "dice", f"ganchos_extra · {index}")
         fields = extra if isinstance(extra, dict) else {}
         if text.strip():
             g["variantes"].append({"dice": text, "placa": str(fields.get("placa") or ""),
                                    "angulo": str(fields.get("angulo") or ""), **direction})
-    closing, direction = text_and_direction(document.get("cierre") or "", "texto")
+    closing, direction = text_and_direction(document.get("cierre"), "texto", "cierre")
     g["cierre"] = closing.strip()
     g.update({f"cierre_{field}": value for field, value in direction.items()})
-    g["cierres_extra"] = [str(ending).strip() for ending in document.get("cierres_extra") or []
-                          if ending is not None and str(ending).strip()]
+    g["cierres_extra"] = []
+    for index, ending in enumerate(document.get("cierres_extra", []), 1):
+        if ending is not None and not isinstance(ending, str):
+            raise ValueError(f"En «cierres_extra · {index}» escribí el cierre como texto.")
+        if ending and ending.strip():
+            g["cierres_extra"].append(ending.strip())
     return g
 
 

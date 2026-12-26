@@ -109,6 +109,14 @@ class ScriptFormatTests(unittest.TestCase):
                     errors, _ = preproduction.check_script({**script("Principal"), field: value})
                     self.assertTrue(any(field in error and "lista" in error for error in errors), errors)
 
+    def test_a_malformed_line_cannot_be_saved_as_python_text_or_silently_lost(self):
+        for field, value in (("gancho", {"texto": "Ojo"}), ("lineas", [["Mirá"]]), ("cierre", ["¿Y vos?"]),
+                             ("ganchos_extra", [{"texto": "Otra"}]), ("ganchos_extra", [["Otra"]]),
+                             ("cierres_extra", [{"texto": "¿Qué harías vos?"}])):
+            with self.subTest(field=field, value=value):
+                errors, _ = preproduction.check_script({**script("Principal"), field: value})
+                self.assertTrue(any(field in error for error in errors), errors)
+
     def test_only_current_author_fields_reach_the_normalized_document(self):
         document = {**script("Principal"), "para_grabar": {"gancho": 2}, "elegido": 1, "reviewTerms": ["dato"]}
         self.assertEqual(preproduction.simple_to_full(document), preproduction.simple_to_full(script("Principal")))
