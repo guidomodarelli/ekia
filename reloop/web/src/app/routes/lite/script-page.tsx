@@ -185,9 +185,15 @@ function ScriptDetail({ id }: { id: string }) {
         }
       : undefined;
 
-  async function startReading(current: Script): Promise<void> {
+  function startReading(current: Script): void {
     if (checkingReading.current) return;
     checkingReading.current = true;
+    void readLatest(current).finally(() => {
+      checkingReading.current = false;
+    });
+  }
+
+  async function readLatest(current: Script): Promise<void> {
     let latest = current;
     try {
       const fresh = await queryClient.fetchQuery({ ...scriptQuery(api, id), staleTime: 0 });
@@ -202,8 +208,6 @@ function ScriptDetail({ id }: { id: string }) {
     } catch (fetchError) {
       console.warn(`lite:startReading no pude traer la última versión del guion ${id}`, fetchError);
       ui.toast("No pude traer la última versión del guion: leés la que tenías", STALE_SCRIPT_TOAST_MS);
-    } finally {
-      checkingReading.current = false;
     }
     setReading({
       title: latest.titulo ?? "",

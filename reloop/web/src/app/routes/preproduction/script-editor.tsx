@@ -684,7 +684,14 @@ export function ScriptEditor({
         className={cn("m-0 display-title text-3xl leading-[1.1] [overflow-wrap:anywhere] sm:text-4xl", KEY_WORDS)}
         dangerouslySetInnerHTML={{ __html: scriptHtml(script.titulo) || "Tu guion" }}
       />
-      <ScriptAside status={status} expanded={unfolded.details} setExpanded={(details) => onUnfold({ details })}>
+      <ScriptAside
+        status={status}
+        intencion={decisions.intencion}
+        forma={decisions.forma}
+        idea={script.idea ?? ""}
+        expanded={unfolded.details}
+        setExpanded={(details) => onUnfold({ details })}
+      >
         <ScriptTabs
           panels={panels}
           missingResource={missingResource}

@@ -667,6 +667,8 @@ describe("Resumen del guion", () => {
     const script = {
       id,
       titulo: "Preparar una clase",
+      intencion: "educar",
+      forma: "antes_despues",
       idea: "Mostrar el ejercicio. ".repeat(100),
       descripcion: "La introducción. ".repeat(112),
       recursos: EMPTY_RESOURCES,
@@ -695,11 +697,16 @@ describe("Resumen del guion", () => {
 
   it("deja los detalles plegados y respeta el ancho del teléfono", async ({ onTestFinished }) => {
     const width = 320;
-    const { page, times, expand } = await openSummary(width, onTestFinished);
+    const { page, summary, times, expand } = await openSummary(width, onTestFinished);
 
     expect(await times.isVisible(), `${issue}`).toBe(false);
+    for (const label of ["Enseñar", "Antes y después", "Mostrar el ejercicio."]) {
+      expect(await summary.getByText(label).filter({ visible: true }).count(), `${issue}`).toBe(1);
+    }
+    expect((await summary.boundingBox())!.height, `${issue}`).toBeLessThan(172);
     await expand.click();
     expect(await times.isVisible(), `${issue}`).toBe(true);
+    expect(await summary.getByText("Mostrar el ejercicio.").filter({ visible: true }).count(), `${issue}`).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `${issue}`).toBeLessThanOrEqual(width);
     await expand.click();
     expect(await times.isVisible(), `${issue}`).toBe(false);

@@ -1124,7 +1124,7 @@ describe("Guiones", () => {
       `ERROR: falta la referencia del total. ${TIMING_GUIDE}`,
     ).toBeTruthy();
     await openSettings();
-    expect(screen.getByText(/^Contar cómo edito/)).toBeTruthy();
+    expect(within(screen.getByRole("tabpanel", { name: "Resumen" })).getByText(/^Contar cómo edito/)).toBeTruthy();
   });
 
   it("estimates the single opening without inventing a target for a free script", async () => {
@@ -1309,6 +1309,7 @@ describe("Guiones", () => {
     await user.click(list.getByRole("button", { name: /Cómo edito un reel/ }));
 
     const summary = within(await screen.findByRole("complementary", { name: "Resumen del guion" }));
+    await user.click(summary.getByRole("button", { name: "Detalles del guion" }));
     expect(summary.getByText("Enseñar"), `${issue}`).toBeTruthy();
     expect(summary.getByText("Antes y después"), `${issue}`).toBeTruthy();
     expect(summary.getByText(SCRIPT.idea), `${issue}`).toBeTruthy();

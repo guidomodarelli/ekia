@@ -25,11 +25,15 @@ interface IntentAndShape {
 /** Keeps the current status visible and collapses the reference material only when it cannot sit beside the script. */
 export function ScriptAside({
   status,
+  intencion,
+  forma,
+  idea,
   children,
   expanded,
   setExpanded,
-}: {
+}: IntentAndShape & {
   status: ScriptState;
+  idea: string;
   children: ReactNode;
   expanded: boolean;
   setExpanded: (expanded: boolean) => void;
@@ -57,6 +61,9 @@ export function ScriptAside({
           />
         </Button>
       </div>
+      {!expanded ? (
+        <ScriptOverview intencion={intencion} forma={forma} idea={idea} className="mt-2 xl:hidden [&_p]:line-clamp-2" />
+      ) : null}
       <div id={detailsId} className={cn("mt-3 min-w-0 gap-4 xl:grid", expanded ? "grid" : "hidden")}>
         {children}
       </div>
