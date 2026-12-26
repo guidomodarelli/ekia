@@ -43,6 +43,7 @@ it("WebMCP propone sobre la versión abierta. Solo la persona puede guardar la f
       partes: [{ texto: "Este es el dato.", pantalla: "Material privado." }],
       cierre: "¿Te pasó?",
       cierres_extra: ["¿Qué harías?"],
+      cierres_extra_tomas: [[{ plano: "medio" }]],
     },
   });
   expect(answer.status(), `${issue}`).toBe(200);
@@ -128,6 +129,17 @@ it("WebMCP propone sobre la versión abierta. Solo la persona puede guardar la f
   await panel.waitFor({ state: "detached" });
   await page.getByRole("button", { name: "Otro cierre", exact: true }).click();
   expect(await page.getByText(closing.propuesta, { exact: true }).count(), `${issue}`).toBe(1);
+  expect((await stored()).cierres_extra_tomas, `${issue}`).toStrictEqual([[{ plano: "medio" }]]);
+  const accepted = await stored();
+  for (const invalid of [
+    { replaceExtraClosing: { index: 1, text: "Fuera de rango" } },
+    { replaceExtraClosing: { index: 0, text: " " } },
+    { replaceExtraClosing: { index: 0, text: "Un cierre" }, cierre: "Otro cambio" },
+  ]) {
+    const rejected = await page.request.post(resource, { data: { editado_base: accepted.editado, ...invalid } });
+    expect(rejected.status(), `${issue}`).toBe(400);
+  }
+  expect(await stored(), `${issue}`).toStrictEqual(accepted);
   await page.evaluate(() => {
     location.hash = "#/all";
   });
@@ -226,7 +238,38 @@ it("resuelve el gancho por su posición guardada y respeta los textos locales qu
     .poll(async () => (await runTool(page, "leer_guion_abierto")).version, { message: issue })
     .toBe((await stored()).editado);
   await suggest("hook-2", "Tercera corregida", "La apertura nueva");
-  await accept.click();
+  let confirm!: () => void;
+  const awaitingConfirmation = new Promise<void>((resolve) => {
+    confirm = resolve;
+  });
+  let reportArrival!: () => void;
+  const arrived = new Promise<void>((resolve) => {
+    reportArrival = resolve;
+  });
+  await page.route(
+    resource,
+    async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const response = await route.fetch();
+      reportArrival();
+      await awaitingConfirmation;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  const manual = "Este texto se terminó de ingresar después del envío.";
+  const line = page.locator('[role="textbox"][aria-label="Línea 1"]');
+  try {
+    await accept.click();
+    await arrived;
+    // The editor blocks new keystrokes. A late input already in progress must not become the saved baseline either.
+    await line.evaluate((element, text) => {
+      element.textContent = text;
+      element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+    }, manual);
+  } finally {
+    confirm();
+  }
   await panel.waitFor({ state: "detached" });
   expect((await emptyHook.innerText()).trim(), `${issue}`).toBe("");
   expect(await second.innerText(), `${issue}`).toBe("La apertura nueva");
@@ -234,4 +277,8 @@ it("resuelve el gancho por su posición guardada y respeta los textos locales qu
     (await stored()).variantes.map((hook: { dice: string }) => hook.dice),
     `${issue}`,
   ).toEqual(["La apertura nueva"]);
+  await expect.poll(async () => (await stored()).partes[0].texto, { message: issue, timeout: 5000 }).toBe(manual);
+  await page.reload();
+  await line.waitFor();
+  expect(await line.innerText(), `${issue}`).toBe(manual);
 }, 180000);

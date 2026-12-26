@@ -72,7 +72,7 @@ export function suggestedEdit(script: Script, change: Suggestion): ScriptEdit {
     };
   }
   if (!index) return { cierre: text };
-  return { cierres_extra: script.cierres_extra.map((closing, extra) => (extra + 1 === index ? text : closing)) };
+  return { replaceExtraClosing: { index: index - 1, text } };
 }
 
 /** Registra las dos acciones durante la vida del editor. Al cambiar de guion se retiran juntas. */

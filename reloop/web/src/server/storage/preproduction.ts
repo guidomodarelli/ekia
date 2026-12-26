@@ -167,6 +167,8 @@ export interface ScriptEdit {
   variantes?: (Partial<ScriptVariant> | string)[];
   cierre?: string;
   cierres_extra?: string[];
+  /** Replace words at a saved alternate position, keeping that position's camera directions. */
+  replaceExtraClosing?: { index: number; text: string };
   estado?: ScriptState;
   phraseReview?: PhraseReviewEdit;
   moveOption?: ScriptOptionMove;
@@ -523,6 +525,24 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
 
 /** What the page changes: the chosen hook, the texts, the extra hooks and the status. */
 export function editScript(previous: Script, edit: Record<string, unknown>): Script {
+  if (edit.replaceExtraClosing !== undefined) {
+    const replacement = edit.replaceExtraClosing;
+    if (
+      !Number.isFinite(edit.editado_base) ||
+      Object.keys(edit).some((field) => field !== "editado_base" && field !== "replaceExtraClosing") ||
+      !isPlainObject(replacement) ||
+      typeof replacement.index !== "number" ||
+      !Number.isInteger(replacement.index) ||
+      replacement.index < 0 ||
+      replacement.index >= previous.cierres_extra.length
+    )
+      return fail(400, "Elegí un cierre alternativo de la versión abierta.");
+    if (typeof replacement.text !== "string" || !visibleText(preClean(replacement.text)))
+      return fail(400, "Completá el texto del cierre alternativo.");
+    const script = structuredClone(previous);
+    script.cierres_extra[replacement.index] = preClean(replacement.text);
+    return finishScriptEdit(previous, script);
+  }
   if (edit.moveOption !== undefined) {
     const script = structuredClone(previous);
     const moved = moveScriptOption(script, edit);

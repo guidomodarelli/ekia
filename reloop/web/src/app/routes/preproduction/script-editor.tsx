@@ -158,6 +158,18 @@ const decisionsOf = (script: Script): ScriptDecisionValues => ({
 const textOf = (element: HTMLElement | null | undefined): string => (element ? storedTextOf(element.innerHTML) : "");
 /** An editable line as plain text, for what is copied. */
 const plainOf = (element: HTMLElement | null | undefined): string => plainTextOf(textOf(element));
+
+/** The server confirms only the submitted words. Later keystrokes must still trigger autosave. */
+function confirmedKeys(script: Script) {
+  return {
+    lastTexts: JSON.stringify({
+      hook: storedTextOf(script.ganchos[0].dice),
+      parts: script.partes.map((part) => storedTextOf(part.texto)),
+      closing: storedTextOf(script.cierre ?? ""),
+    }),
+    lastVariants: JSON.stringify(script.variantes.map((variant) => storedTextOf(variant.dice))),
+  };
+}
 /**
  * The editor of one version of one script.
  *
@@ -697,20 +709,28 @@ export function ScriptEditor({
     const state = saving.current;
     if (state.pending || refusedFields.current.size || state.editado !== reviewed.editado) return false;
     // Los últimos textos enviados todavía pueden haber sido rechazados. Compará con la respuesta confirmada.
-    return (
-      textsKey() ===
-        JSON.stringify({
-          hook: storedTextOf(reviewed.ganchos[0].dice),
-          parts: reviewed.partes.map((part) => storedTextOf(part.texto)),
-          closing: storedTextOf(reviewed.cierre ?? ""),
-        }) && variantsKey() === JSON.stringify(reviewed.variantes.map((variant) => storedTextOf(variant.dice)))
-    );
+    const confirmed = confirmedKeys(reviewed);
+    return textsKey() === confirmed.lastTexts && variantsKey() === confirmed.lastVariants;
   }
 
   /** Usar la misma cola y versión que la edición manual sin cambiar la frase antes de la confirmación. */
   async function acceptProposal(change: Suggestion) {
     const blocked = "Terminá de guardar los cambios del guion antes de aceptar la propuesta.";
     if (!readyForProposal() || moving || changingStatus || !online) return { error: blocked };
+    const [group, number] = change.id.split("-");
+    const index = Number(number ?? 1) - 1;
+    const row = variants.filter((variant) => textOf(lines.current.variants.get(variant.key)))[index - 1];
+    const target =
+      group === "body"
+        ? lines.current.parts[index]
+        : group === "hook"
+          ? index === 0
+            ? lines.current.hook
+            : row && lines.current.variants.get(row.key)
+          : index === 0
+            ? lines.current.closing
+            : null;
+    const original = textOf(target);
     setMoving(true);
     let result: { version: number } | { error: string } = { error: blocked };
     await save(
@@ -720,24 +740,10 @@ export function ScriptEditor({
           result = { error: problem ?? blocked };
           return;
         }
-        const [group, number] = change.id.split("-");
-        const index = Number(number ?? 1) - 1;
-        const row = variants.filter((variant) => textOf(lines.current.variants.get(variant.key)))[index - 1];
-        const target =
-          group === "body"
-            ? lines.current.parts[index]
-            : group === "hook"
-              ? index === 0
-                ? lines.current.hook
-                : row && lines.current.variants.get(row.key)
-              : index === 0
-                ? lines.current.closing
-                : null;
-        if (target) target.textContent = change.propuesta;
+        if (target && textOf(target) === original) target.textContent = change.propuesta;
         else if (group === "closing" && index > 0)
           setClosings((current) => ({ ...current, others: confirmed.cierres_extra }));
-        autosave.current.lastTexts = textsKey();
-        autosave.current.lastVariants = variantsKey();
+        Object.assign(autosave.current, confirmedKeys(confirmed));
         refreshMeter();
         result = { version: confirmed.editado };
       },
