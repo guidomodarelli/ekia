@@ -93,6 +93,24 @@ function recordingSupports(script: Script): RecordingSupport[] {
   return supports;
 }
 
+/**
+ * A removed cue cannot count as ready or supply a video to an editing job.
+ * @param script - The current text and its saved recording progress.
+ * @returns Only the visual cues, readiness marks and clip links that still apply.
+ */
+export function supportProgress(script: Script) {
+  const supports = recordingSupports(script);
+  const supportIds = new Set(supports.map((support) => support.id));
+  const ready = new Set(script.recording?.readySupports);
+  return {
+    supports,
+    readySupports: [...supportIds].filter((id) => ready.has(id)),
+    supportVideos: Object.fromEntries(
+      Object.entries(script.recording?.supportVideos ?? {}).filter(([id]) => supportIds.has(id)),
+    ),
+  };
+}
+
 /** A user can mark a script as recorded directly from the editor without opening a recording session. */
 function progressOf(script: Script) {
   const blocks = recordingBlocks(script);
@@ -102,11 +120,9 @@ function progressOf(script: Script) {
     currentBlock: script.recording ? script.recording.currentBlock : finished ? null : blocks[0]!.id,
     completedBlocks: script.recording?.completedBlocks ?? (finished ? blocks.map((block) => block.id) : []),
     retakes: script.recording?.retakes ?? {},
-    readySupports: script.recording?.readySupports ?? [],
-    supportVideos: script.recording?.supportVideos ?? {},
+    ...supportProgress(script),
     videoIds: script.recording?.videoIds ?? [],
     updatedAt: script.recording?.updatedAt ?? null,
-    supports: recordingSupports(script),
   };
 }
 
@@ -135,12 +151,13 @@ export function recordingView(script: Script) {
 export function recordingSummary(script: Script): RecordingSummary | undefined {
   const progress = script.recording;
   if (!progress) return undefined;
-  const supportVideoIds = [...new Set(Object.values(progress.supportVideos ?? {}))];
+  const { blocks, supports, readySupports, supportVideos } = progressOf(script);
+  const supportVideoIds = [...new Set(Object.values(supportVideos))];
   return {
     currentBlock: progress.currentBlock,
     completed: progress.completedBlocks.length,
-    total: recordingBlocks(script).length,
-    pendingSupports: recordingSupports(script).length - progress.readySupports.length,
+    total: blocks.length,
+    pendingSupports: supports.length - readySupports.length,
     ...(supportVideoIds.length ? { supportVideoIds } : {}),
     videoIds: progress.videoIds,
     updatedAt: progress.updatedAt,

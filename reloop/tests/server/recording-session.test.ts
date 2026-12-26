@@ -1,6 +1,12 @@
 // @vitest-environment node
 /** The recording session is shared between the desktop, the phone and the script editor. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { newScript } from "../../web/src/server/storage/preproduction.ts";
+import {
+  applyRecordingCommand,
+  recordingSummary,
+  recordingView,
+} from "../../web/src/server/storage/recording-session.ts";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
 
 let server: TestServer;
@@ -120,6 +126,35 @@ const change = (id: string, version: number, action: Record<string, unknown>) =>
   server.json<View>("POST", `/api/recording/${id}`, { json: { version, ...action } });
 
 describe("shared recording progress", () => {
+  it("counts and links only supports present in the current script", () => {
+    const current = newScript(script, "20261221-105501", null);
+    current.recording = {
+      currentBlock: "body-1",
+      completedBlocks: [],
+      retakes: {},
+      readySupports: ["body-2"],
+      supportVideos: { "body-2": "orphaned-clip" },
+      videoIds: [],
+      updatedAt: "2026-12-21T10:55:01Z",
+    };
+
+    const view = recordingView(current);
+    expect(view.readySupports, `${supportError}`).toStrictEqual([]);
+    expect(view.supportVideos, `${supportError}`).toStrictEqual({});
+    expect(recordingSummary(current), `${progressError}`).toMatchObject({ pendingSupports: 1 });
+    expect(recordingSummary(current), `${supportError}`).not.toHaveProperty("supportVideoIds");
+
+    const saved = applyRecordingCommand(current, {
+      action: "support",
+      supportId: "body-1",
+      ready: true,
+      version: current.editado,
+    });
+    expect(saved.recording?.readySupports, `${supportError}`).toStrictEqual(["body-1"]);
+    expect(saved.recording?.supportVideos, `${supportError}`).toStrictEqual({});
+    expect(recordingSummary(saved), `${progressError}`).toMatchObject({ pendingSupports: 0 });
+  });
+
   it("resumes on the phone, repeats one block and exposes the same counts to the scripts list", async () => {
     const id = "20261221-100003";
     await save(id);

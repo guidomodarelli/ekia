@@ -4,6 +4,7 @@ import type { Bindings } from "../env.ts";
 import { fail } from "../http.ts";
 import { readIdeas } from "../storage/ideas.ts";
 import { PRE_SCRIPTS, type Script } from "../storage/preproduction.ts";
+import { supportProgress } from "../storage/recording-session.ts";
 import { SCALE_BOARDS } from "../storage/render-queue.ts";
 import { readSeries } from "../storage/series.ts";
 import { readStory } from "../storage/stories.ts";
@@ -60,11 +61,10 @@ export async function recordingSources(env: Bindings, refs: string[]) {
   for (const script of selected) {
     if (!script.startsWith("script:")) continue;
     const source = await (await env.VIDEOS.get(PRE_SCRIPTS + script.slice(7) + ".json"))?.json<Script>();
-    const progress = source?.recording;
-    if (!progress) continue;
-    const takes = progress.videoIds.map((id) => "video:" + id).filter((key) => selected.has(key));
+    if (!source?.recording) continue;
+    const takes = source.recording.videoIds.map((id) => "video:" + id).filter((key) => selected.has(key));
     const supports: Record<string, string> = {};
-    for (const [block, id] of Object.entries(progress.supportVideos ?? {})) {
+    for (const [block, id] of Object.entries(supportProgress(source).supportVideos)) {
       const key = "video:" + id;
       if (selected.has(key)) supports[block] = key;
     }

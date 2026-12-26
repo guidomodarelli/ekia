@@ -16,7 +16,7 @@ const BATCH_SIZE = 5;
  * The version of each kind's summary. Change it when `readAsset` starts to say something else about the same data: a saved
  * summary is reused while its sources do not change, so without a new version the old one would stay.
  */
-const PROJECTIONS: Record<string, string> = { script: "script-v2", video: "video-v3" };
+const PROJECTIONS: Record<string, string> = { script: "script-v3", video: "video-v3" };
 const sources = {
   script: PRE_SCRIPTS,
   series: SERIES_PREFIX,
