@@ -30,6 +30,46 @@ def closed_port():
 
 
 class WatcherSourcesTests(unittest.TestCase):
+    def test_codex_builds_scale_segments_without_writing_to_the_kit(self):
+        import watcher_codex
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        downloads = []
+
+        class Versions(BaseHTTPRequestHandler):
+            def do_GET(self):
+                downloads.append(self.path)
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"una version de prueba")
+
+        with tempfile.TemporaryDirectory() as kit, tempfile.TemporaryDirectory() as workspace, \
+                ThreadingHTTPServer(("127.0.0.1", 0), Versions) as server:
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                env = watcher_codex.environment({**os.environ, "EKIA_HOME": kit,
+                                                "RELOOP_URL": f"http://127.0.0.1:{server.server_port}"}, workspace)
+                probe = """
+import scale
+segments, missing = scale.step_segments([dict(n=1,vid="a000000012",a=0,b=2), dict(n=2,vid="a000000012",a=3,b=5)])
+assert not missing and len(segments) == 2 and segments[0]["arch"] == segments[1]["arch"]
+print(segments[0]["arch"])
+"""
+                result = subprocess.run([sys.executable, "-c", probe], cwd=TOOLS_DIR, env=env,
+                                        capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                version = os.path.realpath(result.stdout.strip())
+                self.assertEqual(os.path.commonpath([os.path.realpath(workspace), version]), os.path.realpath(workspace))
+                self.assertFalse(os.path.exists(os.path.join(kit, "scale")))
+                with open(version, "rb") as saved:
+                    self.assertEqual(saved.read(), b"una version de prueba")
+                self.assertEqual(downloads, ["/raw/a000000012"])
+            finally:
+                server.shutdown()
+                worker.join(timeout=2)
+
     def test_local_reloop_tools_share_the_network_path_of_the_sandbox(self):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         import threading

@@ -16,10 +16,13 @@ def executable(env=None):
     return shutil.which("codex", path=env.get("PATH"))
 
 
-def environment(base):
-    """No ofrecer la opción de facturar con una clave de API heredada."""
-    return {**{key: value for key, value in base.items() if key not in ("OPENAI_API_KEY", "CODEX_API_KEY")},
-            "RELOOP_FARO_TASK": "1"}
+def environment(base, workspace=None):
+    """Usar la sesión de ChatGPT y guardar la caché de cada trabajo fuera del kit de solo lectura."""
+    env = {key: value for key, value in base.items() if key not in ("OPENAI_API_KEY", "CODEX_API_KEY", "RELOOP_FARO_WORKSPACE")}
+    env["RELOOP_FARO_TASK"] = "1"
+    if workspace:
+        env["RELOOP_FARO_WORKSPACE"] = os.path.realpath(workspace)
+    return env
 
 
 def status(binary, env, log, flags=0):

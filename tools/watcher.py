@@ -745,14 +745,14 @@ def run_assistant(f, prompt, task, prog=None):
     b = watcher_codex.executable(env) if codex else claude_bin()
     if not b:
         return False, "No encuentro Codex CLI en esta compu." if codex else "No encuentro Claude Code en esta compu.", False
+    folder = os.path.expanduser(f.get("carpeta") or HOME)
     if codex:
-        env = watcher_codex.environment(env)
+        env = watcher_codex.environment(env, folder)
         if watcher_codex.status(b, env, log, WIN_CLAUDE_FLAGS if WIN else 0) != "ready":
             return False, "Iniciá sesión en Codex con ChatGPT para retomar el pedido.", True
     elif not is_logged_in(b):
         return False, "Falta autorizar a Claude en esta compu (una sola vez).", True
     conf = read_json(CONF, {})
-    folder = os.path.expanduser(f.get("carpeta") or HOME)
     if not os.path.isdir(folder):
         return False, f"No encuentro la carpeta de trabajo ({folder}).", False
     sid = str(uuid.uuid4())
