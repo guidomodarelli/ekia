@@ -133,7 +133,7 @@ const COVERED_SHARE = 0.15;
 
 /** What counts as a control of the page: what the person taps or types in. */
 const PAGE_CONTROLS =
-  "a[href],button,input,select,textarea,label,summary,[role=button],[role=switch],[tabindex]:not([tabindex='-1'])";
+  "a[href],button,input,select,textarea,label,summary,[contenteditable=true],[data-script-phrase],[role=button],[role=switch],[tabindex]:not([tabindex='-1'])";
 
 /**
  * Whether the closed button, at this size, covers a control of the page where it is now: a control whose box overlaps
@@ -147,30 +147,33 @@ function coversControlsAt(doc: Document, dock: AttentiveDock, size: DockSize): b
   const scrolls = pageScrolls(doc);
   for (const control of doc.querySelectorAll<HTMLElement>(PAGE_CONTROLS)) {
     if (dock.root.contains(control)) continue;
-    const box = control.getBoundingClientRect();
-    const left = Math.max(box.left, area.left);
-    const right = Math.min(box.right, area.right);
-    const top = Math.max(box.top, area.top);
-    const bottom = Math.min(box.bottom, area.bottom);
-    if (right <= left || bottom <= top) continue;
-    // on a page that scrolls, a control in its flow counts only if the button covers a good part of it: a drawing tool
-    // or «✓ Bien» under it when the page opens (29/11/2026), not the corner of a list's row, which still takes the tap
-    // and fills the phone's screen (counting those, the button was always hidden, 29/11/2026).
-    // Even a small overlap hides the native menu arrow or the selected option or the insertion point on a wide editing field.
-    // The page's main action (the default Button) is read whole too: «Comentar en 00:12».
-    const keptWhole = control.matches(
-      'input,select,textarea,button[aria-pressed],[data-variant="default"],[role="combobox"],[contenteditable="true"]',
-    );
-    if (!keptWhole && scrolls && !staysWhenScrolling(doc, control)) {
-      const coveredShare = ((right - left) * (bottom - top)) / (box.width * box.height);
-      if (coveredShare < COVERED_SHARE) continue;
+    // Inline phrases wrap. The middle of the whole box can be empty even when an earlier line is covered.
+    const lines = control.hasAttribute("data-script-phrase") ? control.getClientRects() : null;
+    for (const box of lines?.length ? lines : [control.getBoundingClientRect()]) {
+      const left = Math.max(box.left, area.left);
+      const right = Math.min(box.right, area.right);
+      const top = Math.max(box.top, area.top);
+      const bottom = Math.min(box.bottom, area.bottom);
+      if (right <= left || bottom <= top) continue;
+      // on a page that scrolls, a control in its flow counts only if the button covers a good part of it: a drawing tool
+      // or «✓ Bien» under it when the page opens (29/11/2026), not the corner of a list's row, which still takes the tap
+      // and fills the phone's screen (counting those, the button was always hidden, 29/11/2026).
+      // Even a small overlap hides the native menu arrow or the selected option or the insertion point on a wide editing field.
+      // The page's main action (the default Button) is read whole too: «Comentar en 00:12».
+      const keptWhole = control.matches(
+        'input,select,textarea,button[aria-pressed],[data-variant="default"],[role="combobox"],[contenteditable="true"],[data-script-phrase]',
+      );
+      if (!keptWhole && scrolls && !staysWhenScrolling(doc, control)) {
+        const coveredShare = ((right - left) * (bottom - top)) / (box.width * box.height);
+        if (coveredShare < COVERED_SHARE) continue;
+      }
+      // really there: the first thing seen at that point (leaving out the button) is the control, not something on top
+      // of it (a list's row over the «Eliminar» it hides, 29/11/2026) nor a list that scrolled it away
+      const seen = doc
+        .elementsFromPoint((left + right) / 2, (top + bottom) / 2)
+        .find((element) => !dock.root.contains(element));
+      if (seen && control.contains(seen)) return true;
     }
-    // really there: the first thing seen at that point (leaving out the button) is the control, not something on top
-    // of it (a list's row over the «Eliminar» it hides, 29/11/2026) nor a list that scrolled it away
-    const seen = doc
-      .elementsFromPoint((left + right) / 2, (top + bottom) / 2)
-      .find((element) => !dock.root.contains(element));
-    if (seen && control.contains(seen)) return true;
   }
   return false;
 }
@@ -180,8 +183,8 @@ const PHONE_MAX_WIDTH_PX = 640;
 
 /**
  * The biggest size of the closed bar that does not cover a control of the page where it is now (the review's tools
- * and reactions, a sidebar's links): the light and the switch, only the light (the switch goes into the panel) or
- * hidden. On the phone it starts at the light alone.
+ * and reactions, editable phrases, a sidebar's links): the full controls, the name with the switch in the panel,
+ * or hidden. On the phone it starts with the compact version.
  */
 export function sizeThatFits(doc: Document, dock: AttentiveDock): DockSize {
   if (dock.root.hidden) return dock.size();

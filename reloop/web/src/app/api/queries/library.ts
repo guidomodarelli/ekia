@@ -4,7 +4,7 @@
  * them; TanStack Query keeps one copy for both. Each video's state with «Claude atento» is not here: every page reads
  * it from the floating button's store (`useAttentiveResponse()`, components/claude-attentive-dock.tsx).
  */
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import type { ApiClient } from "../api-client.ts";
 import { applyPendingStatusChanges, readLocalCopy } from "./library-local-copy.ts";
 
@@ -120,8 +120,15 @@ export function trashQuery(api: ApiClient) {
   });
 }
 
+/** Refresh once per upload batch, including files saved before a later failure. */
+export function refreshUploadedVideos(cache: QueryClient) {
+  void cache.invalidateQueries({ queryKey: LIBRARY_KEYS.videos });
+  // A first measurement may still be running. Invalidation alone would reuse that stale request.
+  void cache.resetQueries({ queryKey: LIBRARY_KEYS.storage });
+}
+
 /**
- * The storage used. Walking the whole store is slow: it is kept fresh for 10 minutes unless something is deleted.
+ * The storage used. Walking the whole store is slow: cache for 10 minutes between uploads and deletions.
  *
  * @param api the app's client.
  * @returns the query options.
@@ -129,7 +136,7 @@ export function trashQuery(api: ApiClient) {
 export function storageQuery(api: ApiClient) {
   return queryOptions({
     queryKey: LIBRARY_KEYS.storage,
-    queryFn: (): Promise<StorageUsage> => api.call(api.rpc.api.storage.$get()),
+    queryFn: ({ signal }): Promise<StorageUsage> => api.call(api.rpc.api.storage.$get(undefined, { init: { signal } })),
     staleTime: 10 * 60 * 1000,
   });
 }

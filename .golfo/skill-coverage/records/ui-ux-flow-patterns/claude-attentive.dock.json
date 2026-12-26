@@ -6,69 +6,70 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "simplificar/guiones-en-lite",
-      "commit": "4fcd08c85bb74768468c54165e11849234599052",
+      "branch": null,
+      "commit": "fa7c2664b98c5cf563f4ffdd79c0fa5a33c18886",
       "files": {
-        "reloop/web/src/attentive-dock/install.ts": "e76f24883dd17f6c",
-        "reloop/web/src/attentive-dock/view.ts": "c9b47f16757c1f59",
-        "reloop/web/src/attentive-dock/styles.ts": "25bd4636b550587c",
+        "reloop/web/src/attentive-dock/install.ts": "56f31ac735f9e3aa",
+        "reloop/web/src/attentive-dock/view.ts": "86cbbc1cdd39d710",
+        "reloop/web/src/attentive-dock/styles.ts": "4dfbaa84516bb5da",
         "reloop/web/src/attentive-dock/store.ts": "36881d193eafe216",
-        "reloop/web/src/comun/attentive-status.ts": "d08f567619639088",
+        "reloop/web/src/comun/attentive-status.ts": "f41b94a04d1721c3",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:06efd331ad241ad837872c915856182c37c9dd8ef9c9a21944893c16eb5f050a",
+      "fingerprint": "sha256:5b15989fdaf81b177020217727f596d49528ad46fdcf98ce120004598b3d29c1",
       "inputs": {
-        "reloop/web/src/attentive-dock/install.ts#*": "e76f24883dd17f6c",
-        "reloop/web/src/attentive-dock/view.ts#*": "c9b47f16757c1f59",
-        "reloop/web/src/attentive-dock/styles.ts#*": "25bd4636b550587c",
+        "reloop/web/src/attentive-dock/install.ts#*": "56f31ac735f9e3aa",
+        "reloop/web/src/attentive-dock/view.ts#*": "86cbbc1cdd39d710",
+        "reloop/web/src/attentive-dock/styles.ts#*": "4dfbaa84516bb5da",
         "reloop/web/src/attentive-dock/store.ts#*": "36881d193eafe216",
-        "reloop/web/src/comun/attentive-status.ts#*": "d08f567619639088",
+        "reloop/web/src/comun/attentive-status.ts#*": "f41b94a04d1721c3",
         "reloop/web/src/attentive-dock/model.ts#*": "6196309819e63d42"
       },
-      "uncommittedFiles": []
+      "uncommittedFiles": [
+        "reloop/web/src/attentive-dock/install.ts",
+        "reloop/web/src/attentive-dock/styles.ts",
+        "reloop/web/src/attentive-dock/view.ts"
+      ]
     },
     "evidence": [
       {
-        "command": "cd reloop && bunx vitest run --maxWorkers 3 tests/attentive-dock.test.ts",
-        "durationMs": 1263,
+        "command": "cd reloop && bun run test tests/attentive-dock.test.ts tests/layout/recording.test.ts",
+        "durationMs": 15157,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "93e24ec6ef863226c8b6e41044ac2ddb2b36786603312e3cb03621db7a6f656d",
-        "recordedAt": "2026-12-23T04:09:35.682Z",
+        "outputSha256": "a6d9f25396f4ddd4c7db559f0dde0e738ba48c7311749ef8f4b9cbc730f605a9",
+        "recordedAt": "2026-12-26T18:40:51.881Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-23T04:09:35.745Z",
+        "recordedAt": "2026-12-26T18:40:51.967Z",
         "source": "attested",
-        "summary": "Una barra pegajosa ya no suma lugar al final, así la página no salta; una fija sí."
+        "summary": "El botón abre la actividad y muestra el nombre y el estado. El interruptor trabaja por separado y se bloquea mientras guarda. El modo compacto mantiene el nombre y el acceso al panel cuando no se superpone con la frase."
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-23T04:09:35.806Z",
+        "recordedAt": "2026-12-26T18:40:52.036Z",
         "source": "attested",
-        "summary": "Pieza del Estudio a 390x844: el campo queda quieto al llegar abajo.",
-        "tool": "Playwright (Chromium headless)"
+        "summary": "Chromium y WebKit con dos temas y anchos de 320 a 1280 px. Se puede abrir, cerrar con Escape, recuperar foco y activar Claude atento en un solo pedido desde la barra amplia.",
+        "tool": "Playwright"
       }
     ],
-    "limitations": [
-      "WebKit sin probar (el de Playwright no arranca en esta máquina) y sin recorrido con lector de pantalla"
-    ],
-    "mode": "incremental",
+    "limitations": [],
+    "mode": "full",
     "pendingChecks": [],
-    "recordedAt": "2026-12-23T04:09:35.896Z",
+    "recordedAt": "2026-12-26T18:41:28.933Z",
     "result": "verified",
-    "runId": "20261223T040934Z-e315ba",
+    "runId": "20261226T183950Z-3b70c7",
     "scope": {
-      "decision": "incremental",
+      "decision": "full",
       "reasons": [
-        "skill definition changed (1.7.0 → 1.7.1): SKILL.md",
         "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
-        "2 relevant change(s) since the verified run"
+        "4 of 6 parts changed: the unit is reviewed as a whole"
       ],
       "relevantChangesAtBegin": [
         {
@@ -78,14 +79,22 @@
         },
         {
           "change": "modified",
+          "key": "reloop/web/src/attentive-dock/styles.ts#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/attentive-dock/view.ts#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
           "key": "reloop/web/src/comun/attentive-status.ts#*",
           "reason": "visible or interactive code changed"
         }
       ],
       "suggestedScope": [
-        "re-check the unit against the rules changed in ui-ux-flow-patterns/SKILL.md",
-        "reloop/web/src/attentive-dock/install.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/attentive-status.ts (whole file) — behavior of this code in every state of the unit that uses it"
+        "whole unit claude-attentive.dock: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
       ]
     },
     "skill": {
@@ -102,7 +111,6 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "summary": "Una barra pegajosa ya no suma lugar al final, así la página no salta; una fija sí.",
-    "report": "runs/20261223T040934Z-e315ba.json"
+    "report": "runs/20261226T183950Z-3b70c7.json"
   }
 }

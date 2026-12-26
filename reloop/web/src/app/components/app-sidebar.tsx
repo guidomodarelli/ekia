@@ -4,11 +4,11 @@
  * from the same queries the library uses, so the counts are the same everywhere. Its frame (column on the computer,
  * panel on the phone) is the shared `ui/sidebar.tsx`.
  */
-import { Collapsible } from "../../ui/collapsible.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Settings, Lightbulb, Sun, Search, Plus, SquarePlay } from "lucide-react";
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { Lightbulb, Sun, Search, Plus, SquarePlay, RotateCcw } from "lucide-react";
+import type { MouseEvent, ReactNode } from "react";
+import { IconButton } from "../../ui/button.tsx";
 import { SidebarColumn, SidebarHeading, SidebarItem, useSidebarPanel } from "../../ui/sidebar.tsx";
 import { ProgressBar } from "../../ui/feedback.tsx";
 import { Tooltip } from "../../ui/tooltip.tsx";
@@ -53,10 +53,41 @@ function isLocalReloop(): boolean {
   return !!(window as { RELOOP_LOCAL?: unknown }).RELOOP_LOCAL;
 }
 
+/** Only mounted while the sidebar is visible. The cached measurement survives closing the phone menu. */
+function StorageFooter() {
+  const storage = useQuery(storageQuery(useApi()));
+  return (
+    <section className="mx-5 shrink-0 border-t border-sidebar-border pt-3 pb-4" aria-label="Almacenamiento">
+      <SidebarHeading>Almacenamiento</SidebarHeading>
+      {storage.isError ? (
+        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span role="status">No se pudo medir</span>
+          <IconButton
+            label="Volver a medir el almacenamiento"
+            icon={<RotateCcw />}
+            size="icon-sm"
+            disabled={storage.isFetching}
+            onClick={() => void storage.refetch()}
+          />
+        </div>
+      ) : storage.data ? (
+        <StorageMeter usage={storage.data} />
+      ) : (
+        <p role="status" className="text-xs text-muted-foreground">
+          Calculando…
+        </p>
+      )}
+    </section>
+  );
+}
+
 function StorageMeter({ usage }: { usage: StorageUsage }) {
   if (isLocalReloop()) {
     return (
-      <p className="mt-2 text-xs text-muted-foreground" title="Lo que ocupan tus videos en esta compu">
+      <p
+        className="text-sm font-medium text-sidebar-foreground tabular-nums"
+        title="Lo que ocupan tus videos en esta compu"
+      >
         {formatBytes(usage.bytes)} en tu compu
       </p>
     );
@@ -98,7 +129,7 @@ function Count({ value }: { value: number }) {
  */
 export function AppSidebar(props: AppSidebarProps) {
   return (
-    <SidebarColumn label="Reloop">
+    <SidebarColumn label="Reloop" footer={<StorageFooter />}>
       <SidebarLinks {...props} />
     </SidebarColumn>
   );
@@ -114,8 +145,6 @@ function SidebarLinks({ active, lite = false, currentFolderId = null, libraryAct
   const api = useApi();
   const videos = useQuery(videosQuery(api));
   const folders = useQuery(foldersQuery(api));
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const storage = useQuery({ ...storageQuery(api), enabled: settingsOpen });
   const { isPanel, closePanel } = useSidebarPanel();
   const navigate = useNavigate();
   const folderList: Folder[] = folders.isSuccess ? folders.data : [];
@@ -243,30 +272,6 @@ function SidebarLinks({ active, lite = false, currentFolderId = null, libraryAct
       {folderLinks}
       {/* last, so it does not move the sections: only the library has it */}
       {libraryActions}
-      <Collapsible
-        className="mt-auto pt-5"
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        label={
-          <>
-            <Settings className="size-4" aria-hidden="true" />
-            Configuración
-          </>
-        }
-      >
-        <section className="px-2 pt-2" aria-label="Almacenamiento">
-          <SidebarHeading>Almacenamiento</SidebarHeading>
-          {storage.isSuccess && storage.data ? (
-            <StorageMeter usage={storage.data} />
-          ) : storage.isError ? (
-            <p className="mt-2 text-xs text-muted-foreground" title={String(storage.error)}>
-              No se pudo medir
-            </p>
-          ) : (
-            <p className="mt-2 text-xs text-muted-foreground">–</p>
-          )}
-        </section>
-      </Collapsible>
     </>
   );
 }

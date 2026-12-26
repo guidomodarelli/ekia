@@ -9,7 +9,7 @@
  *
  * ```tsx
  * <SidebarFrame>
- *   <SidebarColumn label="Reloop"> …<SidebarItem asChild current><a href="/">Biblioteca</a></SidebarItem>… </SidebarColumn>
+ *   <SidebarColumn label="Reloop" footer={<StorageFooter />}> …<SidebarItem asChild current><a href="/">Biblioteca</a></SidebarItem>… </SidebarColumn>
  *   <div><SidebarToggle /> …the page…</div>
  * </SidebarFrame>
  * ```
@@ -50,17 +50,16 @@ export function SidebarFrame({
 /**
  * The sidebar itself: a `<nav>` with its rows.
  *
- * @param props the nav's accessible name and its content.
+ * @param props the nav's accessible name, scrollable links and fixed footer.
  * @returns the column (or the panel).
  */
-export function SidebarColumn({ label, children }: { label: string; children: ReactNode }) {
+export function SidebarColumn({ label, children, footer }: { label: string; children: ReactNode; footer: ReactNode }) {
   return (
     <Sidebar collapsible="offcanvas">
-      <SidebarContent className="gap-0 overscroll-contain">
-        <nav aria-label={label} className="flex min-h-full shrink-0 flex-col px-5 pt-6 pb-4">
-          {children}
-        </nav>
-      </SidebarContent>
+      <nav aria-label={label} className="flex min-h-0 flex-1 flex-col">
+        <SidebarContent className="gap-0 overscroll-contain px-5 pt-6 pb-3 [&>*]:shrink-0">{children}</SidebarContent>
+        {footer}
+      </nav>
     </Sidebar>
   );
 }

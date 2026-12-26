@@ -9,7 +9,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { Button, IconButton } from "../../ui/button.tsx";
 import { notify } from "../../ui/toaster.tsx";
 import { useApi } from "../api/api-context.tsx";
-import { LIBRARY_KEYS } from "../api/queries/library.ts";
+import { refreshUploadedVideos } from "../api/queries/library.ts";
 import { RAW_VIDEO_ACCEPT, isVideoFile, uploadJobOfFile } from "../lib/raw-videos.ts";
 import { liteKeys } from "../routes/lite/lite-queries.ts";
 import { useLeaveGuard } from "../lib/use-leave-guard.ts";
@@ -53,7 +53,7 @@ export function UploadVideoButton({
       return uploadRecording(api, job, { local: true, onProgress: setPercent });
     },
     onSuccess: () => {
-      void cache.invalidateQueries({ queryKey: LIBRARY_KEYS.videos });
+      refreshUploadedVideos(cache);
       void cache.invalidateQueries({ queryKey: liteKeys.videos });
     },
     onError: (uploadError, { file }) => {

@@ -12,6 +12,8 @@ import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } fr
 import { XIcon } from "lucide-react";
 import { cn } from "cn";
 import { useApi } from "../api/api-context.tsx";
+import { useQueryClient } from "@tanstack/react-query";
+import { LIBRARY_KEYS } from "../api/queries/library.ts";
 import type { NewProjectSent, ProjectChangeSent } from "../../server/routes/scale.ts";
 import { uploadRecording } from "../lib/video-upload.ts";
 import { fileSizeText } from "../lib/file-size.ts";
@@ -121,6 +123,7 @@ export function NewProjectDialog({
   onDone: (loaded: ProjectLoaded | null) => void;
 }) {
   const api = useApi();
+  const cache = useQueryClient();
   const formId = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const okRef = useRef<HTMLButtonElement>(null);
@@ -213,6 +216,7 @@ export function NewProjectDialog({
     setProblem(pathProblem ?? "");
     if (pathProblem) return;
     const pending = files;
+    const vids: string[] = [];
     let projectId = options.projectId ?? "";
     try {
       let rawFolderId = options.rawFolderId ?? null;
@@ -243,7 +247,6 @@ export function NewProjectDialog({
         const board = await api.call(api.rpc.api.scale[":board"].$get({ param: { board: projectId } }));
         rawFolderId = board.crudosCarpeta || board.carpeta || null;
       }
-      const vids: string[] = [];
       for (const [index, raw] of pending.entries()) {
         setBusyLabel(`Subiendo ${index + 1} de ${pending.length}… no cierres esta pestaña`);
         vids.push(await uploadOne(raw, rawFolderId));
@@ -266,6 +269,7 @@ export function NewProjectDialog({
       setProblem(submitError instanceof RawVideoUploadError ? submitError.message : reasonForPerson(submitError));
       setBusyLabel(null);
     }
+    if (vids.length) void cache.resetQueries({ queryKey: LIBRARY_KEYS.storage });
   };
 
   const scriptLines = options.script?.lines ?? [];

@@ -151,6 +151,11 @@ it.for([
   const panel = page.getByRole("navigation", { name: "Reloop", exact: true });
   await panel.waitFor();
   await panel.getByRole("link", { name: "Temas pendientes 29", exact: true }).waitFor();
+  const storage = panel.getByRole("region", { name: "Almacenamiento" });
+  const storageIssue =
+    "ERROR: Las carpetas desplazan Almacenamiento. POR QUÉ: El uso debe estar siempre a la vista. CÓMO: Separá el pie del contenido desplazable en SidebarColumn.";
+  assert.isTrue(await storage.isVisible(), storageIssue);
+  assert.isTrue((await inViewWithoutScrolling(storage)).inView, storageIssue);
   const library = panel.getByRole("link", { name: /^Biblioteca/ });
   await expect
     .poll(async () => (await inViewWithoutScrolling(library)).inView, {
@@ -167,6 +172,8 @@ it.for([
     32,
     "ERROR: las carpetas comprimen los enlaces del menú. POR QUÉ: se superponen los íconos y cuesta tocarlos. CÓMO: conservá la altura de las filas en ui/sidebar.tsx y dejá desplazar el panel.",
   );
+  await panel.getByRole("link", { name: "Temas pendientes 29", exact: true }).scrollIntoViewIfNeeded();
+  assert.isTrue((await inViewWithoutScrolling(storage)).inView, storageIssue);
   await panel.getByRole("link", { name: "Crear" }).click();
   await page.getByRole("textbox", { name: "Tu pedido" }).waitFor();
   assert.equal(new URL(page.url()).pathname, to, message);

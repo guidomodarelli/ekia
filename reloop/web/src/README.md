@@ -142,7 +142,7 @@ Convenciones:
   materiales y en qué segmento va cada uno, y peso, menos de 250 KB) y `tests/app/camera-stage-scene.test.ts`, que la cabeza y las manos caen donde
   las calculó el motor.
 - **Links**: `<Link to>` entre rutas de la app; un botón con forma de link es `<Button asChild><Link …/></Button>`.
-- **Claude atento**: lo pone `AppLayout`. Para leer qué hace Claude con un video, `useAttentiveResponse()` (la misma
+- **Claude atento** muestra el nombre y el estado junto al interruptor. Al tocar el nombre se abre la actividad. En espacios angostos el interruptor queda dentro del panel. Lo monta `AppLayout`. Para leer qué hace Claude con un video, `useAttentiveResponse()` (la misma
   respuesta de `GET /api/watch` que el botón flotante) y, después de un cambio, `useAttentiveStore().refresh()`.
 - **Guiones: el guion primero** (`routes/preproduction/`): la página tiene dos vistas según la dirección
   (`script-view.ts`): un guion (`#/g/<id>`) o todos, con el compositor (`#/all`). Sin ninguna de las dos abre sola el
@@ -253,7 +253,7 @@ Los accesos sin espacio de trabajo local entran a la biblioteca. Las vistas de p
 `app/routes/production/`. En Lite, el inicio de producción está en `/lite/hoy` y `/lite` conserva los videos.
 **Hoy** prioriza lo pendiente y **Tus piezas** (`/proyectos`, `/lite/proyectos`) permite buscar y filtrar todo.
 El menú local muestra Hoy, Crear, Ideas, Guiones y Biblioteca. Desde Biblioteca se abre Tus piezas.
-Configuración carga el almacenamiento al desplegarse. En Lite la barra inferior presenta Revisar, Guiones y Crear
+Almacenamiento queda fijo al pie de la barra aunque se desplacen las carpetas. En el celular se consulta al abrir el menú. En Lite la barra inferior presenta Revisar, Guiones y Crear
 (este último solo con espacio local). Las direcciones guardadas de Historias, Series, Estudio y Variantes siguen disponibles. **Lo que Claude recuerda** (`/memoria`) se abre desde un pedido o una pieza.
 El asistente informa el público, el objetivo y lo que tiene que recordar al terminar cada pedido
 (`context` y `remember` en `JobReport`).

@@ -86,6 +86,8 @@ describe("recording layout", () => {
           "ERROR: el bloque necesita scroll. POR QUÉ: al grabar hay que leer y avanzar sin perder el encuadre. CÓMO: revisá el espacio de la frase y los controles de grabación.";
         assert.isTrue((await inViewWithoutScrolling(start)).inView, visible);
         const dock = page.locator("[data-atento-abrir]");
+        // On narrow screens the dock makes room for the words underneath and returns in the free space at the end.
+        if (viewport.width < 600) await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
         await dock.waitFor({ state: "visible", timeout: 5000 });
         await start.click();
         assert.isTrue((await inViewWithoutScrolling(page.getByText(phrase))).inView, visible);
@@ -108,6 +110,7 @@ describe("recording layout", () => {
         ).toStrictEqual([`GET /api/recording/${SCRIPT_ID}`]);
         await page.getByRole("button", { name: "Volver al guion" }).click();
         await start.waitFor();
+        if (viewport.width < 600) await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
         await dock.waitFor({ state: "visible", timeout: 5000 });
       } finally {
         await context.close();

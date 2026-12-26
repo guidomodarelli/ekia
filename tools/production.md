@@ -14,7 +14,7 @@ En la compu, abrí Reloop y entrá a **Hoy**. En el celu, abrí **Hoy** desde el
 | Sacame cinco videos | Un pedido en **Crear** para revisar antes de enviarlo |
 | Qué recordás | Lo que Claude aplica en todos los pedidos |
 
-Desde **Biblioteca → Tus piezas** buscá un proyecto y retomá sus pedidos. En **Configuración** podés consultar el almacenamiento.
+Desde **Biblioteca → Tus piezas** buscá un proyecto y retomá sus pedidos. Al pie del menú siempre ves cuánto espacio ocupa tu biblioteca.
 En Lite, los accesos principales son **Revisar**, **Guiones** y, si hay espacio de trabajo local, **Crear**.
 
 - **Guiones → Series** permite contar una historia en varios Reels. Cada episodio puede tener su propio guion.
