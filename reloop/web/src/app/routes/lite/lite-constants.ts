@@ -1,5 +1,6 @@
 /** Reloop Lite's fixed values: statuses, filters, skills, colors, the keys it saves in the phone and its routes. */
 import { SCALE_TITLE } from "../../../comun/scale-labels.ts";
+import { SCRIPT_STATE } from "../../../comun/script-review.ts";
 import type { StatusTone } from "../../../ui/status.tsx";
 
 /** A video's status in Reloop (`""` is «Sin estado»). */
@@ -30,8 +31,9 @@ export type VideoFilter = (typeof VIDEO_FILTERS)[number]["value"];
 
 /** The scripts list's filters. */
 export const SCRIPT_FILTERS = [
-  { value: "por grabar", label: "Por grabar" },
-  { value: "grabado", label: "Grabados" },
+  { value: SCRIPT_STATE.ready, label: "Por grabar" },
+  { value: SCRIPT_STATE.review, label: "En revisión" },
+  { value: SCRIPT_STATE.recorded, label: "Grabados" },
   { value: "todos", label: "Todos" },
 ] as const;
 export type ScriptFilter = (typeof SCRIPT_FILTERS)[number]["value"];

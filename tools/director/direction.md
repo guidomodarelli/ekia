@@ -34,21 +34,30 @@ El mismo análisis de redacción se aplica al guardar guiones y al corte. Se pue
 import preproduction
 
 document = {
-    "titulo": "Turnos",
+    "titulo": "De los mensajes de cancelación a la agenda",
     "intencion": "vender",
     "forma": "demo",
+    "idea": "Mostrar a quien lleva los turnos de un consultorio cómo reunir los cambios del día para revisarlos antes de modificar la agenda.",
     "pedido": {"tipo": "enlace"},
-    "audience": {"viewer": "Consultorios", "jargon": {"CRM": "agenda de clientes"}},
-    "gancho": "¿Perdés turnos por olvidos?",
+    "audience": {"viewer": "Quien recibe cambios de turnos por mensaje en un consultorio"},
+    "gancho": "¿Tenés que actualizar los turnos de mañana? La inteligencia artificial puede separar las cancelaciones de los pedidos de cambio.",
     "ganchos_extra": [
-        "¿Otra vez quedó un hueco en la agenda? Mirá cómo confirmar la reserva.",
-        "Una persona reserva hoy para la semana que viene. ¿Cómo le recordás la cita a tiempo?"
+        "¿Seguís abriendo cada chat para actualizar la agenda del consultorio? Mirá cómo la inteligencia artificial reúne los cambios.",
+        "Te llegaron tres mensajes sobre turnos de mañana. ¿Cómo distingue la inteligencia artificial la única cancelación?"
     ],
-    "lineas": ["Mirá esta reserva.", "Ahorrás tiempo sin repetir los datos."],
+    "lineas": [
+        "Para probar, adjuntá tres mensajes de ejemplo y una agenda ficticia.",
+        "Pedile a la IA que identifique qué turno menciona cada mensaje y cite el fragmento que lo aclara.",
+        "En la lista quedó una cancelación a las diez y dos pedidos para cambiar de horario.",
+        "Ahora podés verificar cada cambio en su mensaje original sin copiar horarios a mano. Vos decidís qué turnos modificar.",
+        "El servicio incluye conectar el canal autorizado del consultorio y dejarte esa lista preparada para revisar."
+    ],
     "cierre": "Tocá el enlace para ver la demostración."
 }
 errors, warnings = preproduction.check_script(document)
 ```
+
+En Reloop, `intencion` identifica la categoría y `forma` el formato. En `idea`, escribí en una frase qué obtiene quien mira y para qué le sirve. Comprobá que cada gancho conduzca al resultado visible antes del cierre. En una demostración de IA, mostrale a quien empieza qué se adjunta o conecta, qué trabajo resuelve la IA y qué decisión conserva. Si se ofrece un servicio, aclará qué se instala o entrega.
 
 En los guiones de una marca conocida, indicá `profile` con el identificador local. Con `profile` solo, el kit lee la ficha en `profiles/<id>.director.json`. Si el guion trae además `audience`, usa ese público y su diccionario para la pieza. Al reemplazar o agregar un gancho se recuperan los datos privados del mismo guion y servidor. Un cambio explícito de marca deja atrás la audiencia anterior. Para quitar una audiencia puntual, indicá `"audience": {}`.
 

@@ -41,6 +41,8 @@ REEL_DEFAULTS = (
     "Conservá las condiciones de cada promesa. En Reels hablados, que sea simple de grabar, hablando a cámara con una cámara fija "
     "y como máximo un solo cambio de ángulo opcional en todo el Reel. Indicá la toma en la línea correspondiente. "
     "Sin objetos, preparativos, cambios de lugar ni tomas extra. Dejá los apoyos visuales para postproducción con IA. "
+    'En cada propuesta de guion que deba revisar la persona, incluso otra versión, incluí "estado": "en revisión". '
+    "Respetá el estado acordado al corregir el guion existente. "
     "En cada guion nuevo incluí descripcion. Abrí con una situación concreta que reconozca quien mira y adelantá qué "
     "va a descubrir sin transcribir el guion. Usá párrafos breves y, si suman, uno o dos emojis y hasta tres hashtags "
     "específicos. Para texto_corto incluí también el desarrollo y el pedido en la descripción. Al editar, elegí efectos y planos de apoyo con auto_edit.py según el material. "

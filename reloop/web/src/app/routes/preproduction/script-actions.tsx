@@ -3,7 +3,7 @@
  * recorded are always one tap away; once it is recorded (or has its project) so is taking it to Variantes de video, the
  * next step. The menu keeps what is used now and then.
  */
-import { ListChecks, Copy, CircleCheck, Ellipsis, Layers3, RefreshCw } from "lucide-react";
+import { ListChecks, Copy, CircleCheck, MessageSquare, Ellipsis, Layers3, RefreshCw } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../../ui/popover.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
@@ -20,6 +20,9 @@ import { MicrophoneIcon } from "./preproduction-icons.tsx";
  */
 export function ScriptActions({
   recorded,
+  reviewing,
+  changingStatus,
+  onToggleReview,
   hasProject,
   spoken,
   online,
@@ -34,6 +37,9 @@ export function ScriptActions({
   onRelated,
 }: {
   recorded: boolean;
+  reviewing: boolean;
+  changingStatus: boolean;
+  onToggleReview: () => void;
   hasProject: boolean;
   /** Whether someone says it: a reel of only text has nothing to read while recording. */
   spoken: boolean;
@@ -50,11 +56,11 @@ export function ScriptActions({
   onRelated: (() => void) | undefined;
 }) {
   const scaleLabel = hasProject ? "Abrir variantes" : "Crear variantes";
-  const scaleIsNext = recorded || hasProject;
+  const scaleIsNext = !reviewing && (recorded || hasProject);
   const recordedButton = (
     <Button
       variant={recorded ? "secondary" : "outline"}
-      disabled={!online}
+      disabled={!online || changingStatus}
       aria-pressed={recorded}
       onClick={onToggleRecorded}
     >
@@ -64,7 +70,12 @@ export function ScriptActions({
   );
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
-      {spoken ? (
+      {reviewing ? (
+        <Button disabled={!online || changingStatus} onClick={onToggleReview}>
+          <CircleCheck aria-hidden="true" />
+          Listo para grabar
+        </Button>
+      ) : spoken ? (
         <>
           <Button disabled={!online || preparingRecording} onClick={onRecord}>
             <ListChecks aria-hidden="true" />
@@ -82,7 +93,7 @@ export function ScriptActions({
         <Copy aria-hidden="true" />
         Copiar guion
       </Button>
-      {recorded ? (
+      {reviewing ? null : recorded ? (
         <Tooltip label="Tocá para dejarlo otra vez como «Por grabar»" side="bottom">
           {recordedButton}
         </Tooltip>
@@ -107,6 +118,12 @@ export function ScriptActions({
           <IconButton label="Más acciones" icon={<Ellipsis />} tooltipSide="bottom" />
         </MenuTrigger>
         <MenuContent align="end" className="w-auto min-w-52">
+          {!reviewing && !recorded ? (
+            <MenuItem disabled={!online || changingStatus} onSelect={onToggleReview}>
+              <MessageSquare aria-hidden="true" />
+              Pasar a revisión
+            </MenuItem>
+          ) : null}
           {onRelated ? (
             <MenuItem onSelect={onRelated}>
               <Layers3 aria-hidden="true" />

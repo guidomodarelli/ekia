@@ -1,4 +1,5 @@
 /** Project the minimum useful details from each native document. Private file paths, dialogue and threads stay there. */
+import { SCRIPT_STATE } from "../../comun/script-review.ts";
 import { pauseRows } from "../../comun/pause-review.ts";
 import type { Asset, Publication, Stage } from "../../comun/production/catalog.ts";
 import type { Outcome } from "../../comun/outcomes.ts";
@@ -98,7 +99,7 @@ export async function readAsset(
         title: titulo || "Guion sin título",
         parents: idea_id ? ["idea:" + idea_id] : [],
         episodeId: episodio_id,
-        stage: estado === "grabado" ? "edit" : "record",
+        stage: estado === SCRIPT_STATE.review ? "review" : estado === SCRIPT_STATE.recorded ? "edit" : "record",
         seconds: segundos,
         ...(recording
           ? {

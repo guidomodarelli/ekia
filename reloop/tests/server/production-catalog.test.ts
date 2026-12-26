@@ -27,6 +27,22 @@ afterAll(async () => {
 });
 const catalog = async () => server.json<{ assets: { key: string; title: string }[] }>("GET", "/api/production/catalog");
 const asset = async (key: string) => (await catalog())[1].assets.find((item) => item.key === key);
+it("muestra la revisión del guion en vez de proponer grabarlo", async () => {
+  const id = "20261223-180019";
+  const value = {
+    titulo: "Una apertura",
+    ganchos: [{ dice: "¿Lo ves?" }],
+    partes: [{ texto: "Mirá." }],
+    estado: "en revisión",
+  };
+  const path = "/api/preproduction/scripts/" + id;
+  const [status] = await server.json("PUT", path, { json: value });
+  expect(status, `${scriptError}`).toBe(200);
+  expect(await asset("script:" + id), `${scriptError}`).toMatchObject({ stage: "review" });
+  await server.json("POST", path, { json: { estado: "por grabar" } });
+  expect(await asset("script:" + id), `${scriptError}`).toMatchObject({ stage: "record" });
+});
+
 it("links a script to the actual idea and refreshes a title without sending the dialogue", async () => {
   const [, idea] = await server.json("POST", "/api/ideas", {
     json: { title: "La noticia", body: "Detalle de contexto" },

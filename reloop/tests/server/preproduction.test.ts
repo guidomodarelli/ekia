@@ -783,6 +783,163 @@ describe("a short text reel and the post description", () => {
   });
 });
 
+const reviewError =
+  "ERROR: La revisión no coincide con la frase guardada. POR QUÉ: Una sugerencia puede terminar en otro texto. CÓMO: Revisá los cambios de /api/preproduction/scripts/:id y el orden de las frases.";
+const reviewScriptId = "20261226-200000";
+const reviewPath = `/api/preproduction/scripts/${reviewScriptId}`;
+const forReview = {
+  ...script,
+  estado: "en revisión",
+  variantes: [{ dice: "Otra entrada" }, { dice: "Una más" }],
+  cierres_extra: ["Otro cierre", "Una pregunta más"],
+};
+type ReviewedScript = Script & { phraseReviews?: Record<string, { vote?: string; comment?: string }> };
+
+describe("revisión por frase de un guion", () => {
+  it.each([{ gancho: " " }, { partes: [""] }, { partes: ["<em> </em>"] }])(
+    "rechaza una frase vacía en revisión en vez de guardar la original como aprobada (%j)",
+    async (change) => {
+      const [, draft] = await reloop.json<ReviewedScript>("PUT", reviewPath, { json: forReview });
+      const [status] = await reloop.json("POST", reviewPath, {
+        json: { ...change, editado_base: draft.editado, estado: "por grabar" },
+      });
+      const [, stored] = await reloop.json<ReviewedScript>("GET", reviewPath);
+      expect(status, `${reviewError}`).toBe(400);
+      expect(stored, `${reviewError}`).toStrictEqual(draft);
+    },
+  );
+
+  it("exige terminar la revisión antes de marcar el guion como grabado por la página o por el kit", async () => {
+    const [, draft] = await reloop.json<ReviewedScript>("PUT", reviewPath, { json: forReview });
+    const [edit] = await reloop.json("POST", reviewPath, { json: { estado: "grabado", editado_base: draft.editado } });
+    const [replace] = await reloop.json("PUT", reviewPath, { json: { ...forReview, estado: "grabado" } });
+    const [, stored] = await reloop.json<ReviewedScript>("GET", reviewPath);
+    expect([edit, replace], `${reviewError}`).toStrictEqual([409, 409]);
+    expect(stored, `${reviewError}`).toStrictEqual(draft);
+  });
+
+  it("guarda el estado en el alta, lo lista y permite pasar a grabar sin puntuar", async () => {
+    const [created, draft] = await reloop.json<ReviewedScript>("PUT", reviewPath, { json: forReview });
+    const [, list] = await reloop.json<{ guiones: Script[] }>("GET", "/api/preproduction");
+    const [, ready] = await reloop.json<Script>("POST", reviewPath, {
+      json: { estado: "por grabar", editado_base: draft.editado },
+    });
+    const [, reopened] = await reloop.json<Script>("POST", reviewPath, {
+      json: { estado: "en revisión", editado_base: ready.editado },
+    });
+
+    expect(
+      [
+        created,
+        draft.estado,
+        list.guiones.find((row) => row.id === reviewScriptId)?.estado,
+        ready.estado,
+        reopened.estado,
+      ],
+      `${reviewError}`,
+    ).toStrictEqual([200, "en revisión", "en revisión", "por grabar", "en revisión"]);
+  });
+
+  it.each(["hook-1", "hook-2", "hook-3", "body-1", "closing", "closing-2", "closing-3"])(
+    "cambia y quita el pulgar de %s sin borrar su comentario",
+    async (id) => {
+      const [, original] = await reloop.json<ReviewedScript>("PUT", reviewPath, { json: forReview });
+      const patch = async (current: Script, fields: object) =>
+        (
+          await reloop.json<ReviewedScript>("POST", reviewPath, {
+            json: { editado_base: current.editado, phraseReview: { id, ...fields } },
+          })
+        )[1];
+
+      const voted = await patch(original, { vote: "up" });
+      const noted = await patch(voted, { comment: "  Acortá esta frase.  " });
+      const changed = await patch(noted, { vote: "down" });
+      const cleared = await patch(changed, { vote: null });
+      const [, read] = await reloop.json<ReviewedScript>("GET", reviewPath);
+      const removed = await patch(cleared, { comment: "" });
+
+      expect(
+        [
+          voted.phraseReviews?.[id],
+          noted.phraseReviews?.[id],
+          changed.phraseReviews?.[id],
+          read.phraseReviews?.[id],
+          removed.phraseReviews,
+        ],
+        `${reviewError}`,
+      ).toStrictEqual([
+        { vote: "up" },
+        { vote: "up", comment: "Acortá esta frase." },
+        { vote: "down", comment: "Acortá esta frase." },
+        { comment: "Acortá esta frase." },
+        undefined,
+      ]);
+    },
+  );
+
+  it("mantiene las marcas con las mismas palabras al moverlas, descarta el reemplazo y respeta el cierre elegido", async () => {
+    const path = "/api/preproduction/scripts/20261226-200001";
+    const [, original] = await reloop.json<ReviewedScript>("PUT", path, { json: forReview });
+    const [, marked] = await reloop.json<ReviewedScript>("POST", path, {
+      json: { editado_base: original.editado, phraseReview: { id: "body-1", vote: "up" } },
+    });
+    const [, noted] = await reloop.json<ReviewedScript>("POST", path, {
+      json: { editado_base: marked.editado, phraseReview: { id: "closing-2", comment: "Mejor este." } },
+    });
+    const [, reordered] = await reloop.json<ReviewedScript>("PUT", path, {
+      json: {
+        ...script,
+        partes: [{ texto: "Otra" }, { texto: "Primera línea" }],
+        cierres_extra: forReview.cierres_extra,
+        phraseReviews: { "hook-1": { vote: "down" } },
+      },
+    });
+    const [, edited] = await reloop.json<ReviewedScript>("POST", path, {
+      json: {
+        editado_base: reordered.editado,
+        partes: ["Otra", "Reemplazo"],
+        cierre: "Otro cierre",
+        cierres_extra: [script.cierre],
+      },
+    });
+
+    expect(noted.phraseReviews?.["closing-2"], `${reviewError}`).toStrictEqual({ comment: "Mejor este." });
+    expect(reordered.estado, `${reviewError}`).toBe("en revisión");
+    expect(reordered.phraseReviews, `${reviewError}`).toStrictEqual({
+      "body-2": { vote: "up" },
+      "closing-2": { comment: "Mejor este." },
+    });
+    expect(edited.phraseReviews, `${reviewError}`).toStrictEqual({ closing: { comment: "Mejor este." } });
+  });
+
+  it.each([
+    { id: "body-0", vote: "up" },
+    { id: "__proto__", vote: "down" },
+    { id: "hook-3", vote: "meh" },
+    { id: "closing", comment: 42 },
+    { id: "body-1", comment: "x".repeat(2001) },
+    { id: "hook-1" },
+  ])("rechaza una marca inválida %# sin tocar el documento", async (phraseReview) => {
+    const [, draft] = await reloop.json<ReviewedScript>("PUT", reviewPath, { json: forReview });
+    const [status] = await reloop.json("POST", reviewPath, { json: { editado_base: draft.editado, phraseReview } });
+    const [, read] = await reloop.json<ReviewedScript>("GET", reviewPath);
+    expect(status, `${reviewError}`).toBe(400);
+    expect(read, `${reviewError}`).toStrictEqual(draft);
+  });
+
+  it("rechaza un guion distinto o una versión ausente, y los estados desconocidos", async () => {
+    const [, draft] = await reloop.json<ReviewedScript>("PUT", reviewPath, { json: forReview });
+    const phraseReview = { id: "body-1", vote: "down" };
+    const [stale] = await reloop.json("POST", reviewPath, { json: { editado_base: draft.editado - 1, phraseReview } });
+    const [missing] = await reloop.json("POST", reviewPath, { json: { phraseReview } });
+    const [invalidState] = await reloop.json("POST", reviewPath, { json: { estado: "inexistente" } });
+    const [wrongType] = await reloop.json("POST", reviewPath, { json: { editado_base: "ayer", phraseReview } });
+    const [, read] = await reloop.json<ReviewedScript>("GET", reviewPath);
+    expect([stale, missing, invalidState, wrongType], `${reviewError}`).toStrictEqual([409, 400, 400, 400]);
+    expect(read, `${reviewError}`).toStrictEqual(draft);
+  });
+});
+
 describe("Current script format", () => {
   const path = "/api/preproduction/scripts/20261225-225901";
   const current = {

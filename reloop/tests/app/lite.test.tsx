@@ -721,6 +721,45 @@ describe("Reloop Lite", () => {
     expect(screen.getByRole("navigation", { name: "Secciones" })).toBeTruthy();
   });
 
+  it("muestra En revisión en Lite y permite marcar sin pasar por la grabación", async () => {
+    const issue =
+      "ERROR: Lite perdió la revisión. POR QUÉ: Las marcas deben verse también en el teléfono. CÓMO: Verificá script-panel.tsx, script-page.tsx y la versión enviada.";
+    const path = `/api/preproduction/scripts/${SCRIPT_ID}`;
+    const draft = {
+      ...SCRIPT,
+      estado: "en revisión",
+      intencion: "educar",
+      forma: "demo",
+      idea: "Mostrar cómo separar dos tomas.",
+      phraseReviews: { "body-2": { comment: "Acortar el final." } },
+    };
+    routes["GET /api/preproduction"] = { status: 200, body: { guiones: [{ ...draft, ganchos: 2 }] } };
+    routes[`GET ${path}`] = { status: 200, body: draft };
+    routes[`POST ${path}`] = {
+      status: 200,
+      body: { ...draft, editado: 2, phraseReviews: { "body-2": { comment: "Acortar el final.", vote: "down" } } },
+    };
+    mountAt("/lite/guiones", reloop.baseUrl);
+    const toReview = await screen.findByRole("button", { name: "En revisión 1" });
+    expect(toReview.getAttribute("aria-pressed"), `${issue}`).toBe("true");
+    expect(screen.getByText("Enseñar"), `${issue}`).toBeTruthy();
+    expect(screen.getByText("Demostración"), `${issue}`).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /Cómo edito un reel en 10 minutos/ }));
+    expect(await screen.findByText("Acortar el final."), `${issue}`).toBeTruthy();
+    expect(screen.getByText("Enseñar"), `${issue}`).toBeTruthy();
+    expect(screen.getByText("Demostración"), `${issue}`).toBeTruthy();
+    expect(screen.getByText(draft.idea), `${issue}`).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ya lo grabé" }), `${issue}`).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "No me gusta la línea 2" }));
+    await waitFor(() =>
+      expect(lastBodyOf(reloop, "POST", path), `${issue}`).toStrictEqual({
+        phraseReview: { id: "body-2", vote: "down" },
+        editado_base: 1,
+      }),
+    );
+    expect(await screen.findByRole("button", { name: "Listo para grabar" }), `${issue}`).toBeTruthy();
+  });
+
   it("lists the scripts to record and marks one as recorded", async () => {
     const router = mountAt("/lite/guiones", reloop.baseUrl);
 
@@ -741,7 +780,10 @@ describe("Reloop Lite", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ya lo grabé" }));
 
     expect(await screen.findByText('Listo: quedó en "Grabados"')).toBeTruthy();
-    expect(lastBodyOf(reloop, "POST", `/api/preproduction/scripts/${SCRIPT_ID}`)).toEqual({ estado: "grabado" });
+    expect(lastBodyOf(reloop, "POST", `/api/preproduction/scripts/${SCRIPT_ID}`)).toEqual({
+      estado: "grabado",
+      editado_base: SCRIPT.editado,
+    });
     expect(await screen.findByRole("button", { name: 'Volver a "Por grabar"' })).toBeTruthy();
   });
 
@@ -955,6 +997,21 @@ describe("Reloop Lite", () => {
     expect(
       screen.queryByRole("tab", { name: /^Para compartir/ }),
       "ERROR: Sobra la pestaña Para compartir. POR QUÉ: el guion no ofrece ni adjunta un recurso. CÓMO: revisá promisesResources antes de mostrarla.",
+    ).toBeNull();
+  });
+
+  it("frena la lectura si otra pantalla acaba de pasar el guion a revisión", async () => {
+    mountAt(`/lite/g/${SCRIPT_ID}`, reloop.baseUrl);
+    const start = await screen.findByRole("button", { name: "Leer mientras grabo" });
+    routes[`GET /api/preproduction/scripts/${SCRIPT_ID}`] = {
+      status: 200,
+      body: { ...SCRIPT, estado: "en revisión", editado: 2 },
+    };
+    fireEvent.click(start);
+    await screen.findByRole("button", { name: "Listo para grabar" });
+    expect(
+      screen.queryByRole("dialog", { name: "Leer mientras grabo" }),
+      "ERROR: Se abrió una versión en revisión. POR QUÉ: Falta aprobarla. CÓMO: Volvé a verificar el estado después de refrescar en Lite.",
     ).toBeNull();
   });
 

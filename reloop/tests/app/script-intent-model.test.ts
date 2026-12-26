@@ -31,7 +31,7 @@ describe("the request for Claude", () => {
 
   it("says what was chosen with its exact value", () => {
     const request = scriptRequest(45, "Mi idea", null, { intent: "educar", shape: "error_propio" });
-    expect(request).toContain("Para qué es: Educar (intencion educar)");
+    expect(request).toContain("Para qué es: Enseñar (intencion educar)");
     expect(request).toContain("Formato: Mi error más grande (forma error_propio)");
     expect(request).not.toContain("sin elegir");
   });

@@ -7,8 +7,13 @@
 import { ThemeToggle } from "../../components/theme-toggle.tsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { CircleCheck, ListChecks, Layers3, Play, Undo2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { CircleCheck, ListChecks, Layers3, Play, Undo2, MessageSquare } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { closingReviewId, SCRIPT_STATE } from "../../../comun/script-review.ts";
+import { ApiError } from "../../api/api-client.ts";
+import type { ScriptEdit } from "../../api/queries/scripts.ts";
+import { PhraseReview, type ReviewTools } from "../preproduction/phrase-review.tsx";
+import { SCRIPT_STATUS_LABELS } from "../preproduction/script-status.tsx";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { ROOM_HOST_ATTRIBUTE } from "../../../attentive-dock/install.ts";
 import { useApi } from "../../api/api-context.tsx";
@@ -19,7 +24,8 @@ import { isShortText } from "../../../server/storage/short-text.ts";
 import { ReadingTime, ScriptDurations } from "../preproduction/script-durations.tsx";
 import { isRecordingSearch, recordingHref, RECORDING_GUIDE_LABEL } from "../recording/recording-links.ts";
 import { RecordingPage } from "../recording/recording-entry.tsx";
-import { closingTexts, intentLabel, requestLabel, shapeLabel } from "../preproduction/script-intent-model.ts";
+import { ScriptOverview } from "../preproduction/script-overview.tsx";
+import { closingTexts, requestLabel } from "../preproduction/script-intent-model.ts";
 import { measureVersions } from "../preproduction/script-text.ts";
 import { hasLocalWorkspace } from "../../lib/device.ts";
 import { RelatedPieces } from "../production/related-pieces.tsx";
@@ -64,7 +70,9 @@ function Hook({
   text,
   delivery,
   deliveryShown,
+  children,
 }: {
+  children?: ReactNode;
   label: string;
   text: string;
   delivery: string | undefined;
@@ -75,6 +83,7 @@ function Hook({
       <small className="mb-[3px] block text-[10.5px] font-medium text-warning-foreground">{label}</small>
       <RichText text={text} className="text-[16.5px] leading-[1.42] font-medium [overflow-wrap:anywhere]" />
       <DeliveryNote note={delivery} shown={deliveryShown} />
+      {children}
     </div>
   );
 }
@@ -113,35 +122,71 @@ function ScriptDetail({ id }: { id: string }) {
 
   const rate = speakingRateOf(scripts.isSuccess ? scripts.data : undefined);
 
-  const setState = useMutation({
-    mutationKey: ["lite", "script-state"],
-    mutationFn: (estado: "grabado" | "por grabar"): Promise<Script> =>
-      api.call(api.rpc.api.preproduction[":kind"][":id"].$post({ param: { kind: "scripts", id }, json: { estado } })),
+  const edit = useMutation({
+    mutationKey: ["lite", "script", id],
+    mutationFn: (change: ScriptEdit): Promise<Script> =>
+      api.call(api.rpc.api.preproduction[":kind"][":id"].$post({ param: { kind: "scripts", id }, json: change })),
   });
 
-  async function toggleRecorded(current: Script): Promise<void> {
-    const next = current.estado === "grabado" ? "por grabar" : "grabado";
+  async function save(current: Script, change: ScriptEdit): Promise<boolean> {
+    if (edit.isPending) return false;
     try {
-      const saved = await setState.mutateAsync(next);
+      const saved = await edit.mutateAsync({ ...change, editado_base: current.editado });
+      await queryClient.cancelQueries({ queryKey: liteKeys.script(id) });
       queryClient.setQueryData(liteKeys.script(id), saved);
+      if (!change.estado) return true;
       queryClient.setQueryData<ScriptsAnswer>(liteKeys.scripts, (answer) =>
         answer
           ? {
               ...answer,
-              guiones: (answer.guiones ?? []).map((one) => (one.id === id ? { ...one, estado: next } : one)),
+              guiones: (answer.guiones ?? []).map((one) =>
+                one.id === id ? { ...one, estado: saved.estado, editado: saved.editado } : one,
+              ),
             }
           : answer,
       );
-      ui.toast(next === "grabado" ? 'Listo: quedó en "Grabados"' : 'Volvió a "Por grabar"');
-    } catch (stateError) {
-      ui.fail(reasonForPerson(stateError));
+      ui.toast(
+        saved.estado === SCRIPT_STATE.review
+          ? "Pasó a revisión"
+          : saved.estado === SCRIPT_STATE.recorded
+            ? 'Listo: quedó en "Grabados"'
+            : 'Volvió a "Por grabar"',
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        ui.fail("El guion cambió. Revisá la versión actual antes de guardar de nuevo.");
+        await script.refetch();
+        void queryClient.invalidateQueries({ queryKey: liteKeys.scripts });
+      } else if (change.phraseReview) {
+        console.error(
+          `ScriptDetail:save no se pudo revisar ${id}/${change.phraseReview.id}`,
+          error instanceof ApiError ? error.status : "sin respuesta",
+        );
+      } else ui.fail(reasonForPerson(error));
+      return false;
     }
   }
+
+  const reviewing = script.data?.estado === SCRIPT_STATE.review;
+  const reviewTools: ReviewTools | undefined =
+    script.isSuccess && reviewing
+      ? {
+          scriptId: id,
+          values: script.data.phraseReviews,
+          disabled: edit.isPending,
+          save: (phraseReview) => save(script.data, { phraseReview }),
+        }
+      : undefined;
 
   async function startReading(current: Script): Promise<void> {
     let latest = current;
     try {
       const fresh = await queryClient.fetchQuery({ ...scriptQuery(api, id), staleTime: 0 });
+      if (fresh.estado === SCRIPT_STATE.review) {
+        ui.toast("El guion pasó a revisión. Aprobalo antes de grabar.");
+        return;
+      }
       if (fresh.id === current.id && fresh.editado !== current.editado) {
         latest = fresh;
         ui.toast("El guion se actualizó: leés la última versión");
@@ -166,6 +211,14 @@ function ScriptDetail({ id }: { id: string }) {
       <header className={TOP_BAR}>
         <BackButton fallback="/lite/guiones" />
         <h1 className={TOP_BAR_TITLE}>{script.isSuccess ? scriptPlainText(script.data.titulo) : ""}</h1>
+        {script.isSuccess && script.data.estado === SCRIPT_STATE.ready ? (
+          <IconButton
+            label="Pasar a revisión"
+            icon={<MessageSquare />}
+            disabled={edit.isPending}
+            onClick={() => void save(script.data, { estado: SCRIPT_STATE.review })}
+          />
+        ) : null}
         {hasLocalWorkspace() ? (
           <IconButton label="Lo relacionado" icon={<Layers3 />} onClick={() => setRelatedOpen(true)} />
         ) : null}
@@ -186,7 +239,7 @@ function ScriptDetail({ id }: { id: string }) {
             />
           </div>
         ) : (
-          <ScriptBody script={script.data} rate={rate} />
+          <ScriptBody script={script.data} rate={rate} reviewTools={reviewTools} />
         )}
       </PullToRefresh>
       {script.isSuccess ? (
@@ -194,12 +247,12 @@ function ScriptDetail({ id }: { id: string }) {
           className="fixed inset-x-0 bottom-0 z-(--layer-page-floating) flex flex-col gap-[9px] bg-linear-to-b from-background/0 to-background to-[26%] px-4 pt-[18px]"
           style={{ paddingBottom: BOTTOM_SAFE_AREA }}
         >
-          {isShortText(script.data.forma) ? null : (
+          {reviewing || isShortText(script.data.forma) ? null : (
             <>
               <Button
                 size="lg"
                 className="w-full"
-                disabled={setState.isPending}
+                disabled={edit.isPending}
                 onClick={() => void navigate({ href: recordingHref(id, true), state: { recordingFrom: id } })}
               >
                 <ListChecks aria-hidden="true" />
@@ -212,14 +265,22 @@ function ScriptDetail({ id }: { id: string }) {
             </>
           )}
           <Button
-            variant="outline"
+            variant={reviewing ? "default" : "outline"}
             size="lg"
             className="w-full"
-            disabled={setState.isPending}
-            onClick={() => void toggleRecorded(script.data)}
+            disabled={edit.isPending}
+            onClick={() =>
+              void save(script.data, {
+                estado: script.data.estado === SCRIPT_STATE.ready ? SCRIPT_STATE.recorded : SCRIPT_STATE.ready,
+              })
+            }
           >
             {script.data.estado === "grabado" ? <Undo2 aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
-            {script.data.estado === "grabado" ? 'Volver a "Por grabar"' : "Ya lo grabé"}
+            {reviewing
+              ? "Listo para grabar"
+              : script.data.estado === "grabado"
+                ? 'Volver a "Por grabar"'
+                : "Ya lo grabé"}
           </Button>
         </div>
       ) : null}
@@ -229,7 +290,15 @@ function ScriptDetail({ id }: { id: string }) {
   );
 }
 
-function ScriptBody({ script, rate }: { script: Script; rate: number }) {
+function ScriptBody({
+  script,
+  rate,
+  reviewTools,
+}: {
+  script: Script;
+  rate: number;
+  reviewTools: ReviewTools | undefined;
+}) {
   const hooks = hooksOf(script);
   const lines = linesOf(script);
   const closing = closingOf(script);
@@ -237,10 +306,7 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
   const [deliveryShown, setDeliveryShown] = useDeliveryNotes();
   const hasDeliveryNotes = !!script.cierre_como_decirlo || [...hooks, ...lines].some((phrase) => phrase.delivery);
   const versions = measureVersions(hooks.map(textOf), [...lines.map(textOf), closing], rate, requestedSeconds);
-  const status = script.estado === "grabado" ? "Grabado" : "Por grabar";
-  const decisions = [intentLabel(script.intencion), shapeLabel(script.forma), requestLabel(script.pedido?.tipo)]
-    .filter(Boolean)
-    .join(" · ");
+  const status = SCRIPT_STATUS_LABELS[script.estado ?? SCRIPT_STATE.ready];
   return (
     <div>
       <div className="flex max-w-2xl flex-wrap items-center gap-x-2.5 gap-y-1 px-5 pt-0.5 pb-3 text-xs text-muted-foreground">
@@ -260,8 +326,14 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
           </span>
         )}
       </div>
-      {decisions ? <p className="px-[22px] pb-3 text-[13px] leading-snug text-muted-foreground">{decisions}</p> : null}
       <ScriptExtras key={script.id} script={script}>
+        <ScriptOverview
+          intencion={script.intencion}
+          forma={script.forma}
+          idea={script.idea}
+          request={requestLabel(script.pedido?.tipo)}
+          className="mx-4 mb-4"
+        />
         {hasDeliveryNotes ? (
           <div className="flex justify-end px-4 pb-1">
             <DeliveryToggle shown={deliveryShown} onChange={setDeliveryShown} />
@@ -274,7 +346,15 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
             text={hook.text}
             delivery={hook.delivery}
             deliveryShown={deliveryShown}
-          />
+          >
+            <PhraseReview
+              tools={reviewTools}
+              id={`hook-${index + 1}`}
+              name={index === 0 ? "el gancho" : `el gancho ${index + 1}`}
+              text={hook.text}
+              previousOptions={hooks.slice(0, index).map(textOf)}
+            />
+          </Hook>
         ))}
         {lines.length ? (
           <div className="mx-4 mb-4 border-y">
@@ -282,6 +362,12 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
               <div key={`line-${index}`} className="py-[11px] not-first:border-t">
                 <RichText text={line.text} className="text-base leading-[1.42] [overflow-wrap:anywhere]" />
                 <DeliveryNote note={line.delivery} shown={deliveryShown} />
+                <PhraseReview
+                  tools={reviewTools}
+                  id={`body-${index + 1}`}
+                  name={`la línea ${index + 1}`}
+                  text={line.text}
+                />
               </div>
             ))}
           </div>
@@ -292,8 +378,29 @@ function ScriptBody({ script, rate }: { script: Script; rate: number }) {
             text={closing}
             delivery={script.cierre_como_decirlo}
             deliveryShown={deliveryShown}
-          />
+          >
+            <PhraseReview tools={reviewTools} id="closing" name="el cierre" text={closing} />
+          </Hook>
         ) : null}
+        {reviewTools
+          ? script.cierres_extra?.map((text, index) => (
+              <Hook
+                key={closingReviewId(index + 2)}
+                label={`Cierre ${index + 2}`}
+                text={text}
+                delivery={undefined}
+                deliveryShown={false}
+              >
+                <PhraseReview
+                  tools={reviewTools}
+                  id={closingReviewId(index + 2)}
+                  name={`el cierre ${index + 2}`}
+                  text={text}
+                  previousOptions={[closing, ...script.cierres_extra.slice(0, index)]}
+                />
+              </Hook>
+            ))
+          : null}
       </ScriptExtras>
     </div>
   );

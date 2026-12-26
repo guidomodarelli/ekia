@@ -17,6 +17,12 @@ const recordingError =
 const intentError =
   "ERROR: La propuesta no respetó lo que se pidió o el material disponible. POR QUÉ: Claude decide el formato y la app solo fija lo que puede verificar. CÓMO: Revisá intentOf en intent.ts.";
 
+it("distingue la revisión de un guion de la revisión de un video", () => {
+  const projects = projectsOf([{ ...script, stage: "review" }], [], []);
+  expect(projects[0]?.next?.label, `${recordingError}`).toBe("Revisar guion");
+  expect(priorities(projects, { recordMinutes: 30 }), `${recordingError}`).toStrictEqual([]);
+});
+
 const time = "2026-12-21T08:00:00Z";
 const idea: Asset = {
   key: "idea:abc",
@@ -156,6 +162,13 @@ it("leaves the format to Claude and only fixes a count of pieces to take out of 
   expect(intentOf("hacé un carrusel", true), `${intentError}`).toMatchObject({ kind: "freeform" });
   expect(intentOf("Sacame cinco videos de esto", true), `${intentError}`).toMatchObject({ kind: "variants" });
 });
+it("mantiene la revisión del guion pendiente aunque ya exista una historia asociada", () => {
+  const related: Asset = { ...idea, key: "story:2", kind: "story", stage: "draft", parents: [script.key] };
+  const [project] = projectsOf([idea, { ...script, stage: "review" }, related], [], []);
+  expect(project?.next?.label, `${recordingError}`).toBe("Revisar guion");
+  expect(project?.next?.asset?.key, `${recordingError}`).toBe(script.key);
+});
+
 it("keeps a pending recording actionable even if its story already exists", () => {
   const related: Asset = { ...idea, key: "story:2", kind: "story", stage: "draft", parents: [script.key] };
   const [project] = projectsOf([idea, script, related], [], []);

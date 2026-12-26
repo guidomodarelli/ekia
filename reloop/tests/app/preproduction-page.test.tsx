@@ -5,12 +5,14 @@
  * edits that save themselves, the 409 when Claude saved first), «Copiar guion», «Ya lo grabé», «Leer mientras grabo»
  * and Reloop off. No mocks of fetch, React or TanStack.
  */
+import { MAX_PHRASE_COMMENT_LENGTH } from "../../web/src/comun/script-review.ts";
 import { EMPTY_RESOURCES } from "../../web/src/server/storage/script-resources.ts";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
+import { notify } from "../../web/src/ui/toaster.tsx";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 import { closedReloopUrl, startFakeReloop, type FakeReloop, type FakeRoutes } from "./fake-reloop.ts";
@@ -272,7 +274,10 @@ describe("Guiones", () => {
     localStorage.setItem("auth_token", "local");
   });
 
-  afterEach(() => cleanup());
+  afterEach(() => {
+    act(() => notify.clear());
+    cleanup();
+  });
 
   afterAll(async () => {
     await reloop.stop();
@@ -302,13 +307,13 @@ describe("Guiones", () => {
 
     // the intention, one of four: it stays in the button and in the browser
     await user.click(intentButton);
-    await user.click(await screen.findByRole("menuitemradio", { name: "Educar" }));
-    expect(screen.getByRole("button", { name: "¿Para qué es?: Educar" })).toBeTruthy();
+    await user.click(await screen.findByRole("menuitemradio", { name: "Enseñar" }));
+    expect(screen.getByRole("button", { name: "¿Para qué es?: Enseñar" })).toBeTruthy();
     expect(localStorage.getItem("preproduction_intent")).toBe("educar");
 
     // the formats: the ones for that intention first, then all the others (22 in all, none hidden)
     await user.click(screen.getByRole("button", { name: "Formato: Que Claude proponga" }));
-    const suggested = await screen.findByRole("group", { name: "Sugeridos para educar" });
+    const suggested = await screen.findByRole("group", { name: "Sugeridos para enseñar" });
     expect(within(suggested).getByRole("menuitemradio", { name: /^Paso a paso/ })).toBeTruthy();
     expect(within(suggested).getByRole("menuitemradio", { name: /^Tip rápido/ })).toBeTruthy();
     expect(within(suggested).queryByRole("menuitemradio", { name: /^Reto/ })).toBeNull();
@@ -324,7 +329,7 @@ describe("Guiones", () => {
     fireEvent.input(idea, { target: { value: "Cómo grabo tres reels en una tarde con el celu" } });
     fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Claude" }));
     await waitFor(() => expect(jobs.sent).toHaveLength(2));
-    expect(jobs.sent[1]!.request).toContain("Para qué es: Educar (intencion educar)");
+    expect(jobs.sent[1]!.request).toContain("Para qué es: Enseñar (intencion educar)");
     expect(jobs.sent[1]!.request).toContain("Formato: Mi error más grande (forma error_propio)");
   });
 
@@ -349,7 +354,7 @@ describe("Guiones", () => {
     ).toBeTruthy();
     expect(screen.getByRole("link", { name: "Series" }).getAttribute("href")).toBe("/series");
     expect(
-      within(list).queryByRole("button", { name: /Vender · Oferta · 25–35 s · 20 palabras con G1 · 2 ganchos/ }),
+      within(list).getByRole("button", { name: /Vender Oferta 25–35 s · 20 palabras con G1 · 2 ganchos/ }),
       "ERROR: falta identificar el recuento de G1. POR QUÉ: la lista solo trae sus palabras. CÓMO: aclará a qué versión corresponden en script-list.tsx.",
     ).toBeTruthy();
     expect(
@@ -367,7 +372,7 @@ describe("Guiones", () => {
     const list = await screen.findByRole("list", { name: "Tus guiones" });
 
     expect(
-      within(list).queryByRole("button", { name: /Vender · Oferta · Duración libre · 20 palabras con G1 · 2 ganchos/ }),
+      within(list).getByRole("button", { name: /Vender Oferta Duración libre · 20 palabras con G1 · 2 ganchos/ }),
       "ERROR: la lista mostró una duración ficticia. POR QUÉ: cero significa libre. CÓMO: revisá metaOf en script-list.tsx.",
     ).toBeTruthy();
   });
@@ -400,7 +405,7 @@ describe("Guiones", () => {
       expect((screen.getByRole("textbox", { name: "Palabra clave" }) as HTMLInputElement).value).toBe("GUIA");
 
       await user.click(within(decisions).getByRole("button", { name: "Para qué es: Vender" }));
-      await user.click(await screen.findByRole("menuitemradio", { name: "Educar" }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "Enseñar" }));
       await waitFor(() =>
         expect(bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toEqual({
           intencion: "educar",
@@ -523,7 +528,7 @@ describe("Guiones", () => {
         mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
         await openSettings();
         await user.click(await screen.findByRole("button", { name: "Para qué es: Vender" }));
-        await user.click(await screen.findByRole("menuitemradio", { name: "Educar" }));
+        await user.click(await screen.findByRole("menuitemradio", { name: "Enseñar" }));
         await waitFor(() => expect(releases).toHaveLength(1));
         // meanwhile (the first save has not answered): the request becomes «mensaje»
         await user.click(pedidoButton());
@@ -533,7 +538,7 @@ describe("Guiones", () => {
         releases[0]!(); // the answer of the intention's save says «comenta»: it must not undo the newer choice
         await waitFor(() => expect(releases).toHaveLength(2));
         expect(pedidoButton().getAttribute("aria-label")).toBe("Pedido: Que escriba por privado");
-        expect(screen.getByRole("button", { name: "Para qué es: Educar" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Para qué es: Enseñar" })).toBeTruthy();
 
         releases[1]!();
         await waitFor(() =>
@@ -558,7 +563,7 @@ describe("Guiones", () => {
         mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
         await openSettings();
         await user.click(await screen.findByRole("button", { name: "Para qué es: Vender" }));
-        await user.click(await screen.findByRole("menuitemradio", { name: "Educar" }));
+        await user.click(await screen.findByRole("menuitemradio", { name: "Enseñar" }));
         await waitFor(() => expect(releases).toHaveLength(1));
         await user.click(pedidoButton());
         await user.click(await screen.findByRole("menuitemradio", { name: /^Que escriba por privado/ }));
@@ -988,7 +993,7 @@ describe("Guiones", () => {
       /^Armame un guion de 37–53 s \(45 de referencia\) con esta idea: Cómo grabo tres reels en una tarde con el celu\n\n/,
     );
     expect((idea as HTMLTextAreaElement).value).toBe("");
-    jobs.advance({ state: "waiting", message: "¿Para qué es? 1. Educar, la que recomiendo. 2. Vender." });
+    jobs.advance({ state: "waiting", message: "¿Para qué es? 1. Enseñar, la que recomiendo. 2. Vender." });
     expect(await status.findByText(/la que recomiendo/, {}, { timeout: 9000 })).toBeTruthy();
     fireEvent.change(status.getByRole("textbox", { name: "Tu respuesta" }), { target: { value: "La 1" } });
     fireEvent.click(status.getByRole("button", { name: "Responder y seguir" }));
@@ -1256,6 +1261,339 @@ describe("Guiones", () => {
 
     expect(await screen.findByText(/Mientras editabas, el guion cambió/)).toBeTruthy();
     expect(await screen.findByText("Lo que escribió Claude.")).toBeTruthy();
+  });
+
+  const reviewFailure =
+    "ERROR: La revisión perdió la marca. POR QUÉ: Cada frase tiene una opinión y un comentario propios. CÓMO: Revisá el guardado por versión en script-editor.tsx.";
+
+  it("muestra una vista rápida de intención y formato en la lista y junto al guion, y refleja la edición", async () => {
+    const issue =
+      "ERROR: Falta la vista rápida. POR QUÉ: La intención y el formato deben identificarse sin abrir ajustes. CÓMO: Revisá el resumen compartido y la decisión actual.";
+    const path = `/api/preproduction/scripts/${OPEN_ID}`;
+    const draft = { ...SCRIPT, intencion: "educar", forma: "antes_despues", estado: "en revisión" };
+    routes["GET /api/preproduction"] = { status: 200, body: { guiones: [{ ...draft, ganchos: 2 }] } };
+    routes[`GET ${path}`] = { status: 200, body: draft };
+    routes[`POST ${path}`] = { status: 200, body: { ...draft, intencion: "inspirar", editado: 101 } };
+    const user = userWithClipboard();
+    mountAt("/preproduction#/all", reloop.baseUrl);
+    const list = within(await screen.findByRole("list", { name: "Tus guiones" }));
+    expect(list.getByText("Enseñar"), `${issue}`).toBeTruthy();
+    expect(list.getByText("Antes y después"), `${issue}`).toBeTruthy();
+    await user.click(list.getByRole("button", { name: /Cómo edito un reel/ }));
+
+    const guion = within(await screen.findByRole("tabpanel", { name: "Guion" }));
+    expect(guion.getByText("Enseñar"), `${issue}`).toBeTruthy();
+    expect(guion.getByText("Antes y después"), `${issue}`).toBeTruthy();
+    expect(guion.getByText(SCRIPT.idea), `${issue}`).toBeTruthy();
+    await openSettings();
+    await user.click(screen.getByRole("button", { name: "Para qué es: Enseñar" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Inspirar" }));
+    await user.click(screen.getByRole("tab", { name: "Guion" }));
+    const edited = within(await screen.findByRole("tabpanel", { name: "Guion" }));
+    expect(edited.getByText("Inspirar"), `${issue}`).toBeTruthy();
+    expect(edited.queryByText("Enseñar"), `${issue}`).toBeNull();
+  });
+
+  it("conserva un comentario de revisión al plegarlo y lo descarta solo al cancelar", async () => {
+    const path = `/api/preproduction/scripts/${OPEN_ID}`;
+    routes[`GET ${path}`] = { status: 200, body: { ...SCRIPT, estado: "en revisión" } };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    const trigger = await screen.findByRole("button", { name: "Comentar la línea 1" });
+    const line = within(phraseOf("Línea 1").parentElement!);
+    const comment = () => line.getByRole<HTMLTextAreaElement>("textbox", { name: "Comentario sobre la línea 1" });
+    fireEvent.click(trigger);
+    fireEvent.change(comment(), { target: { value: "Falta el resultado." } });
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded"), `${reviewFailure}`).toBe("false");
+    fireEvent.click(trigger);
+    expect(comment().value, `${reviewFailure}`).toBe("Falta el resultado.");
+    fireEvent.keyDown(comment(), { key: "Escape" });
+    fireEvent.click(trigger);
+    expect(comment().value, `${reviewFailure}`).toBe("");
+    expect(bodiesOf(reloop, "POST", path), `${reviewFailure}`).toStrictEqual([]);
+  });
+
+  it("no asocia el voto de revisión a la frase anterior si falló el autoguardado", async () => {
+    const path = `/api/preproduction/scripts/${OPEN_ID}`;
+    const draft = { ...SCRIPT, estado: "en revisión" };
+    routes[`GET ${path}`] = { status: 200, body: draft };
+    const pending = holdSaves(routes, draft, true);
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    editLine(await screen.findByText("Primera línea del guion."), "Este es el resultado.");
+    await waitFor(() => expect(pending.releases, `${reviewFailure}`).toHaveLength(1));
+    routes[`POST ${path}`] = { status: 503, body: { error: "No se guardó la frase." } };
+    fireEvent.click(screen.getByRole("button", { name: "Me gusta la línea 1" }));
+    pending.releases[0]!();
+    await screen.findByText(/Lo que escribiste sigue acá sin guardar/);
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    expect(bodiesOf(reloop, "POST", path), `${reviewFailure}`).toHaveLength(1);
+    routes[`POST ${path}`] = (request) => {
+      const sent = request.json as { phraseReview?: unknown };
+      const body = { ...draft, partes: [{ texto: "Este es el resultado." }, SCRIPT.partes[1]] };
+      return {
+        status: 200,
+        body: sent.phraseReview
+          ? { ...body, editado: 102, phraseReviews: { "body-1": { vote: "up" } } }
+          : { ...body, editado: 101 },
+      };
+    };
+    fireEvent.click(retry);
+    await waitFor(() => expect(bodiesOf(reloop, "POST", path), `${reviewFailure}`).toHaveLength(3));
+    expect(bodiesOf(reloop, "POST", path)[2], `${reviewFailure}`).toStrictEqual({
+      phraseReview: { id: "body-1", vote: "up" },
+      editado_base: 101,
+    });
+  });
+
+  it("filtra los guiones en revisión sin contarlos como listos para grabar", async () => {
+    const draft = { ...SUMMARIES[0], id: SHOTS_ID, titulo: "Para revisar", estado: "en revisión" };
+    routes["GET /api/preproduction"] = { status: 200, body: { guiones: [...SUMMARIES, draft] } };
+    mountAt("/preproduction#/all", reloop.baseUrl);
+
+    expect(await screen.findByText("1 por grabar"), `${reviewFailure}`).toBeTruthy();
+    const onlyReviews = screen.getByRole("button", { name: "En revisión 1" });
+    fireEvent.click(onlyReviews);
+    expect(screen.queryByText("Un guion ya grabado"), `${reviewFailure}`).toBeNull();
+    expect(screen.getByText("Para revisar"), `${reviewFailure}`).toBeTruthy();
+    fireEvent.click(onlyReviews);
+    expect(screen.getByText("Un guion ya grabado"), `${reviewFailure}`).toBeTruthy();
+  });
+
+  it("entra en revisión, marca una línea y vuelve a Por grabar sin exigir los demás votos", async () => {
+    const path = `/api/preproduction/scripts/${OPEN_ID}`;
+    routes[`POST ${path}`] = (request) => {
+      const sent = request.json as { estado?: string; phraseReview?: object };
+      return {
+        status: 200,
+        body: {
+          ...SCRIPT,
+          estado: sent.estado ?? "en revisión",
+          editado: 100 + bodiesOf(reloop, "POST", path).length,
+          phraseReviews: sent.phraseReview ? { "body-1": { vote: "up" } } : {},
+        },
+      };
+    };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    await pickAction("Pasar a revisión");
+
+    const button = await screen.findByRole("button", { name: "Me gusta la línea 1" });
+    expect(screen.queryByRole("button", { name: "Ya lo grabé" }), `${reviewFailure}`).toBeNull();
+    fireEvent.click(button);
+    await waitFor(() => expect(button.getAttribute("aria-pressed"), `${reviewFailure}`).toBe("true"));
+    await waitFor(() =>
+      expect(bodiesOf(reloop, "POST", path)[1], `${reviewFailure}`).toStrictEqual({
+        editado_base: 101,
+        phraseReview: { id: "body-1", vote: "up" },
+      }),
+    );
+    await unfold("Otro gancho");
+    expect(screen.getByRole("button", { name: "No me gusta el gancho 2" }), `${reviewFailure}`).toBeTruthy();
+    await unfold("Otro cierre");
+    expect(screen.getByRole("button", { name: "Comentar el cierre 2" }), `${reviewFailure}`).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Listo para grabar" }));
+    expect(await screen.findByRole("button", { name: "Ya lo grabé" }), `${reviewFailure}`).toBeTruthy();
+    expect(bodiesOf(reloop, "POST", path).at(-1), `${reviewFailure}`).toStrictEqual({
+      estado: "por grabar",
+      editado_base: 102,
+    });
+    expect(screen.queryByRole("button", { name: "Me gusta la línea 1" }), `${reviewFailure}`).toBeNull();
+  });
+
+  it("bloquea la aprobación de una frase vacía en revisión y enfoca la línea faltante", async () => {
+    const path = `/api/preproduction/scripts/${OPEN_ID}`;
+    const draft = { ...SCRIPT, estado: "en revisión" };
+    routes[`GET ${path}`] = { status: 200, body: draft };
+    routes[`POST ${path}`] = { status: 200, body: { ...draft, editado: 101 } };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    const line = await screen.findByText("Primera línea del guion.");
+    editLine(line, "");
+    fireEvent.click(screen.getByRole("button", { name: "Listo para grabar" }));
+    await screen.findByText(/Completá la línea 1 antes de aprobar/);
+    expect(document.activeElement, `${reviewFailure}`).toBe(line);
+    expect(
+      bodiesOf(reloop, "POST", path).some((body) => body.estado),
+      `${reviewFailure}`,
+    ).toBe(false);
+  });
+
+  it("lleva el borrador del gancho a su nueva posición en revisión sin mezclar aperturas repetidas", async () => {
+    const path = `/api/preproduction/scripts/${OPEN_ID}`;
+    const duplicate = { dice: SCRIPT.ganchos[0]!.dice };
+    const draft = { ...SCRIPT, estado: "en revisión", variantes: [...SCRIPT.variantes, duplicate] };
+    routes[`GET ${path}`] = { status: 200, body: draft };
+    routes[`POST ${path}`] = { status: 200, body: { ...draft, variantes: [duplicate], editado: 101 } };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    await unfold("Otros 2 ganchos");
+    const opener = screen.getByRole("button", { name: "Comentar el gancho 3" });
+    fireEvent.click(opener);
+    fireEvent.change(screen.getByRole("textbox", { name: "Comentario sobre el gancho 3" }), {
+      target: { value: "Cambiá solo esta alternativa." },
+    });
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar el gancho 2" }));
+    await waitFor(() => expect(bodiesOf(reloop, "POST", path), `${reviewFailure}`).toHaveLength(1));
+    const comment = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Comentario sobre el gancho 2" });
+    expect(comment.value, `${reviewFailure}`).toBe("Cambiá solo esta alternativa.");
+    expect(screen.queryByRole("textbox", { name: "Comentario sobre el gancho" }), `${reviewFailure}`).toBeNull();
+    fireEvent.keyDown(comment, { key: "Escape" });
+  });
+
+  it("conserva el borrador de un cierre en revisión cuando se elige como principal", async () => {
+    const path = `/api/preproduction/scripts/${OPEN_ID}`;
+    const draft = { ...SCRIPT, estado: "en revisión" };
+    routes[`GET ${path}`] = { status: 200, body: draft };
+    routes[`POST ${path}`] = {
+      status: 200,
+      body: { ...draft, cierre: SCRIPT.cierres_extra[0], cierres_extra: [SCRIPT.cierre], editado: 101 },
+    };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    await unfold("Otro cierre");
+    const button = screen.getByRole("button", { name: "Comentar el cierre 2" });
+    fireEvent.click(button);
+    const text = "Describir la demostración.";
+    fireEvent.change(screen.getByRole("textbox", { name: "Comentario sobre el cierre 2" }), {
+      target: { value: text },
+    });
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button", { name: "Elegir" }));
+    await screen.findByText("Listo: esa opción quedó como el cierre.");
+    const comment = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Comentario sobre el cierre" });
+    expect(comment.value, `${reviewFailure}`).toBe(text);
+    expect(screen.queryByRole("textbox", { name: "Comentario sobre el cierre 2" }), `${reviewFailure}`).toBeNull();
+    fireEvent.keyDown(comment, { key: "Escape" });
+  });
+
+  it("mantiene la revisión si el cambio de frase en curso falla antes de aprobar", async () => {
+    const path = `/api/preproduction/scripts/${OPEN_ID}`;
+    const draft = { ...SCRIPT, estado: "en revisión" };
+    routes[`GET ${path}`] = { status: 200, body: draft };
+    const pending = holdSaves(routes, draft, true);
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    editLine(await screen.findByText("Primera línea del guion."), "Así llega la consulta.");
+    await waitFor(() => expect(pending.releases, `${reviewFailure}`).toHaveLength(1));
+    routes[`POST ${path}`] = { status: 200, body: { ...draft, estado: "por grabar", editado: 101 } };
+    const approve = screen.getByRole<HTMLButtonElement>("button", { name: "Listo para grabar" });
+    fireEvent.click(approve);
+    pending.releases[0]!();
+    await screen.findByText(/Lo que escribiste sigue acá sin guardar/);
+    await waitFor(() => expect(approve.disabled, `${reviewFailure}`).toBe(false));
+    expect(bodiesOf(reloop, "POST", path), `${reviewFailure}`).toHaveLength(1);
+    expect(screen.getByText("Así llega la consulta."), `${reviewFailure}`).toBeTruthy();
+  });
+
+  it("al editar una frase en revisión deja de mostrar el voto y el comentario de su versión anterior", async () => {
+    const path = `/api/preproduction/scripts/${OPEN_ID}`;
+    const comment = "Me gusta esta comparación.";
+    const draft = {
+      ...SCRIPT,
+      estado: "en revisión",
+      phraseReviews: {
+        "body-1": { vote: "up", comment },
+        "body-2": { vote: "down" },
+      },
+    };
+    routes[`GET ${path}`] = { status: 200, body: draft };
+    routes[`POST ${path}`] = { status: 503, body: { error: "No se guardó la frase." } };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    await screen.findByText(comment);
+    editLine(screen.getByText("Primera línea del guion."), "Otra propuesta para el inicio.");
+    expect(screen.queryByText(comment), `${reviewFailure}`).toBeNull();
+    await screen.findByText(/No se guardó la frase\./);
+    expect(
+      screen.getByRole("button", { name: "Me gusta la línea 1" }).getAttribute("aria-pressed"),
+      `${reviewFailure}`,
+    ).toBe("false");
+    expect(
+      screen.getByRole("button", { name: "No me gusta la línea 2" }).getAttribute("aria-pressed"),
+      `${reviewFailure}`,
+    ).toBe("true");
+    expect(screen.queryByText(comment), `${reviewFailure}`).toBeNull();
+  });
+
+  it("conserva el comentario largo en revisión hasta que entre en el límite, incluso al usar el teclado", async () => {
+    const path = `/api/preproduction/scripts/${OPEN_ID}`;
+    const draft = { ...SCRIPT, estado: "en revisión" };
+    routes[`GET ${path}`] = { status: 200, body: draft };
+    const valid = "a".repeat(MAX_PHRASE_COMMENT_LENGTH);
+    const oversized = valid + "b";
+    routes[`POST ${path}`] = {
+      status: 200,
+      body: { ...draft, editado: 101, phraseReviews: { "hook-1": { comment: valid } } },
+    };
+    const user = userEvent.setup();
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Comentar el gancho" }));
+    const input = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Comentario sobre el gancho" });
+    await user.paste(oversized);
+    expect(input.value, `${reviewFailure}`).toBe(oversized);
+    expect(screen.getByRole("alert").textContent, `${reviewFailure}`).toContain(
+      `se admiten hasta ${MAX_PHRASE_COMMENT_LENGTH}`,
+    );
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Guardar comentario" }).disabled,
+      `${reviewFailure}`,
+    ).toBe(true);
+    fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
+    expect(bodiesOf(reloop, "POST", path), `${reviewFailure}`).toHaveLength(0);
+    fireEvent.change(input, { target: { value: valid } });
+    expect(screen.queryByRole("alert"), `${reviewFailure}`).toBeNull();
+    fireEvent.keyDown(input, { key: "Enter", metaKey: true });
+    await screen.findByText(valid, { selector: "p" });
+    expect(bodiesOf(reloop, "POST", path), `${reviewFailure}`).toStrictEqual([
+      { editado_base: 100, phraseReview: { id: "hook-1", comment: valid } },
+    ]);
+  });
+
+  it("retorna el foco al comentario después de guardarlo con el teclado", async () => {
+    const path = `/api/preproduction/scripts/${OPEN_ID}`;
+    const draft = { ...SCRIPT, estado: "en revisión" };
+    const comment = "Mejor el segundo ejemplo.";
+    routes[`GET ${path}`] = { status: 200, body: draft };
+    routes[`POST ${path}`] = {
+      status: 200,
+      body: { ...draft, editado: 101, phraseReviews: { "hook-1": { comment } } },
+    };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Comentar el gancho" }));
+    const input = screen.getByRole("textbox", { name: "Comentario sobre el gancho" });
+    fireEvent.change(input, { target: { value: comment } });
+    fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
+    await screen.findByText(comment, { selector: "p" });
+    expect(document.activeElement, `${reviewFailure}`).toBe(
+      screen.getByRole("button", { name: "Editar comentario sobre el gancho" }),
+    );
+  });
+
+  it("mantiene el comentario de revisión ante un error y permite reintentarlo sin perder el voto", async () => {
+    const path = `/api/preproduction/scripts/${OPEN_ID}`;
+    const draft = { ...SCRIPT, estado: "en revisión", phraseReviews: { "hook-1": { vote: "down" } } };
+    const comment = "Arrancaría por el resultado.";
+    routes[`GET ${path}`] = { status: 200, body: draft };
+    routes[`POST ${path}`] = { status: 503, body: { error: "No se pudo guardar el comentario." } };
+    mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
+    fireEvent.click(await screen.findByRole("button", { name: "Comentar el gancho" }));
+    const input = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Comentario sobre el gancho" });
+    fireEvent.change(input, { target: { value: comment } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar comentario" }));
+
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    expect(input.value, `${reviewFailure}`).toBe(comment);
+    routes[`POST ${path}`] = {
+      status: 200,
+      body: { ...draft, editado: 101, phraseReviews: { "hook-1": { vote: "down", comment } } },
+    };
+    fireEvent.click(retry);
+    await waitFor(() =>
+      expect(screen.queryByRole("textbox", { name: "Comentario sobre el gancho" }), `${reviewFailure}`).toBeNull(),
+    );
+    expect(screen.getByText(comment), `${reviewFailure}`).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "No me gusta el gancho" }).getAttribute("aria-pressed"),
+      `${reviewFailure}`,
+    ).toBe("true");
+    expect(bodiesOf(reloop, "POST", path), `${reviewFailure}`).toStrictEqual(
+      Array.from({ length: 2 }, () => ({ editado_base: 100, phraseReview: { id: "hook-1", comment } })),
+    );
   });
 
   it("marks it as recorded and back, and the list follows", async () => {

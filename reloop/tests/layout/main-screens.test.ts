@@ -609,6 +609,43 @@ it.for([
   ).toBeGreaterThanOrEqual(-1);
 });
 
+it.for([320, 1360])(
+  "mantiene la misma altura de intención, formato y duración a %i px",
+  async (width, { onTestFinished }) => {
+    const { page, context } = await openScreen(
+      browser,
+      { name: "guiones", width, height: 844 },
+      screenRoutes("scripts"),
+      app.url,
+    );
+    onTestFinished(() => context.close());
+    await page.goto(app.url + "/preproduction#/all");
+    const duration = page.getByRole("button", { name: "Cuánto dura el video", exact: true });
+    await duration.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const controls = [
+      page.getByRole("button", { name: /^¿Para qué es\?/ }),
+      page.getByRole("button", { name: /^Formato:/ }),
+      duration,
+    ];
+    for (const mode of ["rango", "libre"]) {
+      if (mode === "libre") {
+        await duration.click();
+        await page.getByRole("switch", { name: "Duración libre" }).click();
+        await page.keyboard.press("Escape");
+        await duration.filter({ hasText: "Libre" }).waitFor();
+      }
+      const heights = await Promise.all(
+        controls.map((control) => control.evaluate((element) => element.getBoundingClientRect().height)),
+      );
+      expect(
+        new Set(heights).size,
+        `ERROR: los selectores de guiones miden ${heights.join(", ")} px en modo ${mode}. POR QUÉ: la duración debe alinearse con las opciones de la misma fila. CÓMO: usá el tamaño común de Button en LengthPicker y ChoiceMenu.`,
+      ).toBe(1);
+    }
+  },
+);
+
 it.for([
   { path: "/preproduction#/all", width: 390 },
   { path: "/lite/guiones", width: 330 },

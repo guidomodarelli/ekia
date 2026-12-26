@@ -85,6 +85,15 @@ class SavedPiecesTest(unittest.TestCase):
         prompt = production_jobs.editorial_prompt(job)
         self.assertIn("--script-id", prompt, f"ERROR: la entrega pierde el guion de origen. {self.REEL_GUIDE}")
 
+    def test_new_drafts_are_submitted_for_phrase_review(self):
+        for kind in ("script", "freeform"):
+            job = dict(kind=kind, projectId="idea:1", resources=[], request="Prepará un guion",
+                       context={}, outputs=[], messages=[], attempt=1)
+            with self.subTest(kind=kind):
+                instructions = production_jobs.editorial_prompt(job).split("Datos del pedido en JSON")[0]
+                self.assertIn('"estado": "en revisión"', instructions,
+                              f"ERROR: la propuesta nueva se daría por aprobada. {self.REEL_GUIDE}")
+
     def test_a_script_preserves_its_origin_and_is_easy_to_record(self):
         for rule in ("idea_id", "episodio_id", "misma intención", "simple de grabar", "No inventes"):
             self.assertIn(rule, production_jobs.REEL_DEFAULTS + production_jobs.TASKS["script"], f"ERROR: falta {rule} en el guion. {self.REEL_GUIDE}")

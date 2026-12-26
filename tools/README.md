@@ -29,6 +29,8 @@ En la carpeta de trabajo registrada, `reloop.py upload` ejecuta `verification/ve
 
 En Guiones, si la carpeta registrada incluye un verificador editorial, usá [la revisión local](director/direction.md#revisión-de-guiones-en-la-carpeta-de-trabajo) tanto con `preproduction.py save` como con `preproduction.py hook`. Con `--check` revisás la versión sin subir nada. El archivo indicado con `--review` queda en tu equipo.
 
+Para que la persona revise el texto en Reloop, incluí `"estado": "en revisión"` en el guion. En Guiones va a ver la intención y el formato. En la pestaña Guion puede leer el propósito, votar o comentar cada frase. Para corregir esa propuesta usá `save guion.json --id <id>` con el mismo identificador. Las marcas corresponden al texto que se revisó. Dejá el paso a «Por grabar» en manos de quien revisa.
+
 | Para qué | Comando |
 |---|---|
 | [Editar desde uno o varios crudos](director/usage.md) sin pedir decisiones editoriales | `$PY $H/auto_edit.py "2 Raw/toma.mp4"`. Sumá las demás tomas en orden. `--brief "Mostrar cómo reservar"` orienta esta pieza y `--assets "apoyos"` autoriza la carpeta de fotos y clips de este proyecto. |

@@ -9,7 +9,7 @@ import { Button, IconButton } from "../../../ui/button.tsx";
 import { ChoiceMenu } from "../../../ui/choice-menu.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
 import { PlaceSelect } from "../../../ui/place-select.tsx";
-import { StatusBadge } from "../../../ui/status.tsx";
+import { ScriptStatusBadge } from "../preproduction/script-status.tsx";
 import { Link } from "@tanstack/react-router";
 import type { Episode } from "../../api/queries/series.ts";
 import type { ScriptSummary } from "../../api/queries/scripts.ts";
@@ -129,9 +129,7 @@ export function EpisodeRow({
                 >
                   {plainTextOf(script.titulo) || "Guion sin título"}
                 </Link>
-                <StatusBadge tone={script.estado === "grabado" ? "approved" : "review"}>
-                  {script.estado === "grabado" ? "Grabado" : "Por grabar"}
-                </StatusBadge>
+                <ScriptStatusBadge state={script.estado} />
               </p>
             ))
           ) : (

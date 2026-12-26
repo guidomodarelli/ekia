@@ -36,6 +36,7 @@ function taskFor(asset: Asset, projectId: string): Focus | undefined {
   if (asset.kind !== "idea" && asset.kind !== "video" && asset.kind !== "script") return;
   switch (asset.stage) {
     case "review": {
+      if (asset.kind === "script") return task(5, "Revisar guion", "En revisión");
       const pending = [
         asset.comments ? asset.comments + (asset.comments === 1 ? " comentario" : " comentarios") : "",
         asset.pauses ? asset.pauses + (asset.pauses === 1 ? " pausa" : " pausas") : "",
@@ -134,8 +135,10 @@ function nextFor(id: string, assets: Asset[], jobs: JobSummary[]) {
     if (
       seen.has(key) ||
       taken.has(asset.key) ||
-      // Using a script to prepare a companion story does not record it.
-      ((requested.has(asset.key) || parents.has(asset.key)) && asset.stage !== "record")
+      // A companion story or job does not finish the script's review or its recording.
+      ((requested.has(asset.key) || parents.has(asset.key)) &&
+        asset.stage !== "record" &&
+        !(asset.kind === "script" && asset.stage === "review"))
     )
       continue;
     if (asset.title.match(versionSuffix)) seen.add(key);

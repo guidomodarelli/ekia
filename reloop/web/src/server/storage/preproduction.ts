@@ -2,6 +2,13 @@
  * Guiones: the documents (`preproduction/scripts/<id>.json`, `preproduction/styles/<id>.json`, the trash) and the
  * checks of what Claude and the page send. Texts keep only `<em>` (and `<br>` on the slides); the rest is escaped.
  */
+import {
+  SCRIPT_STATE,
+  type PhraseFeedback,
+  type PhraseReviewEdit,
+  type ScriptState,
+} from "../../comun/script-review.ts";
+import { carryPhraseReviews, reviewPhrase, scriptState } from "./script-review.ts";
 import { fail, isPlainObject } from "../http.ts";
 import { paragraphs, visibleText, withinLimit } from "./document-text.ts";
 import { MAX_HOOK_NUMBER } from "./recording-limits.ts";
@@ -128,7 +135,8 @@ export interface Script {
   descripcion: string;
   estilo: { id: string; nombre: string; segundos: number | null; cambio: number | null };
   ritmo: number | null;
-  estado: "por grabar" | "grabado";
+  estado: ScriptState;
+  phraseReviews?: Record<string, PhraseFeedback>;
   creado: number;
   editado: number;
   borrado?: number;
@@ -160,7 +168,8 @@ export interface ScriptEdit {
   variantes?: (Partial<ScriptVariant> | string)[];
   cierre?: string;
   cierres_extra?: string[];
-  estado?: "por grabar" | "grabado";
+  estado?: ScriptState;
+  phraseReview?: PhraseReviewEdit;
   titulo?: string;
   intencion?: string;
   forma?: string;
@@ -501,17 +510,31 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
       cambio: Number(style.cambio) || null,
     },
     ritmo: Number(sent.ritmo) || null,
-    estado: sent.estado === "grabado" ? "grabado" : existing?.estado || "por grabar",
+    estado: scriptState(sent.estado, existing?.estado),
     creado: existing?.creado || nowSeconds(),
     editado: nextEdited(existing?.editado),
   };
-  return carryRecording(existing, checkShortText(script));
+  return carryPhraseReviews(existing, carryRecording(existing, checkShortText(script)));
 }
 
 /** What the page changes: the chosen hook, the texts, the extra hooks and the status. */
 export function editScript(previous: Script, edit: Record<string, unknown>): Script {
+  if (edit.phraseReview !== undefined) {
+    const reviewed = reviewPhrase(previous, edit);
+    reviewed.editado = nextEdited(previous.editado);
+    return reviewed;
+  }
+  if (previous.estado === SCRIPT_STATE.review) {
+    if (typeof edit.gancho === "string" && !visibleText(edit.gancho))
+      return fail(400, "Completá el gancho antes de guardar la revisión.");
+    if (Array.isArray(edit.partes)) {
+      const index = edit.partes.findIndex((text) => typeof text === "string" && !visibleText(text));
+      if (index >= 0) return fail(400, `Completá la línea ${index + 1} antes de guardar la revisión.`);
+    }
+  }
   // Keep the words and status before this edit so session marks can follow them.
-  const script = previous.recording || previous.reviewTerms ? structuredClone(previous) : previous;
+  const script =
+    previous.recording || previous.reviewTerms || previous.phraseReviews ? structuredClone(previous) : previous;
   if (typeof edit.gancho === "string" && edit.gancho.trim()) script.ganchos[0].dice = preClean(edit.gancho);
   if (Array.isArray(edit.partes)) {
     edit.partes.slice(0, script.partes.length).forEach((text: unknown, index) => {
@@ -528,7 +551,7 @@ export function editScript(previous: Script, edit: Record<string, unknown>): Scr
   script.descripcion = descriptionOf(edit.descripcion, script.descripcion);
   if (typeof edit.cierre === "string") script.cierre = preClean(edit.cierre);
   if (Array.isArray(edit.cierres_extra)) script.cierres_extra = extraClosings(edit.cierres_extra);
-  if (edit.estado === "por grabar" || edit.estado === "grabado") script.estado = edit.estado;
+  script.estado = scriptState(edit.estado, previous.estado);
   if (typeof edit.titulo === "string" && edit.titulo.trim())
     script.titulo = readableWithin(edit.titulo, MAX_SCRIPT_TITLE_LENGTH, "El título");
   checkShortText(script);
@@ -543,7 +566,7 @@ export function editScript(previous: Script, edit: Record<string, unknown>): Scr
     )
       delete script.reviewTerms;
   }
-  return carryRecording(previous, script);
+  return carryPhraseReviews(previous, carryRecording(previous, script));
 }
 
 /** A style copied from a video, checked. */

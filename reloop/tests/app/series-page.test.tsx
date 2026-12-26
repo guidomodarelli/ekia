@@ -779,12 +779,12 @@ describe("the series page", () => {
       await screen.findByRole("region", { name: "Objeciones de los clientes" });
 
       await user.click(within(secondRow()).getByRole("button", { name: "Para qué es: Sin elegir" }));
-      await user.click(await screen.findByRole("menuitemradio", { name: "Educar" }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "Enseñar" }));
       await waitFor(() => expect(patchesOf(reloop)).toHaveLength(1));
       expect(sentOf(patchesOf(reloop)[0]!).episodes![1]!.intent).toBe("educar");
 
       await user.click(within(secondRow()).getByRole("button", { name: "Formato: Sin elegir" }));
-      expect(await screen.findByRole("group", { name: "Sugeridos para educar" })).toBeTruthy();
+      expect(await screen.findByRole("group", { name: "Sugeridos para enseñar" })).toBeTruthy();
       await user.click(screen.getByRole("menuitemradio", { name: /^Error común/ }));
       await waitFor(() => expect(patchesOf(reloop)).toHaveLength(2));
       expect(sentOf(patchesOf(reloop)[1]!).episodes![1]).toMatchObject({ intent: "educar", shape: "error" });

@@ -22,7 +22,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { Check, Lightbulb, Plus, X } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
-import { StatusBadge } from "../../../ui/status.tsx";
+import { closingReviewId, SCRIPT_STATE } from "../../../comun/script-review.ts";
+import { ScriptOverview } from "./script-overview.tsx";
+import { ScriptStatusBadge } from "./script-status.tsx";
+import { PhraseReview, type ReviewTools } from "./phrase-review.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import type { Script, ScriptEdit, ScriptStatus, ScriptVariant } from "../../api/queries/scripts.ts";
@@ -126,6 +129,9 @@ const savedFieldsOf = (edit: ScriptEdit): string[] => [
 /** What goes back by itself to what is saved when its save fails: nothing of it stays on screen without saving. */
 const ROLLED_BACK_FIELDS: readonly string[] = ["estado", "recursos.archivos"];
 
+// A failed autosave can leave different words or different hook and closing positions on the server.
+const PHRASE_FIELDS = ["gancho", "partes", "cierre", "variantes", "cierres_extra"] as const;
+
 const DECISION_KEYS = ["intencion", "forma", "pedido"] as const;
 
 /** Which of the three decisions an edit carries. */
@@ -201,7 +207,9 @@ export function ScriptEditor({
   });
   const [relatedOpen, setRelatedOpen] = useState(false);
   const [afterSave, setAfterSave] = useState<{ action: "guide" | "description"; failures: number } | null>(null);
-  const [status, setStatus] = useState<ScriptStatus>(script.estado ?? "por grabar");
+  const [status, setStatus] = useState<ScriptStatus>(script.estado ?? SCRIPT_STATE.ready);
+  const [reviewed, setReviewed] = useState(script);
+  const [changingStatus, setChangingStatus] = useState(false);
   const [closings, setClosings] = useState<Closings>(() => ({
     chosen: script.cierre ?? "",
     others: [...(script.cierres_extra ?? [])],
@@ -286,12 +294,24 @@ export function ScriptEditor({
    */
   function save(edit: ScriptEdit, report?: (saved: boolean) => void): Promise<void> {
     const state = saving.current;
+    const approving = edit.estado === SCRIPT_STATE.ready && state.estado === SCRIPT_STATE.review;
+    const failuresBefore = state.failures;
     state.queue = state.queue.then(async () => {
+      // Never approve an earlier version or attach feedback after a conflicted or refused text save.
+      const textRefused = PHRASE_FIELDS.some((field) => refusedFields.current.has(field));
+      if (
+        (approving && (refusedFields.current.size > 0 || state.failures !== failuresBefore)) ||
+        (edit.phraseReview && (textRefused || state.failures !== failuresBefore))
+      ) {
+        report?.(false);
+        return;
+      }
       try {
         const saved = await send(script.id, { ...edit, editado_base: state.editado });
         state.editado = saved.editado;
         state.estado = saved.estado;
-        setStatus(saved.estado ?? "por grabar");
+        setStatus(saved.estado ?? SCRIPT_STATE.ready);
+        setReviewed(saved);
         // only what has no newer edit still pending takes the server's value; the rest is already on its way
         const answered = decisionsOf(saved);
         const ownKeys = decisionKeysOf(edit);
@@ -318,6 +338,11 @@ export function ScriptEditor({
             CONFLICT_TOAST_MS,
           );
           await onConflict();
+        } else if (edit.phraseReview) {
+          console.error(
+            `ScriptEditor:save no se pudo revisar ${script.id}/${edit.phraseReview.id}`,
+            saveError instanceof ApiError ? saveError.status : "sin respuesta",
+          );
         } else {
           console.error(`preproduction:save no se pudo guardar el guion ${script.id}`, saveError);
           const keptFields = fields.filter((field) => !ROLLED_BACK_FIELDS.includes(field));
@@ -345,9 +370,17 @@ export function ScriptEditor({
     if (key === autosave.current.lastTexts) return saving.current.queue;
     autosave.current.lastTexts = key;
     const texts = currentTexts();
-    return save({ gancho: texts.hook, partes: texts.parts, cierre: texts.closing }, (saved) => {
-      if (!saved && autosave.current.lastTexts === key) autosave.current.lastTexts = "";
-    });
+    return save(
+      {
+        gancho: texts.hook,
+        partes: texts.parts,
+        cierre: texts.closing,
+        ...(refusedFields.current.has("cierres_extra") ? { cierres_extra: closings.others } : {}),
+      },
+      (saved) => {
+        if (!saved && autosave.current.lastTexts === key) autosave.current.lastTexts = "";
+      },
+    );
   }
 
   function saveVariants(rows: readonly VariantRow[] = variants): Promise<void> {
@@ -413,8 +446,10 @@ export function ScriptEditor({
     flushSync(() => setClosings({ chosen: picked, others, key: closings.key + 1 }));
     refreshMeter();
     autosave.current.lastTexts = textsKey();
-    void save({ cierre: picked, cierres_extra: others });
-    notify.info(`Listo: esa opción quedó como ${closing.phrase}.`);
+    void save({ cierre: picked, cierres_extra: others }, (saved) => {
+      if (saved) notify.info(`Listo: esa opción quedó como ${closing.phrase}.`);
+      else autosave.current.lastTexts = "";
+    });
   }
 
   async function copyScript(): Promise<void> {
@@ -580,7 +615,47 @@ export function ScriptEditor({
   const [measure] = versions;
   const shortText = isShortText(decisions.forma);
   const startOf = (line: number) => formatMinutesSeconds(measure.starts[line] ?? 0);
-  const recorded = status === "grabado";
+  const recorded = status === SCRIPT_STATE.recorded;
+  const reviewing = status === SCRIPT_STATE.review;
+  const reviewTools: ReviewTools | undefined = reviewing
+    ? {
+        scriptId: script.id,
+        values: reviewed.phraseReviews,
+        disabled: !online || changingStatus,
+        async save(phraseReview) {
+          // Flush pending text first. The queue checks the result before it sends any feedback.
+          void saveTexts();
+          void saveVariants();
+          let accepted = false;
+          await save({ phraseReview }, (saved) => {
+            accepted = saved;
+          });
+          return accepted;
+        },
+      }
+    : undefined;
+  function changeStatus(estado: ScriptStatus) {
+    if (changingStatus) return;
+    if (reviewing) {
+      const { hook, parts } = currentTexts();
+      const missing = parts.findIndex((part) => !plainTextOf(part).trim());
+      const emptyHook = !plainTextOf(hook).trim();
+      if (emptyHook || missing >= 0) {
+        const phrase = emptyHook ? "el gancho" : `la línea ${missing + 1}`;
+        notify.error(`Completá ${phrase} antes de aprobar el guion.`);
+        (emptyHook ? lines.current.hook : lines.current.parts[missing])?.focus();
+        return;
+      }
+    }
+    setChangingStatus(true);
+    if (reviewing) {
+      void saveTexts();
+      void saveVariants();
+      postDescription.flush();
+      shareResources.flushTexts();
+    }
+    void save({ estado }, () => setChangingStatus(false));
+  }
   const allVariantsFilled = variantFilled.every(Boolean);
   const variantsNote =
     variants.length >= MAX_EXTRA_HOOKS
@@ -604,7 +679,7 @@ export function ScriptEditor({
         dangerouslySetInnerHTML={{ __html: scriptHtml(script.titulo) || "Tu guion" }}
       />
       <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
-        <StatusBadge tone={recorded ? "approved" : "review"}>{recorded ? "Grabado" : "Por grabar"}</StatusBadge>
+        <ScriptStatusBadge state={status} />
         {shortText ? (
           <ReadingTime phrases={[lineTexts.hook, ...lineTexts.parts, lineTexts.closing]} />
         ) : (
@@ -620,7 +695,10 @@ export function ScriptEditor({
         onRecord={() => setAfterSave({ action: "guide", failures: saving.current.failures })}
         preparingRecording={afterSave !== null || shareResources.uploading}
         onCopy={() => void copyScript()}
-        onToggleRecorded={() => void save({ estado: recorded ? "por grabar" : "grabado" })}
+        reviewing={reviewing}
+        changingStatus={changingStatus}
+        onToggleReview={() => changeStatus(reviewing ? SCRIPT_STATE.ready : SCRIPT_STATE.review)}
+        onToggleRecorded={() => changeStatus(recorded ? SCRIPT_STATE.ready : SCRIPT_STATE.recorded)}
         onAnotherVersion={() => askClaude(anotherVersionRequest(script.titulo))}
         onScale={openScale}
         onDelete={onDelete}
@@ -692,6 +770,9 @@ export function ScriptEditor({
           ),
         }}
       >
+        {!unfolded.panel ? (
+          <ScriptOverview intencion={decisions.intencion} forma={decisions.forma} idea={script.idea} className="mt-4" />
+        ) : null}
         {hasDeliveryNotes ? (
           <div className="mt-3 -mb-3 flex justify-end">
             <DeliveryToggle shown={deliveryShown} onChange={setDeliveryShown} />
@@ -723,6 +804,13 @@ export function ScriptEditor({
                 />
               </PhraseWithCamera>
               <DeliveryNote note={chosenHook?.como_decirlo} shown={deliveryShown} />
+              <PhraseReview
+                tools={reviewTools}
+                id="hook-1"
+                name="el gancho"
+                text={lineTexts.hook}
+                savedText={reviewed.ganchos[0]?.dice ?? ""}
+              />
             </div>
           </li>
           <li className={cn("-mt-2", UNDER_FIRST_COLUMN)}>
@@ -761,6 +849,16 @@ export function ScriptEditor({
                           />
                         </PhraseWithCamera>
                         <DeliveryNote note={row.saved.como_decirlo} shown={deliveryShown} />
+                        {!empty ? (
+                          <PhraseReview
+                            tools={reviewTools}
+                            id={`hook-${number}`}
+                            name={`el gancho ${number}`}
+                            text={variantTexts[index] ?? ""}
+                            savedText={reviewed.variantes?.[number - 2]?.dice ?? ""}
+                            previousOptions={[lineTexts.hook, ...variantTexts.slice(0, index)]}
+                          />
+                        ) : null}
                       </div>
                       <IconButton
                         label={`Quitar el gancho ${number}`}
@@ -810,6 +908,13 @@ export function ScriptEditor({
                   />
                 </PhraseWithCamera>
                 <DeliveryNote note={script.partes[index]?.como_decirlo} shown={deliveryShown} />
+                <PhraseReview
+                  tools={reviewTools}
+                  id={`body-${index + 1}`}
+                  name={`la línea ${index + 1}`}
+                  text={lineTexts.parts[index] ?? ""}
+                  savedText={reviewed.partes[index]?.texto ?? ""}
+                />
               </div>
             </li>
           ))}
@@ -836,6 +941,13 @@ export function ScriptEditor({
                   />
                 </PhraseWithCamera>
                 <DeliveryNote note={script.cierre_como_decirlo} shown={deliveryShown} />
+                <PhraseReview
+                  tools={reviewTools}
+                  id="closing"
+                  name="el cierre"
+                  text={lineTexts.closing}
+                  savedText={reviewed.cierre ?? ""}
+                />
               </div>
             </li>
           )}
@@ -845,6 +957,7 @@ export function ScriptEditor({
                 label={otherClosingsLabel}
                 open={unfolded.closings}
                 onOpenChange={(open) => onUnfold({ closings: open })}
+                keepMounted
               >
                 <div className="grid gap-3 pt-1">
                   {closings.others.map((other, index) => (
@@ -852,10 +965,20 @@ export function ScriptEditor({
                       key={`${closings.key}-${index}`}
                       className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3"
                     >
-                      <p
-                        className={cn("m-0 text-muted-foreground", PHRASE_TEXT, KEY_WORDS)}
-                        dangerouslySetInnerHTML={{ __html: scriptHtml(other) }}
-                      />
+                      <div className="min-w-0">
+                        <p
+                          className={cn("m-0 text-muted-foreground", PHRASE_TEXT, KEY_WORDS)}
+                          dangerouslySetInnerHTML={{ __html: scriptHtml(other) }}
+                        />
+                        <PhraseReview
+                          tools={reviewTools}
+                          id={closingReviewId(index + 2)}
+                          name={`el cierre ${index + 2}`}
+                          text={other}
+                          savedText={reviewed.cierres_extra?.[index] ?? ""}
+                          previousOptions={[lineTexts.closing, ...closings.others.slice(0, index)]}
+                        />
+                      </div>
                       <Button variant="outline" size="sm" onClick={() => chooseClosing(index)}>
                         <Check aria-hidden="true" />
                         Elegir
