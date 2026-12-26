@@ -47,12 +47,12 @@ document = {
     "lineas": ["Mirá esta reserva.", "Ahorrás tiempo sin repetir los datos."],
     "cierre": "Tocá el enlace para ver la demostración."
 }
-errors, warnings = preproduction.check_script(preproduction.simple_to_full(document))
+errors, warnings = preproduction.check_script(document)
 ```
 
 También se puede indicar `profile` en lugar de `audience` para leer la ficha privada. La audiencia explícita del guion gana. Ambos campos se usan solo en la compu.
 
-Cada apertura va completa en `gancho` (G1) o en un elemento de `ganchos_extra` (G2 y G3). Pueden durar distinto y tener varias frases. El desarrollo puede ocupar una sola línea o varias. Separá las ideas donde sea natural respirar y cerrá según el pedido. Si preparaste más opciones, elegí hasta tres ganchos y hasta dos alternativas al cierre antes de guardar. En el formato anterior, G1 es el candidato elegido de `ganchos` y G2 y G3 salen de `variantes`.
+Cada apertura va completa en `gancho` (G1) o en un elemento de `ganchos_extra` (G2 y G3). Pueden durar distinto y tener varias frases. El desarrollo puede ocupar una sola línea o varias. Separá las ideas donde sea natural respirar y cerrá según el pedido. Si preparaste más opciones, elegí hasta tres ganchos y hasta dos alternativas al cierre antes de guardar.
 
 `preproduction.py save` y `preproduction.py hook` muestran cuánto dura cada apertura y cuánto dura su versión completa. Al calcular cada total se cuentan una vez el desarrollo y el cierre elegido. Los tiempos y avisos `story.*` usan el ritmo de habla guardado en Reloop. En la revisión local con `check_script` podés pasar `ritmo` en el guion, en palabras por segundo. A falta de una medición se usa el promedio de 2,7.
 

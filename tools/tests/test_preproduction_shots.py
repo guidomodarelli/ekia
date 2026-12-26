@@ -20,12 +20,17 @@ def simple_script(**fields):
 
 
 def errors_of(script):
-    errors, _ = preproduction.check_script(preproduction.simple_to_full(script))
+    errors, _ = preproduction.check_script(script)
     return errors
 
 
 class ShotsInTheSimpleScriptTests(unittest.TestCase):
-    def test_plain_texts_still_work_and_carry_no_shots(self):
+    def test_screen_support_stays_with_its_own_spoken_line(self):
+        document = simple_script(lineas=[{"texto": "Buscá por fecha.", "pantalla": "La lupa en el calendario"}, "Listo."])
+        full = preproduction.simple_to_full(document)
+        self.assertEqual([part["pantalla"] for part in full["partes"]], ["La lupa en el calendario", ""])
+
+    def test_plain_texts_carry_no_shots(self):
         full = preproduction.simple_to_full(simple_script(ganchos_extra=["Nadie te cuenta esto de grabar."]))
         self.assertEqual(full["ganchos"][0]["dice"], "Esto te cambia la forma de grabar.")
         self.assertEqual([part["texto"] for part in full["partes"]], LINES)
@@ -34,7 +39,7 @@ class ShotsInTheSimpleScriptTests(unittest.TestCase):
         self.assertNotIn("tomas", full["partes"][0])
         self.assertNotIn("tomas", full["variantes"][0])
         self.assertNotIn("cierre_tomas", full)
-        self.assertEqual(preproduction.check_script(full)[0], [])
+        self.assertEqual(preproduction.local_script_checks(full)[0], [])
 
     def test_each_part_takes_its_shots_in_the_object_form(self):
         walk_in = {"dice": "Esto te cambia", "plano": "medio", "movimiento": "camina_hacia_camara"}
