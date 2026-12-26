@@ -995,8 +995,10 @@ def remember_script(gid, saved, candidate, review):
     try:
         path = context_path(work_folder(), reloop.BASE, "script", gid)
         fields = {key: candidate[key] for key in PRIVATE_FIELDS if key in candidate}
-        if path and (fields or path.exists()):
-            result = publication_context(saved, recording_hooks(saved), review, intent_summary(saved))
+        if not path:
+            return
+        result = publication_context(saved, recording_hooks(saved), review, intent_summary(saved)) if review else {}
+        if fields or result or path.exists():
             save_context(path, {**fields, "created": saved.get("creado"), "publication": result})
     except (OSError, ValueError, KeyError, TypeError) as error:
         Console().status("warn", f"Guion {gid} guardado. Revisá la ficha privada en .kit/reel-context. {error}")

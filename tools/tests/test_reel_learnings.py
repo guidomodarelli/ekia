@@ -12,10 +12,16 @@ from editorial.reel_context import context_path, publication_context, save_conte
 from preproduction import intent_summary, recording_hooks  # noqa: E402
 import reel_learnings  # noqa: E402
 
-MATCH = diagnostic("El informe atribuyó un gancho sin respaldo.", "Se aprende de alternativas que no salieron.",
-                   "Revisá la asociación y el inicio de la transcripción en tools/reel_learnings.py.")
-GROUP = diagnostic("La comparación mezcló grupos o interpretó números ausentes.", "Induce a repetir la apertura equivocada.",
-                   "Revisá los grupos, la cantidad de piezas y la métrica de tools/reel_learnings.py.")
+OPENING_ISSUE = (
+    "El informe atribuyó un gancho sin respaldo.",
+    "Se aprende de alternativas que no salieron.",
+    "Revisá la asociación y el inicio de la transcripción en tools/reel_learnings.py.",
+)
+COMPARISON_ISSUE = (
+    "La comparación mezcló grupos o interpretó números ausentes.",
+    "Induce a repetir la apertura equivocada.",
+    "Revisá los grupos, la cantidad de piezas y la métrica de tools/reel_learnings.py.",
+)
 ENDPOINT = "http://localhost:7100"
 SCRIPT = {"id": "20261222-100000", "titulo": "La multa", "intencion": "vender", "forma": "caso", "pedido": {"tipo": "mensaje"},
           "ganchos": [{"dice": "Te llegó una <em>multa</em>."}], "variantes": [{"dice": "¿Ya la pagaste?"}]}
@@ -78,9 +84,9 @@ class ReelLearningsTests(unittest.TestCase):
     def test_only_the_matching_opening_of_the_published_edit_is_shown(self):
         assets = [video("1", 130), video("2", 500, publication={"published": False}), script_asset(SCRIPT["id"], "1")]
         text = printed(assets, [SCRIPT], text="YA la pagaste. Mirá la fecha.")
-        self.assertIn("G2: ¿Ya la pagaste?", text, MATCH)
-        self.assertNotIn("G1:", text, MATCH)
-        self.assertNotIn("Reel 2", text, MATCH)
+        self.assertIn("G2: ¿Ya la pagaste?", text, msg=diagnostic(*OPENING_ISSUE))
+        self.assertNotIn("G1:", text, msg=diagnostic(*OPENING_ISSUE))
+        self.assertNotIn("Reel 2", text, msg=diagnostic(*OPENING_ISSUE))
 
     def test_missing_partial_later_and_multiple_openings_are_inconclusive(self):
         assets = [video("1", 0), script_asset(SCRIPT["id"], "1")]
@@ -88,9 +94,9 @@ class ReelLearningsTests(unittest.TestCase):
                       "Te llegó una multa. ¿Ya la pagaste?"):
             with self.subTest(words=words):
                 text = printed(assets, [SCRIPT], text=words)
-                self.assertIn("Gancho sin confirmar", text, MATCH)
-                self.assertNotIn("G1:", text, MATCH)
-                self.assertIn("Reproducciones: 0", text, MATCH)
+                self.assertIn("Gancho sin confirmar", text, msg=diagnostic(*OPENING_ISSUE))
+                self.assertNotIn("G1:", text, msg=diagnostic(*OPENING_ISSUE))
+                self.assertIn("Reproducciones: 0", text, msg=diagnostic(*OPENING_ISSUE))
 
     def test_a_shared_recording_or_code_cannot_select_the_first_account(self):
         other = dict(SCRIPT, id="20261222-110000")
@@ -98,13 +104,13 @@ class ReelLearningsTests(unittest.TestCase):
             assets = [video("1", 100, code="MISMO"), video("2", code="MISMO"),
                       script_asset(SCRIPT["id"], source), script_asset(other["id"], source)]
             text = printed(assets, [SCRIPT, other])
-            self.assertNotIn("G1:", text, MATCH)
-            self.assertNotIn("Guion 2026", text, MATCH)
+            self.assertNotIn("G1:", text, msg=diagnostic(*OPENING_ISSUE))
+            self.assertNotIn("Guion 2026", text, msg=diagnostic(*OPENING_ISSUE))
 
     def test_without_measurements_it_says_so_and_ranks_nothing(self):
         text = printed([video("1"), script_asset(SCRIPT["id"], "1")], [SCRIPT])
-        self.assertIn("Todavía no hay reels con resultados cargados", text, GROUP)
-        self.assertNotIn("Reel 1", text, GROUP)
+        self.assertIn("Todavía no hay reels con resultados cargados", text, msg=diagnostic(*COMPARISON_ISSUE))
+        self.assertNotIn("Reel 1", text, msg=diagnostic(*COMPARISON_ISSUE))
 
     def test_a_measured_reel_shows_its_confirmed_hook_and_distance_from_the_group_median(self):
         assets, scripts = reviewed_group(self.folder)
@@ -112,18 +118,18 @@ class ReelLearningsTests(unittest.TestCase):
         for expected in ("Mediana del grupo · 300 reproducciones", "3 × la mediana", "0,3 × la mediana",
                          "Vender · Caso real · Que escriba por privado", "G1: Te llegó una multa.",
                          "Reproducciones: 900", "Guardados: 3", "Sin guion vinculado"):
-            self.assertIn(expected, text, GROUP)
-        self.assertNotIn("G2:", text, MATCH)
+            self.assertIn(expected, text, msg=diagnostic(*COMPARISON_ISSUE))
+        self.assertNotIn("G2:", text, msg=diagnostic(*OPENING_ISSUE))
 
     def test_with_fewer_than_five_it_warns_and_keeps_the_order_of_the_measurements(self):
         text = printed([video("1", 900), video("2", 100)])
-        self.assertIn("Sin comparación", text, GROUP)
-        self.assertNotIn("× la mediana", text, GROUP)
-        self.assertLess(text.index("Reel 2"), text.index("Reel 1"), GROUP)
+        self.assertIn("Sin comparación", text, msg=diagnostic(*COMPARISON_ISSUE))
+        self.assertNotIn("× la mediana", text, msg=diagnostic(*COMPARISON_ISSUE))
+        self.assertLess(text.index("Reel 2"), text.index("Reel 1"), msg=diagnostic(*COMPARISON_ISSUE))
 
     def test_the_script_is_found_through_another_version_of_the_same_reel(self):
         text = printed([video("1", 100, code="MULTA"), video("2", code="MULTA"), script_asset(SCRIPT["id"], "2")], [SCRIPT])
-        self.assertIn("G1: Te llegó una multa.", text, MATCH)
+        self.assertIn("G1: Te llegó una multa.", text, msg=diagnostic(*OPENING_ISSUE))
 
     def test_a_reel_without_views_is_listed_apart_from_the_median(self):
         assets, scripts = reviewed_group(self.folder)
@@ -131,32 +137,32 @@ class ReelLearningsTests(unittest.TestCase):
         without_views["result"]["values"] = {"saves": 7}
         assets[1]["takes"].append("video:9")
         text = printed([*assets, without_views], scripts, workspace=self.folder)
-        self.assertIn("Mediana del grupo · 300 reproducciones", text, GROUP)
-        self.assertIn("sin reproducciones cargadas", text[text.index("Reel 9"):], GROUP)
+        self.assertIn("Mediana del grupo · 300 reproducciones", text, msg=diagnostic(*COMPARISON_ISSUE))
+        self.assertIn("sin reproducciones cargadas", text[text.index("Reel 9"):], msg=diagnostic(*COMPARISON_ISSUE))
 
     def test_an_incomplete_catalog_disables_comparisons(self):
         assets, scripts = reviewed_group(self.folder)
         text = printed(assets, scripts, unavailable=["video"], workspace=self.folder)
-        self.assertIn("no pudo leer todo", text, GROUP)
-        self.assertNotIn("× la mediana", text, GROUP)
+        self.assertIn("no pudo leer todo", text, msg=diagnostic(*COMPARISON_ISSUE))
+        self.assertNotIn("× la mediana", text, msg=diagnostic(*COMPARISON_ISSUE))
 
     def test_repeated_patterns_suggest_one_test_for_each_goal_and_only_its_own_brand(self):
         assets, scripts = reviewed_group(self.folder)
         broad, second = reviewed_group(self.folder, scope="reach", subniche=None, start=6)
         third, other = reviewed_group(self.folder, profile="otro", start=11)
         report = report_for(assets + broad + third, scripts + second + other, workspace=self.folder, profile="estudio")
-        self.assertEqual(len(report["groups"]), 2, GROUP)
+        self.assertEqual(len(report["groups"]), 2, msg=diagnostic(*COMPARISON_ISSUE))
         results = {group["scope"]: group.get("hypothesis") for group in report["groups"]}
         for scope, metric, pattern, sample, typical in (
             ("reach", "reach", "accion", 3, 400), ("focused", "inquiriesPerThousand", "riesgo", 2, 40)):
             with self.subTest(scope=scope):
                 expected = dict(metric=metric, motive=pattern, sample=sample, total=5, median=typical)
-                self.assertTrue(results[scope], GROUP)
+                self.assertTrue(results[scope], msg=diagnostic(*COMPARISON_ISSUE))
                 for key, value in expected.items():
-                    self.assertEqual(results[scope][key], value, GROUP)
+                    self.assertEqual(results[scope][key], value, msg=diagnostic(*COMPARISON_ISSUE))
         text = printed(assets, scripts, workspace=self.folder, profile="estudio")
-        self.assertIn("Hipótesis", text, GROUP)
-        self.assertIn("consultas cada 1.000 reproducciones", text, GROUP)
+        self.assertIn("Hipótesis", text, msg=diagnostic(*COMPARISON_ISSUE))
+        self.assertIn("consultas cada 1.000 reproducciones", text, msg=diagnostic(*COMPARISON_ISSUE))
 
     def test_missing_incomparable_or_repeated_results_do_not_trigger_advice(self):
         for field, value in (("views", 0), ("inquiries", None), ("campaign", "Especial"),
@@ -169,28 +175,30 @@ class ReelLearningsTests(unittest.TestCase):
                 else:
                     values[field] = value
                 groups = report_for(assets, scripts, workspace=self.folder)["groups"]
-                self.assertTrue(all(not group.get("hypothesis") for group in groups), GROUP)
+                self.assertTrue(all(not group.get("hypothesis") for group in groups), msg=diagnostic(*COMPARISON_ISSUE))
         assets, scripts = reviewed_group(self.folder)
         assets[1]["takes"].extend(assets[3]["takes"])
         del assets[3]
         group, = report_for(assets, scripts, workspace=self.folder)["groups"]
-        self.assertFalse(group.get("hypothesis"), GROUP)
+        self.assertFalse(group.get("hypothesis"), msg=diagnostic(*COMPARISON_ISSUE))
 
     def test_changing_the_script_in_the_browser_invalidates_its_private_labels(self):
         assets, scripts = reviewed_group(self.folder)
         scripts[0]["partes"] = [{"texto": "Una idea nueva"}]
         groups = report_for(assets, scripts, workspace=self.folder, profile="estudio")["groups"]
-        self.assertEqual({group["scope"]: len(group["reels"]) for group in groups}, {None: 1, "focused": 4}, MATCH)
-        self.assertTrue(all(group["medianViews"] is None for group in groups), GROUP)
+        self.assertEqual({group["scope"]: len(group["reels"]) for group in groups}, {None: 1, "focused": 4},
+                         msg=diagnostic(*OPENING_ISSUE))
+        self.assertTrue(all(group["medianViews"] is None for group in groups), msg=diagnostic(*COMPARISON_ISSUE))
         edited = next(group["reels"][0] for group in groups if not group["scope"])
-        self.assertNotIn("motive", edited["opening"], MATCH)
-        self.assertIsNone(edited["topic"], MATCH)
+        self.assertNotIn("motive", edited["opening"], msg=diagnostic(*OPENING_ISSUE))
+        self.assertIsNone(edited["topic"], msg=diagnostic(*OPENING_ISSUE))
 
     def test_an_updated_caption_does_not_change_the_released_opening(self):
         assets, scripts = reviewed_group(self.folder)
         scripts[0].update(descripcion="¿Ya viste la fecha? 📅 #descargos", recursos={"archivos": []})
         group, = report_for(assets, scripts, workspace=self.folder, profile="estudio")["groups"]
-        self.assertEqual((len(group["reels"]), group["scope"], group["medianViews"]), (5, "focused", 300), GROUP)
+        self.assertEqual((len(group["reels"]), group["scope"], group["medianViews"]), (5, "focused", 300),
+                         msg=diagnostic(*COMPARISON_ISSUE))
 
     def test_a_known_profile_stays_visible_without_claiming_a_review_for_unverified_or_silent_scripts(self):
         for form in ("texto_corto", "caso"):
@@ -201,36 +209,37 @@ class ReelLearningsTests(unittest.TestCase):
                     path = context_path(self.folder, ENDPOINT, "script", script["id"])
                     save_context(path, {"profile": "estudio", "publication": {}})
                 group, = report_for(assets, scripts, workspace=self.folder, profile="estudio")["groups"]
-                self.assertEqual(len(group["reels"]), 5, GROUP)
-                self.assertIsNone(group["medianViews"], GROUP)
-                self.assertIsNone(group["scope"], MATCH)
-                self.assertTrue(all(not (row["opening"] or {}).get("emotion") for row in group["reels"]), MATCH)
+                self.assertEqual(len(group["reels"]), 5, msg=diagnostic(*COMPARISON_ISSUE))
+                self.assertIsNone(group["medianViews"], msg=diagnostic(*COMPARISON_ISSUE))
+                self.assertIsNone(group["scope"], msg=diagnostic(*OPENING_ISSUE))
+                self.assertTrue(all(not (row["opening"] or {}).get("emotion") for row in group["reels"]),
+                         msg=diagnostic(*OPENING_ISSUE))
 
     def test_a_reused_identifier_cannot_inherit_the_previous_brand(self):
         assets, scripts = reviewed_group(self.folder)
         scripts[0]["creado"] = 42
         group, = report_for(assets, scripts, workspace=self.folder, profile="estudio")["groups"]
-        self.assertEqual({row["id"] for row in group["reels"]}, {"2", "3", "4", "5"}, MATCH)
+        self.assertEqual({row["id"] for row in group["reels"]}, {"2", "3", "4", "5"}, msg=diagnostic(*OPENING_ISSUE))
 
     def test_distinct_specialties_and_audience_labels_stay_separate(self):
         assets, scripts = reviewed_group(self.folder)
         other_assets, other_scripts = reviewed_group(self.folder, subniche="Divorcios", start=6)
         report = report_for(assets + other_assets, scripts + other_scripts, workspace=self.folder)
         self.assertEqual({group["subniche"] for group in report["groups"]},
-                         {"Descargos de fotomultas", "Divorcios"}, GROUP)
+                         {"Descargos de fotomultas", "Divorcios"}, msg=diagnostic(*COMPARISON_ISSUE))
 
     def test_a_shared_code_alone_cannot_associate_a_different_account_with_a_review(self):
         assets, scripts = reviewed_group(self.folder)
         assets[0]["code"] = "compartido"
         assets.append(video("9", 780, code="compartido", title="Otro público"))
         text = printed(assets, scripts, workspace=self.folder, profile="estudio", text="Contenido de otra marca.")
-        self.assertNotIn("Otro público", text, MATCH)
+        self.assertNotIn("Otro público", text, msg=diagnostic(*OPENING_ISSUE))
 
     def test_a_purely_visual_reel_does_not_credit_words_from_a_background_voice(self):
         script = dict(SCRIPT, forma="texto_corto")
         text = printed([video("1", 100), script_asset(script["id"], "1")], [script])
-        self.assertIn("Gancho sin confirmar", text, MATCH)
-        self.assertNotIn("G1:", text, MATCH)
+        self.assertIn("Gancho sin confirmar", text, msg=diagnostic(*OPENING_ISSUE))
+        self.assertNotIn("G1:", text, msg=diagnostic(*OPENING_ISSUE))
 
 
 if __name__ == "__main__":
