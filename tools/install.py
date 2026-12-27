@@ -471,8 +471,8 @@ def run_steps(console, steps, total):
 
 def warn_missing_skills(console, names):
     if names:
-        console.status("warn", f"Faltan {len(names)} skills del kit en ~/.claude/skills: {', '.join(names)}",
-                       "no están en ningún repo: copialas de la compu donde ya usás el kit (INSTALL.md)")
+        console.status("warn", f"Faltan {len(names)} skills en el proyecto y en la instalación personal. Revisá {', '.join(names)}",
+                       "Recuperá la carpeta de trabajo y las skills personales que uses según INSTALL.md.")
     else:
         console.status("ok", "Están las skills del kit")
 
