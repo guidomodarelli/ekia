@@ -36,8 +36,9 @@
   python reloop.py skills add <carpeta-de-la-skill> "Nombre en Reloop"
   python reloop.py skills remove <carpeta-de-la-skill>
       Las skills que se eligen en Reloop al revisar: las del kit y las suyas. «add» agrega una skill que creó la persona
-      (la de ~/.claude/skills/<carpeta>) a la lista de Reloop, en la compu y en el celu; su feedback va a «Mis reglas» de su
-      SKILL.md. La lista vive en ~/ekia/reloop/data/custom-skills.json: las actualizaciones del kit no la tocan.
+      a la lista de Reloop. Busca su SKILL.md en .agents/skills y .claude/skills del proyecto y después en ~/.claude/skills.
+      Las reglas del proyecto viven en skill-rules/<carpeta>.md. Si esa guía falta, se usa «Mis reglas» de la skill.
+      La lista se guarda en ~/ekia/reloop/data/custom-skills.json.
   python reloop.py list
       Videos con estado y cantidad de comentarios.
   python reloop.py feedback <id o link> [carpeta_salida] [--all]
@@ -73,6 +74,8 @@
       Si Claude atento está instalado para este Reloop, mientras el dev está prendido también lo escucha (el switch de
       la página del dev) y trabaja sobre el dev (RELOOP_URL); lo prende si no estaba corriendo.
 """
+from pathlib import Path
+
 import json, math, os, re, shutil, signal, subprocess, sys, tempfile, time, unicodedata, urllib.error, urllib.parse, urllib.request, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -106,6 +109,7 @@ KIT_SKILL_FOLDERS = (*(folder for _, folder in KIT_SKILLS.values() if folder), "
 MY_SKILLS_FILE = os.path.join(ff.RELOOP_DATA, "custom-skills.json")
 SKILL_VALUE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,59}$")
 SKILLS_DIR = os.path.expanduser("~/.claude/skills")
+PROJECT_SKILLS = (".agents", ".claude")
 
 
 def request(method, path, data=None, raw=None, content_type="application/json"):
@@ -358,7 +362,7 @@ def read_my_skills():
         return {}
     if not isinstance(m, dict):
         return {}
-    return {v: str(n or v).strip()[:60] or v for v, n in m.items() if SKILL_VALUE_PATTERN.match(str(v)) and v not in KIT_SKILLS}
+    return {v: str(n or v).strip()[:60] or v for v, n in m.items() if SKILL_VALUE_PATTERN.fullmatch(str(v)) and v not in KIT_SKILLS}
 
 
 def save_my_skills(m):
@@ -401,24 +405,65 @@ def work_folder():
     return ""
 
 
+def _skill_roots():
+    """The registered project takes precedence. A different current directory must never supply its skills."""
+    workspace = Path(work_folder() or os.getcwd()).resolve()
+    for runtime in PROJECT_SKILLS:
+        folder = workspace / runtime / "skills"
+        if folder.is_dir() and folder.resolve() == folder:
+            yield folder
+    yield Path(SKILLS_DIR)
+
+
+def _skill_file(root, name):
+    """Only a personal installation can deliberately link to a shared checkout."""
+    file = root / name / "SKILL.md"
+    if file.is_file() and (root == Path(SKILLS_DIR) or file.resolve() == file):
+        return file
+    return None
+
+
 def skill_md(skill_folder):
-    """Where a skill's SKILL.md is: in ~/.claude/skills or in the work folder (.claude/skills)."""
-    for root in (SKILLS_DIR, os.path.join(work_folder(), ".claude", "skills"), os.path.join(os.getcwd(), ".claude", "skills")):
-        p = os.path.join(root, skill_folder, "SKILL.md")
-        if skill_folder and os.path.isfile(p):
-            return p
+    """Locate the selected project's entry point before trying a personal skill."""
+    if not skill_folder or not SKILL_VALUE_PATTERN.fullmatch(skill_folder):
+        return None
+    for root in _skill_roots():
+        file = _skill_file(root, skill_folder)
+        if file:
+            return str(file)
     return None
 
 
 def created_skills():
-    """The skills on this computer that are not the kit's (candidates to add to Reloop)."""
-    found = []
-    for root in (SKILLS_DIR, os.path.join(work_folder(), ".claude", "skills")):
-        try:
-            found += [d for d in sorted(os.listdir(root)) if d not in KIT_SKILL_FOLDERS and os.path.isfile(os.path.join(root, d, "SKILL.md"))]
-        except OSError:
-            pass
-    return list(dict.fromkeys(found))
+    """Scan each root just once, even when the two agents share skill names."""
+    names = set()
+    for root in _skill_roots():
+        if not root.is_dir():
+            continue
+        for entry in root.iterdir():
+            name = entry.name
+            if name not in KIT_SKILL_FOLDERS and SKILL_VALUE_PATTERN.fullmatch(name) and _skill_file(root, name):
+                names.add(name)
+    return sorted(names)
+
+
+def project_rules(name):
+    """Resolve a shared guide inside the same work folder as the review."""
+    if not SKILL_VALUE_PATTERN.fullmatch(name):
+        return None
+    rules = Path(work_folder() or os.getcwd()).resolve() / "skill-rules" / f"{name}.md"
+    return rules if rules.is_file() and rules.resolve() == rules else None
+
+
+def learning_target(name):
+    """A personal skill without a shared guide keeps its own rules section."""
+    rules = project_rules(name)
+    if rules:
+        return f"las reglas van en {rules}"
+    location = skill_md(name)
+    if location:
+        return f"las reglas van en «Mis reglas» de {location}"
+    return f"Falta {name}/SKILL.md en el proyecto y en {SKILLS_DIR}. Revisá la instalación de esa skill."
 
 
 def _slug(t):
@@ -454,9 +499,9 @@ def skills_cmd(rest):
             sys.exit(f"«{requested}» ya es del kit: en Reloop aparece como «{KIT_SKILLS[v][0]}».")
         if not value:
             others = created_skills()
-            sys.exit(f"No encontré la skill «{requested}» en {SKILLS_DIR}. Primero hay que crearla (una carpeta con su SKILL.md)."
+            sys.exit(f"No encontré la skill «{requested}» en el proyecto ni en {SKILLS_DIR}. Primero hay que crearla (una carpeta con su SKILL.md)."
                      + (f"\nSkills tuyas que encontré: {', '.join(others)}" if others else "\nNo encontré ninguna skill tuya todavía."))
-        if not SKILL_VALUE_PATTERN.match(value):
+        if not SKILL_VALUE_PATTERN.fullmatch(value):
             sys.exit(f"La carpeta de la skill se llama «{value}»: para Reloop tiene que ser en minúsculas, sin espacios ni acentos "
                      f"(por ejemplo «{_slug(value)}»). Renombrala y probá de nuevo.")
         if value in KIT_SKILLS or value in {c for _, c in KIT_SKILLS.values()}:
@@ -465,12 +510,13 @@ def skills_cmd(rest):
         m[value] = name or m.get(value) or value.replace("-", " ").capitalize()
         save_my_skills(m)
         md = skill_md(value)
-        section_added = ensure_my_rules_section(md)
+        target = learning_target(value)
+        section_added = ensure_my_rules_section(md) if not project_rules(value) else False
         ensure_running()
         ok = push_my_skills()
         print(f"✔ «{m[value]}» está en la lista de Reloop (en la compu y en el celu). Elegila en «Skill» al revisar un video, "
               f"o subí con --skill {value}.")
-        print(f"  El feedback de esos videos va a «Mis reglas» de {md}" + (" (le agregué esa sección al final)." if section_added else "."))
+        print(f"  Para el feedback de esos videos, {target}" + (" (se agregó la sección)." if section_added else "."))
         print(f"  Tu lista queda guardada en {MY_SKILLS_FILE}: las actualizaciones del kit no la tocan.")
         if ok is None:
             print("⚠️  El Reloop que está prendido es de una versión anterior: cerralo y abrilo de nuevo (reloop.py stop y reloop.py open).")
@@ -762,9 +808,7 @@ def feedback(args, include_resolved):
     elif not c_sk:
         learns = f"«{sk}», que ya no está en la lista de Reloop (preguntale a la persona en qué skill guardar las reglas)"
     else:
-        location = skill_md(c_sk)
-        learns = (f"{'tu skill' if is_own else 'skill'} {c_sk} («{n_sk}»): las reglas van a «Mis reglas» de "
-                   + (location or f"~/.claude/skills/{c_sk}/SKILL.md (no encontré ese archivo: preguntale a la persona dónde está su skill)"))
+        learns = f"{'tu skill' if is_own else 'skill'} {c_sk} («{n_sk}») · {learning_target(c_sk)}"
     md = [f"# Feedback de \"{meta.get('title')}\" ({BASE}/v/{vid})",
           f"{len(comments)} comentario(s){'' if include_resolved else ' sin resolver'} · {fps} fps",
           f"Skill que aprende: {learns} · Estado: {VIDEO_STATUS_LABELS.get(meta.get('status'), meta.get('status')) or 'sin estado'}", ""]

@@ -1280,6 +1280,32 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(saved.returncode, 0, saved.stderr)
         return kit
 
+    def test_reel_feedback_uses_rules_from_its_workspace(self):
+        """An actual exported review must point to the project's own rules, including on a clean computer."""
+        kit = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        workspace = kit / "edición del equipo"
+        skill = workspace / ".agents/skills/editar-reels/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        rules = workspace / "skill-rules/editar-reels.md"
+        rules.parent.mkdir()
+        rules.write_text("# Edición", encoding="utf-8")
+        skill.write_text("## Mis reglas\n- Leer `skill-rules/editar-reels.md`.", encoding="utf-8")
+        video = self.new_video("Edición vertical")
+        status, body = self.server.request("PATCH", f"/api/meta/{video}", {"skill": "reel"})
+        self.assertEqual(status, 200, body)
+        result = subprocess.run(
+            [sys.executable, os.path.join(TOOLS_DIR, "reloop.py"), "feedback", video, kit / "review"],
+            cwd=kit, capture_output=True, text=True, encoding="utf-8", timeout=60,
+            env={**os.environ, "HOME": str(kit), "USERPROFILE": str(kit), "EKIA_HOME": str(kit),
+                 "RELOOP_FARO_TASK": "1", "RELOOP_FARO_WORKSPACE": str(workspace),
+                 "RELOOP_URL": f"http://127.0.0.1:{self.server.port}"})
+        message = ("ERROR: feedback perdió la guía del reel. POR QUÉ: una corrección debe llegar al proyecto activo. "
+                   "CÓMO: revisá la ruta de aprendizaje de tools/reloop.py.")
+        self.assertEqual(result.returncode, 0, f"{message} {result.stderr}")
+        report = (kit / "review/feedback.md").read_text(encoding="utf-8")
+        self.assertIn(str(rules), report, message)
+        self.assertNotIn("no encontré ese archivo", report, message)
+
     def test_editorial_feedback_credits_only_the_confirmed_profile_and_opening(self):
         """Go from a verified save through a real recording link and outcomes to the next writing brief."""
         script_id = "20261225-181020"

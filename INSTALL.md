@@ -53,7 +53,7 @@ Las versiones salen de `.python-version`, `reloop/package.json` y `tools/require
 
 ## Lo que tenés que hacer vos
 
-- **Copiar las skills del kit** (`editar-reels`, `feedback-reloop`, `ayuda` y las demás que nombra el instalador). No están en ningún repo: copiá sus carpetas desde `~/.claude/skills` de la compu donde ya usás el kit a la misma carpeta de esta. Después, desde la carpeta de trabajo, corré `~/ekia/python/bin/python skill-rules/link_skill_rules.py` para conectarlas con sus reglas.
+- **Revisar las skills del kit.** Reloop busca primero las que vienen con la carpeta de trabajo en `.agents/skills` y `.claude/skills`. En Slate, `editar-reels` y `feedback-reloop` se recuperan con el proyecto. Desde su raíz comprobá ambas con `~/ekia/python/bin/python skill-rules/link_skill_rules.py --check`. Si además usabas otras skills personales, copiá las que falten de `~/.claude/skills` de tu otra compu a esa misma carpeta.
 - **Traer tus videos y los datos de Reloop**, si los querés acá: `2 Raw`, `3 Edited` y `reloop/data` no van a git.
 - **Prender Claude atento**, si lo usás. El instalador no lo activa, porque abre Claude solo y gasta de tu plan: `~/ekia/python/bin/python ~/ekia/tools/watcher.py install --kit --folder "<carpeta de trabajo>"`.
 
