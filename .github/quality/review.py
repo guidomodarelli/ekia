@@ -4,7 +4,7 @@ from datetime import datetime
 from artifacts import artifact, complete, literal, recorded, same_version
 from evidence import check_run, unique_list, verify as verify_evidence
 from issue import finding
-from prompts import visible_literal
+from prompts import visible_against, visible_literal
 from references import proof_identity
 
 
@@ -38,7 +38,7 @@ def distinguishes_failure(control, replay, current, used_links):
     observed = control.get('observed')
     if not isinstance(observed, str) or observed != control.get('expected_failure'):
         return False
-    visible = visible_literal(observed)
+    visible = visible_against(observed, replay['expected'])
     return (control.get('result') == 'failed' and complete(control.get('change'))
             and literal(visible) and visible != visible_literal(replay['expected'])
             and same_version(current, control.get('version'))

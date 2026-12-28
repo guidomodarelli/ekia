@@ -356,6 +356,30 @@ class IndependentReviewTests(unittest.TestCase):
                 valid['audit']['controls']['reject'].update(observed=difference, expected_failure=difference)
                 self.assertEqual(execute(REVIEW, valid)[0], 0)
 
+    def test_a_blank_character_cannot_stand_in_for_a_space(self):
+        request = trial()
+        original = execute(REVIEW, request)
+        self.assertEqual(original[0], 0)
+        expected = request['audit']['controls']['reject']['expected']
+        def result(difference):
+            changed = copy.deepcopy(request)
+            changed['audit']['controls']['reject'].update(observed=difference, expected_failure=difference)
+            return execute(REVIEW, changed)
+        for blank in ('\u2800', '\u3164', '\uffa0', '\u115f', '\u1160', '\x0b', '\x0c', '\x85', '\u200b',
+                      '\U0001d159', '\U00016fe4'):
+            spaced = expected.replace(' ', blank, 1)
+            # A second filler of another width must not make the pair look different.
+            for difference in (spaced, spaced[:-2] + '\u200b' + spaced[-2:], spaced[:-2] + '\x01' + spaced[-2:]):
+                with self.subTest(difference=repr(difference)):
+                    code, report = result(difference)
+                    self.assertEqual((code, report['ok'], report['verified']), (2, False, []),
+                                     'ERROR: un carácter en blanco acreditó el contraste. POR QUÉ: ocupa el lugar de '
+                                     'un espacio y el resultado se ve igual. CÓMO: compará solo los caracteres visibles.')
+                    self.assertEqual(execute(REVIEW, request), original)
+            with self.subTest(visible=repr(blank)):
+                self.assertEqual(result(spaced + ' 0')[0], 0)
+        self.assertEqual(result('\x1b[31mEl dato negativo se acepta\x1b[0m')[0], 0)
+
     def test_missing_contrast_prediction_is_actionable(self):
         request = trial()
         del request['audit']['controls']['read']['expected_failure']

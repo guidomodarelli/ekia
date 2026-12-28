@@ -11,6 +11,8 @@ QUOTED = re.compile(r'«[^»]*»|"[^"]*"|“[^”]*”|`[^`]*`')
 IGNORABLE = re.compile(
     r'[\u034f\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u2065\u3164'
     r'\ufe00-\ufe0f\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]')
+# Symbols that Unicode classifies as visible although fonts draw nothing.
+BLANK_SYMBOLS = '\u2800\U00016fe4\U0001d159'
 DECORATION = ' \t*_`«»"“”.…!?'
 # Formatting can surround a list marker or follow it. Keep it out of role comparisons, too.
 # Display markers never grant credit for a required row. Only issue.py reads actual checkboxes.
@@ -91,19 +93,31 @@ def prose_label(value):
     return label[:-suffix.end()] if suffix else label
 
 
+def without_fillers(value):
+    """Drop characters without ink, such as controls and the blank Braille cell. Keep ordinary spacing."""
+    return ''.join(char for char in IGNORABLE.sub('', value) if char not in BLANK_SYMBOLS
+                   and (char in '\t\n\r' or unicodedata.category(char) not in ('Cc', 'Cf')))
+
+
 def visible_lines(value):
-    """Drop nonprinting characters and use one space and one line break. Keep lines and punctuation."""
-    # A blank Braille cell and nonprinting controls cannot distinguish roles or results.
-    visible = ''.join(char for char in IGNORABLE.sub('', value)
-                      if char != '\u2800' and (char in '\t\n\r' or unicodedata.category(char) not in ('Cc', 'Cf')))
+    """Use one kind of space and one line break. Keep lines and punctuation."""
+    visible = without_fillers(value).replace('\r\n', '\n').replace('\r', '\n')
     spaced = ''.join(' ' if unicodedata.category(char) == 'Zs' else '\n' if char in '\u2028\u2029' else char
-                     for char in visible.replace('\r\n', '\n').replace('\r', '\n'))
+                     for char in visible)
     return unicodedata.normalize('NFC', spaced).strip()
 
 
 def visible_literal(value):
     """Compare what a reader can tell apart. The kind and amount of spacing look the same."""
     return ' '.join(visible_lines(value).split())
+
+
+def visible_against(value, reference):
+    """Return the reference when only characters without ink set both texts apart."""
+    visible, expected = visible_literal(value), visible_literal(reference)
+    # A filler can be as wide as a space or have no width, depending on the font.
+    ambiguous = any(without_fillers(text) != text for text in (value, reference))
+    return expected if ambiguous and visible.replace(' ', '') == expected.replace(' ', '') else visible
 
 
 def normalized_text(value):
