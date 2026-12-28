@@ -26,7 +26,6 @@ import subprocess
 import sys
 import tempfile
 
-from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff
@@ -42,7 +41,7 @@ from editorial.footage import LOOK_AHEAD, SegmentJob, paint
 from editorial.geometry import FPS, FRAME_SIZES
 from editorial.plan import TRANSCRIPT_TOLERANCE, build_plan
 from editorial.quality import review
-from editorial.visual import DEFAULTS, draw_hook, plan_frames  # slides.py reuses DEFAULTS and draw_hook.
+from editorial.visual import DEFAULTS, draw_hook as draw_hook, plan_frames  # slides.py reuses DEFAULTS and draw_hook.
 
 LANDSCAPE_LAYOUT = {"hook_y": 172, "sub_y": 900}
 NOMINAL_PEAK_NITS = {"arib-std-b67": 600, "smpte2084": 100}
@@ -228,21 +227,21 @@ def main(cfg_path):
         audio_path = os.path.join(folder, "mix.wav")
         with console.spinner("Mezclando las pistas"):
             studio = prepare_studio(cfg, words, duration, folder)
-            report["audio"] = mix_audio(cfg["input"], events, duration, cfg, audio_path, studio=studio)
+            report["audio"] = mix_audio(studio, events, duration, cfg, audio_path)
         console.status("ok", "Mezcla lista")
         console.step(3, 4, "Imagen")
         with console.spinner(f"Componiendo {width}×{height} a {FPS} fps"):
             _render(cfg, report, words, audio_path)
         console.status("ok", "Video exportado")
     console.step(4, 4, "Informe de edición")
-    if studio and cfg.get("words"):
+    if studio.source_digest and cfg.get("words"):
         original = Path(cfg["words"]).read_bytes()
         if json.loads(original) != words:
             raise ValueError("La transcripción cambió durante la mezcla. Revisá el corte antes de continuar.")
         words_path.write_bytes(original)
     else:
         words_path.write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
-    if studio:
+    if studio.source_digest:
         studio.finish(output, report["audio"], words_path, duration)
     with console.spinner("Verificando imagen, sonido y sincronización"):
         report["issues"] = review(cfg["output"], report, words)

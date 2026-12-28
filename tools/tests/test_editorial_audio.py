@@ -8,6 +8,7 @@ import pytest
 
 import ff
 from editorial.audio import mix_audio
+from editorial.studio import StudioStage
 
 
 RATE = 48000
@@ -53,7 +54,7 @@ def test_silent_video_synthesizes_only_inside_the_requested_intervals(tmp_path):
     events = [effect(kind, start) for kind, start in zip(
         ["click", "pop", "whoosh", "impact"], [0, 0.5, 1, 1.5])]
     events.append({**effect("push"), "layer": "camera"})
-    report = mix_audio(str(source), events, 2, {}, str(destination))
+    report = mix_audio(StudioStage.original(source), events, 2, {}, str(destination))
     samples = read_mix(destination)
     assert len(samples) == RATE * 2, (
         "ERROR: la mezcla no dura dos segundos. POR QUÉ: se perdería la sincronía con el video. "
@@ -86,7 +87,7 @@ def test_silent_video_synthesizes_only_inside_the_requested_intervals(tmp_path):
 def test_effect_strength_and_partial_last_window(tmp_path):
     source = tone(tmp_path / "source.wav", [0])
     destination = tmp_path / "mix.wav"
-    mix_audio(source, [effect("pop", 0, 0.3), effect("pop", 0.5)], 0.735, {}, str(destination))
+    mix_audio(StudioStage.original(source), [effect("pop", 0, 0.3), effect("pop", 0.5)], 0.735, {}, str(destination))
     samples = read_mix(destination)
     assert len(samples) == round(0.735 * RATE), (
         "ERROR: el tramo final altera la duración de la mezcla. POR QUÉ: la última ventana parcial debe conservar las muestras restantes. "
@@ -101,7 +102,7 @@ def test_effect_strength_and_partial_last_window(tmp_path):
 def test_voice_keeps_dynamics_and_peak_headroom_with_stacked_effects(tmp_path):
     source = tone(tmp_path / "voice.wav", [0.02, 0.98])
     destination = tmp_path / "mix.wav"
-    report = mix_audio(source, [effect("impact")] * 18, 2, {}, str(destination))
+    report = mix_audio(StudioStage.original(source), [effect("impact")] * 18, 2, {}, str(destination))
     samples = read_mix(destination)
     assert 0.01 < rms(samples[:8000]) < rms(samples[RATE:]) < 0.55, (
         "ERROR: se perdió la voz o su dinámica. POR QUÉ: la locución debe quedar presente. "
@@ -134,7 +135,7 @@ def test_music_ducks_only_during_voice_and_releases(tmp_path):
     source = tone(tmp_path / "voice.wav", [0, 0.18, 0])
     music = tone(tmp_path / "music.wav", [0.9, 0.9, 0.9], 700)
     destination = tmp_path / "mix.wav"
-    report = mix_audio(source, [], 3, {"music": music}, str(destination))
+    report = mix_audio(StudioStage.original(source), [], 3, {"music": music}, str(destination))
     samples = read_mix(destination)
     # En media ventana de segundo, el bin 350 contiene el tono de la música a 700 Hz.
     music_peaks = [abs(np.fft.rfft(segment)[350]) for segment in samples[:, 0].reshape(6, -1)]
@@ -156,16 +157,32 @@ def test_music_ducks_only_during_voice_and_releases(tmp_path):
     )
 
 
+def test_mixer_rejects_a_direct_file_and_a_replaced_studio_source(tmp_path):
+    import hashlib
+    from pathlib import Path
+    source = Path(tone(tmp_path / "voice.wav", [0.3]))
+    output = tmp_path / "mix.wav"
+    with pytest.raises(ValueError, match="prepare_studio"):
+        mix_audio(source, [], 1, {}, output)
+    stage = StudioStage(source, {"narration": []}, 0, False, hashlib.sha256(source.read_bytes()).hexdigest())
+    source.write_bytes(b"otra toma")
+    with pytest.raises(ValueError, match="pista preparada"):
+        mix_audio(stage, [], 1, {}, output)
+    assert not output.exists(), (
+        "ERROR: se mezcló una toma ajena. POR QUÉ: cambió la pista preparada. "
+        "CÓMO: verificá el origen en tools/editorial/studio.py antes de abrir la salida.")
+
+
 def test_missing_music_is_actionable(tmp_path):
     source = tone(tmp_path / "voice.wav", [0.3])
     with pytest.raises(ValueError, match="música"):
-        mix_audio(source, [], 1, {"music": str(tmp_path / "missing.wav")}, str(tmp_path / "mix.wav"))
+        mix_audio(StudioStage.original(source), [], 1, {"music": str(tmp_path / "missing.wav")}, str(tmp_path / "mix.wav"))
 
 
 def test_quiet_voice_reaches_delivery_loudness_before_effects(tmp_path):
     source = tone(tmp_path / "quiet.wav", [0.012] * 4)
     destination = tmp_path / "mix.wav"
-    mix_audio(source, [effect("click")], 4, {}, str(destination))
+    mix_audio(StudioStage.original(source), [effect("click")], 4, {}, str(destination))
     result = subprocess.run([ff.ffmpeg(), "-hide_banner", "-i", str(destination), "-af",
                              "loudnorm=print_format=json", "-f", "null", "-"],
                             capture_output=True, text=True, check=True)
@@ -179,7 +196,7 @@ def test_quiet_voice_reaches_delivery_loudness_before_effects(tmp_path):
 def test_zero_strength_does_not_count_as_a_rendered_effect(tmp_path):
     source = tone(tmp_path / "voice.wav", [0])
     destination = tmp_path / "mix.wav"
-    report = mix_audio(source, [effect("click", strength=0)], 1, {}, str(destination))
+    report = mix_audio(StudioStage.original(source), [effect("click", strength=0)], 1, {}, str(destination))
     assert report["sfx_count"] == 0, (
         "ERROR: el informe cuenta efectos mudos. POR QUÉ: la revisión aprobaría una capa ausente. "
         "CÓMO: contá las señales audibles en tools/editorial/audio.py."

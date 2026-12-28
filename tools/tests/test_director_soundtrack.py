@@ -6,6 +6,7 @@ import pytest
 
 from director.soundtrack import choose_music
 from editorial.audio import mix_audio
+from editorial.studio import StudioStage
 
 RATE = 48_000
 CHOICE = "CÓMO: revisá choose_music en tools/director/soundtrack.py."
@@ -107,7 +108,7 @@ def test_short_sting_does_not_start_a_new_music_phrase(tmp_path):
 def test_invalid_level_cannot_change_the_mix(tmp_path, value):
     source = record(tmp_path / "source.wav", tone())
     with pytest.raises(ValueError, match="music_level_db"):
-        mix_audio(source, [], 3, {"music": source, "music_level_db": value}, tmp_path / "mix.wav")
+        mix_audio(StudioStage.original(source), [], 3, {"music": source, "music_level_db": value}, tmp_path / "mix.wav")
 
 
 def test_learned_level_changes_music_but_not_dialogue(tmp_path):
@@ -116,7 +117,7 @@ def test_learned_level_changes_music_but_not_dialogue(tmp_path):
     speech = []
     for level in (-18, -24, -40):
         path = tmp_path / f"mix{level}.wav"
-        result = mix_audio(voice, [], 3, {"music": music, "music_level_db": level}, path)
+        result = mix_audio(StudioStage.original(voice), [], 3, {"music": music, "music_level_db": level}, path)
         spectrum = abs(np.fft.rfft(read_audio(path)[RATE:2 * RATE, 0]))
         ratio = 20 * np.log10(spectrum[440] / spectrum[325])
         speech.append(spectrum[325])
@@ -132,9 +133,9 @@ def test_silent_source_uses_audible_music_without_boosting_effects(tmp_path):
     source = record(tmp_path / 'silent.wav', np.zeros(3 * RATE))
     music = record(tmp_path / 'bed.wav', tone(frequency=440) * .1)
     config = {"music": music, "music_level_db": -20}
-    mix_audio(source, [], 3, config, tmp_path / 'music.wav')
+    mix_audio(StudioStage.original(source), [], 3, config, tmp_path / 'music.wav')
     event = {"layer": "sfx", "start": 1, "end": 1.1, "kind": "click", "strength": .5}
-    mix_audio(source, [event], 3, config, tmp_path / 'all.wav')
+    mix_audio(StudioStage.original(source), [event], 3, config, tmp_path / 'all.wav')
     bed = read_audio(tmp_path / 'music.wav')
     effects = read_audio(tmp_path / 'all.wav') - bed
     assert .035 < bed.std() < .15 and .01 < abs(effects).max() < .05, (

@@ -4,6 +4,8 @@ import subprocess
 
 import pytest
 
+from diagnostics import diagnostic
+
 import ff
 from director.delivery import invoke, publish
 from director.project import reserve
@@ -83,20 +85,35 @@ def test_authorized_proofs_only_follow_the_selected_private_render(request_job):
     captions.write_text("1\n00:00:00,000 --> 00:00:00,900\nOrden\n")
     publish(project, candidate, {"attempts": [{"issues": issues}]}, {})
     published = project.output.parent / "review"
-    assert (published / captions.name).read_bytes() == captions.read_bytes()
-    assert not (published / "otro.txt").exists()
+    assert (published / captions.name).read_bytes() == captions.read_bytes(), diagnostic(
+        "Se perdió el subtítulo elegido.",
+        "se rompería la accesibilidad de la entrega.",
+        "comprobá la copia del SRT en director/delivery.py.")
+    assert not (published / "otro.txt").exists(), diagnostic(
+        "Se publicó un archivo de trabajo.",
+        "el paquete debe contener solo evidencia prevista.",
+        "limitá los adjuntos en director/delivery.py.")
     samples = []
     for name in ("autonomia.mp4", "visual.mp4"):
         path = published / "avances" / name
-        assert path.read_bytes() == (review / "avances" / name).read_bytes()
+        assert path.read_bytes() == (review / "avances" / name).read_bytes(), diagnostic(
+            "La prueba pertenece a otro intento.",
+            "la primera lectura evaluaría otra edición.",
+            "revisá link_copies en editorial/review_copies.py.")
         tracks = subprocess.check_output([ff.ffprobe(), "-v", "error", "-show_entries", "stream=codec_type",
                                           "-of", "json", str(path)])
-        assert json.loads(tracks)["streams"] == [{"codec_type": "video"}]
+        assert json.loads(tracks)["streams"] == [{"codec_type": "video"}], diagnostic(
+            "Hay una pista adicional en la copia muda.",
+            "el sonido o los subtítulos pueden revelar el relato.",
+            "revisá los mapas con ffprobe y reel.py.")
         samples.append(subprocess.check_output([ff.ffmpeg(), "-v", "error", "-ss", "0.4",
                                                "-i", str(path), "-frames:v", "1", "-pix_fmt", "gray",
                                                "-f", "rawvideo", "-"]))
     # The input and camera match. Only the chosen identifying hook differs.
-    assert sum(abs(left - right) > 45 for left, right in zip(*samples)) > 100
+    assert sum(abs(left - right) > 45 for left, right in zip(*samples)) > 100, diagnostic(
+        "Las dos imágenes de revisión son iguales.",
+        "se perdieron los identificadores aprobados para la primera prueba.",
+        "revisá la selección de capas en editorial/visual.py.")
 
 
 @pytest.mark.parametrize("name", ["avances/autonomia.mp4", "avances/visual.mp4", "reel_v1.srt"])
@@ -108,4 +125,7 @@ def test_competing_review_files_are_never_replaced(request_job, name):
     candidate.write_text("Nuevo")
     with pytest.raises(ValueError, match="versión"):
         publish(project, candidate, {"attempts": [{"issues": []}]}, {})
-    assert not project.output.exists() and destination.read_text() == "Previo"
+    assert not project.output.exists() and destination.read_text() == "Previo", diagnostic(
+        "Una salida ocupada dejó una entrega parcial.",
+        "las pruebas anteriores deben conservarse.",
+        "revisá la reserva de acompañantes en director/delivery.py.")

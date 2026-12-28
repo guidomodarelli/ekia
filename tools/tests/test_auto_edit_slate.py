@@ -4,6 +4,8 @@ import subprocess
 
 import pytest
 
+from diagnostics import diagnostic
+
 import ff
 from reloop import work_folder
 from director.assembly import assemble, bind_workspace
@@ -223,7 +225,10 @@ def test_visual_preflight_and_selected_copies_survive_finish(tmp_path):
     draft = plan_draft(model, project, clip, context_for(WORKSPACE, orientation="vertical"), "vertical", no_music=True)
     with pytest.raises(ValueError, match="story.json"):
         deliver(model, draft, WORKSPACE, Console(io.StringIO()), 4)
-    assert not project.output.exists() and not list(project.work.glob("render-*"))
+    assert not project.output.exists() and not list(project.work.glob("render-*")), diagnostic(
+        "Se inició una exportación sin validar el relato.",
+        "la corrección debe llegar antes de renderizar.",
+        "revisá el orden de director/pipeline.py.")
     story = json.loads((WORKSPACE / "plantillas" / "relato.json").read_text(encoding="utf-8"))
     story["scenes"] = [story["scenes"][0]]
     story["hooks"][0]["silent_reason"] = "Ejercicio visual sin locución."
@@ -237,9 +242,15 @@ def test_visual_preflight_and_selected_copies_survive_finish(tmp_path):
     project.draft.write_text(json.dumps(record), encoding="utf-8")
     draft = read_draft(WORKSPACE, project.draft)
     result = deliver(model, draft, WORKSPACE, Console(io.StringIO()), 4)
-    assert project.output.is_file() and any("independiente" in warning for warning in result["warnings"])
+    assert project.output.is_file() and any("independiente" in warning for warning in result["warnings"]), diagnostic(
+        "Falta el aviso de revisión independiente.",
+        "un borrador técnico aún requiere otra mirada.",
+        "revisá el informe en director/pipeline.py.")
     for name in ("autonomia.mp4", "visual.mp4"):
-        assert (project.output.parent / "review" / "avances" / name).is_file()
+        assert (project.output.parent / "review" / "avances" / name).is_file(), diagnostic(
+            "Falta una prueba autorizada.",
+            "la revisión necesita ambas copias de esta versión.",
+            "revisá publish en director/delivery.py.")
 
 
 def test_director_keeps_the_chosen_voice_in_the_public_renderer(tmp_path):
@@ -277,15 +288,30 @@ def test_director_keeps_the_chosen_voice_in_the_public_renderer(tmp_path):
                hook=["En orden"], editorial={"zoom": .7})
     invoke(job, "ekia", WORKSPACE)
     candidate.with_suffix(".cuts.json").write_text(json.dumps(manifest))
-    assert candidate.with_suffix(".words.json").read_bytes() == transcript.read_bytes()
+    assert candidate.with_suffix(".words.json").read_bytes() == transcript.read_bytes(), diagnostic(
+        "Cambió la transcripción.",
+        "su huella vincula la locución con el corte elegido.",
+        "revisá la copia de palabras en reel.py.")
     report = json.loads(candidate.with_suffix(".editorial.json").read_text())
-    assert report["audio"][MASTER_DIGEST] == video_digest(voice)
-    assert verify_mix(candidate, voice) > 0
+    assert report["audio"][MASTER_DIGEST] == video_digest(voice), diagnostic(
+        "El informe indica otra voz.",
+        "debe identificar la selección original.",
+        "revisá la evidencia en editorial/studio.py.")
+    assert verify_mix(candidate, voice) > 0, diagnostic(
+        "La exportación carece de voz comprobable.",
+        "la mezcla puede haber omitido la pista elegida.",
+        "revisá el diálogo en editorial/audio.py.")
     result = check_listening(candidate, studio_enabled=True, editorial=True)
     assert result.status == OK, result.detail
+    from editorial.studio import prepare_studio
+    with pytest.raises(ValueError, match="transcripción"):
+        prepare_studio(job, [], 2, candidate.parent)
     studio_path(project.output).write_bytes(source.read_bytes())
     rejected = project.work / "render-prueba" / "attempt-2" / project.output.name
     rejected.parent.mkdir()
     with pytest.raises(RuntimeError, match="máster"):
         invoke({**job, "output": str(rejected)}, "ekia", WORKSPACE)
-    assert not rejected.exists()
+    assert not rejected.exists(), diagnostic(
+        "Se exportó pese al reemplazo de la voz.",
+        "una reserva sustituida debe detener el motor.",
+        "revisá prepare_studio en editorial/studio.py.")

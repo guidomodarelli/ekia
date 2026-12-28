@@ -1,5 +1,6 @@
 """Public rendering stage for a trusted Slate project. Jobs cannot supply a voice override."""
 from dataclasses import dataclass
+import hashlib
 import os
 from pathlib import Path
 
@@ -15,6 +16,19 @@ class StudioStage:
     evidence: dict
     lift_db: float
     captions: bool
+    source_digest: str | None = None
+
+    @classmethod
+    def original(cls, source):
+        """Deliberate pass-through for sources outside a managed recording."""
+        return cls(Path(source), {}, 0, False)
+
+    def checked_source(self):
+        """Fail before mixing when a file was replaced after the isolated preparation."""
+        if self.source_digest is not None and (self.source.is_symlink() or not self.source.is_file()
+                or hashlib.sha256(self.source.read_bytes()).hexdigest() != self.source_digest):
+            raise ValueError("Voz · La pista preparada cambió antes de la mezcla. Recuperá la selección de estudio.")
+        return self.source
 
     def finish(self, video, audio, transcript, duration):
         """Bind the measurement after the last mux, so later changes invalidate the evidence."""
@@ -42,8 +56,8 @@ def _bind():
 
 def prepare_studio(config, words, duration, folder):
     """Freeze the isolated voice before starting a render, including changes of engine."""
-    if not words or not _bind():
-        return None
+    if not _bind():
+        return StudioStage.original(config["input"])
     from editorial_lint.context import project_fields
     from editorial_lint.direction import reel_preferences
     from reel_contracts import version_destination
@@ -53,16 +67,21 @@ def prepare_studio(config, words, duration, folder):
     from voice_origin import STUDIO_LIFT_DB
 
     destination = version_destination(config["output"])
-    fields = project_fields(destination)
+    if not words:
+        if has_selection(destination):
+            raise ValueError("Voz · Falta la transcripción de la locución elegida. Revisá las palabras antes de mezclar.")
+        return StudioStage.original(config["input"])
+    fields = project_fields(config["output"])
     transcript = config.get("words")
     captions = False
     if config.get("format", "vertical") == "vertical":
         captions = bool(before_render(destination, transcript, duration, silent=False))
     if not (captions or dict(fields).get("para") or has_selection(destination)):
-        return None
+        return StudioStage.original(config["input"])
     dialogue = prepare_voice(config["input"], config["output"], transcript, enabled=reel_preferences(fields).studio_voice)
-    if dialogue is None:
-        return StudioStage(Path(config["input"]), {}, 0, captions)
+    evidence = dialogue.record()
     isolated = Path(folder) / "dialogue.wav"
-    dialogue.write(isolated)
-    return StudioStage(isolated, dialogue.record(), STUDIO_LIFT_DB if dialogue.all_human else 0, captions)
+    with isolated.open("xb") as output:
+        dialogue.write(output)
+    return StudioStage(isolated, evidence, STUDIO_LIFT_DB if dialogue.all_human else 0, captions,
+                       hashlib.sha256(isolated.read_bytes()).hexdigest())

@@ -9,6 +9,7 @@ import numpy as np
 
 import ff
 from director.profile_data import validate_preferences
+from editorial.studio import StudioStage
 
 RATE = 48_000
 WINDOW_MS = 100
@@ -219,8 +220,11 @@ def _write_mix(output, windows, report):
     report["peak_dbfs"] = _db(peak)
 
 
-def mix_audio(source, events, duration, cfg, destination, *, studio=None):
-    """Genera WAV estéreo PCM16 y devuelve métricas RMS relativas a la pista original."""
+def mix_audio(studio: StudioStage, events, duration, cfg, destination):
+    """Accept a prepared stage only. The job cannot override the dialogue track."""
+    if not isinstance(studio, StudioStage):
+        raise ValueError("Voz · La mezcla requiere la etapa de preparación. Usá prepare_studio antes de mezclar.")
+    source = studio.checked_source()
     length = round(duration * RATE)
     effects = [event for event in events if event["layer"] == "sfx"
                and event["strength"] > 0 and event["start"] < duration
@@ -234,15 +238,13 @@ def mix_audio(source, events, duration, cfg, destination, *, studio=None):
             raise ValueError("El archivo de música no contiene una pista de audio.")
     except subprocess.CalledProcessError as error:
         raise ValueError(f"No se pudo leer la música en {music}. Revisá la ruta y el formato.") from error
-    if studio is not None:
-        source = studio.source
     source_has_audio = has_audio(source)
     report = {"has_source_audio": source_has_audio, "sfx_count": len(effects), "has_music": bool(music),
               "sfx_over_voice_db": None, "music_over_voice_db": None, "window_ms": WINDOW_MS}
     with ExitStack() as stack:
         voice_stream, audible = stack.enter_context(_decode(
             source if source_has_audio else None, length, level=level,
-            prepared=bool(studio and studio.evidence), lift_db=studio.lift_db if studio else 0))
+            prepared=bool(studio.evidence), lift_db=studio.lift_db))
         music_stream, _ = stack.enter_context(_decode(music, length, music=True, level=level))
         output = stack.enter_context(wave.open(str(destination), "wb"))
         output.setparams((2, 2, RATE, 0, "NONE", ""))
