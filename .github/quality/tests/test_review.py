@@ -333,6 +333,29 @@ class IndependentReviewTests(unittest.TestCase):
                 self.assertEqual(execute(REVIEW, changed), original)
         self.assertEqual(execute(REVIEW, request), original)
 
+    def test_spacing_that_looks_the_same_cannot_prove_a_contrast(self):
+        request = trial()
+        original = execute(REVIEW, request)
+        self.assertEqual(original[0], 0)
+        expected = request['audit']['controls']['reject']['expected']
+        for space in ('\u00a0', '\u1680', '\u2000', '\u2009', '\u202f', '\u205f', '\u3000', '\u2028', '\u2029',
+                      '  ', '\t', '\n', '\r\n', ' \u00a0', '\u200b \u200b'):
+            for difference in (expected.replace(' ', space, 1), expected.replace(' ', space), expected + space):
+                with self.subTest(difference=repr(difference)):
+                    invalid = copy.deepcopy(request)
+                    invalid['audit']['controls']['reject'].update(observed=difference, expected_failure=difference)
+                    code, report = execute(REVIEW, invalid)
+                    self.assertEqual((code, report['ok'], report['verified']), (2, False, []),
+                                     'ERROR: un espacio acreditó el contraste. POR QUÉ: el resultado se ve igual al '
+                                     'esperado y no demuestra ninguna falla. CÓMO: compará las palabras visibles.')
+                    self.assertEqual(execute(REVIEW, request), original)
+        # Joining or splitting words is visible and remains a real difference.
+        for difference in (expected.replace(' ', '', 1), expected[:1] + ' ' + expected[1:]):
+            with self.subTest(visible=difference):
+                valid = copy.deepcopy(request)
+                valid['audit']['controls']['reject'].update(observed=difference, expected_failure=difference)
+                self.assertEqual(execute(REVIEW, valid)[0], 0)
+
     def test_missing_contrast_prediction_is_actionable(self):
         request = trial()
         del request['audit']['controls']['read']['expected_failure']

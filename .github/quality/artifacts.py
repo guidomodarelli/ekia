@@ -8,7 +8,7 @@ from urllib.parse import unquote
 
 from prompts import (CHECKBOX, DECORATION, EXAMPLE_START, LIST_SYMBOLS, NUMBERED_ITEM, PENDING, PROMPT_START,
                      incomplete, inline_tokens, instruction_text, normalized_text, phrases, single_word,
-                     visible_literal, visible_text)
+                     visible_lines, visible_literal, visible_text)
 from references import REPOSITORY, VERSION, canonical_version, resolve, valid_commit
 
 DIGEST = re.compile(r'[a-f0-9]{64}')
@@ -121,7 +121,7 @@ def has_action(action):
 
 def command_text(value):
     """Join fragments around multiline comments without consuming quoted copies in code."""
-    text = visible_literal(unescape(value)).replace('\r\n', '\n').replace('\r', '\n')
+    text = visible_lines(unescape(value))
     if '<!--' not in text or '\n' not in text:
         return text
     parts = []
