@@ -2,6 +2,7 @@
 import re
 from dataclasses import dataclass, field
 
+from markdown_rows import rows
 from prompts import incomplete
 
 FIELDS = ('Tipo', 'Superior', 'Prioridad', 'Objetivo', 'Alcance', 'Entradas',
@@ -18,7 +19,6 @@ REQUIRED = ('R01', 'R02', 'R03', 'I01', 'CA01', 'CA02', 'CA03',
 CHILDREN = 'Tareas de la épica'
 REFERENCE = re.compile(r'(?:(?:[\w-]+/[\w.-]+)?#|https://github\.com/[\w-]+/[\w.-]+/issues/)[1-9]\d*')
 FIELD = re.compile(r'\*\*([^*]+)\*\* ·[ \t]*(.*)')
-LIST_PREFIX = re.compile(r' {0,3}(?:[-*+]|[0-9]{1,9}[.)]) {1,4}')
 BOX = re.compile(r'\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*))?')
 LABELED = re.compile(r'\*\*((CA|[RIVD])\d{2,})([^*]*)\*\* *(.*)')
 
@@ -81,28 +81,17 @@ def parse(body):
     """Read issue data without executing or accepting commented or fenced examples."""
     issue = Issue()
     section = ''
-    fence = ''
-    visible = re.sub(r'<!--.*?(?:-->|\Z)', lambda match: '\n' * match[0].count('\n'), body, flags=re.S)
-    for number, raw in enumerate(visible.splitlines(), 1):
-        line = raw.rstrip()
-        if fence:
-            if line.strip().startswith(fence) and not line.strip().strip(fence[0]):
-                fence = ''
-            continue
-        if mark := re.match(r'^ {0,3}(`{3,}|~{3,})', line):
-            fence = mark[1]
-        elif line.startswith('## '):
-            section = line[3:].strip()
-        elif match := FIELD.fullmatch(line):
+    for number, kind, line in rows(body):
+        if kind == 'heading':
+            section = line[3:].strip() if line.startswith('## ') else ''
+        elif kind == 'field' and (match := FIELD.fullmatch(line)):
             name, value = match.groups()
             if name in FIELDS:
                 if name in issue.fields:
                     issue.errors.append(finding(name, 'Campo repetido.', 'Dejá una sola definición.'))
                 issue.fields[name] = value.strip()
         elif box := BOX.fullmatch(line):
-            # Four leading spaces or excess padding after the bullet can render as code.
-            prefix = line[:line.index('[')].expandtabs(4)
-            if not LIST_PREFIX.fullmatch(prefix):
+            if kind != 'item':
                 issue.errors.append(finding(f'L{number}', 'La casilla no es una lista visible.',
                                             'Escribí la fila desde el margen con un guion y un espacio.'))
                 continue

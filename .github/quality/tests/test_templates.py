@@ -318,3 +318,21 @@ class TemplateTests(unittest.TestCase):
                 body = example().replace('- [x] **R0', f'{marker}[x] **R0')
                 code, report = evaluate(body)
                 self.assertEqual((code == 0, report['ok']), (valid, valid))
+
+    def test_list_context_matches_markdown_fences_comments_and_paragraphs(self):
+        ordered = example().replace('- [x] **R0', '2) [x] **R0')
+        for body, valid in (
+                ('~~~md\n    ~~~\n' + example(), False),
+                ('~~~md\n\t~~~\n' + example(), False),
+                ('~~~md\n   ~~~\n' + example(), True),
+                (ordered.replace('2) [x] **R01', 'Control previo.\n2) [x] **R01'), False),
+                (ordered.replace('2) [x] **R01', 'Control previo.\n\n2) [x] **R01'), True),
+                (ordered.replace('2) [x] **R01', 'Control previo.\n1) [x] **R01'), True),
+                (example().replace('- [x] **R01', '<!-- nota -->- [x] **R01'), False),
+                (example().replace('- [x] **R01', '<!-- nota -->\n- [x] **R01'), True),
+                ('<div>\n' + example().replace('\n\n', '\n') + '\n</div>', False)):
+            with self.subTest(prefix=body[:20], expected=valid):
+                code, report = evaluate(body)
+                self.assertEqual((code == 0, report['ok']), (valid, valid))
+                if not valid:
+                    self.assertIn('R01', {error['id'] for error in report['errors']})

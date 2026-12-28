@@ -11,7 +11,17 @@ En **Issues → New issue** elegí una [épica](../ISSUE_TEMPLATE/epic.md), una 
 
 Ejemplos sintéticos completos de preparación de una [épica](examples/epic.md), una [tarea](examples/issue.md) y una [subtarea](examples/subissue.md). Sus casillas de entrega quedan abiertas deliberadamente. Las referencias son ilustrativas.
 
-Desde la raíz, con Make y Python 3.11 o posterior, verificá el cuerpo de la tarea. Si la consultás por GitHub, basta lectura de incidencias. El control local no necesita red ni permisos de escritura.
+Desde la raíz, usá Make y Python 3.11 o posterior. El lector Markdown coincide con la versión del kit. En un entorno limpio preparalo una vez y activalo antes de ejecutar los controles.
+
+```sh
+python3 -m venv "$HOME/.venvs/issue-quality"
+. "$HOME/.venvs/issue-quality/bin/activate"
+python3 -m pip install --require-hashes -r .github/quality/requirements.txt
+```
+
+Escribí cada casilla en una lista de primer nivel y dejá una línea en blanco antes de la lista. Las filas que se muestran como código, texto común o comentarios no acreditan un control. Para incluir ejemplos de listas, usá un bloque de código delimitado.
+
+Verificá el cuerpo de la tarea. Si la consultás por GitHub, basta lectura de incidencias. El control local no necesita red ni permisos de escritura.
 
 ```sh
 make -s -C .github/quality verify-issue-readiness < .github/quality/examples/issue.md
