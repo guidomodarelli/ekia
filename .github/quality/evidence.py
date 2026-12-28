@@ -34,8 +34,29 @@ def unique_list(items):
             and len(set(items)) == len(items))
 
 
+def valid_scope(run, current):
+    """A narrower component scope must be explicit and verifiable on both versions."""
+    if 'uses' not in run:
+        return True
+    inputs = current.get('inputs', {})
+    uses = run['uses']
+    if not isinstance(inputs, dict) or (uses != [] and not unique_list(uses)):
+        return False
+    if run.get('case') == 'integration':
+        return set(uses) == inputs.keys()
+    return set(uses) <= inputs.keys()
+
+
+def component_scope(run, current):
+    """An unspecified scope depends on every component of the task."""
+    inputs = current.get('inputs', {})
+    return {key: inputs[key] for key in run.get('uses', inputs)}
+
+
 def check_run(run, current):
     """Keep each error actionable without quoting a command, path or observed output."""
+    if not valid_scope(run, current):
+        return 'Identificá cada entrega utilizada en la prueba. La integración debe incluirlas todas.'
     if not steps(run.get('command')) or not recorded(run.get('date')):
         return 'Registrá el comando o los pasos de la prueba con su fecha UTC.'
     if (run.get('result') != 'passed' or not literal(run.get('expected'))

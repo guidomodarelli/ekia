@@ -11,6 +11,7 @@ from test_templates import ROOT
 
 sys.path.insert(0, str(ROOT))
 from closure import handle_closure
+from receipt_files import pack
 from github_api import GitHubError
 
 HOME = f'repos/{REPOSITORY}'
@@ -94,12 +95,11 @@ class Roadmap(IssueArchive):
 
     def sign(self, number, day):
         document = copy.deepcopy(attest(self.documents[number]))
-        document.pop('issue')
         digest = document['audit']['snapshot']
         self.proofs[number] = {'version': document['current']['version'], 'snapshot': digest,
                                'event': self.events(number)[-1]['id']}
         review = f'<!-- quality:review:approved:{digest} -->\nSe comprobó la versión integrada.'
-        receipt = ATTESTATION + '\n```json\n' + json.dumps(document) + '\n```'
+        receipt = ATTESTATION + '\n```json\n' + json.dumps(pack(document)) + '\n```'
         self.links[endpoint(number) + '/comments?per_page=100&page=1'] = [
             {'id': index, 'created_at': moment(day, hour), 'updated_at': moment(day, hour),
              'body': body, 'user': {'id': ACCOUNT}, 'issue_url': 'https://api.github.com/' + endpoint(number)}

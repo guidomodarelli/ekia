@@ -1,6 +1,6 @@
 # Trabajo por etapas en GitHub
 
-La tarea conserva el alcance, los responsables y la evidencia. En GitHub Projects cada fila indica quién debe hacer qué a continuación. Usá los [controles de la tarea](README.md) y las relaciones actuales de GitHub antes de moverla. Mantené los datos de coordinación en un proyecto privado. En repositorios públicos, compartí solo cambios, pruebas y enlaces publicables. Antes de cerrar, [comprobá la entrega y la política de recuperación](completion.md).
+La tarea conserva el alcance, los responsables y la evidencia. En GitHub Projects cada fila indica quién debe hacer qué a continuación. Usá los [controles de la tarea](README.md) y las relaciones actuales de GitHub antes de moverla. Mantené los datos de coordinación en un proyecto privado. En repositorios públicos, compartí solo cambios, pruebas y enlaces publicables. Antes de cerrar, [comprobá la entrega y la política de recuperación](completion.md). Al reabrir una entrega, [comprobá los cambios y la vigencia de las pruebas](changes.md).
 
 ## Quién decide y qué comprueba
 

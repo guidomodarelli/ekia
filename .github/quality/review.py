@@ -21,9 +21,10 @@ def validate_auditor(audit, current, review):
 
 def repeated_check(replay, original, current, reserved_links):
     """A new independent observation is needed, even if the original run passed."""
-    if not isinstance(replay, dict) or check_run(replay, current):
+    if not isinstance(replay, dict) or 'source' in replay or check_run(replay, current):
         return False
     return (all(replay.get(key) == original[key] for key in ('command', 'expected', 'case', 'files'))
+            and replay.get('uses') == original.get('uses')
             and unique_list(replay.get('covers')) and set(replay['covers']) == set(original['covers'])
             and datetime.fromisoformat(replay['date']) >= datetime.fromisoformat(original['date'])
             and proof_identity(replay['link']) not in reserved_links)
@@ -31,7 +32,7 @@ def repeated_check(replay, original, current, reserved_links):
 
 def distinguishes_failure(control, replay, current, used_links):
     """A deliberately changed outcome must make the same assertion fail for the right reason."""
-    if not isinstance(control, dict) or not artifact(control.get('link'), current):
+    if not isinstance(control, dict) or 'source' in control or not artifact(control.get('link'), current):
         return False
     return (control.get('result') == 'failed' and complete(control.get('change'))
             and literal(control.get('observed')) and control['observed'] == control.get('expected_failure')

@@ -148,6 +148,11 @@ class History:
                 'blocker': self.blocks[-1] if self.state == BLOCKED else None, 'blocks': self.blocks}
 
 
+def distinct_events(events):
+    """Count consecutive retries once without modifying the recorded input."""
+    return [event for index, event in enumerate(events) if not index or event != events[index - 1]]
+
+
 def verify(request):
     """Evaluate an ordered transcript. A valid plan cannot itself authorize closure."""
     history = History()
@@ -159,7 +164,7 @@ def verify(request):
         return history, [finding('Eventos', 'Falta el recorrido.', 'Incluí los cambios en orden en events.')]
     # A retried write contributes a single row. Review the present checklist only
     # against the final state, since reopening can legitimately uncheck prior work.
-    changes = [event for index, event in enumerate(events) if not index or event != events[index - 1]]
+    changes = distinct_events(events)
     for position, event in enumerate(changes, 1):
         identifier = f'T{position:02}'
         if not isinstance(event, dict):

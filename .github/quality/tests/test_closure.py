@@ -13,6 +13,7 @@ from test_templates import ROOT
 
 sys.path.insert(0, str(ROOT))
 from closure import handle_closure
+from receipt_files import pack
 from github_api import GitHubError
 
 SUBJECT = REPOSITORY + '#23'
@@ -59,10 +60,10 @@ class Archive(IssueArchive):
 
     def attest(self, document=None, author=ACCOUNT):
         request = copy.deepcopy(document or delivery())
-        self.item['body'] = request.pop('issue')
+        self.item['body'] = request['issue']
         review_marker = f"<!-- quality:review:approved:{request['audit']['snapshot']} -->"
         self.comment(review_marker + '\nSe contrastó la entrega con la versión acordada.', identifier=99)
-        return self.comment(ATTESTATION + '\n```json\n' + json.dumps(request) + '\n```', author=author)
+        return self.comment(ATTESTATION + '\n```json\n' + json.dumps(pack(request)) + '\n```', author=author)
 
     def approve_pull(self, *, author=ACCOUNT, state='APPROVED', commit='a' * 40):
         request = delivery()

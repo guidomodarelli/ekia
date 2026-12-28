@@ -1,8 +1,8 @@
 # Preparar y verificar una tarea
 
-En **Issues → New issue** elegí una [épica](../ISSUE_TEMPLATE/epic.md), una [tarea](../ISSUE_TEMPLATE/issue.md) o una [subtarea](../ISSUE_TEMPLATE/subissue.md). Las tres plantillas se publican desde la rama predeterminada. Reemplazá cada indicación entre ángulos. Separá los datos privados del material publicable. Conservá los requisitos de la tarea superior.
+En **Issues → New issue** elegí una [épica](../ISSUE_TEMPLATE/epic.md), una [tarea](../ISSUE_TEMPLATE/issue.md) o una [subtarea](../ISSUE_TEMPLATE/subissue.md). Las tres plantillas se publican desde la rama predeterminada. Reemplazá cada indicación entre ángulos. Separá los datos privados del material publicable. Conservá los requisitos de la tarea superior. Cuando cambia el commit o la pieza, [compará las versiones y repetí las pruebas afectadas](changes.md).
 
-Consultá el [flujo por etapas](workflow.md) para registrar evidencia, responsables, bloqueos y vistas en GitHub Projects. Antes de cerrar, [comprobá la entrega y la política de recuperación](completion.md). Para una épica, [verificá también el progreso por nivel y la integración de todas las ramas](epics.md).
+Consultá el [flujo por etapas](workflow.md) para registrar evidencia, responsables, bloqueos y vistas en GitHub Projects. Antes de cerrar, [comprobá la entrega, prepará su registro con `prepare-delivery-receipt` y revisá la política de recuperación](completion.md). Para una épica, [verificá también el progreso por nivel y la integración de todas las ramas](epics.md).
 
 ## Antes de empezar
 

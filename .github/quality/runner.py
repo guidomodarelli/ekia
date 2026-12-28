@@ -86,17 +86,11 @@ def run(name):
         issue = parse(read_markdown(name))
         errors = readiness(issue)
         report(name, errors, contract={} if errors else contract(issue))
-    if name in ('verify-acceptance-criteria', 'verify-issue-evidence'):
-        from evidence import verify
-        errors, verified = verify(read_request(), criteria_only=name == 'verify-acceptance-criteria')
-        report(name, errors, verified=verified)
-    if name == 'verify-independent-review':
-        from review import verify
-        errors, verified = verify(read_request())
-        report(name, errors, verified=verified)
-    if name == 'verify-definition-of-done':
-        from completion import verify
-        errors, verified = verify(read_request())
-        report(name, errors, verified=verified)
-    check = {'verify-issue-readiness': readiness, 'verify-issue-checklist': checklist}[name]
-    report(name, check(parse(read_markdown(name))))
+    if name in ('verify-issue-readiness', 'verify-issue-checklist'):
+        check = readiness if name == 'verify-issue-readiness' else checklist
+        report(name, check(parse(read_markdown(name))))
+    if name == 'prepare-delivery-receipt':
+        from publication import prepare
+        report(name, **prepare(read_request()))
+    from changes import local
+    report(name, **local(name, read_request()))

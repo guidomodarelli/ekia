@@ -3,12 +3,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import unquote
 
-from artifacts import complete, recorded
+from artifacts import DIGEST, artifact, complete, recorded, same_version, snapshot
+from delivery_history import DeliveryHistory
 from completion import integration_runs, latest, verify
 from github_api import GitHubError, listing
 from issue import finding
 from markdown_rows import MARKDOWN
 from prompts import is_placeholder
+from receipt_files import unpack
 from references import COMMIT, resolve
 from runner import decode_document
 from transitions import REVIEW
@@ -19,8 +21,10 @@ CANCELLATION = '<!-- quality:cancellation -->'
 
 @dataclass(frozen=True)
 class Receipt:
+    identifier: int
     data: dict
     date: str
+    invalid_files: bool = False
 
 
 def account_known(item):
@@ -58,7 +62,13 @@ def record(items, marker, trusted, cutoff, reopened):
     if not body.startswith(prefix) or not body.endswith('\n```'):
         return None
     value = decode_document(body[len(prefix):-4])
-    return Receipt(value, date) if isinstance(value, dict) else None
+    if not isinstance(value, dict):
+        return None
+    if marker == DELIVERY:
+        document = unpack(value)
+        # A damaged inventory cannot authorize closure, but its links still belong to this attempt.
+        return Receipt(latest_item['id'], document if document is not None else value, date, document is None)
+    return Receipt(latest_item['id'], value, date)
 
 
 def cancellation(items, trusted, cutoff, reopened):
@@ -188,19 +198,44 @@ def integrated_at(current):
     return min(datetime.fromisoformat(run['date']) for run in integration_runs(current))
 
 
-def verify_record(subject, issue, items, receipt, trusted, reopened, branch, read):
+def preparation_exists(current, items, trusted):
+    """Require an unedited authorization covering the original snapshot and the new contract."""
+    approval = current.get('preparation')
+    if not isinstance(approval, dict):
+        return False
+    link = approval.get('authorization')
+    origin = approval.get('snapshot')
+    if (not isinstance(origin, str) or not DIGEST.fullmatch(origin)
+            or not artifact(link, current) or '#issuecomment-' not in link):
+        return False
+    first_run = min(datetime.fromisoformat(row['date']) for row in current['runs'].values())
+    item = linked_comment(link, items, first_run)
+    marker = f"<!-- quality:preparation:{origin}:{snapshot(current['contract'])} -->"
+    return (account_known(item) and item['user']['id'] in trusted
+            and item['created_at'] == item['updated_at'] and datetime.fromisoformat(item['created_at']) < first_run
+            and marked_text(item, marker))
+
+
+def verify_single(subject, issue, items, receipt, trusted, reopened, branch, read):
     """Combine the latest immutable report with the current checklist and destination."""
-    if not receipt:
+    if not receipt or receipt.invalid_files:
         return [finding('D02', 'Falta evidencia vigente del cierre.',
                         'Registrá la entrega revisada completa antes de cerrar.')]
-    request = {**receipt.data, 'issue': issue['body'] or ''}
+    request = receipt.data
     errors, _ = verify(request)
     if errors:
         return errors
+    if issue is not None and issue['body'] != request['issue']:
+        errors, _ = verify({**request, 'issue': issue['body'] or ''})
+        if errors:
+            return errors
     current = request['current']
     if resolve(current['subject'], '') != subject:
         return [finding('D02', 'El registro pertenece a otra tarea.',
                         'Presentá la versión revisada de esta tarea.')]
+    if 'preparation' in current and not preparation_exists(current, items, trusted):
+        return [finding('Contrato', 'Falta autorización para el contrato revisado.',
+                        'Vinculá la aprobación original y repetí todas las pruebas después del acuerdo.')]
     repository = subject.split('#')[0]
     audit = request['audit']
     if any(datetime.fromisoformat(check['date']) > datetime.fromisoformat(receipt.date)
@@ -228,3 +263,51 @@ def verify_record(subject, issue, items, receipt, trusted, reopened, branch, rea
         return [finding('V04', 'No se encontró el dictamen independiente vigente.',
                         'Verificá la huella del comentario o la aprobación del último cambio antes del cierre.')]
     return []
+
+
+def approval_date(receipt, items):
+    current = receipt.data['current']
+    if 'preparation' not in current:
+        return None
+    item = linked_comment(current['preparation']['authorization'], items, datetime.fromisoformat(receipt.date))
+    return datetime.fromisoformat(item['created_at']) if item else None
+
+
+def prior_deliveries(items, subject, receipt, trusted, branch, read):
+    """Replay authorized records in order. A failed attempt never becomes an approved origin."""
+    history = DeliveryHistory()
+    missing = []
+    earlier = []
+    for item in sorted(items, key=lambda entry: entry['id']):
+        if item['id'] >= receipt.identifier:
+            break
+        previous = record([item], DELIVERY, trusted, receipt.date, None)
+        if previous and snapshot(previous.data) not in history.approvals:
+            try:
+                errors = verify_single(subject, None, earlier, previous, trusted, None, branch, read)
+            except GitHubError as error:
+                # A missing reference can only be superseded by an independently verified correction.
+                if error.code != 'access' or error.status != 404:
+                    raise
+                missing.append(previous.data['current'])
+                history.reject(previous.data)
+            else:
+                if errors or history.check(previous.data, authorization=approval_date(previous, earlier)):
+                    history.reject(previous.data)
+                else:
+                    history.accept(previous.data, datetime.fromisoformat(previous.date))
+                    missing = [entry for entry in missing
+                               if not same_version(entry, previous.data['current']['version'])]
+        earlier.append(item)
+    if any(not same_version(entry, receipt.data['current']['version']) for entry in missing):
+        raise GitHubError('access', 404)
+    return history
+
+
+def verify_record(subject, issue, items, receipt, trusted, reopened, branch, read):
+    """Use the live task for the current submission and authenticated comments for prior approvals."""
+    errors = verify_single(subject, issue, items, receipt, trusted, reopened, branch, read)
+    if errors:
+        return errors
+    history = prior_deliveries(items, subject, receipt, trusted, branch, read)
+    return history.check(receipt.data, authorization=approval_date(receipt, items))

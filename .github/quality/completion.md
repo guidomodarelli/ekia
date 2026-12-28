@@ -1,6 +1,6 @@
 # Verificar una entrega y recuperar un cierre prematuro
 
-**Primero probá en modo informativo.** El [workflow](../workflows/completion.yml) usa la rama de confianza, informa observaciones y deja la decisión a la persona responsable. Las correcciones automáticas requieren una política explícita. Ninguna de estas acciones cierra tareas, marca casillas, acepta PR ni cambia el tablero. Para una épica, [verificá también el progreso por nivel y la integración de todas las ramas](epics.md).
+**Primero probá en modo informativo.** El [workflow](../workflows/completion.yml) usa la rama de confianza, informa observaciones y deja la decisión a la persona responsable. Las correcciones automáticas requieren una política explícita. Ninguna de estas acciones cierra tareas, marca casillas, acepta PR ni cambia el tablero. Para una épica, [verificá también el progreso por nivel y la integración de todas las ramas](epics.md). En cada nueva versión, [contrastá las pruebas afectadas y recuperá el historial de la entrega](changes.md).
 
 ## Preparar el registro
 
@@ -17,18 +17,18 @@ make -s -C .github/quality verify-definition-of-done < entrega.json
 
 ## Registrar el resultado en GitHub
 
-Una cuenta autorizada publica un comentario nuevo en la tarea antes de cerrarla. Tiene una línea exacta con `<!-- quality:delivery -->` y debajo un único bloque de código delimitado con tres acentos graves, con lenguaje `json`. Incluí el objeto completo de entrega salvo `issue`. Este comando prepara ese texto localmente tras aprobar el control. Copiá desde la línea de la marca hasta el final, dejando fuera el primer informe JSON. Revisá tamaño, contenido, enlaces y privacidad antes de publicarlo.
+Una cuenta autorizada publica un comentario nuevo en la tarea antes de cerrarla. Tiene una línea exacta con `<!-- quality:delivery -->` y debajo un único bloque de código delimitado con tres acentos graves, con lenguaje `json`. Prepará el registro completo de entrega con el cuerpo aprobado en `issue`. Se verifica contra la tarea vigente en GitHub. Esta copia permite comprobar el contrato que correspondía a cada entrega aun si se autoriza un cambio más adelante. Usá exclusivamente el cuerpo de esta misma tarea y sus datos publicables. Las listas locales `history` y `attempts` quedan fuera del registro. Este comando prepara el comentario, sin publicarlo, a partir de una sola lectura del documento. Reemplazá el destino por la referencia completa y en minúsculas de la tarea autorizada. Confirmá ese destino por separado. Si cambió la versión, mantené la carpeta de comparación configurada.
 
 ```sh
-make -s -C .github/quality verify-definition-of-done < entrega.json &&
-python3 -c 'import json, sys
-record = json.load(sys.stdin)
-record.pop("issue")
-print("<!-- quality:delivery -->")
-print("```json")
-print(json.dumps(record, ensure_ascii=False, separators=(",", ":")))
-print("```")' < entrega.json
+QUALITY_DELIVERY_SUBJECT='example/editor#23' make -s -C .github/quality prepare-delivery-receipt < entrega.json |
+  jq -ejr 'if .ok then .receipt else error(.errors | tostring) end'
 ```
+
+El generador vuelve a comprobar Done y la coincidencia de la tarea con el destino y con `GITHUB_REPOSITORY` cuando está definido. Un permiso ausente, una sección adicional o un destino incorrecto impiden generar el comentario. La referencia por sí sola no otorga permisos. En una terminal privada, revisá también el texto libre, el tamaño, los archivos y cada vínculo antes de copiar el resultado al comentario de esa tarea. Una prueba de desarrollo nunca se publica.
+
+El texto conserva un único ejemplar de cada mapa de huellas o lista de rutas en `file_sets`. Cada campo `files` del comentario indica la posición de su conjunto en esa lista, empezando en cero. El generador reconstruye el documento y comprueba que sea idéntico al original. El control del cierre repite la lectura y verifica la huella de la revisión sobre los datos completos. Una referencia inválida, repetida en la tabla o sin uso impide acreditar el registro. Que varias pruebas usen la misma entrada de la tabla es normal.
+
+Conservá el JSON completo verificado para comparar la versión siguiente. Si necesitás recuperar los datos desde un comentario, comprobá autoridad, tarea y fecha, y contrastá siempre la huella con el dictamen independiente. Si el registro supera el [límite de un comentario de GitHub](https://github.com/orgs/community/discussions/27190), el generador devuelve `Tamaño` sin generar un comentario parcial. Dejá los informes extensos en enlaces comprobables de la misma tarea. Conservá todos los requisitos, archivos, pruebas y datos de reproducción. Si cambian los datos revisados, repetí la revisión.
 
 Se toma el último registro autorizado de esa clase y se rechaza si se editó, si llegó después del cierre o si pertenece a una etapa anterior a la última reapertura. Las pruebas y el dictamen deben existir antes de registrar la entrega. Ante una corrección emití un registro nuevo y repetí lo afectado. El control consulta el cuerpo vigente de la tarea, sus relaciones, el evento real de cierre, los comentarios y, para código, el destino del PR. En cada hija y dependencia completada repite la verificación del registro de entrega. Cada cierre requerido debe preceder a la prueba de integración de la tarea que lo necesita. Tras una reapertura, repetí la prueba integral, las comprobaciones independientes y el dictamen antes de registrar la nueva entrega. Si aparece `H01/D02`, falta la evidencia de la primera hija. Un comentario ajeno, una cuenta sin autorización o una aprobación de un commit anterior no alcanzan. Los permisos de lectura limitan qué relaciones se pueden comprobar.
 
@@ -52,7 +52,9 @@ Para una cancelación justificada usá el siguiente formato y elegí el motivo d
 | Control de PR | Solo después del ensayo, `QUALITY_GATE=enforce` hace fallar el trabajo del PR ante observaciones, una versión obsoleta o falta de referencia a una tarea. La ejecución de `pull_request_target` usa la base de confianza. Verificá qué SHA recibe el resultado antes de exigirlo en reglas de integración. Este ajuste por sí solo no configura una protección de rama. |
 | Recuperación | Solo con la política de reapertura aprobada, `QUALITY_REOPEN=enabled` habilita un segundo trabajo exclusivo de cierres observados. Ese trabajo sustituye `issues: read` por `issues: write` para comentar y reabrir. Retirá la variable para volver al informe. |
 
-En la descripción del PR escribí `Seguimiento de #23` en una línea propia con el número real. Se exige una tarea abierta y se comprueban preparación y dependencias al apuntar a la rama predeterminada. Los enlaces manuales de cierre, las [palabras de cierre](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) del cuerpo o de los commits se señalan porque falta verificar la integración. Otros destinos difieren ese control. Un PR sin referencia no acredita trabajo. El [evento de PR](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target) inspecciona solo metadatos. Nunca ejecutes código del PR, comandos sugeridos en un comentario ni texto de una tarea con el token del workflow.
+En la descripción del PR escribí `Seguimiento de #23` en una línea propia con el número real. Se exige una tarea abierta y se comprueban preparación y dependencias al apuntar a la rama predeterminada. Los enlaces manuales de cierre, las [palabras de cierre](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) del cuerpo o de los commits se señalan porque falta verificar la integración. Otros destinos difieren ese control. Un PR sin referencia no acredita trabajo. El [evento de PR](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target) inspecciona solo metadatos. Antes de informar `ready` se vuelven a consultar las tareas, las relaciones nativas, los enlaces de cierre y los datos del PR que determinan la versión y el destino. Una dependencia compartida se consulta una vez por pasada. Si se pierde el permiso o cambia la información, repetí la comprobación. Las lecturas son sucesivas y GitHub puede recibir cambios después de cada una. Verificá siempre el resultado integrado antes de cerrar.
+
+Nunca ejecutes código del PR, comandos sugeridos en un comentario ni texto de una tarea con el token del workflow.
 
 ## Leer el informe y recuperarse
 

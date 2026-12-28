@@ -8,6 +8,9 @@ from review import verify as verify_review
 from transitions import DONE, REVIEW, VERIFY, verify as verify_history
 
 
+DELIVERY_FIELDS = {'issue', 'current', 'audit', 'evidence'}
+
+
 def latest(events, state):
     """Use the last presentation after any corrections, suspensions or replays."""
     return next(event for event in reversed(events) if event['state'] == state)
@@ -109,6 +112,9 @@ def verify(request):
     if not isinstance(request, dict) or not all(isinstance(request.get(key), dict) for key in ('current', 'evidence')):
         return [finding('D02', 'Falta el registro de la entrega.',
                         'Adjuntá la evidencia completa de la última versión antes de cerrar.')], []
+    if request.keys() - DELIVERY_FIELDS:
+        return [finding('D02', 'Hay secciones ajenas al registro de entrega.',
+                        'Conservá los datos locales por separado y revisá solo las cuatro secciones de entrega.')], []
     errors, identifiers = verify_review(request)
     if errors:
         return errors, []

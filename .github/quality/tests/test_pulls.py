@@ -109,7 +109,9 @@ class PullChecks(unittest.TestCase):
                 self.assertNotIn('confidencial', json.dumps(result))
 
     def test_malformed_or_mismatched_payloads_cannot_select_a_network_target(self):
-        for bad in (None, {}, {'action': 'opened', 'number': '../target'},
+        floating = copy.deepcopy(Pull().event)
+        floating['pull_request']['number'] = 41.0
+        for bad in (None, {}, floating, {'action': 'opened', 'number': '../target'},
                     {'action': 'opened', 'number': 41, 'pull_request': {'number': 41, 'url': 'other'}}):
             pull = Pull()
             pull.event = bad
@@ -134,3 +136,133 @@ class PullChecks(unittest.TestCase):
                 self.assertEqual(pull.run()['outcome'], 'reported')
                 pull.issue.update(state='open', state_reason='reopened')
                 self.assertEqual(pull.run()['outcome'], 'ready')
+
+
+class ConcurrentChanges(unittest.TestCase):
+    def test_an_edit_during_dependency_lookup_cannot_yield_ready(self):
+        for field in ('head', 'body', 'base', 'base_sha', 'link', 'state', 'issue', 'dependency', 'native'):
+            with self.subTest(field=field):
+                pull = Pull()
+                pull.pr['base']['sha'] = '3' * 40
+                pull.issue.update(issue_data(23, dependencies='#24', state='open', reason=None))
+                pull.items[REPOSITORY + '#24'] = issue_data(24)
+                before = copy.deepcopy((pull.pr, pull.issue, pull.items[REPOSITORY + '#24'], pull.connection))
+                self.assertEqual(pull.run()['outcome'], 'ready')
+                changed = []
+
+                def read(path):
+                    response = copy.deepcopy(pull.read(path))
+                    if path.endswith('/issues/24') and not changed:
+                        changed.append(field)
+                        if field == 'head':
+                            pull.pr['head']['sha'] = 'c' * 40
+                        elif field == 'body':
+                            pull.pr['body'] = 'Closes #23'
+                        elif field == 'base':
+                            pull.pr['base']['ref'] = 'next'
+                        elif field == 'base_sha':
+                            pull.pr['base']['sha'] = '4' * 40
+                        elif field == 'link':
+                            pull.connection.update(totalCount=1,
+                                                   nodes=[{'number': 23, 'repository': {'nameWithOwner': REPOSITORY}}])
+                        elif field == 'state':
+                            pull.pr['state'] = 'closed'
+                        elif field == 'issue':
+                            pull.issue['state'] = 'closed'
+                        elif field == 'dependency':
+                            pull.items[REPOSITORY + '#24'].update(state='open', state_reason='reopened')
+                        else:
+                            pull.issue['issue_dependencies_summary']['total_blocked_by'] = 1
+                    return response
+
+                answer = handle_pull(pull.event, REPOSITORY, 'main', read=read, query=pull.query)
+                self.assertEqual(changed, [field])
+                self.assertIn(answer['outcome'], ('stale', 'blocked'), answer)
+                self.assertNotIn(REPOSITORY, json.dumps(answer))
+                for item, old in zip((pull.pr, pull.issue, pull.items[REPOSITORY + '#24'], pull.connection), before):
+                    item.clear()
+                    item.update(old)
+                self.assertEqual(pull.run()['outcome'], 'ready')
+
+    def test_every_pass_reads_shared_dependencies_once_even_for_multiple_explicit_references(self):
+        pull = Pull()
+        pull.issue.update(issue_data(23, dependencies='#25', state='open', reason=None))
+        pull.items[REPOSITORY + '#24'] = issue_data(24, dependencies='#25', state='open', reason=None)
+        pull.items[REPOSITORY + '#25'] = issue_data(25)
+        pull.pr['body'] += '\nSeguimiento de #24.'
+        self.assertEqual(pull.run()['outcome'], 'ready')
+        for route in (PATH, *(f'repos/{REPOSITORY}/issues/{index}' for index in (23, 24, 25))):
+            self.assertEqual(pull.calls.count(route), 2)
+        self.assertEqual(pull.calls.count(PATH + '/commits?per_page=100&page=1'), 1)
+
+    def test_a_lost_permission_on_the_last_read_blocks_without_reporting_private_details(self):
+        for route in (PATH, f'repos/{REPOSITORY}/issues/23', 'graphql'):
+            with self.subTest(route=route):
+                pull = Pull()
+                observations = []
+
+                def confirm(path):
+                    observations.append(path)
+                    if path == route and observations.count(path) == 2:
+                        raise GitHubError('access', 403)
+
+                def read(path):
+                    confirm(path)
+                    return pull.read(path)
+
+                def query(repository, number):
+                    confirm('graphql')
+                    return pull.query(repository, number)
+
+                result = handle_pull(pull.event, REPOSITORY, 'main', read=read, query=query)
+                self.assertEqual(result['outcome'], 'blocked')
+                self.assertEqual(result['errors'][0]['status'], 403)
+                self.assertNotIn(REPOSITORY, json.dumps(result))
+                self.assertEqual(pull.run()['outcome'], 'ready')
+
+    def test_a_second_reference_cannot_hide_an_edit_to_the_first_one_or_its_native_links(self):
+        for target in ('task', 'links'):
+            with self.subTest(target=target):
+                pull = Pull()
+                pull.pr['body'] += '\nSeguimiento de #25.'
+                pull.issue['issue_dependencies_summary']['total_blocked_by'] = 1
+                pull.items[REPOSITORY + '#24'] = issue_data(24)
+                pull.items[REPOSITORY + '#25'] = issue_data(25, state='open', reason=None)
+                route = f'repos/{REPOSITORY}/issues/23/dependencies/blocked_by?per_page=100&page=1'
+                pull.links[route] = [pull.read(f'repos/{REPOSITORY}/issues/24')]
+                self.assertEqual(pull.run()['outcome'], 'ready')
+
+                def read(path):
+                    response = copy.deepcopy(pull.read(path))
+                    if path.endswith('/issues/25'):
+                        if target == 'links':
+                            pull.links[route] = [response]
+                        else:
+                            pull.issue['body'] = pull.issue['body'].replace('[x] **R02', '[ ] **R02')
+                    return response
+
+                answer = handle_pull(pull.event, REPOSITORY, 'main', read=read, query=pull.query)
+                self.assertEqual(answer['outcome'], 'blocked')
+                self.assertEqual(answer['errors'][0]['code'], 'incomplete')
+                self.assertNotIn(REPOSITORY, json.dumps(answer))
+
+    def test_graphql_requires_integer_counts_and_numbers_on_both_reads(self):
+        for position in (1, 2):
+            for key, value in (('totalCount', False), ('totalCount', 0.0), ('number', 41.0)):
+                with self.subTest(key=key, value=value, position=position):
+                    pull = Pull()
+                    queries = []
+
+                    def query(repository, number):
+                        queries.append(number)
+                        response = pull.query(repository, number)
+                        if len(queries) == position:
+                            record = response['data']['repository']['pullRequest']
+                            field = record['closingIssuesReferences'] if key == 'totalCount' else record
+                            field[key] = value
+                        return response
+
+                    report = handle_pull(pull.event, REPOSITORY, 'main', read=pull.read, query=query)
+                    self.assertEqual(report['outcome'], 'blocked')
+                    self.assertEqual(report['errors'][0]['code'], 'incomplete')
+                    self.assertEqual(pull.run()['outcome'], 'ready')
