@@ -3,6 +3,8 @@ import subprocess
 
 import pytest
 
+from diagnostics import diagnostic
+
 import ff
 from director.project import orientation, reserve
 
@@ -124,3 +126,35 @@ def test_project_settings_use_only_the_current_metadata_name(tmp_path):
     assert project_settings(version, None, None) == ("prueba", "kinetic"), (
         "ERROR: se perdió la configuración vigente. POR QUÉ: el perfil y el estilo definen el resultado. "
         "CÓMO: revisá project_settings en tools/director/project.py.")
+
+
+def test_project_and_person_have_separate_version_counters(tmp_path):
+    source = tmp_path / "Consulta.mp4"
+    folder = tmp_path / "3 Edited/lara/projects/taller/Consulta"
+    first = reserve(tmp_path, source, profile="lara/taller")
+    assert first.output == folder / "v1/reel_v1.mp4", diagnostic(
+        "La pieza se creó fuera del proyecto.",
+        "se mezclarían las marcas.",
+        "revisá reserve en director/project.py.")
+    assert reserve(tmp_path, source, profile="lara/taller").output == folder / "v2/reel_v2.mp4", diagnostic(
+        "Falló la numeración del proyecto.",
+        "se debe contar dentro de cada pieza.",
+        "revisá next_version_number en director/project.py.")
+    assert reserve(tmp_path, source, profile="lara").output == tmp_path / "3 Edited/Consulta/v1/reel_v1.mp4", diagnostic(
+        "Se cruzaron las versiones de una persona y su marca.",
+        "pueden compartir nombre de toma.",
+        "revisá la carpeta en director/project.py.")
+    assert reserve(tmp_path, source, profile="eva/taller").root == tmp_path / "3 Edited/eva/projects/taller/Consulta", diagnostic(
+        "Dos responsables comparten una pieza.",
+        "un nombre de marca puede repetirse.",
+        "revisá profile_parts en director/profile_data.py.")
+
+
+@pytest.mark.parametrize("value", ["lara/", "/taller", "lara/..", "lara/./taller", "lara/otra/taller", "lara\\otra"])
+def test_invalid_project_cannot_reserve_a_version(tmp_path, value):
+    with pytest.raises(ValueError, match="profile"):
+        reserve(tmp_path, tmp_path / "video.mp4", profile=value)
+    assert not (tmp_path / "3 Edited").exists(), diagnostic(
+        "Se creó una carpeta con un perfil inválido.",
+        "la validación debe preceder a la reserva.",
+        "validá el identificador en director/profile_data.py.")

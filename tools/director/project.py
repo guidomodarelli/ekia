@@ -7,7 +7,8 @@ import re
 import subprocess
 
 import ff
-from .profile_data import local_path
+from editorial.review_copies import companions
+from .profile_data import local_path, profile_parts
 
 EDITED_FOLDER = "3 Edited"
 WORK_SUFFIX = ".work"
@@ -69,8 +70,9 @@ class Project:
     def draft(self):
         return self.work / "draft.json"
 
-    def occupied(self):
-        return any(os.path.lexists(self.output.with_suffix(suffix)) for suffix in ALL_OUTPUTS)
+    def occupied(self, workspace):
+        return (any(os.path.lexists(self.output.with_suffix(suffix)) for suffix in ALL_OUTPUTS)
+                or any(os.path.lexists(path) for path in companions(self.output, workspace).values()))
 
 
 def next_version_number(folder):
@@ -84,13 +86,14 @@ def next_version_number(folder):
     return max(taken) + 1
 
 
-def reserve(workspace, source, output=None):
+def reserve(workspace, source, output=None, *, profile=None):
     """Reserve the version by creating its private work directory exclusively."""
     validate_output(output)
+    parts = profile_parts(profile, workspace) if profile is not None else ()
     if output is not None:
         project = Project(output.parent.resolve() / output.name)
         project.output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if project.occupied():
+        if project.occupied(workspace):
             raise ValueError(f"Ya hay archivos de «{output.name}». Elegí otra versión en --output.")
         try:
             project.work.mkdir(mode=0o700)
@@ -99,7 +102,8 @@ def reserve(workspace, source, output=None):
         return project
     if source.stem in (".", ".."):
         raise ValueError("El nombre de la grabación no sirve como carpeta. Usá --output.")
-    folder = local_path(workspace, EDITED_FOLDER, source.stem)
+    project_scope = parts if len(parts) > 1 else ()
+    folder = local_path(workspace, EDITED_FOLDER, *project_scope, source.stem)
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     version = next_version_number(folder)
     while True:

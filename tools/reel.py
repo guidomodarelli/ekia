@@ -26,7 +26,6 @@ import subprocess
 import sys
 import tempfile
 
-from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff
@@ -35,12 +34,14 @@ import segments
 import video_encoder
 from console_ui import Console
 from editorial import b_roll
+from editorial.review_copies import AUTONOMY, DIAGNOSTIC, companions, review_modes
 from editorial.audio import has_audio, mix_audio
+from editorial.studio import editor_workspace, prepare_studio
 from editorial.footage import LOOK_AHEAD, SegmentJob, paint
 from editorial.geometry import FPS, FRAME_SIZES
 from editorial.plan import TRANSCRIPT_TOLERANCE, build_plan
 from editorial.quality import review
-from editorial.visual import DEFAULTS, draw_hook, plan_frames  # slides.py reuses DEFAULTS and draw_hook.
+from editorial.visual import DEFAULTS, draw_hook as draw_hook, plan_frames  # slides.py reuses DEFAULTS and draw_hook.
 
 LANDSCAPE_LAYOUT = {"hook_y": 172, "sub_y": 900}
 NOMINAL_PEAK_NITS = {"arib-std-b67": 600, "smpte2084": 100}
@@ -102,13 +103,15 @@ def take_of(cfg, report):
     return segments.Source(str(cfg["input"]), _sdr_filter(cfg["input"]), (report["width"], report["height"]), FPS)
 
 
-def reel_renderer(cfg, report, words, audio_path, source, frame_count):
+def reel_renderer(cfg, report, words, audio_path, source, frame_count, *, proof=None):
     """Isolate measurements when a hardware export needs a CPU retry."""
     wait_for_table = raster.start_color_table()
 
     def render(device_args: list[str], video_args: list[str], destination: str):
         attempt = {**report, "boxes": []}
-        plans = list(islice(plan_frames(attempt, words, cfg, source.size), frame_count))
+        frames = plan_frames(attempt, words, cfg, source.size, visual_only=bool(proof),
+                             keep_hook=proof == AUTONOMY and cfg.get("keep_review_hook") is True)
+        plans = list(islice(frames, frame_count))
         placed = b_roll.placements(cfg, attempt, words, _clip_filters)
 
         def job(first, stop):
@@ -118,8 +121,10 @@ def reel_renderer(cfg, report, words, audio_path, source, frame_count):
                 item.first < support + LOOK_AHEAD and support < item.stop for support in supports)]
             return SegmentJob(plans[first:stop], near, source, frame_count)
         wait_for_table()
-        segments.render(job, paint, source, frame_count, audio_inputs=["-i", str(audio_path)],
-                        audio_args=["-map", "1:a", "-c:a", "aac", "-b:a", "192k"], output=destination,
+        inputs = [] if proof else ["-i", str(audio_path)]
+        audio = ["-map_metadata", "-1", "-an", "-sn"] if proof else ["-map", "1:a", "-c:a", "aac", "-b:a", "192k"]
+        segments.render(job, paint, source, frame_count, audio_inputs=inputs,
+                        audio_args=audio, output=destination,
                         device_args=device_args, video_args=video_args, code=[])
         report.update(attempt)
 
@@ -146,6 +151,37 @@ def _render(cfg, report, words, audio_path):
         output=cfg["output"], render=reel_renderer(cfg, report, words, audio_path, source, frame_count),
     )
 
+    if review_modes(cfg):
+        _review_copies(cfg, report, words, source, frame_count)
+
+
+def _review_copies(cfg, report, words, source, frame_count):
+    """Keep camera, timing and objects unchanged. Treat a failed diagnostic as an advisory."""
+    arguments = ["-vf", "scale=432:768:flags=area", "-c:v", "libx264", "-preset", "veryfast",
+                 "-crf", "16", "-pix_fmt", "yuv420p"]
+    shared = None
+    paths = companions(cfg["output"], editor_workspace())
+    for mode in (AUTONOMY, DIAGNOSTIC):
+        if mode not in review_modes(cfg):
+            continue
+        path = paths[mode]
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if shared is not None:
+                os.link(shared, path)
+                continue
+            render = reel_renderer(cfg, dict(report), words, None, source, frame_count, proof=mode)
+            with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+                candidate = Path(folder, "corte.mp4")
+                render([], arguments, str(candidate))
+                os.link(candidate, path)
+            if not cfg.get("keep_review_hook"):
+                shared = path
+        except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+            if mode != DIAGNOSTIC:
+                raise
+            report["diagnostic_warning"] = f"No se pudo preparar la copia sin palabras. {error}"
+
 
 def _protect_sources(cfg_path, cfg, outputs):
     sources = [cfg_path, cfg["input"], cfg.get("words"), cfg.get("music")]
@@ -168,6 +204,12 @@ def main(cfg_path):
     width, height = FRAME_SIZES[orientation]
     cfg = {**DEFAULTS, **(LANDSCAPE_LAYOUT if orientation == "horizontal" else {}), **config}
     output = Path(cfg["output"])
+    if review_modes(cfg):
+        if orientation != "vertical":
+            raise ValueError("Usá las copias de revisión de reels con una pieza vertical.")
+        paths = companions(output, editor_workspace())
+        if any(os.path.lexists(paths[name]) for name in review_modes(cfg)):
+            raise ValueError("Ya hay una copia de revisión. Usá otra carpeta de versión.")
     words_path = output.with_suffix(".words.json")
     report_path = output.with_suffix(".editorial.json")
     duration = ff.duration(cfg["input"])
@@ -185,16 +227,27 @@ def main(cfg_path):
         console.step(2, 4, "Sonido")
         audio_path = os.path.join(folder, "mix.wav")
         with console.spinner("Mezclando las pistas"):
-            report["audio"] = mix_audio(cfg["input"], events, duration, cfg, audio_path)
+            studio = prepare_studio(cfg, words, duration, folder)
+            report["audio"] = mix_audio(studio, events, duration, cfg, audio_path)
         console.status("ok", "Mezcla lista")
         console.step(3, 4, "Imagen")
         with console.spinner(f"Componiendo {width}×{height} a {FPS} fps"):
             _render(cfg, report, words, audio_path)
         console.status("ok", "Video exportado")
     console.step(4, 4, "Informe de edición")
-    words_path.write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
+    if studio.source_digest and cfg.get("words"):
+        original = Path(cfg["words"]).read_bytes()
+        if json.loads(original) != words:
+            raise ValueError("La transcripción cambió durante la mezcla. Revisá el corte antes de continuar.")
+        words_path.write_bytes(original)
+    else:
+        words_path.write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
+    if studio.source_digest:
+        studio.finish(output, report["audio"], words_path, duration)
     with console.spinner("Verificando imagen, sonido y sincronización"):
         report["issues"] = review(cfg["output"], report, words)
+        if "diagnostic_warning" in report:
+            report["issues"].append({"code": "diagnostic", "severity": "warning", "message": report["diagnostic_warning"]})
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     for issue in report["issues"]:
         console.status("error" if issue["severity"] == "error" else "warn", issue["message"])

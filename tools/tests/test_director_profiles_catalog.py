@@ -5,6 +5,8 @@ import subprocess
 from PIL import Image
 import pytest
 
+from diagnostics import diagnostic
+
 import ff
 from director.profiles import load_profile
 
@@ -107,3 +109,73 @@ def test_a_wrong_label_of_a_take_says_which_one(tmp_path, library, wrong):
     save(library / "director.json", {"owner": "lara", "catalog": [{**entry(), **wrong}]})
     with pytest.raises(ValueError, match=next(iter(wrong))):
         load_profile(tmp_path, "lara")
+
+
+@pytest.mark.parametrize("custom", [False, True])
+def test_a_project_uses_its_own_audience_and_assets_under_one_person(tmp_path, library, custom):
+    from preproduction import script_audience
+
+    profile = "lara/taller"
+    from director.profile_data import learned_path
+    from director.project import reserve
+
+    projects, resources = ("proyectos", "recursos") if custom else ("projects", "resources")
+    if custom:
+        save(tmp_path / "plantillas/edicion.json", {"perfil": {"proyectos": projects, "recursos": resources}})
+    record = tmp_path / "profiles/lara" / projects / "taller/director.json"
+    assets = tmp_path / "assets/lara" / projects / "taller" / resources
+    version = reserve(tmp_path, tmp_path / "Consulta.mov", profile=profile)
+    assert version.root == tmp_path / "3 Edited/lara" / projects / "taller/Consulta", diagnostic(
+        "No se respetó la ubicación de la marca.",
+        "la ficha y el montaje deben seguir la misma plantilla.",
+        "revisá reserve en director/project.py.")
+    assert learned_path(tmp_path, profile, "ekia") == tmp_path / "profiles/.learned/lara/projects/taller/ekia.json", diagnostic(
+        "El almacenamiento interno cambió con el idioma de la biblioteca.",
+        "se perderían los ajustes de la marca.",
+        "revisá learned_path en director/profile_data.py.")
+    audience = {"viewer": "Quien quiere arreglar una bicicleta"}
+    save(record, {"library": "taller", "preferences": {"audience": audience}})
+    save(assets / "director.json", {"owner": profile, "catalog": [entry()]})
+    Image.new("RGB", (8, 8), "green").save(assets / "page.png")
+    assert script_audience({"profile": profile}, tmp_path) == audience, diagnostic(
+        "Se escribió para otro público.",
+        "el guion pertenece al proyecto.",
+        "revisá script_audience en preproduction.py.")
+    context = load_profile(tmp_path, profile)
+    assert context["profile"] == profile, diagnostic(
+        "Cambió la identidad seleccionada.",
+        "la edición perdería su ámbito.",
+        "revisá load_profile en director/profiles.py.")
+    assert context["preferences"]["audience"] == audience, diagnostic(
+        "La edición y el guion usan públicos distintos.",
+        "deben leer la misma ficha.",
+        "revisá profile_path en director/profile_data.py.")
+    assert context["catalog"][0]["id"] == "page", diagnostic(
+        "Falta la ilustración autorizada.",
+        "el catálogo vive bajo la marca.",
+        "revisá load_catalog en director/profile_catalog.py.")
+    assert not load_profile(tmp_path, "lara/otro")["catalog"], diagnostic(
+        "Otra marca recibió recursos privados.",
+        "una ficha nueva debe empezar sin ellos.",
+        "revisá las rutas de director/profile_catalog.py.")
+    save(assets / "director.json", {"owner": "lara", "catalog": [entry()]})
+    with pytest.raises(ValueError, match="owner"):
+        load_profile(tmp_path, profile)
+    save(record, {"library": "drawings"})
+    with pytest.raises(ValueError, match="library"):
+        load_profile(tmp_path, profile)
+
+
+@pytest.mark.parametrize("name", ["../otra", "otro/ambito", "/externo", ".", "", 22])
+def test_a_layout_cannot_route_profiles_outside_their_scope(tmp_path, name):
+    save(tmp_path / "plantillas/edicion.json", {"perfil": {"proyectos": name, "recursos": "resources"}})
+    with pytest.raises(ValueError, match="proyectos"):
+        load_profile(tmp_path, "lara/taller")
+
+
+def test_a_project_cannot_read_its_siblings_configuration(tmp_path):
+    target = tmp_path / "profiles/lara/projects/taller/director.json"
+    save(target, {"style": "kinetic"})
+    (target.parent.parent / "otro").symlink_to(target.parent, target_is_directory=True)
+    with pytest.raises(ValueError, match="sin enlaces"):
+        load_profile(tmp_path, "lara/otro")

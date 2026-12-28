@@ -4,6 +4,8 @@ import subprocess
 
 import pytest
 
+from diagnostics import diagnostic
+
 import ff
 from reloop import work_folder
 from director.assembly import assemble, bind_workspace
@@ -204,3 +206,163 @@ def test_three_frame_camera_flash_is_repaired_and_explained(tmp_path):
     assert [item.get("family") for item in report["direction"]["inserts"]] == ["geometry", "geometry"], (
         "ERROR: se perdieron las familias al corregir un regreso fugaz a cámara. POR QUÉ: cambiaría la animación. "
         "CÓMO: conservá los inserts del último intento en tools/director/pipeline.py.")
+
+
+def test_visual_preflight_and_selected_copies_survive_finish(tmp_path):
+    import io
+    import json
+    from console_ui import Console
+    from director.drafts import read_draft
+    from director.pipeline import deliver
+
+    bind_workspace(WORKSPACE)
+    source = tmp_path / "video.mp4"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=192x320:r=25:d=2",
+                    "-an", str(source)], check=True)
+    project = reserve(tmp_path, source)
+    model = Description()
+    clip = assemble(model, [source], project.work)
+    draft = plan_draft(model, project, clip, context_for(WORKSPACE, orientation="vertical"), "vertical", no_music=True)
+    with pytest.raises(ValueError, match="story.json"):
+        deliver(model, draft, WORKSPACE, Console(io.StringIO()), 4)
+    assert not project.output.exists() and not list(project.work.glob("render-*")), diagnostic(
+        "Se inició una exportación sin validar el relato.",
+        "la corrección debe llegar antes de renderizar.",
+        "revisá el orden de director/pipeline.py.")
+    story = json.loads((WORKSPACE / "plantillas" / "relato.json").read_text(encoding="utf-8"))
+    story["scenes"] = [story["scenes"][0]]
+    story["hooks"][0]["silent_reason"] = "Ejercicio visual sin locución."
+    story["scenes"][0]["text"] = [dict(id="hook", value="Formas", role="identificativo", source="rotulo",
+                                       glance=True, substitutes=False, competes=False, purpose="Nombra la figura.",
+                                       without="Quedan los colores.", simplify="Una palabra.")]
+    path = project.output.with_suffix(".story.json")
+    path.write_text(json.dumps(story), encoding="utf-8")
+    record = json.loads(project.draft.read_text(encoding="utf-8"))
+    record.update(visual_reviews=["autonomy", "independence"], hook=["Formas"])
+    project.draft.write_text(json.dumps(record), encoding="utf-8")
+    draft = read_draft(WORKSPACE, project.draft)
+    result = deliver(model, draft, WORKSPACE, Console(io.StringIO()), 4)
+    assert project.output.is_file() and any("independiente" in warning for warning in result["warnings"]), diagnostic(
+        "Falta el aviso de revisión independiente.",
+        "un borrador técnico aún requiere otra mirada.",
+        "revisá el informe en director/pipeline.py.")
+    saved = json.loads(Path(result["report"]).read_text(encoding="utf-8"))
+    pending = [warning for warning in saved["warnings"] if "independiente" in warning]
+    assert len(pending) == 1 and pending[0] in result["warnings"], diagnostic(
+        "El informe perdió la revisión independiente pendiente.",
+        "al retomar el borrador se podría confundir una medición con una aprobación.",
+        "registrá la advertencia antes de publish en director/pipeline.py.")
+    from visual_narrative.media import proof_path
+    for mode in record["visual_reviews"]:
+        assert proof_path(project.output, mode).is_file(), diagnostic(
+            "Falta una prueba autorizada.",
+            "la revisión necesita ambas copias de esta versión.",
+            "revisá publish en director/delivery.py.")
+
+
+def test_director_keeps_the_chosen_voice_in_the_public_renderer(tmp_path):
+    """A camera or format change cannot turn the input into the mix's voice."""
+    import json
+    bind_workspace(WORKSPACE)
+    from reel_contracts import MANIFEST_SOURCE_KEY, MANIFEST_SEGMENTS_KEY, video_digest
+    from studio_lock import remember_selection
+    from voice_origin import MASTER_DIGEST, voice_sources, studio_path
+    from studio_match import verify_mix
+    from sound_checks import check_listening
+    from results import OK
+
+    source = tmp_path / "talk.mov"
+    voice = tmp_path / "listen.wav"
+    for output, brightness in ((source, ".035"), (voice, ".085")):
+        visual = ["-f", "lavfi", "-i", "testsrc2=size=320x192:rate=25:duration=2"] if output == source else []
+        subprocess.run([ff.ffmpeg(), "-v", "error", *visual, "-f", "lavfi", "-i",
+                        f"aevalsrc=0.10*sin(2*PI*271*t)+{brightness}*sin(2*PI*1805*t):s=48000:d=2",
+                        "-c:a", "pcm_s16le", str(output)], check=True)
+    project = reserve(tmp_path, source)
+    transcript = source.with_suffix(".words.json")
+    transcript.write_text(json.dumps([{"word": "Mirá", "start": 0.1, "end": 1.9}]))
+    folder = project.output.parent
+    fields = folder / "project.txt"
+    fields.write_text(f"para: presentador\nvoz: real | {video_digest(source)}\n")
+    manifest = {MANIFEST_SOURCE_KEY: str(source), MANIFEST_SEGMENTS_KEY: [[0, 2]]}
+    source.with_suffix(".cuts.json").write_text(json.dumps(manifest))
+    selection = remember_selection(project.output, source, voice_sources(source, project.output),
+                                   transcript, voice, video_digest(voice))
+    fields.write_text(fields.read_text() + selection + "\n")
+    candidate = project.work / "render-prueba" / "attempt-1" / project.output.name
+    candidate.parent.mkdir(parents=True)
+    job = dict(input=str(source), words=str(transcript), output=str(candidate), format="horizontal",
+               hook=["En orden"], editorial={"zoom": .7})
+    invoke(job, "ekia", WORKSPACE)
+    candidate.with_suffix(".cuts.json").write_text(json.dumps(manifest))
+    assert candidate.with_suffix(".words.json").read_bytes() == transcript.read_bytes(), diagnostic(
+        "Cambió la transcripción.",
+        "su huella vincula la locución con el corte elegido.",
+        "revisá la copia de palabras en reel.py.")
+    report = json.loads(candidate.with_suffix(".editorial.json").read_text())
+    assert report["audio"][MASTER_DIGEST] == video_digest(voice), diagnostic(
+        "El informe indica otra voz.",
+        "debe identificar la selección original.",
+        "revisá la evidencia en editorial/studio.py.")
+    assert verify_mix(candidate, voice) > 0, diagnostic(
+        "La exportación carece de voz comprobable.",
+        "la mezcla puede haber omitido la pista elegida.",
+        "revisá el diálogo en editorial/audio.py.")
+    result = check_listening(candidate, studio_enabled=True, editorial=True)
+    assert result.status == OK, result.detail
+    from editorial.studio import prepare_studio
+    with pytest.raises(ValueError, match="transcripción"):
+        prepare_studio(job, [], 2, candidate.parent)
+    studio_path(project.output).write_bytes(source.read_bytes())
+    rejected = project.work / "render-prueba" / "attempt-2" / project.output.name
+    rejected.parent.mkdir()
+    with pytest.raises(RuntimeError, match="máster"):
+        invoke({**job, "output": str(rejected)}, "ekia", WORKSPACE)
+    assert not rejected.exists(), diagnostic(
+        "Se exportó pese al reemplazo de la voz.",
+        "una reserva sustituida debe detener el motor.",
+        "revisá prepare_studio en editorial/studio.py.")
+
+
+def test_director_compares_the_published_voice_with_preparation_instead_of_removed_noise(tmp_path):
+    import io
+    import json
+    from console_ui import Console
+    from director.drafts import Draft
+    from director.pipeline import deliver
+    from director.voice_match import compare_speech
+    bind_workspace(WORKSPACE)
+    from reel_contracts import MANIFEST_SOURCE_KEY, MANIFEST_SEGMENTS_KEY, MANIFEST_TRANSCRIPTION_KEY, video_digest
+    from voice_origin import processed_path
+
+    source = tmp_path / "camera.mov"
+    # Low-frequency noise dominates the original, but the studio treatment removes it.
+    signal = "0.22*sin(2*PI*32*t)+0.075*sin(2*PI*273*t)+0.04*sin(2*PI*1307*t)"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=320x192:d=2",
+                    "-f", "lavfi", "-i", f"aevalsrc={signal}:s=48000:d=1.6,apad=pad_dur=0.4",
+                    "-c:v", "libx264", "-c:a", "pcm_s16le", str(source)], check=True)
+    project = reserve(tmp_path, source)
+    words = [{"word": "Mirá", "start": 0.12, "end": 1.48}]
+    source.with_suffix(".words.json").write_text(json.dumps(words))
+    metadata = {MANIFEST_SOURCE_KEY: source.name, MANIFEST_TRANSCRIPTION_KEY: source.with_suffix(".words.json").name,
+                MANIFEST_SEGMENTS_KEY: [[0, 2]]}
+    source.with_suffix(".cuts.json").write_text(json.dumps(metadata))
+    (project.output.parent / "project.txt").write_text(f"para: presentador\nvoz: real | {video_digest(source)}\n")
+    context = context_for(WORKSPACE, orientation="horizontal")
+    draft = Draft(project, source, words, context, "horizontal",
+                  {"hook": ["En orden"], "emotion": "neutral", "inserts": [], "cues": []}, {}, [], False, None, True)
+    result = deliver(Description(), draft, WORKSPACE, Console(io.StringIO()), 4)
+    report = json.loads(Path(result["report"]).read_text())
+    isolated = processed_path(project.output)
+    assert isolated.is_file() and project.output.is_file(), diagnostic(
+        "Falta la referencia de la locución o el video.", "se deben poder revisar juntos.",
+        "revisá la entrega de los adjuntos en director/delivery.py.")
+    assert compare_speech(source, project.output, words) == ("voice_masked", 0.12), diagnostic(
+        "El caso ya no distingue el ruido de la voz.", "debe reproducir el falso positivo del micrófono.",
+        "revisá la señal de cámara en tests/test_auto_edit_slate.py.")
+    assert compare_speech(isolated, project.output, words) is None, diagnostic(
+        "La voz publicada difiere del estudio.", "se perdió señal preparada.",
+        "compará las pistas en director/voice_match.py.")
+    assert not any(issue["code"] == "voice_masked" for attempt in report["attempts"] for issue in attempt["issues"]), diagnostic(
+        "Se marcó voz tapada pese al tratamiento.", "se usó la cámara como referencia.",
+        "propagá la pista aislada en director/pipeline.py.")

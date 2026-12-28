@@ -5,6 +5,8 @@ import subprocess
 from PIL import Image
 import pytest
 
+from diagnostics import diagnostic
+
 import ff
 from director.drafts import context_for, plan_draft, read_draft
 from director.project import reserve
@@ -206,3 +208,26 @@ def test_a_draft_without_them_sends_neither(tmp_path, planned):
     job = prepare_job(read_draft(tmp_path, project.draft), project.work, {"path": None})
     assert not set(ON_SCREEN) & set(job), (
         "ERROR: se agregó un comentario o un día que nadie pidió. CÓMO: revisá prepare_job en director/delivery.py.")
+
+
+def test_authorized_review_modes_reach_the_renderer_without_accepting_paths(tmp_path, planned):
+    from director.delivery import prepare_job
+    project, _ = planned
+    record = json.loads(project.draft.read_text())
+    assert record["visual_reviews"] == [], diagnostic(
+        "El borrador pide pruebas extra.",
+        "requieren una decisión explícita.",
+        "revisá visual_reviews en director/drafts.py.")
+    record["visual_reviews"] = ["autonomy", "independence"]
+    project.draft.write_text(json.dumps(record))
+    draft = read_draft(tmp_path, project.draft)
+    job = prepare_job(draft, project.work, {"path": None})
+    assert job["visual_reviews"] == record["visual_reviews"], diagnostic(
+        "La orden cambia las pruebas elegidas.",
+        "se exportaría otro alcance.",
+        "revisá prepare_job en director/delivery.py.")
+    for invalid in ("autonomy", ["previews/otro.mp4"], ["autonomy", "autonomy"], ["autonomia"], [None], [[]]):
+        record["visual_reviews"] = invalid
+        project.draft.write_text(json.dumps(record))
+        with pytest.raises(ValueError, match="visual_reviews"):
+            read_draft(tmp_path, project.draft)

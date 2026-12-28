@@ -292,10 +292,13 @@ class FramePlan:
     color: tuple
 
 
-def plan_frames(report, words, cfg, size):
+def plan_frames(report, words, cfg, size, *, visual_only=False, keep_hook=False):
     """The plan of each frame, in order and without end. Notes in the report the boxes and whether the camera moves."""
     report["camera_motion"] = False
     events = visual_events(report, words, cfg)
+    if visual_only:
+        events = [event for event in events if event["layer"] != "text" and event.get("kind") != "underline"
+                  and (event["layer"] != "hook" or keep_hook)]
     drawn = [event for event in events if event["layer"] != "camera" and event.get("kind") != "underline"]
     report["overlay_engine"] = "hyperframes" if drawn and hyperframes.available() else "pillow"
     if report["overlay_engine"] == "pillow":

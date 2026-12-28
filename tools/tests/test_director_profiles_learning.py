@@ -3,6 +3,8 @@ import json
 
 import pytest
 
+from diagnostics import diagnostic
+
 from director.learning import learn
 from director.profiles import load_profile
 
@@ -217,3 +219,20 @@ def test_automatic_graphics_can_be_learned_without_overwriting_the_style(tmp_pat
     assert load_profile(tmp_path, "sol", "news")["graphics"] == "2d", (
         "ERROR: se trasladó una preferencia a otra persona. POR QUÉ: el estilo original eligió 2D para todos. "
         "CÓMO: aislá la decisión por perfil en tools/director/profiles.py.")
+
+
+def test_a_project_learns_only_for_the_qualified_owner_and_project(tmp_path):
+    learn(Advice(zoom="less"), tmp_path, "ana/taller", "kinetic", feedback="Menos zoom")
+    assert load_profile(tmp_path, "ana/taller", "kinetic")["preferences"]["zoom"] < 1, diagnostic(
+        "El proyecto no aplicó el ajuste.",
+        "se perdería el pedido de menos zoom.",
+        "revisá learn en director/learning.py.")
+    assert (tmp_path / "profiles/.learned/ana/projects/taller/kinetic.json").is_file(), diagnostic(
+        "Falta el historial de la marca.",
+        "sus preferencias son privadas.",
+        "revisá learned_path en director/profile_data.py.")
+    for other in ("ana", "ana/tienda", "eva/taller"):
+        assert "zoom" not in load_profile(tmp_path, other, "kinetic")["preferences"], diagnostic(
+            "El ajuste se propagó a otra ficha.",
+            "cada marca debe aprender por separado.",
+            "comprobá learned_path en director/profile_data.py.")

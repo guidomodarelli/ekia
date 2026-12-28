@@ -7,7 +7,7 @@ from editorial.visual import DEFAULTS, MIN_FONT_SIZE
 
 from .animations import animation_terms
 from .profile_data import (AUTO_GRAPHICS, DEFAULT_STYLE, GRAPHICS, KINETIC, identifier, learned_path, learned_state,
-                           local_path, read_record, validate_preferences)
+                           local_path, profile_path, read_record, validate_preferences)
 from .profile_catalog import load_catalog
 
 
@@ -37,8 +37,7 @@ def load_profile(workspace, profile=None, style=None, *, orientation="vertical",
     warnings = []
     person = {}
     if profile is not None:
-        identifier(profile, "profile")
-        path = local_path(root, "profiles", profile + ".director.json")
+        path = profile_path(root, profile)
         person = read_record(path)
         if not path.exists():
             warnings.append(f"El perfil {profile} todavía no tiene {path.name}. Se omiten sus recursos privados.")

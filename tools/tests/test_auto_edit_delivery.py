@@ -4,6 +4,8 @@ import subprocess
 
 import pytest
 
+from diagnostics import diagnostic
+
 import ff
 from director.delivery import invoke, publish
 from director.project import reserve
@@ -71,3 +73,90 @@ def test_a_file_added_during_review_survives(request_job):
     assert not project.output.exists() and project.output.with_suffix(".cuts.json").read_text() == "Otro", (
         "ERROR: se perdió un archivo ajeno. POR QUÉ: la revisión puede tardar varios minutos. "
         "CÓMO: comprobá la exclusividad de cada salida en tools/director/delivery.py.")
+
+
+def test_authorized_proofs_only_follow_the_selected_private_render(request_job):
+    project, candidate, job = request_job
+    job.update(format="vertical", visual_reviews=["autonomy", "independence"], keep_review_hook=True)
+    issues = invoke(job, "ekia", project.work)
+    review = candidate.parent / "review"
+    (review / "otro.txt").write_text("Interno")
+    voice = review / "previews" / f"{candidate.stem}.voice-processed.wav"
+    sibling = voice.with_name("body_v1.voice-processed.wav")
+    voice.write_bytes(b"selected")
+    sibling.write_bytes(b"sibling")
+    captions = review / candidate.with_suffix(".srt").name
+    captions.write_text("1\n00:00:00,000 --> 00:00:00,900\nOrden\n")
+    publish(project, candidate, {"attempts": [{"issues": issues}]}, {})
+    published = project.output.parent / "review"
+    assert (published / "previews" / voice.name).read_bytes() == voice.read_bytes() and not (
+        published / "previews" / sibling.name).exists(), diagnostic(
+        "Se mezclaron referencias de piezas distintas.",
+        "cada montaje requiere su propia pista de voz.",
+        "revisá los nombres de los archivos en editorial/review_copies.py.")
+    assert (published / captions.name).read_bytes() == captions.read_bytes(), diagnostic(
+        "Se perdió el subtítulo elegido.",
+        "se rompería la accesibilidad de la entrega.",
+        "comprobá la copia del SRT en director/delivery.py.")
+    assert not (published / "otro.txt").exists(), diagnostic(
+        "Se publicó un archivo de trabajo.",
+        "el paquete debe contener solo evidencia prevista.",
+        "limitá los adjuntos en director/delivery.py.")
+    samples = []
+    for name in ("autonomy.mp4", "independence.mp4"):
+        path = published / "previews" / name
+        assert path.read_bytes() == (review / "previews" / name).read_bytes(), diagnostic(
+            "La prueba pertenece a otro intento.",
+            "la primera lectura evaluaría otra edición.",
+            "revisá link_copies en editorial/review_copies.py.")
+        tracks = subprocess.check_output([ff.ffprobe(), "-v", "error", "-show_entries", "stream=codec_type",
+                                          "-of", "json", str(path)])
+        assert json.loads(tracks)["streams"] == [{"codec_type": "video"}], diagnostic(
+            "Hay una pista adicional en la copia muda.",
+            "el sonido o los subtítulos pueden revelar el relato.",
+            "revisá los mapas con ffprobe y reel.py.")
+        samples.append(subprocess.check_output([ff.ffmpeg(), "-v", "error", "-ss", "0.4",
+                                               "-i", str(path), "-frames:v", "1", "-pix_fmt", "gray",
+                                               "-f", "rawvideo", "-"]))
+    # The input and camera match. Only the chosen identifying hook differs.
+    assert sum(abs(left - right) > 45 for left, right in zip(*samples)) > 100, diagnostic(
+        "Las dos imágenes de revisión son iguales.",
+        "se perdieron los identificadores aprobados para la primera prueba.",
+        "revisá la selección de capas en editorial/visual.py.")
+
+
+@pytest.mark.parametrize("name", ["previews/autonomy.mp4", "previews/independence.mp4", "reel_v1.srt",
+                                  "previews/reel_v1.voice-processed.wav"])
+def test_competing_review_files_are_never_replaced(request_job, name):
+    project, candidate, _ = request_job
+    destination = project.output.parent / "review" / name
+    destination.parent.mkdir(parents=True)
+    destination.write_text("Previo")
+    candidate.write_text("Nuevo")
+    with pytest.raises(ValueError, match="versión"):
+        publish(project, candidate, {"attempts": [{"issues": []}]}, {})
+    assert not project.output.exists() and destination.read_text() == "Previo", diagnostic(
+        "Una salida ocupada dejó una entrega parcial.",
+        "las pruebas anteriores deben conservarse.",
+        "revisá la reserva de acompañantes en director/delivery.py.")
+
+
+@pytest.mark.parametrize("folder,first,second", [
+    ("../other", "first.mp4", "second.mp4"),
+    ("previews", "../other.mp4", "second.mp4"),
+    ("previews", "first.mp4", "first.mp4"),
+    ("previews", "first.mp4", "source.wav"),
+])
+def test_an_editor_layout_cannot_redirect_or_alias_an_isolated_review(tmp_path, folder, first, second):
+    from editorial.review_copies import companions
+
+    template = tmp_path / "plantillas/edicion.json"
+    template.parent.mkdir()
+    template.write_text(json.dumps({"revision": {"avances": folder},
+                                    "pruebas": {"autonomy": first, "independence": second}}))
+    with pytest.raises(ValueError, match="pruebas|prueba|avances|MP4"):
+        companions(tmp_path / "version/video.mp4", tmp_path)
+    assert not (tmp_path / "version").exists(), diagnostic(
+        "Se escribió una prueba en una ruta inválida.",
+        "cada versión necesita pruebas separadas.",
+        "validá la plantilla antes de crear archivos en editorial/review_copies.py.")

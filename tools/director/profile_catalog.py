@@ -8,7 +8,7 @@ from PIL import Image
 from editorial.audio import has_audio
 from editorial.b_roll import STILL_IMAGES, video_length
 from editorial.plan import EMOTIONS
-from .profile_data import identifier, local_path, read_record
+from .profile_data import RESOURCES_FOLDER, identifier, local_path, profile_parts, read_record, workspace_folder
 
 MAX_CATALOG_SIZE = 64
 MAX_DESCRIPTION = 140
@@ -101,7 +101,14 @@ def load_catalog(root, profile, library):
     """Keep paths out of the model input and preserve the physical duration of every clip."""
     if library is None:
         return [], {}, []
-    folder = local_path(root, "assets", identifier(library, "library"))
+    name = identifier(library, "library")
+    parts = profile_parts(profile, root) if profile else ()
+    if len(parts) > 1:
+        if parts[-1] != name:
+            raise ValueError("El campo library debe coincidir con el nombre del proyecto.")
+        folder = local_path(root, "assets", *parts, workspace_folder(root, RESOURCES_FOLDER))
+    else:
+        folder = local_path(root, "assets", name)
     path = local_path(folder, "director.json")
     manifest = read_record(path)
     if not profile or manifest.get("owner") != profile:

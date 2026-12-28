@@ -6,6 +6,8 @@ import subprocess
 import sys
 
 import ff
+from editorial.studio import SLATE_WORKSPACE
+from editorial.review_copies import AUTONOMY, MODES_FIELD, companions, link_copies, review_modes
 from .drafts import save_json
 from .learning import MUSIC_REFERENCE_DB
 from .scenes import materialize
@@ -29,7 +31,9 @@ def invoke(job, engine, workspace):
     program = workspace / KINETIC_RENDERER if engine == KINETIC else PUBLIC_RENDERER
     if not program.is_file():
         raise RuntimeError(f"Falta el motor {program.name}. Actualizá el kit y la carpeta de trabajo.")
-    result = subprocess.run([sys.executable, str(program), str(config)], stdin=subprocess.DEVNULL, capture_output=True,
+    environment = {**os.environ, SLATE_WORKSPACE: str(workspace)}
+    result = subprocess.run([sys.executable, str(program), str(config)], env=environment,
+                            stdin=subprocess.DEVNULL, capture_output=True,
                             text=True, encoding="utf-8", errors="replace")
     issues = []
     if engine != KINETIC and candidate.with_suffix(EDITORIAL_SUFFIX).is_file():
@@ -41,17 +45,19 @@ def invoke(job, engine, workspace):
         if engine == KINETIC and result.returncode == UNSUITABLE:
             raise UnsuitableShot(message)
         raise RuntimeError(message)
+    if AUTONOMY in review_modes(job) and not companions(candidate, workspace)[AUTONOMY].is_file():
+        raise RuntimeError(f"Falta la copia de autonomía pedida a {program.name}. Revisá {config}.")
     if not candidate.is_file():
         raise RuntimeError(f"{program.name} no entregó el MP4. Revisá {config}.")
     return issues
 
 
-def publish(project, render, report, cuts):
+def publish(project, render, report, cuts, *, workspace=None):
     """Hard-link the exact bytes already checked on this same volume. Never replace an existing name."""
     for issue in report["attempts"][-1]["issues"]:
         if issue["severity"] == "error":
             raise RuntimeError(issue["message"])
-    if project.occupied():
+    if project.occupied(workspace):
         raise ValueError("Se creó un archivo de esta versión durante la revisión. Elegí otra versión de salida.")
     published = []
     try:
@@ -61,6 +67,7 @@ def publish(project, render, report, cuts):
                 target = project.output.with_suffix(suffix)
                 os.link(source, target)
                 published.append(target)
+        link_copies(render, project.output, published, workspace)
         for suffix, data in ((CUTS_SUFFIX, cuts), (REPORT_SUFFIX, report)):
             target = project.output.with_suffix(suffix)
             save_json(target, data)
@@ -75,7 +82,12 @@ def publish(project, render, report, cuts):
 def prepare_job(draft, folder, music, progress=None):
     """Build a renderer request from validated data, with no model-generated file paths."""
     captions = folder / "captions.json"
-    save_json(captions, draft.words)
+    original = draft.video.with_suffix(WORDS_SUFFIX)
+    if original.is_file() and json.loads(original.read_text(encoding="utf-8-sig")) == draft.words:
+        with captions.open("xb") as stream:
+            stream.write(original.read_bytes())
+    else:
+        save_json(captions, draft.words)
     families = {entry["id"]: entry.get("family") or entry["id"] for entry in draft.context["catalog"]}
     inserts = [{**item, "family": families[item["id"]]} for item in draft.direction["inserts"]]
     shots = materialize(inserts, draft.context["files"], folder, progress=progress)
@@ -89,6 +101,8 @@ def prepare_job(draft, folder, music, progress=None):
         job["premium"] = True
     # the comment it answers and the day of the series: only the kinetic engine draws them (pipeline.check_on_screen)
     job.update(draft.context.get("on_screen", {}))
+    if modes := review_modes(draft.context):
+        job[MODES_FIELD] = modes
     if music["path"]:
         job["music"] = str(music["path"])
         job["music_level_db"] = draft.context["preferences"].get("music_level_db", MUSIC_REFERENCE_DB)
@@ -101,6 +115,42 @@ SLATE_CODES = {
     "Volumen": "loudness", "Peso": "file_size", "Formato": "format", "Cara": "face",
     "Final": "ending", "Legible": "contrast", "Capas": "missing_layer",
 }
+
+
+def review_preflight(draft):
+    """Use the same visual board as the final check before spending time on music and 3D assets."""
+    modes = review_modes(draft.context)
+    if draft.orientation != "vertical":
+        if modes:
+            raise ValueError("Las copias para revisión de reels necesitan un montaje vertical.")
+        return None
+    from reel_contracts import versioned_reel
+    from visual_narrative.plan import story_path
+    from visual_narrative.production import check_recording, read_record
+
+    video = draft.project.output
+    path = story_path(video)
+    if not (modes or path.is_file() or versioned_reel(video)):
+        return None
+    if not path.is_file():
+        raise ValueError(f"Prepará {path.name} con la plantilla de relato, las acciones y las capas de la pieza.")
+    return check_recording(read_record(path), draft.words, ff.duration(draft.video), silent=not draft.words)
+
+
+def prepare_public_review(job, scenes):
+    """The public renderer draws a single hook and a transcription over the original clips."""
+    from visual_narrative.plan import COMPLETE, clean, text_inventory, text_visible
+    inventory = text_inventory(scenes)
+    hook = inventory.get("hook")
+    actual = clean(" ".join(job["hook"]).replace("*", ""))
+    if not hook or not text_visible(hook, COMPLETE) or clean(hook["value"]) != actual:
+        raise ValueError("Revisá el gancho actual en la historia. Usá el identificador hook para su texto.")
+    job["keep_review_hook"] = text_visible(hook, AUTONOMY)
+    for item in inventory.values():
+        if (item["id"] != "hook" and item["source"] not in ("transcripcion", "subtitulo")
+                and text_visible(item, COMPLETE) and not text_visible(item, AUTONOMY)
+                and AUTONOMY in review_modes(job)):
+            raise ValueError(f"Prepará la toma desde sus capas originales para quitar {item['id']} en autonomía.")
 
 
 def check_attempt(draft, candidate, issues, progress=None):
@@ -122,6 +172,14 @@ def check_attempt(draft, candidate, issues, progress=None):
         results = check_cuts_and_room(str(manifest))
         if draft.words:
             results.append(check_ending(str(candidate), ff.duration(candidate), str(candidate.with_suffix(WORDS_SUFFIX))))
+            from editorial_lint.context import project_fields
+            from editorial_lint.direction import reel_preferences
+            from sound_checks import check_listening
+            from studio_lock import has_selection
+            fields = project_fields(candidate)
+            if dict(fields).get("para") or has_selection(candidate):
+                results.append(check_listening(candidate, studio_enabled=reel_preferences(fields).studio_voice,
+                                               editorial=candidate.with_suffix(EDITORIAL_SUFFIX).is_file()))
     checks = []
     for item in results:
         checks.append({"name": item.name, "status": item.status, "message": item.detail})
@@ -133,6 +191,31 @@ def check_attempt(draft, candidate, issues, progress=None):
     cuts = rebase_cuts_manifest(load_cuts_manifest(str(manifest)), str(candidate.parent),
                                 str(draft.project.output.parent))
     return checks, cuts
+
+
+def speech_reference(draft, candidate):
+    """Use only a verified stem from this attempt or its approved master for speech comparison.
+
+    Keep the camera as the reference for untreated speech only. The job and the
+    model never supply a replacement reference.
+    """
+    if not draft.words:
+        return draft.video
+    from editorial_lint.context import project_fields
+    from editorial_lint.direction import reel_preferences
+    from sound_checks import voice_record
+    from studio_lock import has_selection, verify_narration
+    from voice_origin import processed_path
+    from visual_narrative.plan import story_path
+
+    fields = project_fields(candidate)
+    if not (dict(fields).get("para") or story_path(draft.project.output).is_file()
+            or has_selection(candidate) or processed_path(candidate).is_file()):
+        return draft.video
+    enabled = reel_preferences(fields).studio_voice
+    record = voice_record(candidate, editorial=candidate.with_suffix(EDITORIAL_SUFFIX).is_file())
+    prepared = verify_narration(candidate, record, enabled)
+    return prepared if prepared is not None else draft.video
 
 
 def measurements(draft, candidate, issues):
