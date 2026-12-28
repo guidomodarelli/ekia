@@ -1,5 +1,5 @@
 CHECKS := verify-issue-readiness verify-issue-checklist verify-issue-dependencies verify-issue-transition verify-issue-project \
-          issue-contract issue-snapshot verify-acceptance-criteria verify-issue-evidence
+          issue-contract issue-snapshot verify-acceptance-criteria verify-issue-evidence verify-independent-review
 
 .PHONY: $(CHECKS)
 $(CHECKS):

@@ -1,5 +1,6 @@
 """Restrict GitHub paths to a repository and one positive issue number."""
 import re
+from urllib.parse import unquote
 
 OWNER = r'[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?'
 NAME = r'(?!\.{1,2}(?:#|/|$))[a-zA-Z0-9._-]{1,100}'
@@ -29,4 +30,8 @@ def resolve(value, repository):
 
 def proof_identity(link):
     """GitHub exposes a pull request through both the issues and pull routes."""
+    # URL escapes are presentation. Only the repository name and commit ignore case.
+    parts = link.split('/', 7)
+    if len(parts) == 8 and parts[5] == 'blob' and COMMIT.fullmatch(parts[6]):
+        return '/'.join(parts[:7]).lower() + '/' + unquote(parts[7])
     return re.sub(r'^(https://github\.com/[^/]+/[^/]+)/pull/', r'\1/issues/', link.lower())

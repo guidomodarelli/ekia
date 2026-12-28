@@ -83,5 +83,9 @@ def run(name):
         from evidence import verify
         errors, verified = verify(read_request(), criteria_only=name == 'verify-acceptance-criteria')
         report(name, errors, verified=verified)
+    if name == 'verify-independent-review':
+        from review import verify
+        errors, verified = verify(read_request())
+        report(name, errors, verified=verified)
     check = {'verify-issue-readiness': readiness, 'verify-issue-checklist': checklist}[name]
     report(name, check(parse(read_markdown(name))))
