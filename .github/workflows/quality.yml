@@ -1,0 +1,38 @@
+name: Pruebas de calidad de tareas
+
+on:
+  pull_request:
+    paths:
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/quality/**'
+      - '.github/workflows/quality.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/quality/**'
+      - '.github/workflows/quality.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  templates:
+    name: Plantillas y verificadores
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Obtener las plantillas y sus pruebas
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/ISSUE_TEMPLATE
+            .github/quality
+      - name: Preparar el lector de Markdown
+        run: |
+          python3 -m venv "$RUNNER_TEMP/quality"
+          "$RUNNER_TEMP/quality/bin/python" -m pip install --require-hashes -r .github/quality/requirements.txt
+          echo "$RUNNER_TEMP/quality/bin" >> "$GITHUB_PATH"
+      - name: Probar preparación, rechazo y recuperación
+        run: python3 -m unittest discover -s .github/quality/tests -v

@@ -1,0 +1,54 @@
+"""Check an issue without evaluating untrusted Markdown as code."""
+from issue import FIELDS, REFERENCE, REQUIRED, finding
+from prompts import incomplete, visible_text
+
+
+def identity(name):
+    """Treat spacing and the optional GitHub mention prefix consistently."""
+    return ' '.join(visible_text(name).casefold().lstrip('@').split())
+
+
+def field_errors(issue):
+    """Validate scope, assignments and reference syntax before any remote lookup."""
+    fields = issue.fields
+    for name in FIELDS:
+        value = fields.get(name, '')
+        if incomplete(value) or (name in ('Implementa', 'Revisa') and identity(value) in ('ninguna', 'ninguno', 'nadie')):
+            yield finding(name, 'Campo vacío o incompleto.', f'Completá {name} con los datos del caso.')
+    kind = fields.get('Tipo')
+    if kind not in ('Épica', 'Tarea', 'Subtarea'):
+        yield finding('Tipo', 'Tipo desconocido.', 'Elegí Épica, Tarea o Subtarea.')
+    if kind == 'Épica' and not issue.children:
+        yield finding('Hijas', 'Épica sin entregas.', 'Enumerá sus tareas obligatorias.')
+    if fields.get('Prioridad') not in ('P0', 'P1', 'P2', 'P3'):
+        yield finding('Prioridad', 'Prioridad inválida.', 'Elegí P0, P1, P2 o P3.')
+    parent = fields.get('Superior', '')
+    if not REFERENCE.fullmatch(parent) and (parent != 'Ninguna' or kind == 'Subtarea'):
+        yield finding('Superior', 'Falta una referencia válida.', 'Enlazá la tarea superior.')
+    dependencies = fields.get('Dependencias', '')
+    if dependencies != 'Ninguna' and not all(REFERENCE.fullmatch(ref.strip())
+                                            for ref in dependencies.split(',')):
+        yield finding('Dependencias', 'Lista de dependencias inválida.',
+                      'Separá las referencias con comas o escribí Ninguna.')
+    if identity(fields.get('Revisa', '')) == identity(fields.get('Implementa', '')):
+        yield finding('Revisa', 'Falta independencia.', 'Asigná otra persona o agente para revisar.')
+
+
+def readiness(issue):
+    """Return findings without marking a checklist or persisting approval."""
+    errors = [*issue.errors, *field_errors(issue)]
+    for identifier in REQUIRED:
+        if identifier not in issue.checked:
+            errors.append(finding(identifier, 'Falta una casilla obligatoria.',
+                                  f'Reponé {identifier} según la plantilla.'))
+    for identifier, checked in issue.checked.items():
+        if identifier.startswith('R') and not checked:
+            errors.append(finding(identifier, 'Preparación pendiente.',
+                                  'Comprobá el punto de Ready y marcá su casilla.'))
+        if identifier.startswith('CA') and identifier not in issue.targets.values():
+            errors.append(finding(identifier, 'Criterio sin prueba.', 'Vinculá un verificador con este CA.'))
+    for verifier, target in issue.targets.items():
+        if target not in issue.checked:
+            errors.append(finding(verifier, 'El criterio indicado no existe.',
+                                  'Corregí el enlace al criterio de aceptación.'))
+    return errors

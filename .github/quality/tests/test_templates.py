@@ -1,0 +1,404 @@
+"""Exercise the same Markdown boundary used by GitHub and local checks."""
+import json
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+KINDS = ('epic', 'issue', 'subissue')
+
+
+def evaluate(body):
+    completed = subprocess.run(['make', '-s', '-C', ROOT, 'verify-issue-readiness'], input=body, text=True,
+                               capture_output=True, timeout=10)
+    return completed.returncode, json.loads(completed.stdout)
+
+
+def example(kind='issue'):
+    return (ROOT / 'examples' / f'{kind}.md').read_text(encoding='utf-8')
+
+
+class TemplateTests(unittest.TestCase):
+    def test_github_offers_three_independent_choices(self):
+        templates = list((ROOT.parent / 'ISSUE_TEMPLATE').glob('*.md'))
+        self.assertEqual({file.stem for file in templates}, set(KINDS))
+
+    def test_valid_issue_is_ready_without_granting_approval(self):
+        code, report = evaluate(example())
+        self.assertEqual((code, report), (0, {'check': 'verify-issue-readiness',
+                                             'ok': True, 'errors': []}))
+
+    def test_empty_or_partial_issue_is_not_ready(self):
+        for body, field in [('', 'Objetivo'), (example().replace('0,1 y 0,6', '<completar>'), 'Entradas'),
+                            (example().replace('[x]', '[ ]', 1), 'R01')]:
+            with self.subTest(field=field):
+                code, report = evaluate(body)
+                self.assertNotEqual(code, 0)
+                self.assertFalse(report['ok'])
+                self.assertIn(field, [error['id'] for error in report['errors']])
+
+    def test_complete_rejected_recovered_for_every_template(self):
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                complete = example(kind)
+                blank = (ROOT.parent / 'ISSUE_TEMPLATE' / f'{kind}.md').read_text(encoding='utf-8')
+                before = evaluate(complete)
+                self.assertEqual(before[0], 0)
+                for invalid in (blank, blank.replace('[ ]', '[x]'), complete.replace(
+                        '**I01** ', '**I01** <cambio concreto> ')):
+                    code, report = evaluate(invalid)
+                    self.assertNotEqual(code, 0)
+                    self.assertIn('I01', {item['id'] for item in report['errors']})
+                    self.assertTrue(all(error['correction'] for error in report['errors']))
+                self.assertEqual(evaluate(complete), before)
+                self.assertEqual(example(kind), complete)
+
+    def test_every_clause_can_be_traced_and_has_a_verification(self):
+        body = example()
+        for original, replacement, target in [
+                ('**CA02 · Caso límite.**', '**CA01 · Caso límite.**', 'CA01'),
+                ('**V02 → CA02.**', '**V02 → CA01.**', 'CA02'),
+                ('**V02 → CA02.**', '**V02 → CA99.**', 'V02'),
+                ('**V04 · Independiente.**', '**V05 · Test.**', 'V04'),
+                ('**D05**', 'D05', 'D05'), ('**R03**', '**R04**', 'R03'),
+                ('## Implementación', '## Desarrollo', 'I01'),
+                ('**R01** Confirmamos', '**R01** TBD', 'R01'),
+                ('**Prioridad** · P0', '**Prioridad** · P4', 'Prioridad'),
+                ('Equipo de control editorial', '  EQUIPO DE TRANSCRIPCIÓN', 'Revisa'),
+                ('**Tipo** · Tarea', '**Tipo** · Entrega', 'Tipo'),
+                ('**Dependencias** · Ninguna', '**Dependencias** · casi lista', 'Dependencias'),
+                ('**Superior** · #100', '**Superior** · #0', 'Superior'),
+                ('**Evidencia** · Adjuntar', '**Evidencia** · Ejemplo de cómo adjuntar', 'Evidencia')]:
+            with self.subTest(original=original, replacement=replacement):
+                code, report = evaluate(body.replace(original, replacement))
+                self.assertNotEqual(code, 0)
+                self.assertIn(target, {error['id'] for error in report['errors']})
+
+    def test_hidden_or_ambiguous_readiness_is_not_accepted(self):
+        body = example()
+        for change in ['<!--' + body + '-->', '```markdown\n' + body + '\n```',
+                       body + '\n**Entradas** · Más datos', body + '\n- [ ] **R01** Contradicción.',
+                       body.replace('**Objetivo** · Conservar', '**Objetivo** · [completar] Conservar'),
+                       body.replace('**Revisa** · Equipo de control editorial', '**Revisa** ·  ')]:
+            with self.subTest(start=change[:15]):
+                self.assertFalse(evaluate(change)[1]['ok'])
+
+    def test_parent_and_child_constraints(self):
+        for body, target in [(example('epic').replace('## Tareas de la épica', '## Referencias'), 'Hijas'),
+                             (example('subissue').replace('#101', 'Ninguna'), 'Superior')]:
+            with self.subTest(target=target):
+                self.assertIn(target, {item['id'] for item in evaluate(body)[1]['errors']})
+
+    def test_meaningful_sentences_are_not_placeholders(self):
+        for phrase in ('Los datos sin completar bloquean el guardado.',
+                       'Todo el conjunto conserva los tiempos.', 'Completar el formulario abre el editor.'):
+            with self.subTest(phrase=phrase):
+                self.assertTrue(evaluate(example().replace('Se excluye el reconocimiento de voz.', phrase)
+                                         .replace('Conservar las marcas de tiempo al guardar una transcripción.', phrase))[1]['ok'])
+
+    def test_standalone_and_bracketed_prompts_block_readiness(self):
+        for phrase in ('TODO', 'completar', '[completar]', '(completar)', '...', 'N/A', 'Ejemplo: cargar'):
+            with self.subTest(phrase=phrase):
+                self.assertFalse(evaluate(example().replace('Equipo de transcripción', phrase))[1]['ok'])
+
+    def test_placeholder_in_clause_title_or_responsible_is_not_data(self):
+        for original, change, field in (
+                ('CA02 · Caso límite.', 'CA02 · <criterio>.', 'CA02'),
+                ('Equipo de control editorial', '[nombre del revisor]', 'Revisa'),
+                ('Equipo de control editorial', 'Equipo   de transcripción', 'Revisa'),
+                ('Equipo de control editorial', '@equipo de transcripción', 'Revisa'),
+                ('**I01** ', '**I01** [escribir aquí] ', 'I01')):
+            with self.subTest(change=change):
+                self.assertIn(field, [error['id'] for error in evaluate(
+                    example().replace(original, change))[1]['errors']])
+
+    def test_bracketed_examples_do_not_substitute_for_actual_data(self):
+        for prompt in ('[Ejemplo: cargar]', '[Completar aquí]', '[pendiente]', '[TODO]'):
+            with self.subTest(prompt=prompt):
+                self.assertIn('Entradas', [error['id'] for error in evaluate(example().replace(
+                    'Dos palabras de prueba a 0,1 y 0,6 segundos y un archivo temporal.', prompt))[1]['errors']])
+
+    def test_notation_and_quoted_ui_text_are_meaningful(self):
+        for phrase in ('Rechazar tiempos < 0 o > 60 segundos.', 'Mostrar «Cargando…» al abrir.',
+                       'Mostrar «Cargando...» al abrir.'):
+            with self.subTest(phrase=phrase):
+                self.assertTrue(evaluate(example().replace('**I01** ', '**I01** ' + phrase))[1]['ok'])
+
+    def test_extra_boxes_and_malformed_ids_cannot_disappear(self):
+        for original, change, field in [
+                ('## Implementación', '## Implementación\n  - [ ] **I02** <cambio concreto>', 'I02'),
+                ('## Implementación', '## Implementación\n* [ ] **R04** Comprobar permisos.', 'R04'),
+                ('**R03**', '**R03ABC**', 'R03'),
+                ('**R03**', '**R03 · Texto**', 'R03'),
+                ('**CA01 · Recorrido principal.**', '**CA01ABC**', 'CA01')]:
+            with self.subTest(change=change):
+                self.assertIn(field, [error['id'] for error in evaluate(
+                    example().replace(original, change))[1]['errors']])
+
+    def test_filling_github_templates_produces_a_ready_body(self):
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                template = (ROOT.parent / 'ISSUE_TEMPLATE' / f'{kind}.md').read_text(encoding='utf-8')
+                body = template.split('---\n', 2)[2]
+                filled = example(kind).splitlines()
+                rows = []
+                for line in body.splitlines():
+                    if line.startswith('**') and ' · <' in line:
+                        name = line.split(' · ')[0]
+                        line = next(row for row in filled if row.startswith(name))
+                    if line.startswith('- [ ] **R'):
+                        line = line.replace('[ ]', '[x]')
+                    if line.startswith('- [ ] **') and '<' in line:
+                        label = line.split('**')[1]
+                        line = next(row for row in filled if row.startswith(f'- [ ] **{label}**'))
+                    if line.startswith('- [ ] <referencia>'):
+                        line = '- [ ] #101 · Marcas de tiempo conservadas.'
+                    rows.append(line)
+                submitted = '\n'.join(rows)
+                self.assertEqual(evaluate(submitted)[0], 0)
+                self.assertNotEqual(evaluate(submitted.replace('[x]', '[ ]', 1))[0], 0)
+
+    def test_examples_cannot_be_used_as_responsible_people(self):
+        for prompt in ('[ejemplo]', 'Ejemplo sin completar', 'Ninguna', 'Por decidir', 'Nombre del revisor'):
+            with self.subTest(prompt=prompt):
+                self.assertIn('Revisa', [error['id'] for error in evaluate(
+                    example().replace('Equipo de control editorial', prompt))[1]['errors']])
+
+    def test_partial_markers_mixed_with_a_real_sentence(self):
+        for prompt in ('(completar)', '[TODO]', '[ejemplo]', '< responsable independiente >',
+                       '<responsable independiente', '[Completar aquí]', '[TBD]'):
+            with self.subTest(prompt=prompt):
+                self.assertIn('I01', {item['id'] for item in evaluate(example().replace(
+                    '**I01** ', f'**I01** {prompt} '))[1]['errors']})
+
+    def test_quoted_values_and_mathematical_comparisons_are_preserved(self):
+        for phrase in ('Rechazar tiempos si t<0 o t>60.', 'Rechazar el valor «por definir».',
+                       'Mostrar "TBD" en la primera columna.'):
+            with self.subTest(phrase=phrase):
+                self.assertTrue(evaluate(example().replace('**I01** ', '**I01** ' + phrase))[1]['ok'])
+
+    def test_published_examples_and_links_are_not_prompts(self):
+        for value in ('Conservar el `<title>` de la página.', 'Ver <https://example.com/a>.',
+                      'Pendiente de pago se muestra en rojo.', 'Aceptar valores < 5 y > 1.'):
+            with self.subTest(value=value):
+                self.assertTrue(evaluate(example().replace(
+                    'Conservar las marcas de tiempo al guardar una transcripción.', value))[1]['ok'])
+
+    def test_comments_preserve_location_and_never_supply_data(self):
+        body = '<!--\nnota\n-->\n' + example() + '\n- [ ] Texto sin identificar'
+        line = len(body.splitlines())
+        self.assertIn(f'L{line}', {item['id'] for item in evaluate(body)[1]['errors']})
+
+    def test_all_github_checklist_styles_are_reviewed(self):
+        for marker in ('* ', '+ ', '-  ', '  - ', '1. ', '2) '):
+            with self.subTest(marker=marker):
+                body = example().replace('## Criterios de aceptación',
+                    f'## Criterios de aceptación\n{marker}[ ] **CA04 · Extra.** No se altera el texto.')
+                self.assertIn('CA04', {item['id'] for item in evaluate(body)[1]['errors']})
+
+    def test_markdown_links_are_not_bracketed_prompts(self):
+        for text in ('Consultar [ejemplo de entrada](https://example.com/entrada).',
+                     'Consultar [pendiente](./pagos.md) y comprobar el total.'):
+            with self.subTest(text=text):
+                self.assertTrue(evaluate(example().replace(
+                    'Validar los tiempos antes de escribir y conservar la precisión original.', text))[1]['ok'])
+
+    def test_comparisons_do_not_hide_partial_instructions(self):
+        for text, valid in [('Verificar que inicio < fin.', True),
+                            ('Comprobar inicio < fin y duración > cero.', True),
+                            ('Verificar que inicio < fin. [TODO]', False),
+                            ('Verificar que inicio < fin. <cambio concreto>', False),
+                            ('< responsable independiente >', False)]:
+            with self.subTest(text=text):
+                self.assertEqual(evaluate(example().replace(
+                    'Validar los tiempos antes de escribir y conservar la precisión original.', text))[1]['ok'], valid)
+
+    def test_contextual_parentheses_and_code_at_either_edge_are_meaningful(self):
+        for text in ('Dos palabras (ejemplo: hola y chau).', 'Filtrar pedidos (pendiente de pago).',
+                     'Cambiar (todo el archivo).', 'Conservar la etiqueta `<title>`',
+                     '`<title>` se conserva al guardar.', 'Mostrar el estado `TBD`',
+                     'Rechazar si 0 < t.', 'Rechazar si t<fin y t>inicio.'):
+            with self.subTest(text=text):
+                self.assertTrue(evaluate(example().replace(
+                    'Conservar las marcas de tiempo al guardar una transcripción.', text))[1]['ok'])
+
+    def test_punctuation_and_markup_cannot_complete_an_empty_field(self):
+        for text in ('Pendiente.', 'Ejemplo.', 'Pendiente de definir', '<1 cambio>', '<¿qué cambia?>',
+                     'Registrar <¿cuál?>', '`<cambio>`', '«Pendiente.»', '[TODO].', 'Pendiente…', '...'):
+            with self.subTest(text=text):
+                self.assertIn('Objetivo', {item['id'] for item in evaluate(example().replace(
+                    'Conservar las marcas de tiempo al guardar una transcripción.', text))[1]['errors']})
+
+    def test_unassigned_or_repeated_roles_even_with_punctuation(self):
+        for text in ('Ninguno', 'Ninguna.', 'Nadie.', 'Nadie…', 'Equipo de transcripción.', '@'):
+            with self.subTest(text=text):
+                self.assertIn('Revisa', {item['id'] for item in evaluate(example().replace(
+                    'Equipo de control editorial', text))[1]['errors']})
+
+    def test_autolinks_and_spaces_around_instructions(self):
+        for text, valid in (('<https://example.org/prueba>', True),
+                            ('Medir inicio <' + ' ' * 32000 + 'fin.', True),
+                            ('Medir < responsable del cambio > a diario.', False),
+                            ('Medir [ejemplo de entrada] a diario.', False),
+                            ('(ejemplo: cargar la prueba)', False)):
+            with self.subTest(text=text[:50]):
+                self.assertEqual(evaluate(example().replace(
+                    'Conservar las marcas de tiempo al guardar una transcripción.', text))[1]['ok'], valid)
+
+    def test_links_never_hide_the_instruction_or_the_actual_role(self):
+        for link in ('[<responsable independiente>](https://example.org/revisiones)',
+                     '[ejemplo de datos](<completar>)', '[responsable](https://example.org/<completar>)',
+                     '[TODO](https://example.org)', '[Pendiente](./destino)', '[completar](./destino)',
+                     '[Equipo de transcripción](./equipo)', '**Nadie**', '**Equipo de transcripción**'):
+            with self.subTest(link=link):
+                self.assertIn('Revisa', {item['id'] for item in evaluate(example().replace(
+                    'Equipo de control editorial', link))[1]['errors']})
+
+    def test_numeric_thresholds_and_arrows_are_not_prompts(self):
+        for text in ('Responder en <200 ms', 'Rechazar si a <5.', 'Aceptar valores <5 y >1.',
+                     'Volver <- inicio', 'Si a < b entonces x => y', 'Medir a < b, c -> d.'):
+            with self.subTest(text=text):
+                self.assertTrue(evaluate(example().replace(
+                    'Conservar las marcas de tiempo al guardar una transcripción.', text))[1]['ok'])
+
+    def test_formatted_or_padded_instructions_still_block_readiness(self):
+        for text in ('[pendiente: definir alcance]', '[escribir aquí el objetivo]',
+                     '[nombre del revisor o equipo]', '[reemplazar aquí por el alcance]',
+                     '[pendiente de definir]', '(pendiente de definir)', '(TODO: definir)',
+                     '(completar con datos)', 'Registrar < cambio concreto >',
+                     'Registrar < cambio >', 'Registrar < resultado observable >.',
+                     '**Pendiente**.', '**TODO**.', '*Ejemplo*.'):
+            with self.subTest(text=text):
+                self.assertIn('Objetivo', {item['id'] for item in evaluate(example().replace(
+                    'Conservar las marcas de tiempo al guardar una transcripción.', text))[1]['errors']})
+
+    def test_a_named_resource_can_start_a_field_without_masking_prompts(self):
+        original = 'Dos palabras de prueba a 0,1 y 0,6 segundos y un archivo temporal.'
+        for link, valid in (('[Ejemplo de datos](https://example.org/ensayo) para verificar 0,1 y 0,6 s.', True),
+                            ('[Ejemplo de datos](./entrada.md)', True),
+                            ('[Ejemplo de datos](<completar>)', False),
+                            ('[Ejemplo de <recurso>](./entrada.md)', False),
+                            ('[Ejemplo de datos](./entrada.md) y <otra entrada>', False),
+                            ('Ejemplo de datos sin completar', False)):
+            with self.subTest(link=link):
+                result = evaluate(example().replace(original, link))[1]
+                self.assertEqual(valid, result['ok'])
+                if not valid:
+                    self.assertIn('Entradas', {entry['id'] for entry in result['errors']})
+
+    def test_link_destinations_require_data_but_may_name_a_real_file(self):
+        for destination, valid in (('TODO', False), ('completar', False), ('Pendiente.', False),
+                                   ('...', False), ('', False), ('./TODO', True), ('./completar', True)):
+            with self.subTest(destination=destination):
+                body = example().replace('Dos palabras de prueba a 0,1 y 0,6 segundos y un archivo temporal.',
+                                         f'[Ejemplo de datos]({destination})')
+                report = evaluate(body)[1]
+                self.assertEqual(report['ok'], valid)
+                if not valid:
+                    self.assertIn('Entradas', {item['id'] for item in report['errors']})
+
+    def test_indented_code_cannot_supply_ready_checkboxes(self):
+        for indent, valid in (('', True), ('   ', True), ('    ', False), ('\t', False)):
+            with self.subTest(indent=indent):
+                body = example().replace('- [x] **R0', f'{indent}- [x] **R0')
+                code, report = evaluate(body)
+                self.assertEqual((code == 0, report['ok']), (valid, valid))
+                if not valid:
+                    self.assertTrue({'R01', 'R02', 'R03'} <= {item['id'] for item in report['errors']})
+
+    def test_an_ambiguous_nested_requirement_does_not_disappear(self):
+        body = example().replace('## Criterios de aceptación',
+                                 '## Criterios de aceptación\n    - [ ] **CA04 · Extra.** Verificar.')
+        self.assertNotEqual(evaluate(body)[0], 0)
+
+    def test_only_visible_list_markers_can_supply_checks(self):
+        for marker, valid in (('-    ', True), ('-     ', False), ('-\t', True), ('-\t\t', False),
+                              ('123456789. ', True), ('1234567890. ', False), ('\u00a0- ', False)):
+            with self.subTest(marker=marker):
+                body = example().replace('- [x] **R0', f'{marker}[x] **R0')
+                code, report = evaluate(body)
+                self.assertEqual((code == 0, report['ok']), (valid, valid))
+
+    def test_list_context_matches_markdown_fences_comments_and_paragraphs(self):
+        ordered = example().replace('- [x] **R0', '2) [x] **R0')
+        for body, valid in (
+                ('~~~md\n    ~~~\n' + example(), False),
+                ('~~~md\n\t~~~\n' + example(), False),
+                ('~~~md\n   ~~~\n' + example(), True),
+                (ordered.replace('2) [x] **R01', 'Control previo.\n2) [x] **R01'), False),
+                (ordered.replace('2) [x] **R01', 'Control previo.\n\n2) [x] **R01'), True),
+                (ordered.replace('2) [x] **R01', 'Control previo.\n1) [x] **R01'), True),
+                (example().replace('- [x] **R01', '<!-- nota -->- [x] **R01'), False),
+                (example().replace('- [x] **R01', '<!-- nota -->\n- [x] **R01'), True),
+                ('<div>\n' + example().replace('\n\n', '\n') + '\n</div>', False)):
+            with self.subTest(prefix=body[:20], expected=valid):
+                code, report = evaluate(body)
+                self.assertEqual((code == 0, report['ok']), (valid, valid))
+                if not valid:
+                    self.assertIn('R01', {error['id'] for error in report['errors']})
+
+    def test_subheadings_keep_the_current_section(self):
+        for level in range(3, 7):
+            with self.subTest(level=level):
+                heading = '#' * level + ' Recuperación'
+                body = example().replace('- [ ] **CA03', heading + '\n\n- [ ] **CA03')
+                self.assertEqual(evaluate(body)[0], 0)
+
+    def test_literal_comment_delimiters_do_not_erase_an_extra_obligation(self):
+        for opening, closing in (('<!-- nota', '-->'), ('`<!--`', '`-->`')):
+            with self.subTest(opening=opening):
+                body = example().replace('## Criterios de aceptación', (
+                    '## Criterios de aceptación\n'
+                    f'- [ ] **CA04 · Reintento.** Verificar el guardado. {opening}\n'
+                    f'- [ ] **CA05 · Lectura.** Reabrir el archivo. {closing}\n'
+                    '- [ ] **CA06 · Estado.** Recuperar el estado.\n'))
+                body = body.replace('## Verificadores obligatorios', (
+                    '## Verificadores obligatorios\n'
+                    '- [ ] **V05 → CA04.** Revisar el contenido.\n'
+                    '- [ ] **V06 → CA06.** Recuperar el estado.\n'))
+                self.assertIn('CA05', {item['id'] for item in evaluate(body)[1]['errors']})
+
+    def test_inline_comments_cannot_provide_data_or_obscure_other_real_rows(self):
+        for comment in ('<!-- tarea -->', '<!-- tarea\n**Entradas** · Otra cosa.\n-->'):
+            with self.subTest(comment=comment):
+                body = example().replace('Equipo de control editorial', comment)
+                report = evaluate(body)[1]
+                self.assertEqual([error['id'] for error in report['errors']], ['Revisa'])
+
+    def test_unprepared_python_reports_the_install_command_as_json(self):
+        import os
+        import shutil
+        import tempfile
+        import venv
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            venv.EnvBuilder(with_pip=False).create(folder)
+            programs = 'Scripts' if os.name == 'nt' else 'bin'
+            env = {'PATH': str(Path(folder) / programs)}
+            result = subprocess.run([shutil.which('make'), '-s', '-C', ROOT, 'verify-issue-readiness'],
+                                    text=True, capture_output=True, input=example(), env=env, timeout=10)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn('Traceback', result.stderr)
+            self.assertTrue(result.stdout)
+            report = json.loads(result.stdout)
+            self.assertFalse(report['ok'])
+            self.assertIn('requirements.txt', report['errors'][0]['correction'])
+
+    def test_unchecked_or_malformed_extra_rows_cannot_silently_disappear(self):
+        for prefix in ('- [ ]', '- [] ', '- [✓] ', '- ', '1. [x]', '* [X]', '+ [ ]'):
+            for identifier, heading in (('**R04**', '## Preparación · Definition of Ready'),
+                                        ('**I02**', '## Implementación')):
+                with self.subTest(prefix=prefix, identifier=identifier):
+                    body = example().replace(heading, f'{heading}\n{prefix}{identifier} Verificar el guardado.')
+                    report = evaluate(body)[1]
+                    self.assertIn(identifier.strip('*'), {item['id'] for item in report['errors']})
+
+    def test_malformed_child_rows_block_an_otherwise_complete_epic(self):
+        for prefix in ('- [ ]', '- [] ', '- [✓] ', '- ', '1. [x]'):
+            with self.subTest(prefix=prefix):
+                body = example('epic').replace('- [ ] #101', prefix + '#101')
+                self.assertIn('Hijas', {item['id'] for item in evaluate(body)[1]['errors']})
+
+    def test_non_requirement_notes_are_allowed(self):
+        body = example().replace('## Implementación', '## Implementación\n- El ejemplo usa dos marcas de tiempo.')
+        self.assertTrue(evaluate(body)[1]['ok'])
