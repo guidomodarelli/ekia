@@ -7,7 +7,7 @@ import ff
 from .assembly import assemble, bind_workspace, check_music
 from .drafts import context_for, plan_draft, read_draft, save_json
 from .delivery import (UnsuitableShot, check_attempt, invoke, measurements, prepare_job, prepare_public_review,
-                       publish, review_preflight)
+                       publish, review_preflight, speech_reference)
 from .library import validate_folder
 from .profile_data import DEFAULT_STYLE, KINETIC, validate_preferences
 from .perspective import notices, review_direction
@@ -153,7 +153,8 @@ def _render_and_review(model, draft, job, workspace, folder, report, progress, s
         checks, cuts = check_attempt(draft, candidate, issues, progress)
         current = {**draft.direction, "hook": job["hook"], "cues": job["editorial"]["cues"], "inserts": job["inserts"]}
         issues.extend(inspect_render(model, candidate, draft.words, current,
-                                     {**draft.observations, "source": str(draft.video)}, progress=progress))
+                                     {**draft.observations, "source": str(speech_reference(draft, candidate))},
+                                     progress=progress))
         export = measurements(draft, candidate, issues)
         attempt.update(checks=checks, issues=issues, export=export)
         save_json(stage / "review.json", attempt)

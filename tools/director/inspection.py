@@ -156,18 +156,18 @@ def inspect_render(model, video, words, direction, observations, *, progress=Non
             raise RuntimeError(f"No pude comprobar los subtítulos de {layout_path.name}. Revisá su layout.json.") from error
     if words:
         if progress:
-            progress("Comparando la voz de la mezcla y el corte")
+            progress("Comparando la mezcla con la pista de voz correspondiente")
         failure = compare_speech(observations["source"], video, words)
         if failure:
             code, when = failure
             if code == "voice_missing":
                 issues.append(_finding(code, f"Desapareció la voz a los {when:.2f} s",
-                                       "el corte contenía audio y la exportación quedó en silencio",
-                                       "revisá la selección de pista en el MP4 y en el corte"))
+                                       "la pista de voz tenía audio y la exportación quedó en silencio",
+                                       "revisá la pista de voz elegida y el audio del MP4"))
             else:
                 issues.append(_finding(code, f"La voz se pierde desde los {when:.2f} s",
-                                       "la mezcla no conserva suficiente señal del corte en esos tiempos",
-                                       "bajá el acompañamiento y comprobá la sincronía con el MP4 original"))
+                                       "la mezcla no conserva suficiente señal de la referencia de voz en esos tiempos",
+                                       "bajá el acompañamiento y comprobá la sincronía con la pista de voz usada en la mezcla"))
     if progress:
         progress("Revisando el MP4 con el modelo visual local")
     return issues + _watch(model, video, duration, layout)

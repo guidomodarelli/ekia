@@ -315,3 +315,47 @@ def test_director_keeps_the_chosen_voice_in_the_public_renderer(tmp_path):
         "Se exportó pese al reemplazo de la voz.",
         "una reserva sustituida debe detener el motor.",
         "revisá prepare_studio en editorial/studio.py.")
+
+
+def test_director_compares_the_published_voice_with_preparation_instead_of_removed_noise(tmp_path):
+    import io
+    import json
+    from console_ui import Console
+    from director.drafts import Draft
+    from director.pipeline import deliver
+    from director.voice_match import compare_speech
+    bind_workspace(WORKSPACE)
+    from reel_contracts import MANIFEST_SOURCE_KEY, MANIFEST_SEGMENTS_KEY, MANIFEST_TRANSCRIPTION_KEY, video_digest
+    from voice_origin import processed_path
+
+    source = tmp_path / "camera.mov"
+    # Low-frequency noise dominates the original, but the studio treatment removes it.
+    signal = "0.22*sin(2*PI*32*t)+0.075*sin(2*PI*273*t)+0.04*sin(2*PI*1307*t)"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=320x192:d=2",
+                    "-f", "lavfi", "-i", f"aevalsrc={signal}:s=48000:d=1.6,apad=pad_dur=0.4",
+                    "-c:v", "libx264", "-c:a", "pcm_s16le", str(source)], check=True)
+    project = reserve(tmp_path, source)
+    words = [{"word": "Mirá", "start": 0.12, "end": 1.48}]
+    source.with_suffix(".words.json").write_text(json.dumps(words))
+    metadata = {MANIFEST_SOURCE_KEY: source.name, MANIFEST_TRANSCRIPTION_KEY: source.with_suffix(".words.json").name,
+                MANIFEST_SEGMENTS_KEY: [[0, 2]]}
+    source.with_suffix(".cuts.json").write_text(json.dumps(metadata))
+    (project.output.parent / "project.txt").write_text(f"para: presentador\nvoz: real | {video_digest(source)}\n")
+    context = context_for(WORKSPACE, orientation="horizontal")
+    draft = Draft(project, source, words, context, "horizontal",
+                  {"hook": ["En orden"], "emotion": "neutral", "inserts": [], "cues": []}, {}, [], False, None, True)
+    result = deliver(Description(), draft, WORKSPACE, Console(io.StringIO()), 4)
+    report = json.loads(Path(result["report"]).read_text())
+    isolated = processed_path(project.output)
+    assert isolated.is_file() and project.output.is_file(), diagnostic(
+        "Falta la referencia de la locución o el video.", "se deben poder revisar juntos.",
+        "revisá la entrega de los adjuntos en director/delivery.py.")
+    assert compare_speech(source, project.output, words) == ("voice_masked", 0.12), diagnostic(
+        "El caso ya no distingue el ruido de la voz.", "debe reproducir el falso positivo del micrófono.",
+        "revisá la señal de cámara en tests/test_auto_edit_slate.py.")
+    assert compare_speech(isolated, project.output, words) is None, diagnostic(
+        "La voz publicada difiere del estudio.", "se perdió señal preparada.",
+        "compará las pistas en director/voice_match.py.")
+    assert not any(issue["code"] == "voice_masked" for attempt in report["attempts"] for issue in attempt["issues"]), diagnostic(
+        "Se marcó voz tapada pese al tratamiento.", "se usó la cámara como referencia.",
+        "propagá la pista aislada en director/pipeline.py.")

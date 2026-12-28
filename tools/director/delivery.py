@@ -193,6 +193,31 @@ def check_attempt(draft, candidate, issues, progress=None):
     return checks, cuts
 
 
+def speech_reference(draft, candidate):
+    """Use only a verified stem from this attempt or its approved master for speech comparison.
+
+    Keep the camera as the reference for untreated speech only. The job and the
+    model never supply a replacement reference.
+    """
+    if not draft.words:
+        return draft.video
+    from editorial_lint.context import project_fields
+    from editorial_lint.direction import reel_preferences
+    from sound_checks import voice_record
+    from studio_lock import has_selection, verify_narration
+    from voice_origin import processed_path
+    from visual_narrative.plan import story_path
+
+    fields = project_fields(candidate)
+    if not (dict(fields).get("para") or story_path(draft.project.output).is_file()
+            or has_selection(candidate) or processed_path(candidate).is_file()):
+        return draft.video
+    enabled = reel_preferences(fields).studio_voice
+    record = voice_record(candidate, editorial=candidate.with_suffix(EDITORIAL_SUFFIX).is_file())
+    prepared = verify_narration(candidate, record, enabled)
+    return prepared if prepared is not None else draft.video
+
+
 def measurements(draft, candidate, issues):
     """Reuse the public renderer's audio measurements, or inspect the kinetic MP4 using the same targets."""
     from editorial.geometry import FRAME_SIZES, FPS
