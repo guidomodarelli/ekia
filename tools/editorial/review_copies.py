@@ -23,7 +23,7 @@ def proof_path(video, mode):
 def companions(video):
     """Return only the approved types of review files generated alongside the selected attempt."""
     folder = Path(video).parent / "review"
-    paths = [folder / Path(video).with_suffix(".srt").name, folder / "avances" / "voice-processed.wav",
+    paths = [folder / Path(video).with_suffix(".srt").name, folder / "avances" / f"{Path(video).stem}.voice-processed.wav",
              *(proof_path(video, mode) for mode in PROOF_NAMES)]
     for path in paths:
         if folder.is_symlink() or path.parent.is_symlink() or path.is_symlink():

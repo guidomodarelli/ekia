@@ -81,10 +81,19 @@ def test_authorized_proofs_only_follow_the_selected_private_render(request_job):
     issues = invoke(job, "ekia", project.work)
     review = candidate.parent / "review"
     (review / "otro.txt").write_text("Interno")
+    voice = review / "avances" / f"{candidate.stem}.voice-processed.wav"
+    sibling = voice.with_name("body_v1.voice-processed.wav")
+    voice.write_bytes(b"selected")
+    sibling.write_bytes(b"sibling")
     captions = review / candidate.with_suffix(".srt").name
     captions.write_text("1\n00:00:00,000 --> 00:00:00,900\nOrden\n")
     publish(project, candidate, {"attempts": [{"issues": issues}]}, {})
     published = project.output.parent / "review"
+    assert (published / "avances" / voice.name).read_bytes() == voice.read_bytes() and not (
+        published / "avances" / sibling.name).exists(), diagnostic(
+        "Se mezclaron referencias de piezas distintas.",
+        "cada montaje requiere su propia pista de voz.",
+        "revisá los nombres de los archivos en editorial/review_copies.py.")
     assert (published / captions.name).read_bytes() == captions.read_bytes(), diagnostic(
         "Se perdió el subtítulo elegido.",
         "se rompería la accesibilidad de la entrega.",
@@ -116,7 +125,8 @@ def test_authorized_proofs_only_follow_the_selected_private_render(request_job):
         "revisá la selección de capas en editorial/visual.py.")
 
 
-@pytest.mark.parametrize("name", ["avances/autonomia.mp4", "avances/visual.mp4", "reel_v1.srt"])
+@pytest.mark.parametrize("name", ["avances/autonomia.mp4", "avances/visual.mp4", "reel_v1.srt",
+                                  "avances/reel_v1.voice-processed.wav"])
 def test_competing_review_files_are_never_replaced(request_job, name):
     project, candidate, _ = request_job
     destination = project.output.parent / "review" / name
