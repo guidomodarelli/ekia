@@ -133,7 +133,10 @@ def inspect(reference, repository, allowed=(), *, read=get):
             issue = graph.issues[current] = parse(data['body'] or '')
             if path:
                 check_delivery(graph, path, data, issue)
-            links = relations(read, endpoint, data)
+            links, failures = relations(read, endpoint, data)
+            for group, error in failures.items():
+                label = 'Hijas' if group == 'H' else 'Dependencias'
+                graph.block(row(path, label), error.code, error.status)
         except GitHubError as error:
             graph.block(path or 'Raíz', error.code, error.status)
             continue

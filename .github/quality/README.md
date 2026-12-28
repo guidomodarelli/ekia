@@ -6,6 +6,12 @@ Consultá el [flujo por etapas](workflow.md) para registrar evidencia, responsab
 
 ## Antes de empezar
 
+El control lee el texto visible de los campos y las casillas. Para decidir si falta información o se repite un responsable, ignora texto tachado, comentarios y caracteres de relleno. Un enlace como [Ejemplo de datos](./examples/issue.md) identifica una entrada concreta. Un ejemplo sin reemplazar sigue incompleto aunque agregues un enlace al final. Si usás enlaces o imágenes, completá también el destino, incluso cuando lo definas al pie de la tarea. Por ejemplo, reemplazá `[Informe](<url-del-informe>)` por `[Informe](./informe.md)`. Para archivos sin extensión usá una ruta explícita como `./informe`.
+
+Las marcas de cita, título, lista o casilla no completan una indicación pendiente. Por ejemplo, `> TODO`, `1. Ejemplo de tarea` y `Ejemplo [x] de tarea` siguen sin describir el objetivo. Usá una frase concreta como «Conservar los tiempos al guardar».
+
+Asigná la implementación y la revisión a responsables distintos. Agregar espacios, signos sueltos o una casilla como `- [  ]` al nombre mantiene la misma asignación. Los signos unidos al nombre se conservan, como en C# y C++. El lector compara los nombres que figuran en la tarea. Comprobá también quién realizó la revisión y quién publicó el dictamen, especialmente si dos agentes comparten una cuenta.
+
 1. Acordá el resultado observable, el alcance, los datos permitidos y dos responsables distintos. Indicá dónde quedarán las pruebas. Usá P0 para lo primero y P3 para lo último.
 2. Escribí las referencias como `#23`, `organizacion/proyecto#23` o URL completa de la incidencia en GitHub. Separá dependencias con comas. Si no hay, escribí `Ninguna`. Una subtarea siempre tiene superior. En una épica enumerá todas las hijas obligatorias bajo «Tareas de la épica», una por casilla.
 3. Definí la implementación, los casos principal, límite y de recuperación, y cómo se distingue un acierto de un fallo. Usá una línea por campo o casilla, respetá los títulos y los identificadores. Para ampliar usá I02, CA04, V05 → CA04 y sucesivos. V04 queda reservado para la revisión independiente.
@@ -32,7 +38,7 @@ gh api 'repos/{owner}/{repo}/issues/23' --jq .body | make -s -C .github/quality 
 python3 -m unittest discover -s .github/quality/tests -v
 ```
 
-El primer caso devuelve `ok: true` y salida cero. El segundo debe fallar con salida distinta de cero y errores que identifican campo, motivo y corrección. Los comandos leen el Markdown en UTF-8 sin ejecutarlo ni modificarlo. Corregí la entrada y repetí el control. El resultado de preparación verifica la estructura, los enlaces entre criterios y pruebas y las casillas Ready. Confirmá aparte el estado de las dependencias, la identidad de quien revisa y la validez del contenido.
+El primer caso devuelve `ok: true` y salida cero. El segundo debe fallar con salida distinta de cero y un detalle por error. Cada entrada de `errors` conserva el identificador (`id`), el problema (`reason`) y la corrección (`correction`). Leé `message` para ver qué falló, por qué importa y cómo corregirlo, incluido el comando que hay que repetir desde la raíz con la misma entrada. Los comandos leen el Markdown sin ejecutarlo ni modificarlo. Corregí la entrada y repetí el control. El resultado de preparación verifica la estructura, los enlaces entre criterios y pruebas y las casillas Ready. Confirmá aparte el estado de las dependencias, la identidad de quien revisa y la validez del contenido.
 
 ## Revisar el estado real
 
@@ -48,7 +54,7 @@ gh api 'repos/{owner}/{repo}/issues/23' --jq .body | make -s -C .github/quality 
 - **Permisos.** Usá GitHub CLI con lectura de incidencias (`issues: read`). GitHub Actions ya define `GITHUB_REPOSITORY`. Solo se permite consultar ese repositorio y los destinos adicionales que la persona responsable indique mediante `QUALITY_REPOSITORIES`, separados por comas. Definilos en un entorno de confianza, nunca a partir del cuerpo de la tarea. Comprobá las relaciones privadas en el entorno privado. Si falta autorización, dejá constancia del bloqueo allí. Evitá trasladar nombres, referencias, respuestas o credenciales a otra superficie.
 - **Qué se comprueba.** La preparación requiere todos los campos y las casillas R. La lista exige también las casillas de implementación, criterios, verificadores, cierre, extensiones e hijas. Las dependencias se recorren combinando las referencias escritas con las [subtareas](https://docs.github.com/en/rest/issues/sub-issues) y los [bloqueos](https://docs.github.com/en/rest/issues/issue-dependencies) de GitHub. Una misma entrega compartida se consulta una vez. La raíz puede estar abierta. Cada entrega requerida debe tener cierre por cumplimiento y la lista completa. Comprobá además la versión, las pruebas y el dictamen antes de aprobar.
 - **Cómo corregir.** En el JSON, `visited` cuenta las tareas leídas, incluida la raíz. Un error indica la ruta a la primera aparición de la tarea. Por ejemplo, `H01/B02/D03` señala el punto D03 del segundo bloqueo de la primera hija. Cada fila escrita conserva su número aunque esté mal formada o repita otra referencia. Las relaciones adicionales de GitHub se numeran después de las filas escritas. Si falta un campo, corregilo en la tarea. Si hay un ciclo, revisá el vínculo que vuelve a un antecesor. Una cancelación o un duplicado no acreditan entrega.
-- **Recuperación.** Un error de acceso, una respuesta parcial, una página repetida, una espera agotada o una cuota agotada dan salida distinta de cero. Los errores contienen un motivo y una acción segura. Los fallos de consulta nunca se interpretan como listas vacías. Corregí la causa indicada y repetí la lectura. Una vista parcial no sirve como evidencia de cierre.
+- **Recuperación.** Un error de acceso, una respuesta parcial, una página repetida, una espera agotada o una cuota agotada dan salida distinta de cero. Los errores contienen un motivo y una acción segura. Los fallos de consulta nunca se interpretan como listas vacías. Una página que supera el límite solicitado se rechaza completa. Si falla una relación, el informe señala Hijas o Dependencias y conserva los diagnósticos de las referencias válidas de las páginas leídas y del cuerpo de la tarea. Corregí la causa indicada y repetí la lectura. Una vista parcial no sirve como evidencia de cierre.
 
 Para probar la lista sin modificar GitHub usá solo un ejemplo sintético. La primera entrada debe identificar las casillas faltantes. La segunda debe devolver éxito. La sustitución solo sirve para esta muestra ficticia.
 
@@ -66,4 +72,16 @@ Repetí el recorrido tras el caso adverso. En una épica comprobá todos los des
 
 ## Regresión automática
 
-Al cambiar las plantillas, las pruebas o el verificador, GitHub Actions ejecuta la misma suite al abrir o actualizar el PR y después de integrar en `main`. El trabajo usa solo lectura de contenido y descarga las carpetas necesarias. Ningún resultado de esta suite marca casillas ni cierra incidencias.
+Al cambiar las plantillas, las pruebas o el verificador, GitHub Actions ejecuta la misma suite al abrir o actualizar el PR y después de integrar en `main`. Los trabajos usan permisos de lectura y descargan las carpetas necesarias. Ningún resultado de esta suite marca casillas ni cierra incidencias.
+
+### Repetir un grupo de pruebas de CI
+
+La matriz de [calidad](../workflows/quality.yml) ejecuta cuatro grupos en paralelo. Cada grupo dispone de cinco minutos y usa dos procesos. Si uno falla, los demás terminan y conservan sus informes. El reparto usa los módulos descubiertos por `unittest`, de mayor a menor cantidad de pruebas. Cada módulo va al grupo con menos pruebas asignadas. Así se incluyen los archivos nuevos y se mantienen juntas las pruebas que comparten preparación.
+
+Para repetir el grupo 2 de 4 usá el índice 1. El primer índice es 0. Para ejecutar todos los módulos en un solo grupo usá índice 0 y total 1.
+
+```sh
+QUALITY_SHARD_INDEX=1 QUALITY_SHARD_TOTAL=4 python3 .github/quality/parallel_tests.py
+```
+
+Cada prueba debe tener un identificador único en toda la suite. Si aparece repetido, revisá si dos módulos importan la misma clase de pruebas. Cada grupo compara sus identificadores con los que se iniciaron, pasaron y terminaron una sola vez. Un grupo vacío, una omisión, un fallo esperado, una interrupción o un error impiden aprobar el trabajo. Para investigar un fallo en orden, repetí la orden de descubrimiento secuencial indicada arriba.

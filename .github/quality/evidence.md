@@ -12,6 +12,8 @@ gh api 'repos/{owner}/{repo}/issues/23' --jq .body | make -s -C .github/quality 
 
 Conservá el objeto `contract` que devuelve el comando. Contiene las huellas SHA-256 de los campos y de cada fila visible con su identificador. Marcar una casilla no altera la huella. Cambiar el alcance, omitir un requisito o modificar el texto de CA02 sí obliga a revisar la diferencia. Recuperá la especificación original si se perdió una obligación. Si se autorizó un cambio, conservá su motivo y la versión anterior y volvé a comprobar lo afectado.
 
+Las líneas que siguen a un campo, criterio o hija quedan vinculadas a esa fila hasta el próximo campo, casilla o título de nivel 1 o 2. Por ejemplo, cambiar un plazo en una sublista de CA02 invalida la prueba de CA02. Los destinos de referencias se vinculan solo a las filas que los usan. Mantené la descripción principal en una línea y separá las notas de avance bajo un título como `## Seguimiento`.
+
 ## Qué se compara
 
 Uní tres entradas en un único documento JSON. Quien verifica obtiene por separado el cuerpo, los archivos y los resultados del sistema de pruebas. Nunca reconstruyas la lista completa de ejecuciones usando solo las filas que declaró quien implementó.
@@ -29,8 +31,8 @@ En `current.runs` asigná una clave estable a cada ejecución. Para cada una reg
 | Campo | Cómo comprobarlo |
 | --- | --- |
 | `case`, `covers` | Usá `positive`, `negative`, `edge`, `regression` e `integration` sobre los criterios. Una inspección adicional usa `inspection`. Enumerá los ID que ejercita la prueba. El criterio y su verificador comparten la ejecución que prueba el comportamiento |
-| `command`, `date` | Orden exacta, incluidas las redirecciones, o pasos manuales reproducibles y fecha UTC, por ejemplo `2026-01-01T11:00:00Z` |
-| `expected`, `observed`, `result` | Escribí el dato esperado antes de probar. Registrá el observado con las mismas unidades y formato. Solo `passed` con igualdad de ambos textos da conformidad. En un caso adverso se espera el rechazo concreto. Conservá el detalle del fallo si no coincide |
+| `command`, `date` | Orden exacta con sus redirecciones o pasos manuales reproducibles. El primer paso debe describir la acción. Los comentarios, las casillas vacías y las instrucciones pendientes como `TODO &&` o `completar aquí` carecen de acción. Se admite buscar esos textos con `git grep TODO`, ejecutar herramientas como `todo.sh list` o `todo-cli add x` y describir un paso manual como «Todo el recorrido: abrir y guardar». La acción posterior al título también se comprueba. Registrá la fecha en UTC, por ejemplo `2026-01-01T11:00:00Z` |
+| `expected`, `observed`, `result` | Escribí el dato esperado antes de probar. Registrá el observado con las mismas unidades y formato. Solo `passed` con igualdad exacta de ambos textos da conformidad. Cada resultado debe tener contenido visible. Los caracteres invisibles tampoco validan marcadores como `<completar>`. En un caso adverso se espera el rechazo concreto. El diagnóstico distingue el contenido faltante, la diferencia entre ambos valores y el estado de la prueba. Conservá el detalle de todo fallo |
 | `version`, `files` | Versión evaluada y mapa de rutas a huellas de las entradas exactas de esa prueba |
 | `link` | Enlace HTTPS a la ejecución de Actions, a un comentario específico de la propia tarea o a un archivo fijado por SHA en GitHub. Para contenido, enlazá la comprobación de esa versión desde la tarea. Sin parámetros de consulta |
 

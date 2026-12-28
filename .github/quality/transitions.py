@@ -57,7 +57,7 @@ class History:
     version: str | None = None
     blocks: list[dict] = field(default_factory=list)
     changes: dict[str, str] = field(default_factory=dict)
-    receipts: set[str] = field(default_factory=set)
+    receipts: dict[str, str] = field(default_factory=dict)
     checkpoint: tuple = ()
     evidence_only: bool = False
 
@@ -84,13 +84,17 @@ class History:
         # All path components accepted by PROOF are case insensitive identifiers
         # or exact GitHub literals. Keep content version labels case sensitive.
         event = {**event, **{key: proof_identity(event[key]) for key in links}}
-        references = {event[key] for key in links}
+        references = {event[key]: key for key in links}
         if len(references) != len(links):
             return 'Enlazá el resultado concreto de cada control mediante su referencia.'
         if self.state == BLOCKED and event['resolution'] in self.receipts:
             return 'Enlazá una prueba de resolución posterior al bloqueo.'
         if target == READY and event['dependencies'] in self.receipts:
             return 'Volvé a comprobar las dependencias antes de retomar la tarea.'
+        for reference, purpose in references.items():
+            previous = self.receipts.get(reference)
+            if previous is not None and previous != purpose:
+                return f'Enlazá una prueba de {purpose} distinta de la usada para {previous}.'
         if target in (REVIEW, VERIFY, CHANGES, DONE):
             if correction := self.check_delivery(target, event, issue):
                 return correction
@@ -131,7 +135,7 @@ class History:
             elif version in self.changes:
                 return 'Identificá la nueva entrega después de corregir las observaciones.'
         receipts = {event[key] for key in REQUIREMENTS[target] if key not in ('change', 'finding')}
-        if self.receipts.intersection(receipts):
+        if receipts.intersection(self.receipts):
             return 'Vinculá pruebas y dictámenes nuevos para esta presentación.'
         if target == REVIEW:
             self.changes[version] = event['change']
@@ -169,5 +173,12 @@ def verify(request):
             if errors:
                 return history, errors
         if correction := history.advance(event, identifier, issue):
-            return history, [finding(identifier, 'Transición pendiente.', correction)]
+            errors = [finding(identifier, 'Transición pendiente.', correction)]
+            # A rejected submission cannot reach the final delivery check.
+            change = event.get('change')
+            if (event.get('state') == REVIEW and isinstance(change, str)
+                    and history.receipts.get(proof_identity(change)) not in (None, 'change')):
+                errors.append(finding('D04', 'El comprobante no identifica una entrega propia.',
+                                      'Vinculá el PR o la pieza de la versión presentada.'))
+            return history, errors
     return history, []

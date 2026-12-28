@@ -6,7 +6,10 @@ import json
 import subprocess
 import unittest
 
+from assertion_guidance import failure_for
+
 from test_templates import ROOT, example
+from artifacts import steps
 
 ACCEPTANCE = 'verify-acceptance-criteria'
 EVIDENCE = 'verify-issue-evidence'
@@ -36,7 +39,10 @@ def digest(data):
 def prepare(body):
     status, report = execute('issue-contract', body)
     if status:
-        raise AssertionError('El caso sintético no cumplió las condiciones de preparación.')
+        raise AssertionError(
+            'ERROR: El caso sintético no cumplió las condiciones de preparación. '
+            'POR QUÉ: La prueba de evidencia requiere una entrada válida. '
+            'CÓMO: Revisá los ejemplos de .github/quality/examples y la preparación del caso.')
     return report['contract']
 
 
@@ -78,11 +84,19 @@ def execute(target, request):
     process = subprocess.run(['make', '-s', '-C', ROOT, target], input=data, text=True,
                              capture_output=True, timeout=15)
     if not process.stdout:
-        raise AssertionError(f'Falta el informe de {target}.')
+        raise AssertionError(
+            f'ERROR: Falta el informe de {target}. '
+            'POR QUÉ: El resultado de cada criterio debe poder comprobarse. '
+            'CÓMO: Revisá la salida JSON de .github/quality/runner.py.')
     return process.returncode, json.loads(process.stdout)
 
 
 class EvidenceTests(unittest.TestCase):
+    failureException = failure_for(
+        'La evidencia acreditó un resultado distinto del esperado.',
+        'Cada criterio necesita una prueba vigente y reproducible.',
+        'Contrastá los ID, las versiones y los resultados con make -s -C .github/quality verify-issue-evidence.')
+
     def assert_rejected(self, request, identifier, target=EVIDENCE):
         code, response = execute(target, request)
         self.assertEqual(code, 2)
@@ -91,6 +105,212 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn(identifier, {row['id'] for row in response['errors']})
         self.assertTrue(all(row['reason'] and row['correction'] for row in response['errors']))
         self.assertNotIn(OTHER, json.dumps(response))
+        return response
+
+    def test_block_markers_in_commands_preserve_shell_tests(self):
+        repair = ('ERROR: Se confundió una casilla sin acción con una orden. '
+                  'POR QUÉ: El formato no demuestra la ejecución de una prueba. '
+                  'CÓMO: Revisá steps en .github/quality/artifacts.py y repetí verify-issue-evidence.')
+        for marker in ('  ', '\t', '&nbsp;', '&#9;', ' x ', 'X  ', '\u2009', '\u2800', ''):
+            with self.subTest(marker=ascii(marker)):
+                self.assertFalse(steps(f'- [{marker}] TODO'), repair)
+                self.assertFalse(steps(f'1. [{marker}] # TODO'), repair)
+                self.assertFalse(steps(f'- [{marker}]'), repair)
+                self.assertTrue(steps(f'1. [{marker}] git grep TODO'), repair)
+        for command in ('[ x ]', '[ x ] && git grep TODO', '[ -f datos ] && cat datos',
+                        '[ x ] || printf ok', '1. [  x  ] && git grep TODO', '[[ x ]] && git grep TODO'):
+            with self.subTest(command=command):
+                self.assertTrue(steps(command), repair)
+
+    def test_redirects_cannot_complete_a_marker_or_hide_a_real_command(self):
+        repair = ('ERROR: Se usó una redirección como parte de la acción de CA01. '
+                  'POR QUÉ: El nombre del archivo podría completar una instrucción pendiente. '
+                  'CÓMO: Revisá la acción anterior a la redirección y repetí verify-issue-evidence.')
+        for marker in ('> # nota', '>> # nota', '1. > # nota', '- [x] > # comprobar',
+                       'completar <entrada>salida', 'TODO<input>output', '- [x] completar <entrada >salida',
+                       'reemplazar 0<entrada>salida', '1. **completar**<entrada>salida',
+                       'TO<!-- nota -->DO<entrada>salida', '- [x] TO<em>D</em>O<entrada>salida',
+                       'completar <entrada>salida # </entrada>', 'TODO<input>output && echo "</input>"'):
+            with self.subTest(marker=marker):
+                self.assertFalse(steps(marker), repair)
+                request = sample()
+                request['current']['runs']['read']['command'] = marker
+                self.assert_rejected(bind_snapshot(request), 'CA01')
+        for command in ('cat<entrada>salida', '- [x] cat <entrada>salida', '1. **cat**<entrada>salida'):
+            with self.subTest(command=command):
+                self.assertTrue(steps(command), repair)
+
+    def test_shell_continuations_require_an_action_and_preserve_listed_tests(self):
+        repair = ('ERROR: La continuación de CA01 no se distinguió de una casilla. '
+                  'POR QUÉ: Una prueba de shell puede continuar en otra línea o terminar en el comando nulo. '
+                  'CÓMO: Revisá la prueba y la acción tras el operador y repetí verify-issue-evidence.')
+        pending = ('[ -f datos ] &&', '[ -f datos ] ||\n# nota', '[ -f datos ] && \\\n TODO',
+                   '[ -f datos ] &&\n 2>salida', '[ -f datos ] ||\n [ -s otro ] &&\n TODO',
+                   '1. [ x ] || :', '- [x] [ x ] &&\n :', '- [x] [ x ] 2>&1', 'TODO\ncat datos')
+        valid = ('[ -f datos ] &&\n cat datos', '[ -f datos ] && \\\n cat datos',
+                 '1. [ -f datos ] || :', '- [x] [ -f datos ] || :', '1. [[ x ]] || :',
+                 '- [x] [ -f datos ] && : # revisado', '1. [ -s datos ] || \\\r\n : 2>&1',
+                 '[ -f datos ] && # nota\n cat datos', '[ -f datos ] |\n cat',
+                 '[ -f datos ] ||\n [ -s otro ] &&\n cat otro', '[ x ] &&\n git grep TODO')
+        for expected, commands in ((False, pending), (True, valid)):
+            for command in commands:
+                with self.subTest(command=command):
+                    request = sample()
+                    request['current']['runs']['read']['command'] = command
+                    if expected:
+                        self.assertEqual(execute(EVIDENCE, bind_snapshot(request))[0], 0, repair)
+                    else:
+                        self.assert_rejected(bind_snapshot(request), 'CA01')
+                    self.assertEqual(steps(command), expected, repair)
+
+    def test_checkbox_commands_require_an_action_and_preserve_shell_syntax(self):
+        repair = ('ERROR: La orden de CA01 no se clasificó por su acción. '
+                  'POR QUÉ: Una casilla puede ocultar una instrucción pendiente o parecer una prueba de shell. '
+                  'CÓMO: Revisá la orden indicada y repetí verify-issue-evidence.')
+        pending = ('- [x] TO<!-- nota\nde dos líneas -->DO', '- [x] *T*ODO', '- [x] **T**ODO',
+                   '- [ ] **Ej**emplo de tarea', '- [ **x** ] # TODO', '- [ **x** ] TODO',
+                   '- [ ~~antes~~ X ] # TODO', '- [ ~~antes~~ X ] TODO', '- [x] <!-- aviso\npendiente -->',
+                   '- [x] TO<!-- comentario\r\nen dos líneas -->DO', '- [x] **T**ODO # nota',
+                   '- [x] **2>errores TODO**', '- [x] `<entrada TODO >>salida`', '**2>errores TODO**',
+                   '`2>errores TODO`', '1. **2>errores *T*ODO**', '~~1. git status~~',
+                   '~~1. [x] cat prueba~~', '~~<entrada cat >>salida~~', '- [x] Ejemplo [x] de tarea',
+                   'Ejemplo[x]de tarea', 'Ej[ ]emplo[x]de tarea', 'Escribir[x]aquí', 'Ejemplo * de tarea',
+                   'Ejemplo[x]: tarea', 'Pendiente[x]: ana', '(TODO[x])', 'TO~~x > y~~DO', 'TO~~x & y~~DO',
+                   'TO~~x | y~~DO', 'TO~~x # y~~DO', 'TO~~x ; y~~DO', 'TO~~x < y~~DO', 'TO~~x && y~~DO',
+                   'com~~x & y~~pletar<entrada>salida', 'TO~~x & y~~DO<entrada>salida',
+                   'T[ ]ODO # comentario', 'com[ ]pletar', 'Reempla[x]zar', 'TO[x]DO', 'TO [x] DO',
+                   'Escribir [x] aquí', 'completar # nota', 'reemplazar # comentario', 'completar [x] # nota',
+                   '- [ x ] # TODO', '- [ x ] <!-- nota -->', '- [ x ]<!-- nota -->TODO',
+                   '1. [ x ] <!-- nota --> TODO', '- [ x ] <pendiente>', '- [ x ] &lt;pendiente&gt;',
+                   '- [x] ~~anterior~~ TODO', '- [x] Ejemplo de tarea', '1. [&#9;X&#9;] **Ejemplo de tarea**',
+                   '- [ x ] &&', '- [ x ] ||', '- [ x ] 2>&1', '- [ x ] > TODO',
+                   '- [ x ]<pendiente>', '- [ x ] && TODO', '- [ x ] || # TODO',
+                   '- [x] TO<!-- nota -->DO', '- [ ] TO**D**O', '1. ✅ Ejemplo de tarea',
+                   '1. [✓] TO~~texto retirado~~DO', '- [x] Ej<!-- nota -->emplo de tarea',
+                   '* [ x ] # TODO', '* [ x ]', '• [ x ] TODO', '◦ [x] Ejemplo de tarea', '→ [ x ] # TODO',
+                   '- [x] TO*D*O', '- [x] <i>Ejemplo de tarea</i>', '- [x] TO<em>D</em>O',
+                   'TO`D`O', '- [x] TO`D`O', '- [ x ] :', '- [ x ] && :', 'TODO:', '[ x ] && TODO:')
+        valid = ('[ x ] # verificar', '[ x ] 2>/dev/null', '[ x ] 2>&1', '<entrada [ x ]',
+                 '>salida [ x ]', '[ x ] 2>errores && printf ok', '[ x ] && git grep TODO',
+                 '- [x] <!-- nota --> git status', '1. [ x ] && git grep TODO',
+                 '- [x] git grep "Ejemplo de tarea"', '- [x] <entrada cat 2>&1',
+                 '[ x ] && <entrada cat 2>&1', '[ x ]&&printf ok', '1. ✅ git grep TODO',
+                 '- [x] git grep "TO<!-- nota -->DO"', 'git grep "~~anterior~~ TODO"',
+                 "awk '$1 < 3 && $2 > 4' datos", "git grep -E '<i>TODO</i>'",
+                 "[ x ] && jq 'select(.cantidad > 5)' datos", '<entrada cat >>salida',
+                 "<entrada git grep '<i>TODO</i>'", '[ x ] && :', '[ x ] || :',
+                 '[ x ] || : # Sin coincidencias', '[ x ] && : >/dev/null', '[ x ] || : 2>&1',
+                 '[ x ] && :;', '[ x ] && : # verificar', '- [ **x** ] git grep TODO',
+                 '- [ ~~antes~~ X ] git grep TODO', '- [<!-- nota --> x ] git grep TODO',
+                 '- [ <i>x</i> ] git grep TODO', '- [**X**] <entrada cat >>salida',
+                 '- [**x**] [ -e datos ] && git grep TODO',
+                 'git grep "TO~~x & y~~DO"', 'git grep -F "Ejemplo[x]: tarea"', 'git status ~~x > y~~',
+                 'git grep "Ejemplo [x] de tarea"', 'git grep "completar # nota"',
+                 '- [x] **2>errores git status**', '- [x] `2>errores git status`', '**2>errores printf ok**',
+                 '- [x] `<entrada cat >>salida`', '`<entrada cat >>salida`', '- [x] **<entrada cat >>salida**', '- [x] <!-- nota de dos\n líneas --> git grep TODO',
+                 '[ x ] # **TODO**', '[ x ] 2>&1 # **comprobar**')
+        for expected, commands in ((False, pending), (True, valid)):
+            for command in commands:
+                with self.subTest(command=command):
+                    request = sample()
+                    request['current']['runs']['read']['command'] = command
+                    code, report = execute(EVIDENCE, bind_snapshot(request))
+                    self.assertEqual((steps(command), code, report['ok']),
+                                     (expected, 0 if expected else 2, expected), repair)
+                    if not expected:
+                        self.assertIn('CA01', {error['id'] for error in report['errors']}, repair)
+                        self.assertEqual(report['verified'], [], repair)
+
+    def test_block_markers_do_not_describe_an_implementation(self):
+        repair = ('ERROR: La implementación pendiente acreditó un requisito. '
+                  'POR QUÉ: El formato de una lista no identifica el cambio entregado. '
+                  'CÓMO: Revisá CA02 en requirements y repetí make -s -C .github/quality verify-issue-evidence.')
+        for target in (ACCEPTANCE, EVIDENCE):
+            valid = sample()
+            baseline = execute(target, valid)
+            self.assertEqual(baseline[0], 0, repair)
+            for value in ('> TODO', '- [x]<!-- nota -->TODO', '- TODO\n- Pendiente',
+                          '1. TODO\n2. Ejemplo de tarea', '1. Ejemplo de tarea'):
+                with self.subTest(target=target, implementation=value):
+                    request = copy.deepcopy(valid)
+                    request['evidence']['requirements']['CA02']['implementation'] = value
+                    code, report = execute(target, request)
+                    self.assertEqual((code, report['verified'], [error['id'] for error in report['errors']]),
+                                     (2, [], ['CA02']), repair)
+                    self.assertEqual(execute(target, valid), baseline, repair)
+
+    def test_continuations_belong_to_their_field_requirement_or_child(self):
+        for key, start, note in (
+                ('Alcance', '**Alcance**', 'Exigir lectura en 1 s.'),
+                ('Alcance', '**Alcance**', '\nOtro párrafo en 1 s.'),
+                ('CA02', '- [ ] **CA02', '  - Rechazar antes de 1 s.'),
+                ('CA02', '- [ ] **CA02', '  <br>Rechazar antes de 1 s.'),
+                ('H01', '- [ ] #101', '\n  - Reabrir en 1 s.')):
+            with self.subTest(point=key, note=note):
+                body = example('epic' if key == 'H01' else 'issue')
+                line = next(row for row in body.splitlines() if row.startswith(start))
+                extended = body.replace(line, line + '\n' + note)
+                original = prepare(extended)
+                changed = prepare(extended.replace('1 s.', '900 s.'))
+                self.assertEqual({name for name in original if original[name] != changed[name]}, {key})
+                self.assertEqual(prepare(extended.replace('[ ]', '[x]') + '\n## Avance\n\nRevisado.'), original)
+
+    def test_changing_a_continuation_or_its_destination_requires_fresh_evidence(self):
+        request = sample()
+        line = next(row for row in request['issue'].splitlines() if row.startswith('- [x] **CA02'))
+        # The two literal backticks occur in distinct list items, so they
+        # cannot turn the reference between them into an inline code span.
+        items = '\n  - `\n  - Aplicar [límite][tiempo] en 1 s.\n  - `'
+        body = request['issue'].replace(line, line + items)
+        body += '\n[tiempo]: ./un-segundo\n'
+        quoted = body.replace(items, '\n  - `[límite][tiempo]`')
+        self.assertEqual(prepare(quoted), prepare(quoted.replace('./un-segundo', './otro')))
+        shared = body.replace('**Alcance** · ', '**Alcance** · [Ver][tiempo] ')
+        before, after = prepare(shared), prepare(shared.replace('./un-segundo', './otro'))
+        self.assertEqual({name for name in before if before[name] != after[name]}, {'Alcance', 'CA02'})
+        nested = shared.replace('[Ver][tiempo]', '![Ver [plazo][tiempo]](./tabla)')
+        self.assertNotEqual(prepare(nested)['Alcance'],
+                            prepare(nested.replace('./un-segundo', './otro'))['Alcance'])
+        request['issue'] = body
+        request['current']['contract'] = prepare(body).copy()
+        bind_snapshot(request)
+        for target in (ACCEPTANCE, EVIDENCE):
+            baseline = execute(target, request)
+            self.assertEqual(baseline[0], 0)
+            for damaged in (body.replace('1 s.', '900 s.'), body.replace('./un-segundo', './otro')):
+                with self.subTest(target=target, changed=damaged != body, link='./otro' in damaged):
+                    self.assert_rejected(dict(request, issue=damaged), 'CA02', target)
+                    self.assertEqual(execute(target, request), baseline)
+
+    def test_contract_detects_a_link_moving_to_another_label(self):
+        # A reference named X may be used by the description, never by its check mark.
+        base = example().replace('**I01** ', '**I01** Ver [x]. ') + '\n\n[x]: ./entrada\n'
+        original = prepare(base)
+        for mark in ('[x]', '[X]'):
+            with self.subTest(mark=mark):
+                checked = base.replace('[ ]', mark)
+                self.assertEqual(prepare(checked), original)
+                moved = prepare(checked.replace('./entrada', './otra'))
+                self.assertEqual({key for key in original if original[key] != moved[key]}, {'I01'})
+        body = example().replace('**I01** ', '**I01** Ver [entrada] y [salida]. ')
+        before = prepare(body + '\n\n[entrada]: ./datos')
+        after = prepare(body + '\n\n[salida]: ./datos')
+        self.assertNotEqual(before['I01'], after['I01'])
+
+    def test_document_references_bind_only_the_affected_rows_and_preserve_reviewer_identity(self):
+        request = sample()
+        body = request['issue'].replace(REVIEWER, f'[{REVIEWER}][equipo]').replace(
+            '**I01** ', '**I01** [Fuente][datos] ') + '\n\n[equipo]: ./roles\n[datos]: ./uno\n'
+        request['issue'] = body
+        request['current']['contract'] = prepare(body).copy()
+        bind_snapshot(request)
+        with self.subTest(case='reviewer'):
+            self.assertEqual(execute(EVIDENCE, request)[0], 0)
+        with self.subTest(case='destination'):
+            request['issue'] = body.replace('./uno', './dos')
+            self.assert_rejected(request, 'I01')
+        with self.subTest(case='unrelated'):
+            self.assertEqual(prepare(body + '[extra]: ./otro\n'), prepare(body))
 
     def test_verified_omission_and_recovery_per_criterion_and_verifier(self):
         valid = sample()
@@ -461,8 +681,78 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(execute('issue-snapshot', dict(reversed(list(current.items())))), (code, report))
         self.assert_rejected('{"files":{}, "files":{}}', 'Informe', 'issue-snapshot')
 
+    def test_results_identify_the_required_correction_without_disclosing_values(self):
+        cases = (
+            ('\u2800', '\u2800', 'passed', 'contenido visible'),
+            (OTHER, '<completar>', 'passed', 'contenido visible'),
+            ('0', OTHER, 'passed', 'diferencia entre el resultado esperado y el observado'),
+            (OTHER, OTHER, 'failed', 'estado de la prueba'),
+        )
+        for target in (ACCEPTANCE, EVIDENCE):
+            baseline = execute(target, sample())
+            self.assertEqual(baseline[0], 0)
+            for expected, observed, result, correction in cases:
+                with self.subTest(target=target, correction=correction, result=result):
+                    request = sample()
+                    request['current']['runs']['read'].update(expected=expected, observed=observed, result=result)
+                    report = self.assert_rejected(bind_snapshot(request), 'CA01', target)
+                    self.assertEqual(report['verified'], [])
+                    for identifier in ('CA01', 'V01'):
+                        repairs = [row['correction'] for row in report['errors'] if row['id'] == identifier]
+                        self.assertTrue(any(correction in repair for repair in repairs), repairs)
+                    self.assertEqual(execute(target, sample()), baseline)
+
     def test_literal_commands_and_outputs_are_not_template_prose(self):
-        for command, outcome in (('python3 check.py < issue.md > salida.json', '[]'),
+        for command in ('CI=true python3 -m unittest', 'NAME="a b" LC_ALL=C git status',
+                        'EXAMPLE=TODO git grep TODO', 'MODE= cat datos', 'echo CI=true',
+                        '<input sort> output', '<input sort > output', '1. <input sort> output',
+                        '<entrada git grep TODO> salida', '<"archivo de entrada" cat> "archivo de salida"',
+                        '[ -f datos ] 2>/dev/null && cat datos', '<b>cat</b> || :',
+                        'cat ~/in && cp ~/in ~/out', 'git status \\\n && git diff',
+                        'printf "%s" "a && b" | cat', 'cat ~/in | grep "TODO"',
+                        'git status | grep "&&"', "printf 'texto |'", r'echo \|',
+                        'npm test &&\n git status', 'git status || :', 'git status # nota &&',
+                        '<entrada.txt cat > salida.txt', 'git diff |& cat', 'git status >|salida',
+                        'todo.sh list', 'todo-cli add x', 'pendiente.sh', '1. Ejecutar el recorrido',
+                        'Todo el recorrido: abrir y guardar', '1. Todo el proceso: revisar los cambios',
+                        '- [x] todo.sh list', 'na -x'):
+            with self.subTest(action=command):
+                request = sample()
+                request['current']['runs']['read']['command'] = command
+                bind_snapshot(request)
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assertEqual(execute(target, request)[0], 0)
+        for marker in ('CI=true TODO', 'CI=true # TODO', 'CI=true', 'A= B="a b" pendiente',
+                       'git status && CI=true TODO', '2>salida MSG="A && B" # falta acción',
+                       '<comando exacto> salida', '<completar comando> archivo', '<input TODO> output',
+                       '<input sort> output && TODO', '[ -f datos ] 2>/dev/null && TODO', '[ -f datos ] > /dev/null |',
+                       '<b>cat</b> && TODO', '<b>cat</b> &&', 'cat ~/in && TODO ~/out',
+                       'cat ~alfa/in || TODO ~beta/out', 'git status \\\n && TODO',
+                       'TO\\\nDO', 'git status \\', 'git status \\\r\n |',
+                       '<comando exacto> --verbose', '1. <completar aquí> archivo.txt',
+                       'npm test &&', 'git status |', 'git status || # nota', 'git status |&',
+                       'git status && echo hecho ||', 'npm test &&\n TODO', 'git status | 2>log',
+                       'git status || : &&', 'TO<!-- texto && texto -->DO',
+                       'TODO - completar', 'todo... revisar', 'todo. salida', 'pendiente-',
+                       'pendiente de confirmar', 'TODO: guardar', 'todo # abrir', 'NA', 'N/A -x',
+                       'Todo el recorrido: {{completar}}', 'Todo el recorrido: // pendiente',
+                       '1. Todo el recorrido: /* pendiente */', 'Todo el caso: - [x] TODO',
+                       'Todo el recorrido: pendiente', 'Todo el recorrido: TODO', 'Todo el caso: # abrir'):
+            with self.subTest(prompt=marker):
+                request = sample()
+                request['current']['runs']['read']['command'] = marker
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assert_rejected(bind_snapshot(request), 'CA01', target)
+        for output in ('< completar >', '<completar: dato>', '<completar aquí>', '< REEMPLAZAR >',
+                       '< pendiente de confirmar >', '<TO\u2800DO>'):
+            with self.subTest(result=output):
+                request = sample()
+                request['current']['runs']['read'].update(expected=output, observed=output)
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assert_rejected(bind_snapshot(request), 'CA01', target)
+        for command, outcome in (('cat ejemplo.json', '{"estado":"<completar>"}'),
+                                  ('cat parcial.html', '<br>'),
+                                  ('python3 check.py < issue.md > salida.json', '[]'),
                                   ('python3 check.py <issue.md', '<b>Hola</b>'),
                                   ('cat <<EOF | python3 check.py\nDatos\nEOF', '{}'),
                                   ("gh api x --template '{{.body}}'", '0')):
@@ -471,7 +761,8 @@ class EvidenceTests(unittest.TestCase):
                 request['current']['runs']['read'].update(command=command, expected=outcome, observed=outcome)
                 bind_snapshot(request)
                 self.assertEqual(execute(EVIDENCE, request)[0], 0)
-        for blank in (' ', '\n', '<completar>', '...', '\u200b'):
+        for blank in (' ', '\n', '<completar>', '...', '\u200b', '\u2800', '\u3164', '\u034f',
+                      ' \u2800\u034f\n', '<com\u2800pletar>', '.\u3164..'):
             for field in ('command', 'expected'):
                 with self.subTest(field=field, value=blank):
                     request = sample()
@@ -531,6 +822,103 @@ class EvidenceTests(unittest.TestCase):
                 request = sample()
                 request['current']['runs']['read'].update(expected=outcome, observed=outcome)
                 self.assertEqual(execute(EVIDENCE, bind_snapshot(request))[0], 0)
+
+    def test_lists_and_redirections_preserve_the_action_between_them(self):
+        for item in ('', '1. ', '[x] ', '- [ ] ', '1) [x] ', '[x] 1. '):
+            for source in ('<datos', '0<datos', '2>errores <datos', '3<datos 0<&3', '<entrada#23.txt'):
+                for output in ('>copia', '>>copia', '>|copia', '2>&1', '>&2'):
+                    with self.subTest(item=item, source=source, output=output):
+                        prefix = f'{item}{source} '
+                        self.assertTrue(steps(f'{prefix}cat {output}'))
+                        for marker in ('TODO', '1.', '1.\u200b TODO', '[x] 1) TODO', 'completar aquí', '# pendiente'):
+                            self.assertFalse(steps(f'{prefix}{marker} {output}'), marker)
+
+    def test_formatting_preserves_list_markers_and_background_operators(self):
+        for marker in ('**1. TODO**', '**[x] TODO**', '_1. TODO_', '~~1. TODO~~', '`1) TODO`',
+                       '**1.** [x] TODO', '* **[x]** TODO', '**1.**', '**// TODO**', '1. _[x]_ TODO',
+                       '"1. TODO"', '«1. TODO»', '"[x] TODO"', '«[x] 1. TODO»', '“1. TODO”',
+                       '‘1. TODO’', "'[ ] TODO'", '1. «[x] TODO»', '"1. **TODO**"', '1. ‘completar’',
+                       '“1.” [x] TODO', '«[x]» // TODO', '&quot;1. TODO&quot;',
+                       '<data& TODO', '<data & TODO', '2>log& pendiente', '2>&1 & TODO', '<data& # TODO'):
+            with self.subTest(marker=marker):
+                self.assertFalse(steps(marker))
+        for action in ('**1. Revisar la tarea**', '`[x] cat informe`', '1. **git grep TODO**',
+                       '"1. Revisar la tarea"', '«[x] git grep TODO»', '“1. **git grep TODO**”',
+                       '"./mi programa" --check', '1. <"entrada 1" cat >>"salida 1"',
+                       'cat <data&', '2>&1 cat informe', '&>log cat informe', 'cat informe & wait',
+                       '& "$HOME/scripts/verificar.ps1"'):
+            with self.subTest(action=action):
+                self.assertTrue(steps(action))
+
+    def test_an_invisible_separator_cannot_turn_a_list_into_a_command(self):
+        for separator in ('\u034f', '&#847;', '\u115f', '\u1160', '\u17b4', '\u17b5', '\u2065',
+                          '\u3164', '\uffa0', '\ufff0', '\u2800', '\x01', '\U000e0100', '\U000e0fff'):
+            with self.subTest(separator=repr(separator)):
+                self.assertFalse(steps(f'1.{separator} TODO'))
+                self.assertFalse(steps(f'1. {separator}// TODO'))
+                self.assertTrue(steps(f'1.{separator} Comprobar la etiqueta «TODO».'))
+
+    def test_comments_and_control_operators_do_not_supply_an_action(self):
+        for marker in ('# TODO', '  # sin pasos', 'TODO # completar', 'TODO &&', 'TODO && echo',
+                       'TBD&', 'TODO: completar', 'FIXME; echo', 'TODO #', '&nbsp;', '[](<./informe>)',
+                       'T\u200bODO # comentario', '2>salida # TODO', '# datos\n# pendiente',
+                       '<datos.json pendiente && cat', 'TODO\nprobar', 'TODO&nbsp;# pendiente',
+                       'pendiente de definir', 'pendiente de confirmar', 'TODO... completar',
+                       '// TODO', '/* pendiente */', '>>salida && # pendiente', '[ ] # TODO',
+                       '[ ] TODO', '- [ ] TODO', 'completar aquí', 'ejemplo sin completar',
+                       '`TODO` # completar', '**TODO** # completar', '"TODO" # completar',
+                       '2>error.txt **TBD** &&', '0<entrada // comentario', '<!-- comprobar -->',
+                       'por definir # ejemplo', 'pendiente de decidir', '2>salida || # pendiente',
+                       '(TBD)', "'TBD' # completar", '_completar_ # pendiente', '- TODO', '@TODO',
+                       '& # pendiente', '[...] # TODO', '- # pendiente', '__TODO__ # falta', 'completar: # TODO',
+                       '[x] TODO', '[X] pendiente de definir', '1. TODO', '1) TODO', '2>log 3. TODO',
+                       '1. [x] TODO', '- [x] TODO', '2. **TODO** # completar', '1. # TODO',
+                       '1. // TODO', '[x] /* pendiente */', '- [ ] 2>log // TODO',
+                       '1.\u200b TODO', '1. \u200b// TODO', '[x]\ufe0f 1. TODO', '2> # TODO',
+                       '**1. TODO**', '**[x] TODO**', '<data& TODO',
+                       '"1. TODO"', '«1. TODO»', '"[x] TODO"', '“1. [ ] TODO”',
+                       '[ Informe ](TODO) [ ]', '[ Informe ](<nombre>) [ ]', '~~1. completar~~',
+                       '1. ~~completar~~', '~~reemplazar~~', '1. `~~completar~~`', '& TODO',
+                       '1.\u034f TODO', '1.&#847; TODO', '1. \u034f// TODO', '1. \u034f[x] TODO',
+                       '1.\u200b', '2>error#23.log TODO',
+                       '[ ](https://example.org)', '[ enlace ](<nombre>)', '[ ](informe.txt)', '2>log \u200b/* pendiente */',
+                       '1.\u2800 TODO', 'T\u2800ODO', 'TO\x01DO',
+                       'TO\x1cDO', 'TO\x1dDO', 'TO\x1eDO', 'TO\x0bDO', 'TO\x0cDO',
+                       'TO\x00DO', 'TO\x7fDO', 'TO\x85DO', 'TO&#x0c;DO',
+                       '1.', '1)', '1.   ', '2) ', '[x] 1. TODO', '- [x] 1. TODO',
+                       '1. [ ]', '1. 2) [x] TODO', '2>log 3.', '[x]', '2>log [ ]',
+                       '<entrada.txt TODO >>salida.txt', '<entrada.txt TODO 2>&1'):
+            with self.subTest(marker=marker):
+                request = sample()
+                request['current']['runs']['reject']['command'] = marker
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assert_rejected(bind_snapshot(request), 'CA02', target)
+        for action in ('git grep TODO', 'git grep "# TODO"', 'python3 validar.py # repetir',
+                       '# comprobación\n\npython3 validar.py', 'Buscar la etiqueta TODO y volver a probar',
+                       'cat < entrada && git grep FIXME', '0<entrada python3 validar.py',
+                       'git grep "pendiente de definir"', 'Completar el formulario y pulsar Guardar',
+                       './TODO', 'git grep "ejemplo sin completar"', '[ -e resultado ] && cat resultado',
+                       '<entrada.txt cat >salida.txt', '<entrada.txt >salida.txt cat',
+                       '2>errores.txt <entrada.txt cat >salida.txt', '<entrada.txt cat > salida.txt',
+                       '1. Completar el formulario y pulsar Guardar', '2) git grep TODO',
+                       '1. <entrada.txt cat >salida.txt', '[x] git grep TBD', '1. >out git grep TODO',
+                       '«[x] git grep TODO»', '"1. Revisar la tarea"', '“1. **git grep TODO**”',
+                       '& ./verificar.ps1', '& python -m unittest', '1. & ./verificar.ps1',
+                       '[ Informe ](https://example.org) y revisar el contenido',
+                       '<entrada#23.txt cat >salida.txt', '2>error#23.log cat entrada.txt',
+                       '<"entrada 1"#23.txt cat >salida.txt', '<entrada#23.txt cat >>salida.txt',
+                       '[ -e entrada.txt ] && grep FIXME entrada.txt', '[ -e archivo.XXX ] && cat archivo.XXX',
+                       '<entrada#23.txt [ -e entrada.txt ] && grep FIXME entrada.txt',
+                       '[[ -e entrada.txt ]] && grep TBD entrada.txt',
+                       '<entrada.txt cat >>salida.txt', '<entrada.txt cat 2>&1',
+                       '1. <entrada.txt cat >>salida.txt', '1. <entrada.txt cat 2>&1',
+                       '2) [x] <entrada.txt cat >|salida.txt', '0<entrada.txt cat 2>&1',
+                       'Abrir la tarea #23 y comprobar el rechazo.', 'test -n "$valor" && echo "hay valor"'):
+            with self.subTest(command=action):
+                request = sample()
+                request['current']['runs']['reject']['command'] = action
+                for target in (ACCEPTANCE, EVIDENCE):
+                    self.assertEqual(execute(target, bind_snapshot(request))[0], 0)
 
     def test_a_marker_as_data_or_an_initial_redirection_do_not_change_the_command(self):
         for action in ('git grep -n FIXME', '<entrada.json python3 -m unittest',

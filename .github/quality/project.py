@@ -1,5 +1,6 @@
 """Check fields and grouped views in a read-only ProjectV2 response."""
 from issue import finding
+from prompts import visible_literal
 from transitions import REQUIREMENTS
 
 PRIORITIES = ('P0', 'P1', 'P2', 'P3')
@@ -26,6 +27,12 @@ def nodes(connection, *keys):
     return None
 
 
+def named_rows(rows, name):
+    """Reject lookalikes alongside a required name without accepting them as substitutes."""
+    matches = [row for row in rows if visible_literal(row['name']) == name]
+    return matches if len(matches) == 1 and matches[0]['name'] == name else []
+
+
 def field_matches(name, field):
     if name in COLUMNS:
         return field.get('dataType') == 'TEXT'
@@ -35,6 +42,9 @@ def field_matches(name, field):
     values = set()
     for option in options:
         value = option.get('name') if isinstance(option, dict) else None
+        # Epic labels are free text. Other selectors require the exact documented spelling.
+        if name == 'Épica' and isinstance(value, str):
+            value = visible_literal(value)
         if not isinstance(value, str) or not value.strip() or value in values:
             return False
         values.add(value)
@@ -71,7 +81,7 @@ def verify(response):
         if name == 'Título':
             matches = [item for item in fields if item.get('dataType') == 'TITLE']
         else:
-            matches = [item for item in fields if item.get('name') == name]
+            matches = named_rows(fields, name)
         identifier = matches[0].get('id') if len(matches) == 1 else None
         if (not isinstance(identifier, str) or not identifier or identifier in identifiers.values()
                 or (name != 'Título' and not field_matches(name, matches[0]))):
@@ -81,7 +91,7 @@ def verify(response):
             identifiers[name] = identifier
     for group in GROUPS:
         name = 'Por ' + group.lower()
-        matches = [view for view in views if view.get('name') == name]
+        matches = named_rows(views, name)
         if (len(matches) != 1 or group not in identifiers
                 or not view_matches(matches[0], identifiers[group], set(identifiers.values()))):
             errors.append(finding(name, 'Vista incompleta o con agrupación incorrecta.',

@@ -18,9 +18,14 @@ permissions:
 
 jobs:
   templates:
-    name: Plantillas y verificadores
+    name: Plantillas y verificadores (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - name: Obtener las plantillas y sus pruebas
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -35,4 +40,7 @@ jobs:
           "$RUNNER_TEMP/quality/bin/python" -m pip install --require-hashes -r .github/quality/requirements.txt
           echo "$RUNNER_TEMP/quality/bin" >> "$GITHUB_PATH"
       - name: Probar preparación, rechazo y recuperación
-        run: python3 -m unittest discover -s .github/quality/tests -v
+        env:
+          QUALITY_SHARD_INDEX: ${{ strategy.job-index }}
+          QUALITY_SHARD_TOTAL: ${{ strategy.job-total }}
+        run: python3 .github/quality/parallel_tests.py

@@ -1,8 +1,11 @@
 """Check an exported GitHub Project schema through the public Make target."""
 import copy
 import json
+import os
 import subprocess
 import unittest
+
+from assertion_guidance import failure_for
 
 from test_templates import ROOT
 
@@ -37,10 +40,19 @@ def board():
 
 
 def result(response):
+    return read_project(json.dumps(response))
+
+
+def read_project(request, encoding=None):
     command = ['make', '-s', '-C', ROOT, 'verify-issue-project']
-    process = subprocess.run(command, input=json.dumps(response), text=True, capture_output=True, timeout=10)
+    payload = request.encode() if isinstance(request, str) else request
+    environment = dict(os.environ, PYTHONIOENCODING=encoding) if encoding else None
+    process = subprocess.run(command, input=payload, capture_output=True, timeout=10, env=environment)
     if not process.stdout:
-        raise AssertionError('Falta el informe sobre los campos y las vistas del tablero.')
+        raise AssertionError(
+            'ERROR: Falta el informe sobre los campos y las vistas del tablero. '
+            'POR QUÉ: No se puede contrastar la tarea con su fila. '
+            'CÓMO: Revisá la salida del tablero en .github/quality/project.py.')
     return process.returncode, json.loads(process.stdout)
 
 
@@ -49,6 +61,11 @@ def verify(project):
 
 
 class ProjectTests(unittest.TestCase):
+    failureException = failure_for(
+        'La fila del tablero difiere de la tarea o de su historial.',
+        'Una etapa incorrecta puede ocultar un bloqueo.',
+        'Contrastá los campos y las vistas con .github/quality/project.py.')
+
     def assert_rejected(self, project, identifier):
         code, report = verify(project)
         self.assertNotEqual(code, 0)
@@ -81,6 +98,40 @@ class ProjectTests(unittest.TestCase):
                 project[attribute]['pageInfo']['hasNextPage'] = True
                 self.assert_rejected(project, 'Proyecto')
 
+    def test_ambiguous_json_cannot_hide_public_or_partial_project_data(self):
+        request = json.dumps({'data': {'viewer': {'projectV2': board()}}}, ensure_ascii=False)
+        accepted = read_project(request)
+        self.assertEqual(accepted[0], 0)
+        for encoding in ('utf-8:strict', 'utf-8:replace', 'latin-1', 'ascii'):
+            with self.subTest(encoding=encoding):
+                damaged = b'{"confidencial":"\xff",' + request.encode()[1:]
+                code, report = read_project(damaged, encoding)
+                self.assertEqual(code, 2)
+                self.assertFalse(report['ok'])
+                self.assertEqual(report['errors'][0]['id'], 'Proyecto')
+                self.assertIn('JSON', report['errors'][0]['reason'])
+                self.assertNotIn('confidencial', str(report))
+                self.assertEqual(read_project(request, encoding), accepted)
+        for original, prefix in (
+            ('"public": false', r'"confidencial": "\ud800"'),
+            ('"public": false', '"public": true'),
+            ('"public": false', r'"\u0070ublic": true'),
+            ('"closed": false', '"closed": true'),
+            ('"hasNextPage": false', '"hasNextPage": true'),
+            ('"id": "F0"', '"id": "F0"'),
+            ('"id": "F0"', '"other": 1e999'),
+        ):
+            with self.subTest(prefix=prefix):
+                damaged = request.replace(original, prefix + ', ' + original, 1)
+                code, report = read_project(damaged)
+                self.assertEqual(code, 2)
+                self.assertFalse(report['ok'])
+                self.assertIn('JSON', report['errors'][0]['reason'])
+                self.assertIn('claves únicas', report['errors'][0]['correction'])
+                self.assertNotIn('confidencial', str(report))
+                self.assertEqual(report['errors'][0]['id'], 'Proyecto')
+                self.assertEqual(read_project(request), accepted)
+
     def test_missing_states_and_misconfigured_fields_are_reported_by_name(self):
         for state in STATES:
             with self.subTest(state=state):
@@ -104,6 +155,37 @@ class ProjectTests(unittest.TestCase):
                 else:
                     field['options'].remove({'name': option})
                 self.assert_rejected(project, field['name'])
+
+    def test_epic_options_need_distinct_visible_names(self):
+        repair = ('ERROR: Las opciones de Épica no se distinguen por su nombre visible. '
+                  'POR QUÉ: Un relleno puede ocultar una opción vacía o duplicada. '
+                  'CÓMO: Revisá los nombres en Épica y repetí make -s -C .github/quality verify-issue-project.')
+        expected = (0, {'check': 'verify-issue-project', 'ok': True, 'errors': []})
+        for names in (('\u2800',), ('\x01',), ('\u3164',), ('Edición', 'Edici\u2800ón'),
+                      ('Edición', 'Edición\x01'), ('Edición', ' Edicio\u0301n ')):
+            with self.subTest(names=ascii(names)):
+                project = board()
+                field = next(item for item in project['fields']['nodes'] if item['name'] == 'Épica')
+                field['options'] = [{'name': name} for name in names]
+                self.assert_rejected(project, 'Épica')
+                field['options'] = [{'name': 'Edición'}, {'name': 'Edición 2'}, {'name': '한글'}]
+                self.assertEqual(verify(project), expected, repair)
+
+    def test_required_names_are_literal_and_visually_unique(self):
+        for group, name in (('fields', 'Épica'), ('fields', 'Responsable'), ('views', 'Por épica')):
+            for suffix in ('\u2800', '\x01', '\ufe0f', '\u3164', '\u200b'):
+                with self.subTest(group=group, name=name, suffix=ascii(suffix)):
+                    project = board()
+                    rows = project[group]['nodes']
+                    original = next(item for item in rows if item['name'] == name)
+                    rows.append(dict(original, id='confidencial', name=name + suffix))
+                    self.assert_rejected(project, name)
+                    rows.remove(original)
+                    self.assert_rejected(project, name)
+                    rows[-1] = original
+                    self.assertEqual(verify(project), (0, {'check': 'verify-issue-project', 'ok': True, 'errors': []}),
+                                     'ERROR: El nombre restaurado sigue rechazado. POR QUÉ: El tablero debe recuperar '
+                                     'una sola coincidencia. CÓMO: Repetí make -s -C .github/quality verify-issue-project.')
 
     def test_each_view_needs_its_own_group_and_visible_tracking_columns(self):
         for index in range(3):
