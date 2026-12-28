@@ -403,6 +403,8 @@ class TemplateTests(unittest.TestCase):
         for value in ('Ejemplo[x]: tarea', 'Pendiente[x]: ana', '(TODO[x])', '([x]TODO)', '(Pendiente[✓])',
                       'Ejemplo[ ]: tarea', 'Ejemplo☑: tarea', 'Pendiente[ **x** ]: completar',
                       'Ejemplo [x] 1. de tarea', 'Pendiente 2) de confirmar',
+                      'TODO [x]: tarea', 'TODO [ ] : tarea', 'TODO : tarea', 'TODO&#9;: tarea',
+                      'Ejemplo [x]1. de tarea', 'Ejemplo 1.[x] de tarea', 'Ejemplo 1[x]. de tarea',
                       'Ejemplo[x]de tarea', 'Ej[ ]emplo[x]de tarea', 'Escribir[x]aquí',
                       'Ejemplo de[x]tarea', 'E[ ]jemplo[x]de[ ]tarea', 'Ejemplo[x]de tarea [Ficha](./datos.md)',
                       'TO [x] DO', '[Ejemplo](./datos.md)[x]de tarea', 'Ejemplo[x]de [tarea](./datos.md)',
@@ -433,6 +435,7 @@ class TemplateTests(unittest.TestCase):
                       '[Ej[ ]emplo[x]de datos](./datos.md)', 'Medir 2 > 1 y 1 < 2 en la tabla.',
                       'Ejemplode es el nombre del recurso.', 'Identificar el archivo loremipsum.txt.',
                       'Guardar la toma 1. Abrir la toma 2.', 'Versión 1.2.3 y 2.0.',
+                      'Ejemplo 1.5 de la tabla.', 'Ejemplo 1.5[x] de la tabla.', 'Todo el texto aparece.',
                       '- [ **x** ] [Ejemplo de datos](./datos.md)',
                       '1. [ ~~previo~~ X ]<!-- nota --> ![Ejemplo de datos](./datos.png)',
                       '- [<!--nota--> x ] [Ejemplo de datos][f]\n\n[f]: ./datos.md'):

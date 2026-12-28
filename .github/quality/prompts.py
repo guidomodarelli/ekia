@@ -56,7 +56,8 @@ EXAMPLE_START = re.compile('^' + phrases('ejemplo de') + r'\b', re.I)
 PROMPT_START = re.compile(
     rf'^(?:{EXAMPLE_OR_PENDING}(?:{PUNCTUATION_GAP}:|$)|{phrases("ejemplo sin completar")}|'
     rf'{phrases("pendiente de definir", "pendiente de confirmar", "pendiente de decidir")}\b|'
-    rf'{phrases("N/A", "NA")}\b|{phrases("TODO:", "completar aquí", "completar aqui")}|{REPLACE_HERE})', re.I)
+    rf'{phrases("N/A", "NA")}\b|{phrases("TODO")}{PUNCTUATION_GAP}:|'
+    rf'{phrases("completar aquí", "completar aqui")}|{REPLACE_HERE})', re.I)
 
 
 def active_tokens(tokens):
@@ -132,7 +133,8 @@ def instruction_text(label):
     """Compare the words of a prompt without changing shell operators or the original contract."""
     # A separate closing angle can belong to an instruction such as < nombre >.
     markers = LIST_SYMBOLS + ('-+#*' if '<' in label else '-+#*>')
-    return ' '.join(word for word in label.split() if word.strip(markers) and not NUMBERED_ITEM.fullmatch(word))
+    return ' '.join(word for word in label.split()
+                    if word.strip(markers) and not NUMBERED_ITEM.fullmatch(word.translate(SKIP_SYMBOLS).strip(markers)))
 
 
 def single_word(text):
