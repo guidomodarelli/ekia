@@ -9,6 +9,14 @@ def report(name, errors, **summary):
     raise SystemExit(int(bool(errors)))
 
 
+def read_request():
+    """Malformed or truncated JSON never authorizes a transition."""
+    try:
+        return json.load(sys.stdin)
+    except (RecursionError, ValueError):
+        return None
+
+
 def run(name):
     """Check dependencies before reading or contacting any service."""
     try:
@@ -23,5 +31,12 @@ def run(name):
     if name == 'verify-issue-dependencies':
         from dependencies import verify_dependencies
         return verify_dependencies()
+    if name == 'verify-issue-transition':
+        from transitions import verify
+        history, errors = verify(read_request())
+        report(name, errors, **history.summary())
+    if name == 'verify-issue-project':
+        from project import verify
+        report(name, verify(read_request()))
     check = {'verify-issue-readiness': readiness, 'verify-issue-checklist': checklist}[name]
     report(name, check(parse(sys.stdin.read())))

@@ -1,0 +1,13 @@
+[
+  {"state":"Backlog","actor":"Implementa","scope":"https://github.com/example/editor/issues/23"},
+  {"state":"Ready","actor":"Implementa","readiness":"https://github.com/example/editor/issues/23#issuecomment-1","dependencies":"https://github.com/example/editor/issues/23#issuecomment-2"},
+  {"state":"Blocked","actor":"Implementa","cause":"dependency","reason":"Una dependencia de guardado sigue abierta.","block":"https://github.com/example/editor/issues/23#issuecomment-3"},
+  {"state":"Ready","actor":"Implementa","resolution":"https://github.com/example/editor/issues/23#issuecomment-4","readiness":"https://github.com/example/editor/issues/23#issuecomment-5","dependencies":"https://github.com/example/editor/issues/23#issuecomment-6"},
+  {"state":"In Progress","actor":"Implementa","plan":"https://github.com/example/editor/issues/23#issuecomment-7"},
+  {"state":"In Review","actor":"Implementa","version":"v1","change":"https://github.com/example/editor/pull/41","tests":"https://github.com/example/editor/actions/runs/150"},
+  {"state":"Changes Requested","actor":"Revisa","version":"v1","criterion":"CA02","finding":"https://github.com/example/editor/pull/41#discussion_r111"},
+  {"state":"In Progress","actor":"Implementa","plan":"https://github.com/example/editor/issues/23#issuecomment-8"},
+  {"state":"In Review","actor":"Implementa","version":"v2","change":"https://github.com/example/editor/pull/41","tests":"https://github.com/example/editor/actions/runs/151"},
+  {"state":"In Verification","actor":"Revisa","version":"v2","review":"https://github.com/example/editor/pull/41#pullrequestreview-133"},
+  {"state":"Done","actor":"Revisa","version":"v2","acceptance":"https://github.com/example/editor/issues/23#issuecomment-9","integration":"https://github.com/example/editor/actions/runs/153","done":"https://github.com/example/editor/issues/23#issuecomment-10"}
+]

@@ -38,6 +38,10 @@ class Issue:
     children: list[tuple[str, bool]] = field(default_factory=list)
     errors: list[dict] = field(default_factory=list)
 
+    def identifiers(self):
+        """List declared checks and the stable row IDs used for child deliveries."""
+        return [*self.checked, *(f'H{index:02}' for index in range(1, len(self.children) + 1))]
+
     def add_box(self, section, text, checked, line_number):
         """A checklist row has a stable ID, or identifies a mandatory child."""
         if section == CHILDREN:

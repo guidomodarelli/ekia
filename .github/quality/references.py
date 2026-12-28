@@ -18,3 +18,8 @@ def resolve(value, repository):
     if not REPOSITORY.fullmatch(owner):
         return None
     return f"{owner.lower()}#{match['number']}"
+
+
+def proof_identity(link):
+    """GitHub exposes a pull request through both the issues and pull routes."""
+    return re.sub(r'^(https://github\.com/[^/]+/[^/]+)/pull/', r'\1/issues/', link.lower())

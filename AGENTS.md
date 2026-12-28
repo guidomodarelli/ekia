@@ -10,6 +10,10 @@ Reglas para los agentes (Claude, Codex) que trabajan en el kit ekia y en Reloop.
 - **Nunca mantengas compatibilidad hacia atrás.** Usá solo el formato vigente para guiones, videos, estilos, fuentes, configuraciones y datos. Al cambiarlo, actualizá en el mismo cambio a quienes lo escriben y lo leen, las pruebas y la documentación. Eliminá los alias, migraciones y rutas que solo sirven a versiones anteriores. Conservá los archivos originales del usuario y verificá el flujo actual.
 - Cargá cada skill aplicable una vez por contexto y reutilizala. Si no está disponible, avisá y aplicá estos criterios con lo que haya instalado.
 
+## Tareas en GitHub
+
+Seguí el [flujo por etapas](.github/quality/workflow.md) para épicas, tareas y subtareas. Confirmá Ready y dependencias antes de implementar. Registrá por ID la evidencia de la versión, el responsable y la acción siguiente. Además de tu propia revisión, exigí que otra persona o agente inspeccione y repita los controles. Solo pasá a Done y cerrá con todos los requisitos, pruebas, entregas hijas e integración aprobados. Ante un cierre prematuro, reabrí y documentá el motivo. Si cambia la entrega, repetí las verificaciones afectadas. Conservá la información privada en su entorno.
+
 ## Orquestación con subagentes
 
 Adaptado de Trama (`AGENTS.md`, «Orquestación con subagentes»).
