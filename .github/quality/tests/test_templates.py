@@ -235,6 +235,93 @@ class TemplateTests(unittest.TestCase):
                 self.assertIn('Objetivo', {item['id'] for item in evaluate(example().replace(
                     'Conservar las marcas de tiempo al guardar una transcripción.', text))[1]['errors']})
 
+    def assert_reference(self, body, field=None):
+        """Report both the expected readiness decision and how to reproduce a discrepancy."""
+        expected = f'rechazar únicamente {field}' if field else 'aceptar la referencia válida'
+        message = (f'ERROR: Se esperaba {expected}. '
+                   'POR QUÉ: Un destino incorrecto puede ocultar una tarea incompleta o bloquear un recurso válido. '
+                   'CÓMO: Revisá la etiqueta y el destino en .github/quality/prompts.py y repetí '
+                   'make -s -C .github/quality verify-issue-readiness con el documento del caso.')
+        status, report = evaluate(body)
+        if field:
+            self.assertEqual((status, report['ok'], [item['id'] for item in report['errors']]), (2, False, [field]),
+                             message)
+        else:
+            self.assertEqual((status, report), (0, {'check': 'verify-issue-readiness', 'ok': True, 'errors': []}),
+                             message)
+
+    def test_reference_messages_explain_what_to_repair(self):
+        message = ('ERROR: El fallo de referencia no indica cómo resolverlo. '
+                   'POR QUÉ: Una prueba fallida debe permitir reproducir y corregir el caso. '
+                   'CÓMO: Revisá assert_reference en .github/quality/tests/test_templates.py.')
+        with self.assertRaisesRegex(AssertionError, r'ERROR: .*Evidencia.*POR QUÉ: .+CÓMO: .*verify-issue-readiness', msg=message):
+            self.assert_reference(example(), 'Evidencia')
+
+    def test_only_real_link_destinations_can_be_template_instructions(self):
+        original = 'Adjuntar al PR el archivo de prueba y el resultado del test por criterio.'
+        for target in ('url-del-informe', 'pegar-enlace-aquí', 'pegar enlace aquí'):
+            for link, definition in ((f'[Informe](<{target}>)', ''),
+                                     ('![Informe][ficha]', f'[ficha]: <{target}>')):
+                with self.subTest(link=link, target=target):
+                    self.assert_reference(example().replace(original, link) + '\n\n' + definition, 'Evidencia')
+        for valid in ('[Ficha](nombre "[x](<nombre>)")', '`[x](<nombre>)` y [Ficha](nombre)',
+                      '[Informe](<./url-del-informe>)', '[Evidencia](<pegar-enlace-aquí.md>)',
+                      '[Ficha](<https://example.org/url-del-informe>)'):
+            with self.subTest(valid=valid):
+                self.assert_reference(example().replace(original, valid))
+
+    def test_link_targets_survive_quoting_and_escaped_brackets(self):
+        original = 'Adjuntar al PR el archivo de prueba y el resultado del test por criterio.'
+        for value, definition in (('Ver "[Ficha][r]"', '[r]: TODO'),
+                                  (r'[Ficha\\](<nombre>)', ''),
+                                  (r'[Ficha][a\]:b]', r'[a\]:b]: <nombre>')):
+            with self.subTest(value=value):
+                self.assert_reference(example().replace(original, value) + '\n\n' + definition, 'Evidencia')
+
+    def test_only_the_destination_of_the_reference_counts_as_a_marker(self):
+        original = 'Adjuntar al PR el archivo de prueba y el resultado del test por criterio.'
+        body = example().replace(original, '[Ficha][r]')
+        for definition, valid in (('[r]: nombre "[x](<nombre>)"', True),
+                                  ('[r]: nombre\n  "ver ]: <nombre>"', True),
+                                  ('> [r]:\n> <nombre>', False),
+                                  ('> [r]:\n> <./nombre>', True)):
+            with self.subTest(definition=definition):
+                self.assert_reference(body + '\n\n' + definition, None if valid else 'Evidencia')
+
+    def test_template_destinations_are_checked_at_their_definition(self):
+        original = 'Adjuntar al PR el archivo de prueba y el resultado del test por criterio.'
+        for target in ('<nombre>', '<_nombre_>', '<descripcio\u0301n>', '<nombre\ufe0f>', '<nom&#8203;bre>'):
+            for link in (f'[Ficha]({target})', f'![Ficha][r]\n\n[r]: {target}'):
+                with self.subTest(link=link):
+                    label, _, definition = link.partition('\n\n')
+                    self.assert_reference(example().replace(original, label) + '\n\n' + definition, 'Evidencia')
+        for target in ('<./TODO>', '<./informe.md>', 'nombre', 'nombre "<nombre>"'):
+            with self.subTest(target=target):
+                body = example().replace(original, '[Ficha][r]') + f'\n\n[r]: {target}\n'
+                self.assert_reference(body)
+
+    def test_decoded_destinations_cannot_hide_instructions(self):
+        original = 'Adjuntar al PR el archivo de prueba y el resultado del test por criterio.'
+        for target in ('T&#8203;ODO', '%E2%80%8BTODO', '%C2%A0TODO', 'T&#xFE0F;ODO'):
+            with self.subTest(target=target):
+                self.assert_reference(example().replace(original, f'[Informe]({target})'), 'Evidencia')
+        self.assert_reference(example().replace(original, '[Informe](./datos%20finales)'))
+
+    def test_document_references_cannot_hide_empty_labels_or_duplicate_roles(self):
+        objective = 'Conservar las marcas de tiempo al guardar una transcripción.'
+        implementation = 'Validar los tiempos antes de escribir y conservar la precisión original.'
+        for original, value, target, field in (
+                (objective, '[][ficha]', './registro.md', 'Objetivo'),
+                (objective, '[&nbsp;][Ficha]', './registro.md', 'Objetivo'),
+                (objective, '[Informe][ficha]', 'TODO', 'Objetivo'),
+                (implementation, '[][ficha]', './registro.md', 'I01'),
+                ('Equipo de control editorial', '[Equipo de transcripción][ficha]', './roles', 'Revisa')):
+            with self.subTest(value=value, field=field):
+                body = example().replace(original, value) + f'\n\n[ficha]: {target}\n'
+                self.assert_reference(body, field)
+        valid = example().replace(objective, '[Informe][ficha]') + '\n\n[ficha]: ./registro.md\n'
+        self.assert_reference(valid)
+
     def test_multiline_evidence_preserves_word_boundaries(self):
         for separator in ('\n', '  \n'):
             with self.subTest(separator=separator):

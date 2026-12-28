@@ -4,6 +4,8 @@ En **Issues → New issue** elegí una [épica](../ISSUE_TEMPLATE/epic.md), una 
 
 ## Antes de empezar
 
+El control lee el texto visible de los campos y las casillas. Si usás enlaces o imágenes, completá también el destino, incluso cuando lo definas al pie de la tarea. Por ejemplo, reemplazá `[Informe](<url-del-informe>)` por `[Informe](./informe.md)`. Para archivos sin extensión usá una ruta explícita como `./informe`. El formato del nombre no permite asignar a la misma persona para implementar y revisar.
+
 1. Acordá el resultado observable, el alcance, los datos permitidos y dos responsables distintos. Indicá dónde quedarán las pruebas. Usá P0 para lo primero y P3 para lo último.
 2. Escribí las referencias como `#23`, `organizacion/proyecto#23` o URL completa de la incidencia en GitHub. Separá dependencias con comas. Si no hay, escribí `Ninguna`. Una subtarea siempre tiene superior. En una épica enumerá todas las hijas obligatorias bajo «Tareas de la épica», una por casilla.
 3. Definí la implementación, los casos principal, límite y de recuperación, y cómo se distingue un acierto de un fallo. Usá una línea por campo o casilla, respetá los títulos y los identificadores. Para ampliar usá I02, CA04, V05 → CA04 y sucesivos. V04 queda reservado para la revisión independiente.
