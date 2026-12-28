@@ -7,6 +7,8 @@ from editorial.audience import validate_audience
 from editorial.plan import ACCENT_GAPS, validate_options
 
 SLUG = re.compile(r"[a-z0-9][a-z0-9_-]*")
+PROFILE = re.compile(rf"{SLUG.pattern}(?:/{SLUG.pattern})?")
+PROJECTS_FOLDER = "proyectos"
 DEFAULT_STYLE = "ekia"
 KINETIC = "kinetic"
 AUTO_GRAPHICS = "auto"
@@ -17,9 +19,24 @@ MUSIC_MAX_DB = -18
 
 
 def identifier(value, field):
-    if not isinstance(value, str) or not SLUG.fullmatch(value):
+    pattern = PROFILE if field == "profile" else SLUG
+    if not isinstance(value, str) or not pattern.fullmatch(value):
         raise ValueError(f"Usá letras minúsculas, números, guion o guion bajo en {field}.")
     return value
+
+
+def profile_parts(profile):
+    """Map a person or a single owner/project identifier onto private workspace folders."""
+    owner, _, project = identifier(profile, "profile").partition("/")
+    return (owner, PROJECTS_FOLDER, project) if project else (owner,)
+
+
+def profile_path(root, profile):
+    """Resolve the same project settings for preproduction and automatic direction."""
+    parts = profile_parts(profile)
+    if len(parts) == 1:
+        return local_path(root, "profiles", parts[0] + ".director.json")
+    return local_path(root, "profiles", *parts, "director.json")
 
 
 def local_path(root, *parts):
@@ -62,7 +79,7 @@ def validate_preferences(settings):
 
 def learned_path(workspace, profile, style):
     """Write only to the private store scoped to the workspace, person and style."""
-    return local_path(workspace, "profiles", ".learned", identifier(profile, "profile"),
+    return local_path(workspace, "profiles", ".learned", *profile_parts(profile),
                       identifier(style, "style") + ".json")
 
 

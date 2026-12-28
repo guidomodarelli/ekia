@@ -152,10 +152,10 @@ import argparse, hashlib, json, os, re, statistics, subprocess, sys, tempfile, t
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ff, reloop
-from text_limits import has_text, one_line, paragraphs, too_long, visible_text
+from text_limits import has_text, paragraphs, too_long, visible_text
 from pathlib import Path
 from console_ui import ACCENT, BOLD, CommandHelp, Console
-from director.profile_data import identifier, local_path, read_record
+from director.profile_data import identifier, profile_path, read_record
 from editorial.audience import normalized, unexplained, validate_audience
 from editorial.narrative import review_script
 from editorial.reel_context import PRIVATE_FIELDS, context_path, private_fields, publication_context, save_context
@@ -767,7 +767,7 @@ def script_audience(document, workspace=None):
     if workspace is None and not Path("profiles").is_dir():
         workspace = work_folder()
     root = Path(workspace or ".").resolve()
-    path = local_path(root, "profiles", profile + ".director.json")
+    path = profile_path(root, profile)
     if not path.is_file():
         raise ValueError(f"No encuentro la ficha local {path.name}. Revisá profile o indicá audience.")
     settings = read_record(path).get("preferences", {})

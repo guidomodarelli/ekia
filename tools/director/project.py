@@ -8,7 +8,7 @@ import subprocess
 
 import ff
 from editorial.review_copies import companions
-from .profile_data import local_path
+from .profile_data import local_path, profile_parts
 
 EDITED_FOLDER = "3 Edited"
 WORK_SUFFIX = ".work"
@@ -86,9 +86,10 @@ def next_version_number(folder):
     return max(taken) + 1
 
 
-def reserve(workspace, source, output=None):
+def reserve(workspace, source, output=None, *, profile=None):
     """Reserve the version by creating its private work directory exclusively."""
     validate_output(output)
+    parts = profile_parts(profile) if profile is not None else ()
     if output is not None:
         project = Project(output.parent.resolve() / output.name)
         project.output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -101,7 +102,8 @@ def reserve(workspace, source, output=None):
         return project
     if source.stem in (".", ".."):
         raise ValueError("El nombre de la grabación no sirve como carpeta. Usá --output.")
-    folder = local_path(workspace, EDITED_FOLDER, source.stem)
+    project_scope = parts if len(parts) > 1 else ()
+    folder = local_path(workspace, EDITED_FOLDER, *project_scope, source.stem)
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     version = next_version_number(folder)
     while True:

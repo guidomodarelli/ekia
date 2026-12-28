@@ -39,7 +39,7 @@ def _prepare(options, console):
     formats = [orientation(path) for path in options.sources]
     selected = options.format or formats[0]
     bind_workspace(options.workspace)
-    project = reserve(options.workspace, options.sources[0], options.output)
+    project = reserve(options.workspace, options.sources[0], options.output, profile=options.profile)
     profile, style = project_settings(project, options.profile, options.style)
     context = context_for(options.workspace, profile, style, orientation=selected,
                           graphics=options.graphics, explicit_style=options.style is not None)

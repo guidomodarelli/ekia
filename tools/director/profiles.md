@@ -2,6 +2,12 @@
 
 La edición sin persona usa el estilo `ekia` y excluye todos los recursos personales. Un perfil nuevo puede empezar sin ficha. El informe avisa que falta su configuración privada.
 
+## Proyectos de una persona
+
+Para una marca de la misma persona usá `--profile ana/taller`. Esa misma identidad va en `para: ana/taller` y en el campo `profile` del guion. El ejemplo reserva cada pieza en `3 Edited/ana/proyectos/taller/<toma>/vN/` y respeta una salida elegida con `--output`. Usá solo dos identificadores válidos separados por una barra. El estilo y la biblioteca siguen siendo nombres simples.
+
+La ficha de la marca vive en `profiles/ana/proyectos/taller/director.json`. Aplicá los criterios comunes y las preferencias de esa ficha. Cada proyecto conserva su público, sus recursos y su aprendizaje en forma independiente. Los ajustes se guardan en `profiles/.learned/ana/proyectos/taller/<estilo>.json`. Para habilitar un catálogo propio, indicá `"library": "taller"` en la ficha y `"owner": "ana/taller"` en `assets/ana/proyectos/taller/recursos/director.json`. Sin catálogo se omiten esos recursos.
+
 ## Preparar la ficha
 
 Guardá la configuración en la carpeta de trabajo privada. Para el perfil de ejemplo `ana`, el archivo es `profiles/ana.director.json`.

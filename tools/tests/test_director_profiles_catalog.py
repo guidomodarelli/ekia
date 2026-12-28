@@ -5,6 +5,8 @@ import subprocess
 from PIL import Image
 import pytest
 
+from diagnostics import diagnostic
+
 import ff
 from director.profiles import load_profile
 
@@ -107,3 +109,50 @@ def test_a_wrong_label_of_a_take_says_which_one(tmp_path, library, wrong):
     save(library / "director.json", {"owner": "lara", "catalog": [{**entry(), **wrong}]})
     with pytest.raises(ValueError, match=next(iter(wrong))):
         load_profile(tmp_path, "lara")
+
+
+def test_a_project_uses_its_own_audience_and_assets_under_one_person(tmp_path, library):
+    from preproduction import script_audience
+
+    profile = "lara/taller"
+    record = tmp_path / "profiles/lara/proyectos/taller/director.json"
+    assets = tmp_path / "assets/lara/proyectos/taller/recursos"
+    audience = {"viewer": "Quien quiere arreglar una bicicleta"}
+    save(record, {"library": "taller", "preferences": {"audience": audience}})
+    save(assets / "director.json", {"owner": profile, "catalog": [entry()]})
+    Image.new("RGB", (8, 8), "green").save(assets / "page.png")
+    assert script_audience({"profile": profile}, tmp_path) == audience, diagnostic(
+        "Se escribió para otro público.",
+        "el guion pertenece al proyecto.",
+        "revisá script_audience en preproduction.py.")
+    context = load_profile(tmp_path, profile)
+    assert context["profile"] == profile, diagnostic(
+        "Cambió la identidad seleccionada.",
+        "la edición perdería su ámbito.",
+        "revisá load_profile en director/profiles.py.")
+    assert context["preferences"]["audience"] == audience, diagnostic(
+        "La edición y el guion usan públicos distintos.",
+        "deben leer la misma ficha.",
+        "revisá profile_path en director/profile_data.py.")
+    assert context["catalog"][0]["id"] == "page", diagnostic(
+        "Falta la ilustración autorizada.",
+        "el catálogo vive bajo la marca.",
+        "revisá load_catalog en director/profile_catalog.py.")
+    assert not load_profile(tmp_path, "lara/otro")["catalog"], diagnostic(
+        "Otra marca recibió recursos privados.",
+        "una ficha nueva debe empezar sin ellos.",
+        "revisá las rutas de director/profile_catalog.py.")
+    save(assets / "director.json", {"owner": "lara", "catalog": [entry()]})
+    with pytest.raises(ValueError, match="owner"):
+        load_profile(tmp_path, profile)
+    save(record, {"library": "drawings"})
+    with pytest.raises(ValueError, match="library"):
+        load_profile(tmp_path, profile)
+
+
+def test_a_project_cannot_read_its_siblings_configuration(tmp_path):
+    target = tmp_path / "profiles/lara/proyectos/taller/director.json"
+    save(target, {"style": "kinetic"})
+    (target.parent.parent / "otro").symlink_to(target.parent, target_is_directory=True)
+    with pytest.raises(ValueError, match="sin enlaces"):
+        load_profile(tmp_path, "lara/otro")
