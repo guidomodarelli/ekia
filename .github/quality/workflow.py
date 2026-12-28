@@ -2,10 +2,10 @@
 import json
 import os
 from pathlib import Path
-import re
 
 from closure import blocked, handle_closure
 from github_api import GitHubError, get, request
+from policy import trusted_accounts
 from pulls import closing_links, handle_pull
 from references import REPOSITORY
 from runner import read_request
@@ -13,7 +13,6 @@ from runner import read_request
 REPORT = 'report'
 ENFORCE = 'enforce'
 REOPEN = 'reopen'
-ACCOUNT = re.compile(r'[1-9][0-9]{0,18}')
 OUTCOMES = {
     'ready': 'La tarea referenciada está preparada. La entrega sigue pendiente.',
     'verified': 'La evidencia corresponde al cierre y a la entrega comprobada.',
@@ -42,13 +41,12 @@ def dispatch(payload, environment, *, read=get, query=closing_links, writer=requ
     if event != 'issues' or (mode == REOPEN and (environment.get('GITHUB_ACTIONS') != 'true'
                                                 or environment.get('GITHUB_REF') != 'refs/heads/' + branch)):
         return blocked(GitHubError('configuration'))
-    accounts = [environment.get('GITHUB_REPOSITORY_OWNER_ID', '')]
-    additional = environment.get('QUALITY_ATTESTORS', '')
-    if additional:
-        accounts.extend(value.strip() for value in additional.split(','))
-    if not all(ACCOUNT.fullmatch(value) for value in accounts):
-        return blocked(GitHubError('configuration'))
-    return handle_closure(payload, repository, branch, {int(value) for value in accounts},
+    try:
+        accounts = trusted_accounts(environment.get('GITHUB_REPOSITORY_OWNER_ID', ''),
+                                    environment.get('QUALITY_ATTESTORS', ''))
+    except GitHubError as error:
+        return blocked(error)
+    return handle_closure(payload, repository, branch, accounts,
                           read=read, write=writer if mode == REOPEN else None)
 
 

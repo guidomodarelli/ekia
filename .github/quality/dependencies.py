@@ -35,7 +35,10 @@ class Graph:
     issues: dict[str, Issue] = field(default_factory=dict)
     documents: dict[str, dict] = field(default_factory=dict, repr=False)
     edges: dict[str, dict[str, str]] = field(default_factory=dict)
+    native: dict[str, dict[str, list[str]]] = field(default_factory=dict, repr=False)
     paths: dict[str, str] = field(default_factory=dict)
+    incomplete: dict[str, set[str]] = field(default_factory=dict, repr=False)
+    postorder: list[str] = field(default_factory=list, repr=False)
     errors: list[dict] = field(default_factory=list)
 
     def block(self, identifier, code, status=None):
@@ -65,14 +68,18 @@ def check_delivery(graph, path, data, issue):
             graph.errors.append({**error, 'code': 'checklist', 'id': row(path, error['id'])})
 
 
-def outgoing(graph, path, issue, native, owner):
+def outgoing(graph, current, issue, native):
     """Merge Markdown and native references without double counting a delivery."""
+    path = graph.paths[current]
+    owner = current.partition('#')[0]
     dependencies = issue.fields.get('Dependencias')
     invalid = {error['id'] for error in issue.errors}
     if not dependencies or 'Dependencias' in invalid:
+        graph.incomplete.setdefault(current, set()).add('B')
         graph.block(row(path, 'Dependencias'), 'invalid')
         dependencies = 'Ninguna'
     if 'Hijas' in invalid or (issue.fields.get('Tipo') == 'Épica' and not issue.children):
+        graph.incomplete.setdefault(current, set()).add('H')
         graph.block(row(path, 'Hijas'), 'invalid')
     declared = {'H': [reference for reference, _ in issue.children], 'B': [] if dependencies == 'Ninguna' else dependencies.split(',')}
     edges = {}
@@ -83,6 +90,7 @@ def outgoing(graph, path, issue, native, owner):
             target = resolve(reference.strip(), owner)
             identifier = f'{group}{position:02}'
             if not target:
+                graph.incomplete.setdefault(current, set()).add(group)
                 graph.block(row(path, identifier), 'reference')
             elif target not in seen:
                 seen.add(target)
@@ -113,6 +121,7 @@ def inspect(reference, repository, allowed=(), *, read=get):
         current, path, leaving = stack.pop()
         if leaving:
             active.remove(current)
+            graph.postorder.append(current)
             continue
         if current in active:
             graph.block(path, 'cycle')
@@ -135,11 +144,17 @@ def inspect(reference, repository, allowed=(), *, read=get):
             issue = graph.issues[current] = parse(data['body'] or '')
             if path:
                 check_delivery(graph, path, data, issue)
-            links = relations(read, endpoint, data)
+            links, failures = relations(read, endpoint, data)
+            graph.native[current] = links
+            if failures:
+                graph.incomplete[current] = set(failures)
+                for group, error in failures.items():
+                    label = 'Hijas' if group == 'H' else 'Dependencias'
+                    graph.block(row(path, label), error.code, error.status)
         except GitHubError as error:
             graph.block(path or 'Raíz', error.code, error.status)
             continue
-        edges = graph.edges[current] = outgoing(graph, path, issue, links, owner)
+        edges = graph.edges[current] = outgoing(graph, current, issue, links)
         active.add(current)
         stack.append((current, path, True))
         for identifier, target in reversed(edges.items()):

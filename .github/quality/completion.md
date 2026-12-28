@@ -1,6 +1,6 @@
 # Verificar una entrega y recuperar un cierre prematuro
 
-**Primero probá en modo informativo.** El [workflow](../workflows/completion.yml) usa la rama de confianza, informa observaciones y deja la decisión a la persona responsable. Las correcciones automáticas requieren una política explícita. Ninguna de estas acciones cierra tareas, marca casillas, acepta PR ni cambia el tablero.
+**Primero probá en modo informativo.** El [workflow](../workflows/completion.yml) usa la rama de confianza, informa observaciones y deja la decisión a la persona responsable. Las correcciones automáticas requieren una política explícita. Ninguna de estas acciones cierra tareas, marca casillas, acepta PR ni cambia el tablero. Para una épica, [verificá también el progreso por nivel y la integración de todas las ramas](epics.md).
 
 ## Preparar el registro
 

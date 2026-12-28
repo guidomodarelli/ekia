@@ -75,25 +75,26 @@ def identity(data):
     return target
 
 
-def related(read, endpoint, expected):
-    """GitHub issue URLs, rather than local numbers, identify cross-repository records."""
-    if type(expected) is int and expected == 0:
-        return []
-    return list(paged(read, endpoint, expected, identity))
-
-
 def relations(read, endpoint, data):
-    """Read native children and blockers. An absent count still requires an explicit list."""
-    result = {}
+    """Keep known edges when one relation is inaccessible. Failures still prevent approval."""
+    result = {'H': [], 'B': []}
+    failures = {}
     for key, field, count, route in (
         ('H', 'sub_issues_summary', 'total', 'sub_issues'),
         ('B', 'issue_dependencies_summary', 'total_blocked_by', 'dependencies/blocked_by'),
     ):
-        summary = data.get(field)
-        if summary is not None and not isinstance(summary, dict):
-            raise GitHubError('incomplete')
-        result[key] = related(read, f'{endpoint}/{route}', (summary or {}).get(count))
-    return result
+        try:
+            summary = data.get(field)
+            if summary is not None and not isinstance(summary, dict):
+                raise GitHubError('incomplete')
+            expected = (summary or {}).get(count)
+            if type(expected) is int and expected == 0:
+                continue
+            entries = page_entries(read, f'{endpoint}/{route}', expected, identity)
+            result[key].extend(identifier for identifier, _ in entries)
+        except GitHubError as error:
+            failures[key] = error
+    return result, failures
 
 
 def numeric_id(item):
@@ -109,22 +110,35 @@ def listing(read, endpoint, expected=None):
 
 def paged(read, endpoint, expected, identify):
     """Require all pages and unique IDs for events, comments and other issue resources."""
+    return dict(page_entries(read, endpoint, expected, identify))
+
+
+def page_entries(read, endpoint, expected, identify):
+    """Stream known identities. Partial results never count as a successful page."""
     if expected is not None and (type(expected) is not int or expected < 0):
         raise GitHubError('incomplete')
-    entries = {}
+    seen = set()
     page = 1
     while True:
         batch = read(f'{endpoint}?per_page={PAGE_SIZE}&page={page}')
         if not isinstance(batch, list) or len(batch) > PAGE_SIZE:
             raise GitHubError('incomplete')
+        incomplete = False
         for item in batch:
-            key = identify(item)
-            if key in entries:
-                raise GitHubError('incomplete')
-            entries[key] = item
+            try:
+                key = identify(item)
+            except GitHubError:
+                incomplete = True
+                continue
+            if key in seen:
+                incomplete = True
+                continue
+            seen.add(key)
+            yield key, item
+        if incomplete:
+            raise GitHubError('incomplete')
         if len(batch) < PAGE_SIZE:
             break
         page += 1
-    if expected is not None and len(entries) != expected:
+    if expected is not None and len(seen) != expected:
         raise GitHubError('incomplete')
-    return entries

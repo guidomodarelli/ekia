@@ -63,6 +63,9 @@ def run(name):
     if name == 'verify-issue-dependencies':
         from dependencies import verify_dependencies
         return verify_dependencies()
+    if name == 'verify-epic-completion':
+        from epics import verify_epic
+        return verify_epic()
     if name == 'verify-issue-transition':
         from transitions import verify
         history, errors = verify(read_request())

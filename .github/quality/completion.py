@@ -1,9 +1,9 @@
 """Verify the signed-off delivery and its board history as a single record."""
 import re
 
-from artifacts import artifact, same_version
-from issue import finding
-from references import proof_identity, resolve
+from artifacts import DIGEST, FLOATING, artifact, complete, same_version
+from issue import finding, parse
+from references import VERSION, proof_identity, resolve
 from review import verify as verify_review
 from transitions import DONE, REVIEW, VERIFY, verify as verify_history
 
@@ -35,6 +35,49 @@ def integration_runs(current):
             and any(point.startswith('CA') for point in run['covers'])]
 
 
+def component_proof(proof):
+    """Reject incomplete records locally. Only GitHub can confirm the reported closure and version."""
+    return (isinstance(proof, dict) and proof.keys() == {'version', 'event', 'snapshot'}
+            and type(proof['event']) is int and proof['event'] > 0
+            and isinstance(proof['snapshot'], str) and DIGEST.fullmatch(proof['snapshot'])
+            and proof['snapshot'] != '0' * 64 and complete(proof['version'])
+            and VERSION.fullmatch(proof['version']) and proof['version'].lower() not in FLOATING)
+
+
+def joint_checks(current, issue, repository, runs):
+    """Check the declared scope before posting the receipt or using it in a graph."""
+    children = {f'H{index:02}': resolve(reference, repository)
+                for index, (reference, _) in enumerate(issue.children, 1)}
+    dependencies = issue.fields['Dependencias']
+    required = children.copy()
+    if dependencies != 'Ninguna':
+        required.update({f'B{index:02}': resolve(reference.strip(), repository)
+                         for index, reference in enumerate(dependencies.split(','), 1)})
+    inputs = current.get('inputs', {})
+    if not isinstance(inputs, dict) or not set(required.values()) <= inputs.keys():
+        yield finding('D02', 'Faltan entregas en la integración.',
+                      'Registrá la versión, la huella y el cierre de cada hija y dependencia.')
+        return
+    if not inputs:
+        return
+    labels = {subject: identifier for identifier, subject in required.items()}
+    for subject, proof in inputs.items():
+        if resolve(subject, '') != subject or not component_proof(proof):
+            label = labels[subject] + '/D02' if subject in labels else 'D02'
+            yield finding(label, 'El comprobante de una entrega está incompleto.',
+                          'Usá la referencia canónica, la versión, la huella y el ID del cierre comprobado.')
+    coverage = [set(run['covers']) for run in runs]
+    if any(children.keys() | {'CA03', 'V03'} <= covered for covered in coverage):
+        return
+    missing = set(children).difference(*coverage)
+    for point in sorted(missing):
+        yield finding(f'{point}/V03', 'La prueba integral no incluye esta hija.',
+                      'Ejecutá el recorrido conjunto y registrá las entregas que comprueba.')
+    if not missing:
+        yield finding('V03', 'Falta una prueba integral del recorrido completo.',
+                      'Acreditá CA03, V03 y las hijas en una misma ejecución de integración.')
+
+
 def final_checks(request):
     """Only called after verifying the complete assignment, checklist, history and evidence."""
     current = request['current']
@@ -54,7 +97,9 @@ def final_checks(request):
     if type(current.get('reviewer_id')) is not int or current['reviewer_id'] <= 0:
         yield finding('V04', 'Falta la cuenta de revisión.',
                       'Indicá el ID numérico de la cuenta que acredita la revisión independiente.')
-    if not integration_runs(current):
+    runs = integration_runs(current)
+    yield from joint_checks(current, parse(request['issue']), repository, runs)
+    if not runs:
         yield finding('D04', 'Falta la prueba de integración de la entrega.',
                       'Vinculá el recorrido de integración comprobado con la última etapa.')
 

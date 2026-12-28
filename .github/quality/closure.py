@@ -72,7 +72,12 @@ def reconcile(payload, repository, branch, trusted, read, write):
         return result('blocked', graph.errors, closure.origin)
     if graph.documents.get(subject) != issue:
         return result('stale', origin=closure.origin)
-    errors = assess(graph, branch, trusted, read, closure, items).errors
+    def policy(owner):
+        if owner != repository:
+            raise GitHubError('forbidden')
+        return branch, trusted
+
+    errors = assess(graph, policy, read, root_context=(closure, items)).errors
     if live_issue(read, endpoint, subject) != issue:
         return result('stale', origin=closure.origin)
     if not errors:
