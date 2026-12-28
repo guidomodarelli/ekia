@@ -2,6 +2,8 @@
 
 En **Issues → New issue** elegí una [épica](../ISSUE_TEMPLATE/epic.md), una [tarea](../ISSUE_TEMPLATE/issue.md) o una [subtarea](../ISSUE_TEMPLATE/subissue.md). Las tres plantillas se publican desde la rama predeterminada. Reemplazá cada indicación entre ángulos. Separá los datos privados del material publicable. Conservá los requisitos de la tarea superior.
 
+Consultá el [flujo por etapas](workflow.md) para registrar evidencia, responsables, bloqueos y vistas en GitHub Projects.
+
 ## Antes de empezar
 
 El control lee el texto visible de los campos y las casillas. Para decidir si falta información o se repite un responsable, ignora texto tachado, comentarios y caracteres de relleno. Un enlace como [Ejemplo de datos](./examples/issue.md) identifica una entrada concreta. Un ejemplo sin reemplazar sigue incompleto aunque agregues un enlace al final. Si usás enlaces o imágenes, completá también el destino, incluso cuando lo definas al pie de la tarea. Por ejemplo, reemplazá `[Informe](<url-del-informe>)` por `[Informe](./informe.md)`. Para archivos sin extensión usá una ruta explícita como `./informe`.

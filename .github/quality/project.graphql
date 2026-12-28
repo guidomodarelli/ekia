@@ -1,0 +1,30 @@
+query Board($number: Int!) {
+  viewer {
+    projectV2(number: $number) {
+      public
+      closed
+      fields(first: 100) {
+        pageInfo { hasNextPage }
+        nodes {
+          ... on ProjectV2FieldCommon { id name dataType }
+          ... on ProjectV2SingleSelectField { options { name } }
+        }
+      }
+      views(first: 100) {
+        pageInfo { hasNextPage }
+        nodes {
+          name
+          layout
+          filter
+          fields(first: 100) { ...Columns }
+          groupByFields(first: 100) { ...Columns }
+        }
+      }
+    }
+  }
+}
+
+fragment Columns on ProjectV2FieldConfigurationConnection {
+  pageInfo { hasNextPage }
+  nodes { ... on ProjectV2FieldCommon { id } }
+}

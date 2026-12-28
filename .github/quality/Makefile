@@ -1,4 +1,4 @@
-CHECKS := verify-issue-readiness verify-issue-checklist verify-issue-dependencies
+CHECKS := verify-issue-readiness verify-issue-checklist verify-issue-dependencies verify-issue-transition verify-issue-project
 
 .PHONY: $(CHECKS)
 $(CHECKS):

@@ -3,6 +3,19 @@
 FIELD_IMPACT = {
     'Raíz': 'Hace falta identificar la tarea para comprobar sus dependencias.',
     'Repositorios': 'Solo se pueden consultar las dependencias de los repositorios autorizados.',
+    'Etapa': 'La etapa identifica el control que le toca realizar al equipo.',
+    'Dependencia': 'Hace falta distinguir las tareas previas resueltas de las pendientes.',
+    'Épica': 'Cada tarea debe quedar vinculada al conjunto que se va a entregar.',
+    'Responsable': 'El equipo necesita saber quién tiene que actuar a continuación.',
+    'Acción siguiente': 'El tablero debe indicar qué paso permite avanzar.',
+    'Bloqueo': 'Hace falta conocer la causa y su resolución para reanudar el trabajo.',
+    'Título': 'Hay que identificar la tarea en cada vista del tablero.',
+    'Por prioridad': 'La vista debe agrupar las tareas según el orden de atención.',
+    'Por dependencia': 'La vista debe agrupar las tareas según el estado de sus dependencias.',
+    'Por épica': 'La vista debe agrupar las tareas de una misma entrega.',
+    'Proyecto': 'Las vistas deben mostrar todas las entregas y sus bloqueos.',
+    'Acceso': 'La verificación necesita leer las pruebas autorizadas del proyecto.',
+    'Eventos': 'Faltan las etapas que acreditan cómo avanzó el trabajo.',
     'Markdown': 'Sin leer la estructura del documento es imposible distinguir casillas reales de ejemplos.',
     'Tipo': 'El tipo determina qué relaciones y casillas son obligatorias.',
     'Superior': 'Hace falta ubicar la tarea para comprobar los requisitos que hereda.',
@@ -17,6 +30,7 @@ FIELD_IMPACT = {
     'Hijas': 'Se podría aprobar la épica sin verificar todas sus entregas.',
 }
 CHECK_IMPACT = {
+    'T': 'Cada etapa necesita evidencia y una persona responsable de la próxima acción.',
     'B': 'La aprobación requiere comprobar cada entrega previa.',
     'H': 'Una hija pendiente deja incompleta la entrega de la épica.',
     'R': 'Falta confirmar una condición para empezar a trabajar.',

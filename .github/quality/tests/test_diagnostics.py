@@ -110,3 +110,18 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(error['id'], 'Repositorios')
         self.assertRegex(error['message'], r'POR QUÉ: .*repositorios autorizados.* CÓMO:')
         self.assertNotIn('dato-reservado', process.stdout + process.stderr)
+
+    def test_missing_board_fields_and_views_explain_the_impact_on_planning(self):
+        from test_project import board, connection, result
+        project = board()
+        project.update(fields=connection([]), views=connection([]))
+        code, report = result({'data': {'viewer': {'projectV2': project}}})
+        self.assertNotEqual(code, 0)
+        messages = {row['id']: row['message'].partition('POR QUÉ: ')[2].partition(' CÓMO:')[0]
+                    for row in report['errors']}
+        self.assertEqual(len(messages), 12)
+        for group in ('prioridad', 'dependencia', 'épica'):
+            self.assertIn('agrupar', messages['Por ' + group])
+        self.assertIn('etapa', messages['Etapa'])
+        self.assertIn('reanudar', messages['Bloqueo'])
+        self.assertEqual(len(set(messages.values())), 12)
