@@ -1,6 +1,7 @@
 """Check an issue without evaluating untrusted Markdown as code."""
-from issue import FIELDS, REFERENCE, REQUIRED, finding
+from issue import FIELDS, REQUIRED, finding
 from prompts import incomplete, visible_text
+from references import REFERENCE
 
 
 def identity(name):
@@ -51,4 +52,18 @@ def readiness(issue):
         if target not in issue.checked:
             errors.append(finding(verifier, 'El criterio indicado no existe.',
                                   'Corregí el enlace al criterio de aceptación.'))
+    return errors
+
+
+def checklist(issue):
+    """Require every box, including extensions and explicit child rows, to be checked."""
+    errors = readiness(issue)
+    for identifier, checked in issue.checked.items():
+        if not checked and not identifier.startswith('R'):
+            errors.append(finding(identifier, 'Casilla pendiente.',
+                                  f'Comprobá {identifier} y adjuntá su evidencia antes de marcarla.'))
+    for position, (_, checked) in enumerate(issue.children, 1):
+        if not checked:
+            errors.append(finding(f'H{position:02}', 'Entrega hija pendiente.',
+                                  'Verificá la entrega y actualizá la casilla de la hija.'))
     return errors

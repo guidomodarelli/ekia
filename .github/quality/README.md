@@ -32,6 +32,30 @@ python3 -m unittest discover -s .github/quality/tests -v
 
 El primer caso devuelve `ok: true` y salida cero. El segundo debe fallar con salida distinta de cero y errores que identifican campo, motivo y corrección. Los comandos leen el Markdown sin ejecutarlo ni modificarlo. Corregí la entrada y repetí el control. El resultado de preparación verifica la estructura, los enlaces entre criterios y pruebas y las casillas Ready. Confirmá aparte el estado de las dependencias, la identidad de quien revisa y la validez del contenido.
 
+## Revisar el estado real
+
+Comprobá en conjunto la preparación y las dependencias antes de avanzar. Al entregar sumá la lista completa. Los controles locales leen el cuerpo de una tarea y se pueden usar sin conexión. La consulta de relaciones recibe una referencia y lee GitHub en ese momento. Ninguno de los tres concede aprobación, modifica incidencias ni guarda resultados entre ejecuciones.
+
+```sh
+export GITHUB_REPOSITORY="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
+gh api 'repos/{owner}/{repo}/issues/23' --jq .body | make -s -C .github/quality verify-issue-readiness
+printf '%s\n' '#23' | make -s -C .github/quality verify-issue-dependencies
+gh api 'repos/{owner}/{repo}/issues/23' --jq .body | make -s -C .github/quality verify-issue-checklist
+```
+
+- **Permisos.** Usá GitHub CLI con lectura de incidencias (`issues: read`). GitHub Actions ya define `GITHUB_REPOSITORY`. Solo se permite consultar ese repositorio y los destinos adicionales que la persona responsable indique mediante `QUALITY_REPOSITORIES`, separados por comas. Definilos en un entorno de confianza, nunca a partir del cuerpo de la tarea. Comprobá las relaciones privadas en el entorno privado. Si falta autorización, dejá constancia del bloqueo allí. Evitá trasladar nombres, referencias, respuestas o credenciales a otra superficie.
+- **Qué se comprueba.** La preparación requiere todos los campos y las casillas R. La lista exige también las casillas de implementación, criterios, verificadores, cierre, extensiones e hijas. Las dependencias se recorren combinando las referencias escritas con las [subtareas](https://docs.github.com/en/rest/issues/sub-issues) y los [bloqueos](https://docs.github.com/en/rest/issues/issue-dependencies) de GitHub. Una misma entrega compartida se consulta una vez. La raíz puede estar abierta. Cada entrega requerida debe tener cierre por cumplimiento y la lista completa. Comprobá además la versión, las pruebas y el dictamen antes de aprobar.
+- **Cómo corregir.** En el JSON, `visited` cuenta las tareas leídas, incluida la raíz. Un error indica la ruta a la primera aparición de la tarea. Por ejemplo, `H01/B02/D03` señala el punto D03 del segundo bloqueo de la primera hija. Cada fila escrita conserva su número aunque esté mal formada o repita otra referencia. Las relaciones adicionales de GitHub se numeran después de las filas escritas. Si falta un campo, corregilo en la tarea. Si hay un ciclo, revisá el vínculo que vuelve a un antecesor. Una cancelación o un duplicado no acreditan entrega.
+- **Recuperación.** Un error de acceso, una respuesta parcial, una página repetida, una espera agotada o una cuota agotada dan salida distinta de cero. Los errores contienen un motivo y una acción segura. Los fallos de consulta nunca se interpretan como listas vacías. Corregí la causa indicada y repetí la lectura. Una vista parcial no sirve como evidencia de cierre.
+
+Para probar la lista sin modificar GitHub usá solo un ejemplo sintético. La primera entrada debe identificar las casillas faltantes. La segunda debe devolver éxito. La sustitución solo sirve para esta muestra ficticia.
+
+```sh
+make -s -C .github/quality verify-issue-checklist < .github/quality/examples/issue.md
+sed 's/\[ \]/[x]/g' .github/quality/examples/issue.md | make -s -C .github/quality verify-issue-checklist
+python3 -m unittest discover -s .github/quality/tests -p test_dependencies.py -v
+```
+
 ## Al entregar
 
 Contrastá cada punto con la entrega real. Por cada ID registrá qué se implementó, archivos, commit o versión, fecha, pasos o comandos, resultado esperado, observado, enlace reproducible y dictamen independiente. Incluí fallos y cómo se resolvieron. Quien revisa debe inspeccionar el resultado, repetir las pruebas críticas y emitir un dictamen por criterio. Una captura o un estado verde por sí solos son insuficientes.

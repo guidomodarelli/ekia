@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from markdown_rows import rows
 from prompts import incomplete
+from references import REFERENCE
 
 FIELDS = ('Tipo', 'Superior', 'Prioridad', 'Objetivo', 'Alcance', 'Entradas',
           'Dependencias', 'Implementa', 'Revisa', 'Evidencia')
@@ -17,7 +18,6 @@ SECTIONS = {
 REQUIRED = ('R01', 'R02', 'R03', 'I01', 'CA01', 'CA02', 'CA03',
             'V01', 'V02', 'V03', 'V04', 'D01', 'D02', 'D03', 'D04', 'D05')
 CHILDREN = 'Tareas de la épica'
-REFERENCE = re.compile(r'(?:(?:[\w-]+/[\w.-]+)?#|https://github\.com/[\w-]+/[\w.-]+/issues/)[1-9]\d*')
 FIELD = re.compile(r'\*\*([^*]+)\*\* ·[ \t]*(.*)')
 BULLET = re.compile(r'\s*(?:[-*+]|\d+[.)])\s+(?:\[[^\]]*\]\s*)?(.*)')
 REQUIREMENT = re.compile(r'\**((?:CA|[RIVD])[0-9]{2,})\b')
@@ -35,7 +35,7 @@ class Issue:
     fields: dict[str, str] = field(default_factory=dict)
     checked: dict[str, bool] = field(default_factory=dict)
     targets: dict[str, str] = field(default_factory=dict)
-    children: set[str] = field(default_factory=set)
+    children: list[tuple[str, bool]] = field(default_factory=list)
     errors: list[dict] = field(default_factory=list)
 
     def add_box(self, section, text, checked, line_number):
@@ -43,11 +43,10 @@ class Issue:
         if section == CHILDREN:
             reference, _, description = text.partition(' · ')
             if (not REFERENCE.fullmatch(reference) or incomplete(description)
-                    or reference in self.children):
+                    or any(previous == reference for previous, _ in self.children)):
                 self.errors.append(finding('Hijas', f'Fila inválida o repetida en línea {line_number}.',
                                            'Indicá una referencia única y el resultado de la hija.'))
-            else:
-                self.children.add(reference)
+            self.children.append((reference, checked))
             return
         label = LABELED.fullmatch(text)
         if not label:
@@ -107,7 +106,11 @@ def parse(body):
                 issue.fields[name] = value.strip()
         elif box := BOX.fullmatch(line):
             if kind != 'item':
-                issue.errors.append(finding(f'L{number}', 'La casilla no es una lista visible.',
+                if section == CHILDREN:
+                    # Never lose a required child or its position due to a formatting error.
+                    issue.add_box(section, box[2] or '', False, number)
+                identifier = 'Hijas' if section == CHILDREN else f'L{number}'
+                issue.errors.append(finding(identifier, f'La casilla de la línea {number} no es una lista visible.',
                                             'Escribí la fila desde el margen con un guion y un espacio.'))
                 continue
             issue.add_box(section, box[2] or '', box[1].lower() == 'x', number)

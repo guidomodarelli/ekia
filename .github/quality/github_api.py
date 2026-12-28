@@ -1,0 +1,104 @@
+"""Use the caller's GitHub CLI authorization. Never print upstream text or headers."""
+import json
+import subprocess
+
+from references import resolve
+
+REQUEST_TIMEOUT = 20
+PAGE_SIZE = 100
+REPOSITORY_URL = 'https://api.github.com/repos/'
+
+
+class GitHubError(Exception):
+    """Keep classifications stable even if GitHub changes an error message."""
+
+    def __init__(self, code, status=None):
+        super().__init__(code)
+        self.code = code
+        self.status = status
+
+
+def get(path):
+    """Read a GitHub resource as data. Only a structured HTTP status informs the result."""
+    command = ['gh', 'api', '--hostname', 'github.com', '--include', '--method', 'GET', path]
+    try:
+        result = subprocess.run(command, capture_output=True, stdin=subprocess.DEVNULL, timeout=REQUEST_TIMEOUT)
+    except subprocess.TimeoutExpired as error:
+        raise GitHubError('timeout') from error
+    except OSError as error:
+        raise GitHubError('client') from error
+    return response_data(result.stdout, result.returncode)
+
+
+def response_data(output, exit_code):
+    """Separate transport errors from incomplete records, access failures and rate limits."""
+    headers, _, body = output.replace(b'\r\n', b'\n').partition(b'\n\n')
+    first = headers.partition(b'\n')[0].split()
+    if len(first) < 2 or not first[0].startswith(b'HTTP/') or not first[1].isdigit() or len(first[1]) != 3:
+        raise GitHubError('unavailable' if exit_code else 'incomplete')
+    status = int(first[1])
+    fields = {key.lower(): value.strip() for key, _, value in
+              (line.partition(b':') for line in headers.splitlines()[1:])}
+    if status == 429 or (status == 403 and (fields.get(b'x-ratelimit-remaining') == b'0'
+                                           or b'retry-after' in fields)):
+        raise GitHubError('limit', status)
+    if status in (401, 403, 404, 410):
+        raise GitHubError('access', status)
+    if 400 <= status < 500:
+        raise GitHubError('rejected', status)
+    if exit_code or status != 200:
+        raise GitHubError('unavailable', status)
+    try:
+        return json.loads(body)
+    except (ValueError, RecursionError) as error:
+        raise GitHubError('incomplete', status) from error
+
+
+def identity(data):
+    """Never credit a redirect or an inaccessible relation to the requested delivery."""
+    url = data.get('repository_url') if isinstance(data, dict) else None
+    if not isinstance(url, str) or not url.startswith(REPOSITORY_URL):
+        raise GitHubError('incomplete')
+    target = resolve(f"{url.removeprefix(REPOSITORY_URL)}#{data.get('number')}", '')
+    if not target:
+        raise GitHubError('incomplete')
+    return target
+
+
+def related(read, endpoint, expected):
+    """A partial or repeated page cannot stand in for a complete list."""
+    if expected is not None and (type(expected) is not int or expected < 0):
+        raise GitHubError('incomplete')
+    if expected == 0:
+        return []
+    targets = {}
+    page = 1
+    while True:
+        entries = read(f'{endpoint}?per_page={PAGE_SIZE}&page={page}')
+        if not isinstance(entries, list):
+            raise GitHubError('incomplete')
+        for entry in entries:
+            target = identity(entry)
+            if target in targets:
+                raise GitHubError('incomplete')
+            targets[target] = None
+        if len(entries) < PAGE_SIZE:
+            break
+        page += 1
+    if expected is not None and len(targets) != expected:
+        raise GitHubError('incomplete')
+    return list(targets)
+
+
+def relations(read, endpoint, data):
+    """Read native children and blockers. An absent count still requires an explicit list."""
+    result = {}
+    for key, field, count, route in (
+        ('H', 'sub_issues_summary', 'total', 'sub_issues'),
+        ('B', 'issue_dependencies_summary', 'total_blocked_by', 'dependencies/blocked_by'),
+    ):
+        summary = data.get(field)
+        if summary is not None and not isinstance(summary, dict):
+            raise GitHubError('incomplete')
+        result[key] = related(read, f'{endpoint}/{route}', (summary or {}).get(count))
+    return result

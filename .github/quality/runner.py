@@ -12,7 +12,7 @@ def report(name, errors, **summary):
 def run(name):
     """Check dependencies before reading or contacting any service."""
     try:
-        from checks import readiness
+        from checks import checklist, readiness
         from issue import parse
     except ModuleNotFoundError as error:
         if error.name not in ('markdown_it', 'mdurl'):
@@ -20,4 +20,8 @@ def run(name):
         report(name, [{'id': 'Markdown', 'reason': 'Falta el lector de Markdown.',
                        'correction': 'Activá el entorno y ejecutá python3 -m pip install --require-hashes '
                                      '-r .github/quality/requirements.txt desde la raíz.'}])
-    report(name, readiness(parse(sys.stdin.read())))
+    if name == 'verify-issue-dependencies':
+        from dependencies import verify_dependencies
+        return verify_dependencies()
+    check = {'verify-issue-readiness': readiness, 'verify-issue-checklist': checklist}[name]
+    report(name, check(parse(sys.stdin.read())))
