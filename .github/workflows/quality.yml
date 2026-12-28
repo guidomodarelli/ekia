@@ -2,16 +2,15 @@ name: Pruebas de calidad de tareas
 
 on:
   pull_request:
-    paths:
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/quality/**'
-      - '.github/workflows/quality.yml'
+    types: [opened, edited, reopened, synchronize, ready_for_review]
   push:
     branches: [main]
     paths:
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/quality/**'
       - '.github/workflows/quality.yml'
+      - '.github/workflows/completion.yml'
+      - '.github/workflows/pull-review.yml'
 
 permissions:
   contents: read
@@ -35,10 +34,7 @@ jobs:
             .github/ISSUE_TEMPLATE
             .github/quality
       - name: Preparar el lector de Markdown
-        run: |
-          python3 -m venv "$RUNNER_TEMP/quality"
-          "$RUNNER_TEMP/quality/bin/python" -m pip install --require-hashes -r .github/quality/requirements.txt
-          echo "$RUNNER_TEMP/quality/bin" >> "$GITHUB_PATH"
+        uses: ./.github/quality
       - name: Probar preparación, rechazo y recuperación
         env:
           QUALITY_SHARD_INDEX: ${{ strategy.job-index }}

@@ -24,17 +24,27 @@ class GitHubError(Exception):
 
 def get(path):
     """Read a GitHub resource as data. Only a structured HTTP status informs the result."""
-    command = ['gh', 'api', '--hostname', 'github.com', '--include', '--method', 'GET', path]
+    return request('GET', path)
+
+
+def request(method, path, payload=None):
+    """Use a fixed method, endpoint and JSON payload. Transport errors never expose the payload."""
+    command = ['gh', 'api', '--hostname', 'github.com', '--include', '--method', method, path]
+    options = {'stdin': subprocess.DEVNULL}
+    if payload is not None:
+        command.extend(['--input', '-'])
+        options = {'input': json.dumps(payload).encode()}
     try:
-        result = subprocess.run(command, capture_output=True, stdin=subprocess.DEVNULL, timeout=REQUEST_TIMEOUT)
+        result = subprocess.run(command, capture_output=True, timeout=REQUEST_TIMEOUT, **options)
     except subprocess.TimeoutExpired as error:
         raise GitHubError('timeout') from error
     except OSError as error:
         raise GitHubError('client') from error
-    return response_data(result.stdout, result.returncode)
+    expected = 201 if method == 'POST' and path != 'graphql' else 200
+    return response_data(result.stdout, result.returncode, expected=expected)
 
 
-def response_data(output, exit_code):
+def response_data(output, exit_code, *, expected=200):
     """Separate transport errors from incomplete records, access failures and rate limits."""
     headers, _, body = output.replace(b'\r\n', b'\n').partition(b'\n\n')
     first = headers.partition(b'\n')[0].split()
@@ -50,7 +60,7 @@ def response_data(output, exit_code):
         raise GitHubError('access', status)
     if 400 <= status < 500:
         raise GitHubError('rejected', status)
-    if exit_code or status != 200:
+    if exit_code or status != expected:
         raise GitHubError('unavailable', status)
     try:
         return json.loads(body)
@@ -95,6 +105,22 @@ def relations(read, endpoint, data):
         except GitHubError as error:
             failures[key] = error
     return result, failures
+
+
+def numeric_id(item):
+    key = item.get('id') if isinstance(item, dict) else None
+    if type(key) is not int or key <= 0:
+        raise GitHubError('incomplete')
+    return key
+
+
+def listing(read, endpoint, expected=None):
+    return list(paged(read, endpoint, expected, numeric_id).values())
+
+
+def paged(read, endpoint, expected, identify):
+    """Require all pages and unique IDs for events, comments and other issue resources."""
+    return dict(page_entries(read, endpoint, expected, identify))
 
 
 def page_entries(read, endpoint, expected, identify):

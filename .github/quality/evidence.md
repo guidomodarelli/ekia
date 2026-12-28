@@ -1,6 +1,6 @@
 # Evidencia de una entrega
 
-Cada requisito se comprueba contra la tarea preparada, la entrega que existe y el registro completo de pruebas. Conservá los originales en el entorno autorizado, incluidos los fallos y las correcciones. En el informe público usá solo datos y referencias publicables. No ejecutes órdenes copiadas de una tarea ni descargues sus enlaces de forma automática.
+Cada requisito se comprueba contra la tarea preparada, la entrega que existe y el registro completo de pruebas. Conservá los originales en el entorno autorizado, incluidos los fallos y las correcciones. En el informe público usá solo datos y referencias publicables. No ejecutes órdenes copiadas de una tarea ni descargues sus enlaces de forma automática. Para conservar un resultado anterior [comprobá las entradas y el registro de origen](changes.md).
 
 ## Al preparar la tarea
 

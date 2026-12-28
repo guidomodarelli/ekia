@@ -1,0 +1,11 @@
+name: Preparar los controles de tareas
+description: Instala el lector de Markdown en un entorno aislado del trabajo.
+runs:
+  using: composite
+  steps:
+    - name: Instalar las versiones verificadas
+      shell: bash
+      run: |
+        python3 -m venv "$RUNNER_TEMP/quality"
+        "$RUNNER_TEMP/quality/bin/python" -m pip install --require-hashes -r .github/quality/requirements.txt
+        echo "$RUNNER_TEMP/quality/bin" >> "$GITHUB_PATH"

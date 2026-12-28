@@ -12,6 +12,11 @@ VERSION = re.compile(r'[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}')
 COMMIT = re.compile(r'[a-fA-F0-9]{40}')
 
 
+def valid_commit(value):
+    """The all-zero Git ID marks an absent revision, never a measured delivery."""
+    return isinstance(value, str) and bool(COMMIT.fullmatch(value)) and value != '0' * 40
+
+
 def canonical_version(version):
     """Only Git object identifiers are case insensitive."""
     return version.lower() if COMMIT.fullmatch(version) else version

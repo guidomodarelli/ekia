@@ -1,0 +1,14 @@
+query ClosingIssues($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    nameWithOwner
+    pullRequest(number: $number) {
+      number
+      headRefOid
+      closingIssuesReferences(first: 100) {
+        totalCount
+        pageInfo { hasNextPage }
+        nodes { number repository { nameWithOwner } }
+      }
+    }
+  }
+}
