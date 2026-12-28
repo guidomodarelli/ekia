@@ -1,6 +1,6 @@
 # Revisión independiente por requisito
 
-La persona o agente que revisa debe poder demostrar qué observó, dónde y con qué versión. Si falta acceso o hay una duda sobre la entrega, devolvé el ID afectado y la acción necesaria. Una suite en verde puede dejar el comportamiento sin probar.
+La persona o agente que revisa debe poder demostrar qué observó, dónde y con qué versión. Si falta acceso o hay una duda sobre la entrega, devolvé el ID afectado y la acción necesaria. Una suite en verde puede dejar el comportamiento sin probar. Al revisar [una versión corregida](changes.md), verificá también cada resultado conservado y su registro original. Si se indica `uses`, repetí la prueba con esas mismas entregas.
 
 ## Asignar la revisión
 

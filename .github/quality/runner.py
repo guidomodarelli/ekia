@@ -88,6 +88,9 @@ def run(name):
     if name == 'verify-issue-dependencies':
         from dependencies import verify_dependencies
         return verify_dependencies()
+    if name == 'verify-epic-completion':
+        from epics import verify_epic
+        return verify_epic()
     if name == 'verify-issue-transition':
         from transitions import verify
         history, errors = verify(read_board_request(name))
@@ -108,13 +111,11 @@ def run(name):
         issue = parse(read_markdown(name))
         errors = readiness(issue)
         report(name, errors, contract={} if errors else contract(issue))
-    if name in ('verify-acceptance-criteria', 'verify-issue-evidence'):
-        from evidence import verify
-        errors, verified = verify(read_request(), criteria_only=name == 'verify-acceptance-criteria')
-        report(name, errors, verified=verified)
-    if name == 'verify-independent-review':
-        from review import verify
-        errors, verified = verify(read_request())
-        report(name, errors, verified=verified)
-    check = {'verify-issue-readiness': readiness, 'verify-issue-checklist': checklist}[name]
-    report(name, check(parse(read_markdown(name))))
+    if name in ('verify-issue-readiness', 'verify-issue-checklist'):
+        check = readiness if name == 'verify-issue-readiness' else checklist
+        report(name, check(parse(read_markdown(name))))
+    if name == 'prepare-delivery-receipt':
+        from publication import prepare
+        report(name, **prepare(read_request()))
+    from changes import local
+    report(name, **local(name, read_request()))

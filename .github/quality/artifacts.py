@@ -9,7 +9,7 @@ from urllib.parse import unquote
 from prompts import (CHECKBOX, DECORATION, EXAMPLE_START, LIST_SYMBOLS, NUMBERED_ITEM, PENDING, PROMPT_START,
                      incomplete, inline_tokens, instruction_text, normalized_text, phrases, single_word,
                      visible_literal, visible_text)
-from references import COMMIT, REPOSITORY, VERSION, canonical_version, resolve
+from references import REPOSITORY, VERSION, canonical_version, resolve, valid_commit
 
 DIGEST = re.compile(r'[a-f0-9]{64}')
 FLOATING = {'main', 'master', 'latest', 'head', 'current', 'tip', 'develop', 'stable', 'trunk', 'next'}
@@ -346,7 +346,7 @@ def valid_delivery(current, submitted):
             or submitted.get('subject') != subject or not same_version(current, submitted.get('version'))):
         return False
     if current.get('kind') == 'commit':
-        return bool(COMMIT.fullmatch(version)) and version != '0' * 40
+        return valid_commit(version)
     return (current.get('kind') == 'content' and bool(VERSION.fullmatch(version))
             and version.lower() not in FLOATING)
 

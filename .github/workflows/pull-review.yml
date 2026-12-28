@@ -1,0 +1,33 @@
+name: Revisión de referencias del PR
+
+on:
+  workflow_run:
+    workflows: [Pruebas de calidad de tareas]
+    types: [completed]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  review:
+    if: github.event.workflow_run.event == 'pull_request'
+    name: Comprobar las tareas del PR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # The workflow and its reader both come from the default branch. Never load PR artifacts or caches.
+      - name: Obtener el lector de la rama predeterminada
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/quality
+      - uses: ./.github/quality
+      - name: Revisar referencias con permiso de lectura
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUALITY_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          QUALITY_MODE: ${{ vars.QUALITY_GATE == 'enforce' && 'enforce' || 'report' }}
+        run: python3 .github/quality/workflow.py < "$GITHUB_EVENT_PATH"
