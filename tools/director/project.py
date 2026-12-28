@@ -70,9 +70,9 @@ class Project:
     def draft(self):
         return self.work / "draft.json"
 
-    def occupied(self):
+    def occupied(self, workspace):
         return (any(os.path.lexists(self.output.with_suffix(suffix)) for suffix in ALL_OUTPUTS)
-                or any(os.path.lexists(path) for path in companions(self.output)))
+                or any(os.path.lexists(path) for path in companions(self.output, workspace).values()))
 
 
 def next_version_number(folder):
@@ -93,7 +93,7 @@ def reserve(workspace, source, output=None, *, profile=None):
     if output is not None:
         project = Project(output.parent.resolve() / output.name)
         project.output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if project.occupied():
+        if project.occupied(workspace):
             raise ValueError(f"Ya hay archivos de «{output.name}». Elegí otra versión en --output.")
         try:
             project.work.mkdir(mode=0o700)

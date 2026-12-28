@@ -231,7 +231,7 @@ def read_draft(workspace, path):
     if path.name != project.draft.name or work.suffix != WORK_SUFFIX:
         raise ValueError("Indicá el draft.json de una versión creada con --draft.")
     validate_output(project.output)
-    if project.occupied():
+    if project.occupied(workspace):
         raise ValueError("Esa versión ya tiene archivos de salida. Elegí otra versión con --output al preparar un borrador.")
     session = read_record(_private_file(work, SESSION))
     edited = read_record(_private_file(work, project.draft.name))

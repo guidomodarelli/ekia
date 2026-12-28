@@ -172,7 +172,7 @@ def _render_and_review(model, draft, job, workspace, folder, report, progress, s
                 settings["music_level_db"] = job["music_level_db"]
             report.update(direction=current, engine=engine, export=export, counts=counts, preferences=settings,
                           output=str(draft.project.output))
-            publish(draft.project, candidate, report, cuts)
+            publish(draft.project, candidate, report, cuts, workspace=workspace)
             return
         fields = sorted(key for key in corrected.keys() | job.keys() if corrected.get(key) != job.get(key))
         causes = {issue["code"] for issue in issues if issue["severity"] == "error"

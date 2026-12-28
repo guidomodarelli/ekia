@@ -218,7 +218,7 @@ def test_authorized_review_modes_reach_the_renderer_without_accepting_paths(tmp_
         "El borrador pide pruebas extra.",
         "requieren una decisión explícita.",
         "revisá visual_reviews en director/drafts.py.")
-    record["visual_reviews"] = ["autonomia", "independencia"]
+    record["visual_reviews"] = ["autonomy", "independence"]
     project.draft.write_text(json.dumps(record))
     draft = read_draft(tmp_path, project.draft)
     job = prepare_job(draft, project.work, {"path": None})
@@ -226,7 +226,7 @@ def test_authorized_review_modes_reach_the_renderer_without_accepting_paths(tmp_
         "La orden cambia las pruebas elegidas.",
         "se exportaría otro alcance.",
         "revisá prepare_job en director/delivery.py.")
-    for invalid in ("autonomia", ["avances/otro.mp4"], ["autonomia", "autonomia"], [None], [[]]):
+    for invalid in ("autonomy", ["previews/otro.mp4"], ["autonomy", "autonomy"], ["autonomia"], [None], [[]]):
         record["visual_reviews"] = invalid
         project.draft.write_text(json.dumps(record))
         with pytest.raises(ValueError, match="visual_reviews"):

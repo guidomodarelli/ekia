@@ -238,7 +238,7 @@ def test_visual_preflight_and_selected_copies_survive_finish(tmp_path):
     path = project.output.with_suffix(".story.json")
     path.write_text(json.dumps(story), encoding="utf-8")
     record = json.loads(project.draft.read_text(encoding="utf-8"))
-    record.update(visual_reviews=["autonomia", "independencia"], hook=["Formas"])
+    record.update(visual_reviews=["autonomy", "independence"], hook=["Formas"])
     project.draft.write_text(json.dumps(record), encoding="utf-8")
     draft = read_draft(WORKSPACE, project.draft)
     result = deliver(model, draft, WORKSPACE, Console(io.StringIO()), 4)
@@ -252,8 +252,9 @@ def test_visual_preflight_and_selected_copies_survive_finish(tmp_path):
         "El informe perdió la revisión independiente pendiente.",
         "al retomar el borrador se podría confundir una medición con una aprobación.",
         "registrá la advertencia antes de publish en director/pipeline.py.")
-    for name in ("autonomia.mp4", "visual.mp4"):
-        assert (project.output.parent / "review" / "avances" / name).is_file(), diagnostic(
+    from visual_narrative.media import proof_path
+    for mode in record["visual_reviews"]:
+        assert proof_path(project.output, mode).is_file(), diagnostic(
             "Falta una prueba autorizada.",
             "la revisión necesita ambas copias de esta versión.",
             "revisá publish en director/delivery.py.")

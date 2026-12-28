@@ -7,7 +7,7 @@ import sys
 
 import ff
 from editorial.studio import SLATE_WORKSPACE
-from editorial.review_copies import AUTONOMY, MODES_FIELD, link_copies, proof_path, review_modes
+from editorial.review_copies import AUTONOMY, MODES_FIELD, companions, link_copies, review_modes
 from .drafts import save_json
 from .learning import MUSIC_REFERENCE_DB
 from .scenes import materialize
@@ -45,19 +45,19 @@ def invoke(job, engine, workspace):
         if engine == KINETIC and result.returncode == UNSUITABLE:
             raise UnsuitableShot(message)
         raise RuntimeError(message)
-    if AUTONOMY in review_modes(job) and not proof_path(candidate, AUTONOMY).is_file():
+    if AUTONOMY in review_modes(job) and not companions(candidate, workspace)[AUTONOMY].is_file():
         raise RuntimeError(f"Falta la copia de autonomía pedida a {program.name}. Revisá {config}.")
     if not candidate.is_file():
         raise RuntimeError(f"{program.name} no entregó el MP4. Revisá {config}.")
     return issues
 
 
-def publish(project, render, report, cuts):
+def publish(project, render, report, cuts, *, workspace=None):
     """Hard-link the exact bytes already checked on this same volume. Never replace an existing name."""
     for issue in report["attempts"][-1]["issues"]:
         if issue["severity"] == "error":
             raise RuntimeError(issue["message"])
-    if project.occupied():
+    if project.occupied(workspace):
         raise ValueError("Se creó un archivo de esta versión durante la revisión. Elegí otra versión de salida.")
     published = []
     try:
@@ -67,7 +67,7 @@ def publish(project, render, report, cuts):
                 target = project.output.with_suffix(suffix)
                 os.link(source, target)
                 published.append(target)
-        link_copies(render, project.output, published)
+        link_copies(render, project.output, published, workspace)
         for suffix, data in ((CUTS_SUFFIX, cuts), (REPORT_SUFFIX, report)):
             target = project.output.with_suffix(suffix)
             save_json(target, data)

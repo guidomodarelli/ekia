@@ -34,9 +34,9 @@ import segments
 import video_encoder
 from console_ui import Console
 from editorial import b_roll
-from editorial.review_copies import AUTONOMY, DIAGNOSTIC, companions, proof_path, review_modes
+from editorial.review_copies import AUTONOMY, DIAGNOSTIC, companions, review_modes
 from editorial.audio import has_audio, mix_audio
-from editorial.studio import prepare_studio
+from editorial.studio import editor_workspace, prepare_studio
 from editorial.footage import LOOK_AHEAD, SegmentJob, paint
 from editorial.geometry import FPS, FRAME_SIZES
 from editorial.plan import TRANSCRIPT_TOLERANCE, build_plan
@@ -160,10 +160,11 @@ def _review_copies(cfg, report, words, source, frame_count):
     arguments = ["-vf", "scale=432:768:flags=area", "-c:v", "libx264", "-preset", "veryfast",
                  "-crf", "16", "-pix_fmt", "yuv420p"]
     shared = None
+    paths = companions(cfg["output"], editor_workspace())
     for mode in (AUTONOMY, DIAGNOSTIC):
         if mode not in review_modes(cfg):
             continue
-        path = proof_path(cfg["output"], mode)
+        path = paths[mode]
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             if shared is not None:
@@ -206,8 +207,8 @@ def main(cfg_path):
     if review_modes(cfg):
         if orientation != "vertical":
             raise ValueError("Usá las copias de revisión de reels con una pieza vertical.")
-        companions(output)
-        if any(os.path.lexists(proof_path(output, name)) for name in review_modes(cfg)):
+        paths = companions(output, editor_workspace())
+        if any(os.path.lexists(paths[name]) for name in review_modes(cfg)):
             raise ValueError("Ya hay una copia de revisión. Usá otra carpeta de versión.")
     words_path = output.with_suffix(".words.json")
     report_path = output.with_suffix(".editorial.json")

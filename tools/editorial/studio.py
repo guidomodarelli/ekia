@@ -40,14 +40,16 @@ class StudioStage:
         audio[VIDEO_DIGEST] = video_digest(video)
 
 
-def _bind():
+def editor_workspace():
     """Only the director or the installed kit can choose the local engine, never a job or a media path."""
     from reloop import work_folder
     root = os.environ.get(SLATE_WORKSPACE) or work_folder()
-    if not root:
-        return False
-    workspace = Path(root).expanduser().resolve()
-    if not (workspace / "verification").exists() and not (workspace / "cutting").exists():
+    return Path(root).expanduser().resolve() if root else None
+
+
+def _bind():
+    workspace = editor_workspace()
+    if not workspace or not ((workspace / "verification").exists() or (workspace / "cutting").exists()):
         return False
     from director.assembly import bind_workspace
     bind_workspace(workspace)
