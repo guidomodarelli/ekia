@@ -1,6 +1,8 @@
 """Render actionable findings only after the final checklist location and command are known."""
 
 FIELD_IMPACT = {
+    'Raíz': 'Hace falta identificar la tarea para comprobar sus dependencias.',
+    'Repositorios': 'Solo se pueden consultar las dependencias de los repositorios autorizados.',
     'Markdown': 'Sin leer la estructura del documento es imposible distinguir casillas reales de ejemplos.',
     'Tipo': 'El tipo determina qué relaciones y casillas son obligatorias.',
     'Superior': 'Hace falta ubicar la tarea para comprobar los requisitos que hereda.',
@@ -15,6 +17,8 @@ FIELD_IMPACT = {
     'Hijas': 'Se podría aprobar la épica sin verificar todas sus entregas.',
 }
 CHECK_IMPACT = {
+    'B': 'La aprobación requiere comprobar cada entrega previa.',
+    'H': 'Una hija pendiente deja incompleta la entrega de la épica.',
     'R': 'Falta confirmar una condición para empezar a trabajar.',
     'I': 'El cambio debe quedar identificado para poder comprobar la implementación.',
     'CA': 'El resultado esperado debe poder contrastarse con una prueba concreta.',
@@ -31,7 +35,7 @@ def impact(identifier):
     prefix = label.rstrip('0123456789')
     if prefix != label and prefix in CHECK_IMPACT:
         return CHECK_IMPACT[prefix]
-    return 'La fila debe poder asociarse sin ambigüedad a un requisito de la tarea.'
+    return 'Este control necesita datos completos para determinar si la tarea cumple sus requisitos.'
 
 
 def diagnostic(error, command):

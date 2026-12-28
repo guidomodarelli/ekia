@@ -1,0 +1,20 @@
+"""Restrict GitHub paths to a repository and one positive issue number."""
+import re
+
+OWNER = r'[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?'
+NAME = r'(?!\.{1,2}(?:#|/|$))[a-zA-Z0-9._-]{1,100}'
+REPOSITORY = re.compile(f'{OWNER}/{NAME}')
+REFERENCE = re.compile(
+    rf'(?:(?P<short>{REPOSITORY.pattern})?#|https://github\.com/(?P<link>{REPOSITORY.pattern})/issues/)'
+    r'(?P<number>[1-9][0-9]{0,18})')
+
+
+def resolve(value, repository):
+    """Normalize aliases for cycle checks and the repository allowlist."""
+    match = REFERENCE.fullmatch(value)
+    if not match:
+        return None
+    owner = match['short'] or match['link'] or repository
+    if not REPOSITORY.fullmatch(owner):
+        return None
+    return f"{owner.lower()}#{match['number']}"

@@ -5,12 +5,19 @@ import subprocess
 import sys
 import unittest
 
+from assertion_guidance import failure_for
+
 ROOT = Path(__file__).resolve().parents[1]
 CHECK = 'verify-issue-readiness'
 COMMAND = f'make -s -C .github/quality {CHECK}'
 
 
 class DiagnosticTests(unittest.TestCase):
+    failureException = failure_for(
+        'El control devolvió un diagnóstico incompleto o incorrecto.',
+        'El responsable necesita el motivo y el siguiente paso sin revelar datos.',
+        'Revisá el identificador y su corrección en .github/quality/diagnostics.py.')
+
     def check_failure(self, process):
         self.assertNotEqual(process.returncode, 0)
         report = json.loads(process.stdout)
@@ -61,3 +68,45 @@ class DiagnosticTests(unittest.TestCase):
                                            capture_output=True, timeout=10)
                 self.assertEqual(recovered.returncode, 0)
                 self.assertEqual(json.loads(recovered.stdout)['errors'], [])
+
+    def test_a_checklist_rejects_damaged_text_and_recovers_after_repair(self):
+        valid = (ROOT / 'examples' / 'issue.md').read_bytes().replace(b'[ ]', b'[x]')
+        command = ['make', '-s', '-C', ROOT, 'verify-issue-checklist']
+        for value in (b'\xff', b'\xc3', b'\xed\xa0\x80'):
+            with self.subTest(sequence=value):
+                process = subprocess.run(command, input=valid + value, capture_output=True, timeout=10)
+                self.assertNotEqual(process.returncode, 0)
+                error, = json.loads(process.stdout)['errors']
+                self.assertEqual(error['id'], 'Markdown')
+                self.assertIn('UTF-8', error['message'])
+                self.assertIn('make -s -C .github/quality verify-issue-checklist', error['message'])
+                fixed = subprocess.run(command, input=valid, capture_output=True, timeout=10)
+                self.assertEqual(fixed.returncode, 0)
+                self.assertTrue(json.loads(fixed.stdout)['ok'])
+
+    def test_an_inaccessible_relation_explains_its_impact_without_disclosing_the_source(self):
+        import os
+        check = 'verify-issue-dependencies'
+        process = subprocess.run(['make', '-s', '-C', ROOT, check], input='reservado/interno#23',
+                                 capture_output=True, text=True, timeout=10,
+                                 env={'GITHUB_REPOSITORY': 'example/tasks', 'PATH': os.environ['PATH']})
+        self.assertNotEqual(process.returncode, 0)
+        error, = json.loads(process.stdout)['errors']
+        self.assertEqual(error['code'], 'forbidden')
+        self.assertNotIn('reservado', process.stdout + process.stderr)
+        self.assertRegex(error.get('message', ''), r'ERROR: Raíz .+ POR QUÉ: .*dependencias.* CÓMO: .+')
+        self.assertIn('make -s -C .github/quality ' + check, error['message'])
+
+    def test_rejected_repository_configuration_explains_the_authorization_boundary(self):
+        import os
+        process = subprocess.run(['make', '-s', '-C', ROOT, 'verify-issue-dependencies'],
+                                 input='#23', capture_output=True, text=True, timeout=10,
+                                 env={'GITHUB_REPOSITORY': 'example/tasks', 'PATH': os.environ['PATH'],
+                                      'QUALITY_REPOSITORIES': 'dato-reservado'})
+        self.assertNotEqual(process.returncode, 0)
+        report = json.loads(process.stdout)
+        self.assertEqual(report['visited'], 0)
+        error, = report['errors']
+        self.assertEqual(error['id'], 'Repositorios')
+        self.assertRegex(error['message'], r'POR QUÉ: .*repositorios autorizados.* CÓMO:')
+        self.assertNotIn('dato-reservado', process.stdout + process.stderr)
