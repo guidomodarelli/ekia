@@ -336,3 +336,69 @@ class TemplateTests(unittest.TestCase):
                 self.assertEqual((code == 0, report['ok']), (valid, valid))
                 if not valid:
                     self.assertIn('R01', {error['id'] for error in report['errors']})
+
+    def test_subheadings_keep_the_current_section(self):
+        for level in range(3, 7):
+            with self.subTest(level=level):
+                heading = '#' * level + ' Recuperación'
+                body = example().replace('- [ ] **CA03', heading + '\n\n- [ ] **CA03')
+                self.assertEqual(evaluate(body)[0], 0)
+
+    def test_literal_comment_delimiters_do_not_erase_an_extra_obligation(self):
+        for opening, closing in (('<!-- nota', '-->'), ('`<!--`', '`-->`')):
+            with self.subTest(opening=opening):
+                body = example().replace('## Criterios de aceptación', (
+                    '## Criterios de aceptación\n'
+                    f'- [ ] **CA04 · Reintento.** Verificar el guardado. {opening}\n'
+                    f'- [ ] **CA05 · Lectura.** Reabrir el archivo. {closing}\n'
+                    '- [ ] **CA06 · Estado.** Recuperar el estado.\n'))
+                body = body.replace('## Verificadores obligatorios', (
+                    '## Verificadores obligatorios\n'
+                    '- [ ] **V05 → CA04.** Revisar el contenido.\n'
+                    '- [ ] **V06 → CA06.** Recuperar el estado.\n'))
+                self.assertIn('CA05', {item['id'] for item in evaluate(body)[1]['errors']})
+
+    def test_inline_comments_cannot_provide_data_or_obscure_other_real_rows(self):
+        for comment in ('<!-- tarea -->', '<!-- tarea\n**Entradas** · Otra cosa.\n-->'):
+            with self.subTest(comment=comment):
+                body = example().replace('Equipo de control editorial', comment)
+                report = evaluate(body)[1]
+                self.assertEqual([error['id'] for error in report['errors']], ['Revisa'])
+
+    def test_unprepared_python_reports_the_install_command_as_json(self):
+        import os
+        import shutil
+        import tempfile
+        import venv
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            venv.EnvBuilder(with_pip=False).create(folder)
+            programs = 'Scripts' if os.name == 'nt' else 'bin'
+            env = {'PATH': str(Path(folder) / programs)}
+            result = subprocess.run([shutil.which('make'), '-s', '-C', ROOT, 'verify-issue-readiness'],
+                                    text=True, capture_output=True, input=example(), env=env, timeout=10)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn('Traceback', result.stderr)
+            self.assertTrue(result.stdout)
+            report = json.loads(result.stdout)
+            self.assertFalse(report['ok'])
+            self.assertIn('requirements.txt', report['errors'][0]['correction'])
+
+    def test_unchecked_or_malformed_extra_rows_cannot_silently_disappear(self):
+        for prefix in ('- [ ]', '- [] ', '- [✓] ', '- ', '1. [x]', '* [X]', '+ [ ]'):
+            for identifier, heading in (('**R04**', '## Preparación · Definition of Ready'),
+                                        ('**I02**', '## Implementación')):
+                with self.subTest(prefix=prefix, identifier=identifier):
+                    body = example().replace(heading, f'{heading}\n{prefix}{identifier} Verificar el guardado.')
+                    report = evaluate(body)[1]
+                    self.assertIn(identifier.strip('*'), {item['id'] for item in report['errors']})
+
+    def test_malformed_child_rows_block_an_otherwise_complete_epic(self):
+        for prefix in ('- [ ]', '- [] ', '- [✓] ', '- ', '1. [x]'):
+            with self.subTest(prefix=prefix):
+                body = example('epic').replace('- [ ] #101', prefix + '#101')
+                self.assertIn('Hijas', {item['id'] for item in evaluate(body)[1]['errors']})
+
+    def test_non_requirement_notes_are_allowed(self):
+        body = example().replace('## Implementación', '## Implementación\n- El ejemplo usa dos marcas de tiempo.')
+        self.assertTrue(evaluate(body)[1]['ok'])

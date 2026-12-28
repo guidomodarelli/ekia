@@ -19,6 +19,8 @@ REQUIRED = ('R01', 'R02', 'R03', 'I01', 'CA01', 'CA02', 'CA03',
 CHILDREN = 'Tareas de la épica'
 REFERENCE = re.compile(r'(?:(?:[\w-]+/[\w.-]+)?#|https://github\.com/[\w-]+/[\w.-]+/issues/)[1-9]\d*')
 FIELD = re.compile(r'\*\*([^*]+)\*\* ·[ \t]*(.*)')
+BULLET = re.compile(r'\s*(?:[-*+]|\d+[.)])\s+(?:\[[^\]]*\]\s*)?(.*)')
+REQUIREMENT = re.compile(r'\**((?:CA|[RIVD])[0-9]{2,})\b')
 BOX = re.compile(r'\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*))?')
 LABELED = re.compile(r'\*\*((CA|[RIVD])\d{2,})([^*]*)\*\* *(.*)')
 
@@ -76,6 +78,19 @@ class Issue:
             else:
                 self.targets[identifier] = target[1]
 
+    def reject_malformed(self, section, text, line_number):
+        """Do not let broken checkbox syntax erase a requirement or renumber later children."""
+        label = REQUIREMENT.match(text)
+        if section == CHILDREN:
+            identifier = 'Hijas'
+            self.add_box(section, text, False, line_number)
+        elif label:
+            identifier = label[1]
+        else:
+            return
+        self.errors.append(finding(identifier, f'Falta una casilla válida en la línea {line_number}.',
+                                   'Escribí la fila con el formato - [ ] seguido de un espacio.'))
+
 
 def parse(body):
     """Read issue data without executing or accepting commented or fenced examples."""
@@ -96,4 +111,6 @@ def parse(body):
                                             'Escribí la fila desde el margen con un guion y un espacio.'))
                 continue
             issue.add_box(section, box[2] or '', box[1].lower() == 'x', number)
+        elif kind == 'item' and (bullet := BULLET.fullmatch(line)):
+            issue.reject_malformed(section, bullet[1], number)
     return issue

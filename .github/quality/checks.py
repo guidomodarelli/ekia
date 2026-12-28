@@ -1,16 +1,6 @@
-"""Check issue bodies as data, with JSON output for automation."""
-import json
-import sys
-
-from issue import FIELDS, REFERENCE, REQUIRED, finding, parse
+"""Check an issue without evaluating untrusted Markdown as code."""
+from issue import FIELDS, REFERENCE, REQUIRED, finding
 from prompts import incomplete, visible_text
-
-
-def report():
-    """Read a Markdown body, print structured findings and reject failed checks."""
-    errors = readiness(parse(sys.stdin.read()))
-    print(json.dumps({'check': 'verify-issue-readiness', 'ok': not errors, 'errors': errors}, ensure_ascii=False))
-    raise SystemExit(int(bool(errors)))
 
 
 def identity(name):

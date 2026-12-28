@@ -1,10 +1,7 @@
 """Match the GitHub document structure first, then read the project's row syntax."""
-import re
-
 from markdown_it import MarkdownIt
 
 MARKDOWN = MarkdownIt('gfm-like', {'linkify': False})
-COMMENT = re.compile(r'<!--.*?(?:-->|\Z)', re.S)
 
 
 def rows(body):
@@ -19,7 +16,7 @@ def rows(body):
         if token.type in ('html_block', 'fence'):
             for position in range(start, end):
                 source[position] = ''
-        elif token.type == 'heading_open' and token.level == 0:
+        elif token.type == 'heading_open' and token.level == 0 and token.tag in ('h1', 'h2'):
             kinds[start] = 'heading'
         elif token.type == 'paragraph_open' and token.level == 0:
             for position in range(start, end):
@@ -29,7 +26,28 @@ def rows(body):
         elif token.type == 'paragraph_open' and token.level == 2 and start in items:
             kinds[start] = 'item'
 
-    # Keep the line numbers and never turn a comment into a new list marker.
-    visible = COMMENT.sub(lambda match: ' ' + '\n' * match[0].count('\n'), '\n'.join(source))
-    for index, line in enumerate(visible.split('\n')):
+        elif token.type == 'inline':
+            hide_comments(source, start, end, token.children or ())
+
+    for index, line in enumerate(source):
         yield index + 1, kinds.get(index), line.rstrip()
+
+
+def hide_comments(source, start, end, children):
+    """Markdown can display literal delimiters across list rows or inside inline code."""
+    for child in children:
+        if child.type != 'html_inline' or not child.content.startswith('<!--'):
+            continue
+        lines = child.content.split('\n')
+        for index in range(start, end):
+            if lines[0] not in source[index]:
+                continue
+            if len(lines) == 1:
+                source[index] = source[index].replace(child.content, ' ', 1)
+            else:
+                source[index] = source[index].partition(lines[0])[0]
+                last = min(index + len(lines) - 1, end - 1)
+                for position in range(index + 1, last):
+                    source[position] = ''
+                source[last] = source[last].partition('-->')[2]
+            break

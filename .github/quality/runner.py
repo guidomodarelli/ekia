@@ -1,0 +1,23 @@
+"""Expose a consistent JSON result for the Make targets."""
+import json
+import sys
+
+
+def report(name, errors, **summary):
+    """Return a nonzero exit status on any unfulfilled condition."""
+    print(json.dumps({'check': name, 'ok': not errors, 'errors': errors, **summary}, ensure_ascii=False))
+    raise SystemExit(int(bool(errors)))
+
+
+def run(name):
+    """Check dependencies before reading or contacting any service."""
+    try:
+        from checks import readiness
+        from issue import parse
+    except ModuleNotFoundError as error:
+        if error.name not in ('markdown_it', 'mdurl'):
+            raise
+        report(name, [{'id': 'Markdown', 'reason': 'Falta el lector de Markdown.',
+                       'correction': 'Activá el entorno y ejecutá python3 -m pip install --require-hashes '
+                                     '-r .github/quality/requirements.txt desde la raíz.'}])
+    report(name, readiness(parse(sys.stdin.read())))
