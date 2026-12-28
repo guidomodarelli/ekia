@@ -1,7 +1,10 @@
 """Distinguish template instructions from examples of actual product copy."""
 import re
+import unicodedata
+from urllib.parse import unquote
 
-INLINE_LINK = re.compile(r'\[([^\[\]]+)\]\(([^()\s]+)\)')
+from markdown_rows import MARKDOWN, BracketedDestination
+
 QUOTED = re.compile(r'«[^»]*»|"[^"]*"|“[^”]*”|`[^`]*`')
 DECORATION = ' \t*_`«»"“”.…!?'
 ANGLE_PAIR = re.compile(r'(?<!\w)<(?!https?://|=)([^<>]+)>', re.I)
@@ -18,9 +21,34 @@ PROMPT_START = re.compile(
     r'N/?A\b|TODO:|completar aqu[ií]|(?:escribir|reemplazar) aqu[ií]|nombre del revisor)', re.I)
 
 
-def visible_text(text):
-    """Keep the visible label so formatting cannot disguise a duplicate assignment."""
-    return INLINE_LINK.sub(r'\1', text).strip(DECORATION)
+def inline_tokens(text, environment):
+    """Include nested image descriptions, which Markdown stores outside the main sequence."""
+    def walk(tokens):
+        for token in tokens:
+            yield token
+            if token.children:
+                yield from walk(token.children)
+
+    return walk(MARKDOWN.parseInline(text, environment)[0].children or ())
+
+
+def visible_text(text, environment=None):
+    """Read only the displayed label when comparing names."""
+    return token_text(inline_tokens(text, environment))
+
+
+def token_text(tokens):
+    """Ignore formatting controls and compare composed and decomposed accents alike."""
+    label = ''.join(' ' if token.type in ('softbreak', 'hardbreak') else token.content
+                    for token in tokens if token.type in ('text', 'code_inline', 'softbreak', 'hardbreak'))
+    return normalized_text(label)
+
+
+def normalized_text(value):
+    """Ignore invisible formatting in both rendered labels and decoded destinations."""
+    visible = ''.join(char for char in value if unicodedata.category(char) != 'Cf'
+                      and not unicodedata.name(char, '').startswith('VARIATION SELECTOR-'))
+    return unicodedata.normalize('NFC', visible).strip().strip(DECORATION).strip()
 
 
 def has_instruction(text):
@@ -42,15 +70,28 @@ def is_placeholder(text):
             or has_instruction(text) or bool(PROMPT_START.search(text)))
 
 
-def incomplete(text):
+def template_destination(token):
+    """Bracketed names are prompts. Explicit paths, filenames and URLs are resources."""
+    target = token.attrGet('src' if token.type == 'image' else 'href') or ''
+    destination = normalized_text(unquote(target))
+    return (is_placeholder(destination)
+            or isinstance(target, BracketedDestination) and bool(re.fullmatch(r'[\w\s-]+', destination)))
+
+
+def incomplete(text, environment=None):
     """Check link targets before removing markup. Quoted UI copy requires context."""
+    tokens = list(inline_tokens(text, environment))
+    if any(template_destination(token)
+           for token in tokens if token.type in ('link_open', 'image')):
+        return True
     outside = QUOTED.sub(' ', text)
-    if any(char.isalnum() for char in outside):
+    if outside != text and any(char.isalnum() for char in visible_text(outside, environment)):
         text = outside
-    for link in INLINE_LINK.finditer(text):
-        if is_placeholder(link[2]):
-            return True
+        tokens = list(inline_tokens(text, environment))
+    # A template instruction such as <nombre> can parse as a hidden HTML tag.
+    if any(token.type == 'html_inline' for token in tokens) and has_instruction(text):
+        return True
     # A referenced example is an input. Unlinked instructions still need replacing.
     if EXAMPLE_START.search(text.strip(DECORATION)):
         return True
-    return is_placeholder(visible_text(text))
+    return is_placeholder(token_text(tokens))
