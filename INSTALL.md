@@ -23,7 +23,7 @@ El [director audiovisual](tools/director/usage.md) usa el Python del kit y la ca
 
 - Linux x86_64. No hace falta ser administrador.
 - `git` y `python3` 3.12 o más nuevo.
-- Tu clave SSH cargada en GitHub, con acceso a `slate`, que es un repo privado. `ekia` es público, pero el comando de arriba también lo clona por SSH.
+- Tu clave SSH cargada en GitHub. `slate` y `ekia` son públicos, pero el comando de arriba los clona por SSH.
 - `bsdtar` o `cabextract`, para sacar la fuente Arial Black de su paquete. Arch ya trae `bsdtar`; en Debian y Ubuntu, `sudo apt install cabextract`.
 
 ## Comandos

@@ -77,7 +77,7 @@ def token_text(tokens):
                     for token in tokens if token.type in ('text', 'code_inline', 'softbreak', 'hardbreak'))
     # Reassemble the complete label first. Formatting can split a checkbox into
     # several tokens and an encoded newline can appear inside the brackets.
-    label = re.sub(CHECKBOX, EMPTY_BOX, visible_literal(label))
+    label = re.sub(CHECKBOX, EMPTY_BOX, visible_lines(label))
     return ' '.join(prose_label(line) for line in label.split('\n')).strip()
 
 
@@ -91,12 +91,19 @@ def prose_label(value):
     return label[:-suffix.end()] if suffix else label
 
 
-def visible_literal(value):
-    """Compare visible characters without interpreting Markdown or stripping punctuation."""
+def visible_lines(value):
+    """Drop nonprinting characters and use one space and one line break. Keep lines and punctuation."""
     # A blank Braille cell and nonprinting controls cannot distinguish roles or results.
     visible = ''.join(char for char in IGNORABLE.sub('', value)
                       if char != '\u2800' and (char in '\t\n\r' or unicodedata.category(char) not in ('Cc', 'Cf')))
-    return unicodedata.normalize('NFC', visible).strip()
+    spaced = ''.join(' ' if unicodedata.category(char) == 'Zs' else '\n' if char in '\u2028\u2029' else char
+                     for char in visible.replace('\r\n', '\n').replace('\r', '\n'))
+    return unicodedata.normalize('NFC', spaced).strip()
+
+
+def visible_literal(value):
+    """Compare what a reader can tell apart. The kind and amount of spacing look the same."""
+    return ' '.join(visible_lines(value).split())
 
 
 def normalized_text(value):
