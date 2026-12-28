@@ -32,7 +32,7 @@ gh api 'repos/{owner}/{repo}/issues/23' --jq .body | make -s -C .github/quality 
 python3 -m unittest discover -s .github/quality/tests -v
 ```
 
-El primer caso devuelve `ok: true` y salida cero. El segundo debe fallar con salida distinta de cero y errores que identifican campo, motivo y corrección. Los comandos leen el Markdown sin ejecutarlo ni modificarlo. Corregí la entrada y repetí el control. El resultado de preparación verifica la estructura, los enlaces entre criterios y pruebas y las casillas Ready. Confirmá aparte el estado de las dependencias, la identidad de quien revisa y la validez del contenido.
+El primer caso devuelve `ok: true` y salida cero. El segundo debe fallar con salida distinta de cero y errores que identifican campo, motivo y corrección. Los comandos leen el Markdown en UTF-8 sin ejecutarlo ni modificarlo. Corregí la entrada y repetí el control. El resultado de preparación verifica la estructura, los enlaces entre criterios y pruebas y las casillas Ready. Confirmá aparte el estado de las dependencias, la identidad de quien revisa y la validez del contenido.
 
 ## Revisar el estado real
 
@@ -60,7 +60,7 @@ python3 -m unittest discover -s .github/quality/tests -p test_dependencies.py -v
 
 ## Al entregar
 
-Contrastá cada punto con la entrega real. Por cada ID registrá qué se implementó, archivos, commit o versión, fecha, pasos o comandos, resultado esperado, observado, enlace reproducible y dictamen independiente. Incluí fallos y cómo se resolvieron. Quien revisa debe inspeccionar el resultado, repetir las pruebas críticas y emitir un dictamen por criterio. Una captura o un estado verde por sí solos son insuficientes.
+Usá los [controles de criterios y evidencia por versión](evidence.md) y contrastá cada punto con la entrega real. Por cada ID registrá qué se implementó, archivos, commit o versión, fecha, pasos o comandos, resultado esperado, observado, enlace reproducible y dictamen independiente. Incluí fallos y cómo se resolvieron. Quien revisa debe inspeccionar el resultado, repetir las pruebas críticas y emitir un dictamen por criterio. Una captura o un estado verde por sí solos son insuficientes.
 
 Repetí el recorrido tras el caso adverso. En una épica comprobá todos los descendientes y el recorrido integrado. Si cambia la versión, repetí los controles afectados antes de dar por válida la evidencia. Actualizá las casillas, la documentación y la tarea superior con el PR y el commit integrado o la pieza y su versión. Mantené abierta la tarea si falta alguna condición. Si se cerró antes de tiempo, reabrila y registrá el motivo.
 

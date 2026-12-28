@@ -9,12 +9,40 @@ def report(name, errors, **summary):
     raise SystemExit(int(bool(errors)))
 
 
+def unique_keys(pairs):
+    """Repeated JSON keys could replace a reported failure with a later value."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('El documento JSON contiene claves duplicadas.')
+        result[key] = value
+    return result
+
+
+def reject_constant(value):
+    raise ValueError('El documento debe usar números finitos.')
+
+
 def read_request():
-    """Malformed or truncated JSON never authorizes a transition."""
+    """Reject malformed or truncated documents without printing their contents."""
     try:
-        return json.load(sys.stdin)
+        value = json.load(sys.stdin, object_pairs_hook=unique_keys, parse_constant=reject_constant)
+        # Escaped unpaired surrogates and out-of-range exponents can survive decoding.
+        json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
+        return value
     except (RecursionError, ValueError):
         return None
+
+
+def read_markdown(name):
+    """Reject corrupt input before preparing or checking any part of the contract."""
+    from issue import finding
+    try:
+        return sys.stdin.buffer.read().decode('utf-8')
+    except UnicodeDecodeError:
+        summary = {'contract': {}} if name == 'issue-contract' else {}
+        report(name, [finding('Markdown', 'El documento tiene una codificación inválida.',
+                              'Usá una copia completa en UTF-8 y repetí la comprobación.')], **summary)
 
 
 def run(name):
@@ -38,5 +66,22 @@ def run(name):
     if name == 'verify-issue-project':
         from project import verify
         report(name, verify(read_request()))
+    if name == 'issue-snapshot':
+        from artifacts import snapshot
+        from issue import finding
+        current = read_request()
+        if not isinstance(current, dict) or not current:
+            report(name, [finding('Informe', 'Falta un registro válido.',
+                                  'Indicá un único documento JSON sin claves repetidas.')])
+        report(name, [], snapshot=snapshot(current))
+    if name == 'issue-contract':
+        from evidence import contract
+        issue = parse(read_markdown(name))
+        errors = readiness(issue)
+        report(name, errors, contract={} if errors else contract(issue))
+    if name in ('verify-acceptance-criteria', 'verify-issue-evidence'):
+        from evidence import verify
+        errors, verified = verify(read_request(), criteria_only=name == 'verify-acceptance-criteria')
+        report(name, errors, verified=verified)
     check = {'verify-issue-readiness': readiness, 'verify-issue-checklist': checklist}[name]
-    report(name, check(parse(sys.stdin.read())))
+    report(name, check(parse(read_markdown(name))))

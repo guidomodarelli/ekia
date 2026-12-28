@@ -33,6 +33,7 @@ def finding(identifier, reason, correction):
 @dataclass
 class Issue:
     fields: dict[str, str] = field(default_factory=dict)
+    requirements: dict[str, str] = field(default_factory=dict)
     checked: dict[str, bool] = field(default_factory=dict)
     targets: dict[str, str] = field(default_factory=dict)
     children: list[tuple[str, bool]] = field(default_factory=list)
@@ -40,7 +41,7 @@ class Issue:
 
     def identifiers(self):
         """List declared checks and the stable row IDs used for child deliveries."""
-        return [*self.checked, *(f'H{index:02}' for index in range(1, len(self.children) + 1))]
+        return list(self.requirements)
 
     def add_box(self, section, text, checked, line_number):
         """A checklist row has a stable ID, or identifies a mandatory child."""
@@ -51,6 +52,7 @@ class Issue:
                 self.errors.append(finding('Hijas', f'Fila inválida o repetida en línea {line_number}.',
                                            'Indicá una referencia única y el resultado de la hija.'))
             self.children.append((reference, checked))
+            self.requirements[f'H{len(self.children):02}'] = text
             return
         label = LABELED.fullmatch(text)
         if not label:
@@ -71,6 +73,7 @@ class Issue:
             self.errors.append(finding(identifier, 'Texto incompleto o sección incorrecta.',
                                        f'Completá {identifier} en {SECTIONS[group]}.'))
         self.checked[identifier] = checked
+        self.requirements[identifier] = text
         if group == 'V':
             if identifier == 'V04' and title == ' · Independiente.':
                 return
