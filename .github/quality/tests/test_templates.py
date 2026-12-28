@@ -329,6 +329,100 @@ class TemplateTests(unittest.TestCase):
                 self.assertTrue(incomplete(f'Ejemplo{separator}sin completar'))
                 self.assertEqual(identity(f'Equipo de{separator}transcripción'), identity('Equipo de transcripción'))
 
+    def test_invisible_fillers_cannot_complete_fields_or_distinguish_reviewers(self):
+        repair = ('ERROR: Un carácter sin representación visible alteró el resultado de preparación. '
+                  'POR QUÉ: Puede ocultar un objetivo incompleto o la coincidencia de los responsables. '
+                  'CÓMO: Revisá la normalización en .github/quality/prompts.py y repetí '
+                  'make -s -C .github/quality verify-issue-readiness con la plantilla indicada.')
+        for kind in KINDS:
+            original = example(kind)
+            prefix, separator, rest = original.partition('**Objetivo** · ')
+            _, line_end, following = rest.partition('\n')
+            before = evaluate(original)
+            self.assertEqual(before, (0, {'check': 'verify-issue-readiness', 'ok': True, 'errors': []}), repair)
+            for filler in ('\u115f', '\u1160', '\u3164', '\uffa0', '&#x3164;', 'Pen\u034fdiente',
+                           '[\u3164](informe.txt)', '[Informe](%E3%85%A4)'):
+                with self.subTest(kind=kind, filler=ascii(filler)):
+                    code, report = evaluate(prefix + separator + filler + line_end + following)
+                    self.assertEqual((code, report['ok'], [error['id'] for error in report['errors']]),
+                                     (2, False, ['Objetivo']), repair)
+            with self.subTest(kind=kind, action='recuperar'):
+                self.assertEqual(evaluate(original), before, repair)
+        for name in ('Equipo de trans\u115fcripción', 'Equipo de trans&#12644;cripción'):
+            with self.subTest(reviewer=ascii(name)):
+                self.assert_reference(example().replace('Equipo de control editorial', name), 'Revisa')
+        self.assert_reference(example().replace('Conservar las marcas de tiempo', 'Revisar la transcripcio\u0301n 한글'))
+
+    def test_removed_text_and_control_characters_cannot_supply_a_visible_value(self):
+        original = 'Conservar las marcas de tiempo al guardar una transcripción.'
+        for value in ('~~Contenido retirado~~', 'T<!-- palabra -->ODO', 'TO~~retirado~~DO', 'TO\x00DO',
+                      'T<!-- x\ny -->ODO', 'T<!-- x\ny -->O<!-- z\nz -->DO', 'TO\x7fDO',
+                      '**T**<!-- nota -->**ODO**', '**T**<!-- x\ny -->**ODO**',
+                      'TO\u2800DO', 'TO\x01DO', '**\u2800TODO**', '**\x01TODO**',
+                      '[Informe](TO%E2%A0%80DO)', '[Informe](TO%01DO)'):
+            with self.subTest(value=ascii(value)):
+                self.assert_reference(example().replace(original, value), 'Objetivo')
+        for joiner in ('\u2800', '\x01', '<!-- nota -->', '<!-- x\ny -->', '~~otra persona~~'):
+            with self.subTest(joiner=ascii(joiner)):
+                self.assert_reference(example().replace(
+                    'Equipo de control editorial', f'Equipo de trans{joiner}cripción'), 'Revisa')
+        for value in ('~~Texto viejo~~ Evaluar la precisión.', 'Preservar el intervalo de 0,1 a 0,6.',
+                      'Guardar el ejemplo `~~retirado~~`.', 'Revisar la nota tras guardar. <!-- nota -->',
+                      '**Revi**<!-- nota -->**sar la entrada.**', 'Revi<!-- x\ny -->sar la entrada.',
+                       'Comprobar `<!-- comentario -->`.'):
+            with self.subTest(value=value):
+                self.assert_reference(example().replace(original, value))
+
+    def test_only_a_leading_resource_can_name_the_example_input(self):
+        original = 'Dos palabras de prueba a 0,1 y 0,6 segundos y un archivo temporal.'
+        for value in ('Eje\u034fmplo de datos sin completar', 'Ejemplo&#32;de datos sin completar',
+                      'Ej**emplo** de datos sin completar', 'Eje&#8203;mplo de datos sin completar',
+                      'Ejemplo de datos sin completar [Fuente](./fuente.md)',
+                      'Eje<!-- nota -->mplo de datos sin completar', '~~Anterior~~ Ejemplo de datos',
+                      '[](./prueba.md) Ejemplo de datos', '[Eje](./prueba.md)mplo de datos'):
+            with self.subTest(value=ascii(value)):
+                self.assert_reference(example().replace(original, value), 'Entradas')
+        for value in ('[Ejemplo de datos](./prueba.md)', '**[Ejemplo de datos](./prueba.md)**',
+                      'Revisar el ejemplo de datos.', '[Ejemplo de datos][muestra]\n\n[muestra]: ./prueba.md'):
+            with self.subTest(value=value):
+                self.assert_reference(example().replace(original, value))
+
+    def test_identical_html_in_code_cannot_redirect_a_comment_to_another_row(self):
+        goal = 'Conservar las marcas de tiempo al guardar una transcripción.'
+        inputs = 'Dos palabras de prueba a 0,1 y 0,6 segundos y un archivo temporal.'
+        evidence = 'Adjuntar al PR el archivo de prueba y el resultado del test por criterio.'
+        for note in ('<!-- a\nb -->', '<!-- a\nb\nc -->'):
+            quoted = f'Copiar `{note}` al informe.'
+            with self.subTest(comment=note, field='Objetivo'):
+                body = example().replace(goal, f'TO{note}DO').replace(inputs, quoted)
+                self.assert_reference(body, 'Objetivo')
+            with self.subTest(comment=note, field='Revisa'):
+                body = example().replace('Equipo de control editorial', f'Equipo de trans{note}cripción')
+                self.assert_reference(body.replace(evidence, quoted), 'Revisa')
+                self.assert_reference(body.replace(inputs, quoted), 'Revisa')
+            with self.subTest(comment=note, field='Entradas'):
+                self.assert_reference(example().replace(goal, f'Revi{note}sar el registro.').replace(inputs, quoted))
+        self.assert_reference(example().replace(inputs, '![~~viejo~~Ejemplo de datos](./datos.png)'))
+
+    def test_comments_do_not_supply_the_literal_checkbox(self):
+        repair = ('ERROR: La casilla R01 no coincide con la lista visible. '
+                  'POR QUÉ: Un comentario dentro de la marca no completa la condición. '
+                  'CÓMO: Comprobá la apertura de la casilla con make -s -C .github/quality verify-issue-readiness.')
+        for comment in ('<!-- nota -->', '<!-- x\ny -->'):
+            for mark in (f'[{comment}x]', f'[x{comment}]', f'[x]{comment}'):
+                with self.subTest(mark=mark):
+                    status, report = evaluate(example().replace('- [x] **R01**', f'- {mark} **R01**'))
+                    self.assertEqual(status, 2, repair)
+                    self.assertIn('R01', [item['id'] for item in report['errors']], repair)
+            self.assert_reference(example().replace('- [x] **R01**', f'- [x] {comment}**R01**'))
+            for mark in ('[x]', '[ ]'):
+                with self.subTest(mark=mark, comment=comment):
+                    row = f'- {mark}{comment} **R04** Comprobar la duración.\n\n'
+                    body = example().replace('## Implementación', row + '## Implementación')
+                    status, report = evaluate(body)
+                    self.assertEqual(status, 2, repair)
+                    self.assertIn('R04', [item['id'] for item in report['errors']], repair)
+
     def test_only_visible_markdown_can_complete_a_field(self):
         original = 'Conservar las marcas de tiempo al guardar una transcripción.'
         for text in ('[](https://example.org)', '&nbsp;', '&#160;', '[](/docs/example_(1))',

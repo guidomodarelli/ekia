@@ -1,5 +1,8 @@
 """Match the GitHub document structure first, then read the project's row syntax."""
+from bisect import bisect_right
+
 from markdown_it import MarkdownIt, helpers
+from markdown_it.rules_inline import html_inline
 
 
 class BracketedDestination(str):
@@ -28,9 +31,19 @@ class IssueMarkdown(MarkdownIt):
         return BracketedDestination(normalized) if isinstance(url, BracketedDestination) else normalized
 
 
+def positioned_html(state, silent):
+    """Keep the parser's position so literal copies of a comment cannot redirect it."""
+    offset = state.pos
+    if not html_inline(state, silent):
+        return False
+    if not silent and state.tokens[-1].content.startswith('<!--'):
+        state.tokens[-1].meta['comment_offset'] = offset
+    return True
+
 
 MARKDOWN = IssueMarkdown('gfm-like', {'linkify': False, 'store_labels': True})
 MARKDOWN.helpers = LinkHelpers()
+MARKDOWN.inline.ruler.at('html_inline', positioned_html)
 
 
 def rows(body, environment):
@@ -56,27 +69,40 @@ def rows(body, environment):
             kinds[start] = 'item'
 
         elif token.type == 'inline':
-            hide_comments(source, start, end, token.children or ())
+            hide_comments(source, token)
 
     for index, line in enumerate(source):
         yield index + 1, kinds.get(index), line.rstrip()
 
 
-def hide_comments(source, start, end, children):
-    """Markdown can display literal delimiters across list rows or inside inline code."""
-    for child in children:
-        if child.type != 'html_inline' or not child.content.startswith('<!--'):
+def hide_comments(source, block):
+    """Collapse only parsed comments. Keep the physical line numbers of later fields."""
+    comments = [child for child in block.children or () if 'comment_offset' in child.meta]
+    if not comments:
+        return
+    start, end = block.map
+    lines = block.content.split('\n')
+    offsets = [0]
+    for line in lines:
+        offsets.append(offsets[-1] + len(line) + 1)
+    # The inline parser sees the paragraph without the list marker and indentation.
+    padding = [source[start + index].replace('\x00', '\ufffd').find(line)
+               for index, line in enumerate(lines)]
+    for comment in reversed(comments):
+        offset = comment.meta['comment_offset']
+        row = bisect_right(offsets, offset) - 1
+        first = start + row
+        last = first + comment.content.count('\n')
+        column = padding[row] + offset - offsets[row]
+        if padding[row] < 0 or last >= end or not source[first].startswith('<!--', column):
             continue
-        lines = child.content.split('\n')
-        for index in range(start, end):
-            if lines[0] not in source[index]:
-                continue
-            if len(lines) == 1:
-                source[index] = source[index].replace(child.content, ' ', 1)
-            else:
-                source[index] = source[index].partition(lines[0])[0]
-                last = min(index + len(lines) - 1, end - 1)
-                for position in range(index + 1, last):
-                    source[position] = ''
-                source[last] = source[last].partition('-->')[2]
-            break
+        prefix = source[first][:column]
+        if last == first:
+            suffix = source[first][column + len(comment.content):]
+        else:
+            suffix = source[last].partition('-->')[2]
+            for position in range(first + 1, last + 1):
+                source[position] = ''
+        # Preserve adjacent emphasis and never synthesize a checked box from broken markup.
+        boundary = '<!---->' if prefix.strip() and suffix and not prefix[-1].isspace() else ''
+        source[first] = prefix + boundary + suffix

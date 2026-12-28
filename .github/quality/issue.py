@@ -3,7 +3,7 @@ import re
 from dataclasses import dataclass, field
 
 from markdown_rows import rows
-from prompts import incomplete
+from prompts import incomplete, visible_text
 
 FIELDS = ('Tipo', 'Superior', 'Prioridad', 'Objetivo', 'Alcance', 'Entradas',
           'Dependencias', 'Implementa', 'Revisa', 'Evidencia')
@@ -81,7 +81,8 @@ class Issue:
 
     def reject_malformed(self, section, text, line_number):
         """Do not let broken checkbox syntax erase a requirement or renumber later children."""
-        label = REQUIREMENT.match(text)
+        # A comment adjacent to a broken checkbox must not hide an extra requirement.
+        label = REQUIREMENT.match(text) or REQUIREMENT.match(visible_text(text, self.environment))
         if section == CHILDREN:
             identifier = 'Hijas'
             self.add_box(section, text, False, line_number)
