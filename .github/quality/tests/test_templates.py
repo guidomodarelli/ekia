@@ -356,8 +356,9 @@ class TemplateTests(unittest.TestCase):
                     with self.subTest(value=ascii(value)):
                         self.assertEqual(incomplete(value), pending, repair)
                 for team in ('transcripción', 'control editorial'):
-                    name = prefix + wrapper.format(f'Equi{separator}po de {team}')
-                    self.assertEqual(identity(name), f'equipo de {team}', repair)
+                    with self.subTest(team=team):
+                        name = prefix + wrapper.format(f'Equi{separator}po de {team}')
+                        self.assertEqual(identity(name), f'equipo de {team}', repair)
 
     def test_block_markers_cannot_complete_a_field_or_distinguish_reviewers(self):
         self.assert_format_invariance()
