@@ -23,6 +23,8 @@ Se puede bloquear cualquier etapa activa. Elegí como causa `dependency`, `permi
 
 ## Comprobar un recorrido
 
+Para comprobar una transición o las vistas del tablero, usá un documento JSON completo en UTF-8. Cada clave debe aparecer una sola vez por objeto, incluso cuando se escribe con escapes. Si el documento repite una clave, contiene un número no finito o incluye texto inválido, el control devuelve un error de JSON en `Proyecto` o `Tarea`. La transición queda sin etapa. Volvé a solicitar los datos antes de avanzar. La lectura y el informe usan UTF-8 aunque la terminal tenga otra configuración.
+
 Cada evento incluye `state`, `actor` y los datos de la tabla. Guardá los eventos en orden junto a la tarea. El cuerpo vigente va como texto en `issue`. Se comprueba la preparación en las etapas de trabajo y la lista completa al terminar. El historial de etapas anteriores se conserva aunque una reapertura quite marcas a la entrega actual. El control devuelve la última etapa válida, el rol responsable y la acción siguiente. En un error, localizá la fila por `T01`, `T02` y sucesivas, sin contar dos veces un reintento consecutivo idéntico. El identificador del bloqueo remite al motivo original sin imprimirlo. Para observar una entrega hija usá H01, H02 y sucesivos según la posición de la fila.
 
 El [ejemplo sintético](examples/transitions.json) recorre las ocho etapas en once eventos. Desde la raíz, prepará el [entorno de pruebas](README.md#antes-de-empezar) y usá jq para combinar las entradas. La sustitución de casillas solo corresponde a este ejemplo ficticio.

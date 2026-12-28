@@ -1,6 +1,7 @@
 """Check an exported GitHub Project schema through the public Make target."""
 import copy
 import json
+import os
 import subprocess
 import unittest
 
@@ -39,8 +40,14 @@ def board():
 
 
 def result(response):
+    return read_project(json.dumps(response))
+
+
+def read_project(request, encoding=None):
     command = ['make', '-s', '-C', ROOT, 'verify-issue-project']
-    process = subprocess.run(command, input=json.dumps(response), text=True, capture_output=True, timeout=10)
+    payload = request.encode() if isinstance(request, str) else request
+    environment = dict(os.environ, PYTHONIOENCODING=encoding) if encoding else None
+    process = subprocess.run(command, input=payload, capture_output=True, timeout=10, env=environment)
     if not process.stdout:
         raise AssertionError(
             'ERROR: Falta el informe sobre los campos y las vistas del tablero. '
@@ -90,6 +97,40 @@ class ProjectTests(unittest.TestCase):
                 project = board()
                 project[attribute]['pageInfo']['hasNextPage'] = True
                 self.assert_rejected(project, 'Proyecto')
+
+    def test_ambiguous_json_cannot_hide_public_or_partial_project_data(self):
+        request = json.dumps({'data': {'viewer': {'projectV2': board()}}}, ensure_ascii=False)
+        accepted = read_project(request)
+        self.assertEqual(accepted[0], 0)
+        for encoding in ('utf-8:strict', 'utf-8:replace', 'latin-1', 'ascii'):
+            with self.subTest(encoding=encoding):
+                damaged = b'{"confidencial":"\xff",' + request.encode()[1:]
+                code, report = read_project(damaged, encoding)
+                self.assertEqual(code, 2)
+                self.assertFalse(report['ok'])
+                self.assertEqual(report['errors'][0]['id'], 'Proyecto')
+                self.assertIn('JSON', report['errors'][0]['reason'])
+                self.assertNotIn('confidencial', str(report))
+                self.assertEqual(read_project(request, encoding), accepted)
+        for original, prefix in (
+            ('"public": false', r'"confidencial": "\ud800"'),
+            ('"public": false', '"public": true'),
+            ('"public": false', r'"\u0070ublic": true'),
+            ('"closed": false', '"closed": true'),
+            ('"hasNextPage": false', '"hasNextPage": true'),
+            ('"id": "F0"', '"id": "F0"'),
+            ('"id": "F0"', '"other": 1e999'),
+        ):
+            with self.subTest(prefix=prefix):
+                damaged = request.replace(original, prefix + ', ' + original, 1)
+                code, report = read_project(damaged)
+                self.assertEqual(code, 2)
+                self.assertFalse(report['ok'])
+                self.assertIn('JSON', report['errors'][0]['reason'])
+                self.assertIn('claves únicas', report['errors'][0]['correction'])
+                self.assertNotIn('confidencial', str(report))
+                self.assertEqual(report['errors'][0]['id'], 'Proyecto')
+                self.assertEqual(read_project(request), accepted)
 
     def test_missing_states_and_misconfigured_fields_are_reported_by_name(self):
         for state in STATES:

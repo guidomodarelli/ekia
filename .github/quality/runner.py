@@ -9,16 +9,58 @@ def report(name, errors, **summary):
     """Return a nonzero exit status on any unfulfilled condition."""
     command = f'make -s -C .github/quality {name}'
     errors = [diagnostic(error, command) for error in errors]
-    print(json.dumps({'check': name, 'ok': not errors, 'errors': errors, **summary}, ensure_ascii=False))
+    result = {'check': name, 'ok': not errors, 'errors': errors, **summary}
+    sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False) + '\n').encode('utf-8'))
     raise SystemExit(int(bool(errors)))
 
 
-def read_request():
-    """Malformed or truncated JSON never authorizes a transition."""
+def unique_keys(pairs):
+    """Repeated JSON keys could replace a reported failure with a later value."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('El documento JSON contiene claves duplicadas.')
+        result[key] = value
+    return result
+
+
+def reject_constant(value):
+    raise ValueError('El documento debe usar números finitos.')
+
+
+def decode_document(text):
+    """Reject malformed or truncated documents without printing their contents."""
     try:
-        return json.load(sys.stdin)
+        value = json.loads(text, object_pairs_hook=unique_keys, parse_constant=reject_constant)
+        # Escaped unpaired surrogates and out-of-range exponents can survive decoding.
+        json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
+        return value
     except (RecursionError, ValueError):
         return None
+
+
+def read_request():
+    """Read the protocol as UTF-8 even when the terminal replaces invalid bytes."""
+    try:
+        text = sys.stdin.buffer.read().decode('utf-8')
+    except UnicodeDecodeError:
+        return None
+    return decode_document(text)
+
+
+def read_board_request(name):
+    """Reject invalid input before inferring project permissions or a missing issue."""
+    from issue import finding
+    request = read_request()
+    if isinstance(request, dict):
+        return request
+    identifier, summary = 'Proyecto', {}
+    if name == 'verify-issue-transition':
+        from transitions import History
+        identifier, summary = 'Tarea', History().summary()
+    report(name, [finding(identifier, 'Se necesita un objeto JSON válido.',
+                          'Enviá el JSON completo en UTF-8 con claves únicas por objeto y números finitos.')],
+           **summary)
 
 
 def read_markdown(name):
@@ -47,10 +89,10 @@ def run(name):
         return verify_dependencies()
     if name == 'verify-issue-transition':
         from transitions import verify
-        history, errors = verify(read_request())
+        history, errors = verify(read_board_request(name))
         report(name, errors, **history.summary())
     if name == 'verify-issue-project':
         from project import verify
-        report(name, verify(read_request()))
+        report(name, verify(read_board_request(name)))
     check = {'verify-issue-readiness': readiness, 'verify-issue-checklist': checklist}[name]
     report(name, check(parse(read_markdown(name))))
