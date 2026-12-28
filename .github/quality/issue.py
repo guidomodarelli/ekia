@@ -32,6 +32,7 @@ def finding(identifier, reason, correction):
 
 @dataclass
 class Issue:
+    environment: dict = field(default_factory=dict)
     fields: dict[str, str] = field(default_factory=dict)
     checked: dict[str, bool] = field(default_factory=dict)
     targets: dict[str, str] = field(default_factory=dict)
@@ -42,7 +43,7 @@ class Issue:
         """A checklist row has a stable ID, or identifies a mandatory child."""
         if section == CHILDREN:
             reference, _, description = text.partition(' · ')
-            if (not REFERENCE.fullmatch(reference) or incomplete(description)
+            if (not REFERENCE.fullmatch(reference) or incomplete(description, self.environment)
                     or reference in self.children):
                 self.errors.append(finding('Hijas', f'Fila inválida o repetida en línea {line_number}.',
                                            'Indicá una referencia única y el resultado de la hija.'))
@@ -58,13 +59,13 @@ class Issue:
         if identifier in self.checked:
             self.errors.append(finding(identifier, 'Identificador repetido.', 'Asigná un ID único.'))
         if group == 'CA':
-            if not title.startswith(' · ') or incomplete(title[3:]):
+            if not title.startswith(' · ') or incomplete(title[3:], self.environment):
                 self.errors.append(finding(identifier, 'Falta el nombre del criterio.',
                                            'Usá el formato CA seguido de número, punto medio y nombre.'))
         elif group != 'V' and title:
             self.errors.append(finding(identifier, 'Identificador inválido.',
                                        'Separá el identificador de la descripción.'))
-        if section != SECTIONS[group] or incomplete(description):
+        if section != SECTIONS[group] or incomplete(description, self.environment):
             self.errors.append(finding(identifier, 'Texto incompleto o sección incorrecta.',
                                        f'Completá {identifier} en {SECTIONS[group]}.'))
         self.checked[identifier] = checked
@@ -96,7 +97,7 @@ def parse(body):
     """Read issue data without executing or accepting commented or fenced examples."""
     issue = Issue()
     section = ''
-    for number, kind, line in rows(body):
+    for number, kind, line in rows(body, issue.environment):
         if kind == 'heading':
             section = line[3:].strip() if line.startswith('## ') else ''
         elif kind == 'field' and (match := FIELD.fullmatch(line)):

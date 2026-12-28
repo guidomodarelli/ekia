@@ -235,6 +235,69 @@ class TemplateTests(unittest.TestCase):
                 self.assertIn('Objetivo', {item['id'] for item in evaluate(example().replace(
                     'Conservar las marcas de tiempo al guardar una transcripción.', text))[1]['errors']})
 
+    def test_link_targets_survive_quoting_and_escaped_brackets(self):
+        original = 'Adjuntar al PR el archivo de prueba y el resultado del test por criterio.'
+        for value, definition in (('Ver "[Ficha][r]"', '[r]: TODO'),
+                                  (r'[Ficha\\](<nombre>)', ''),
+                                  (r'[Ficha][a\]:b]', r'[a\]:b]: <nombre>')):
+            with self.subTest(value=value):
+                code, report = evaluate(example().replace(original, value) + '\n\n' + definition)
+                self.assertEqual(code, 2)
+                self.assertEqual([error['id'] for error in report['errors']], ['Evidencia'])
+
+    def test_only_the_destination_of_the_reference_counts_as_a_marker(self):
+        original = 'Adjuntar al PR el archivo de prueba y el resultado del test por criterio.'
+        body = example().replace(original, '[Ficha][r]')
+        for definition, valid in (('[r]: nombre "[x](<nombre>)"', True),
+                                  ('[r]: nombre\n  "ver ]: <nombre>"', True),
+                                  ('> [r]:\n> <nombre>', False),
+                                  ('> [r]:\n> <./nombre>', True)):
+            with self.subTest(definition=definition):
+                status, report = evaluate(body + '\n\n' + definition)
+                self.assertEqual((status, report['ok']), (0, True) if valid else (2, False))
+                if not valid:
+                    self.assertEqual([error['id'] for error in report['errors']], ['Evidencia'])
+
+    def test_template_destinations_are_checked_at_their_definition(self):
+        original = 'Adjuntar al PR el archivo de prueba y el resultado del test por criterio.'
+        for target in ('<nombre>', '<_nombre_>', '<descripcio\u0301n>', '<nombre\ufe0f>', '<nom&#8203;bre>'):
+            for link in (f'[Ficha]({target})', f'![Ficha][r]\n\n[r]: {target}'):
+                with self.subTest(link=link):
+                    label, _, definition = link.partition('\n\n')
+                    code, report = evaluate(example().replace(original, label) + '\n\n' + definition)
+                    self.assertEqual(code, 2)
+                    self.assertEqual([error['id'] for error in report['errors']], ['Evidencia'])
+        for target in ('<./TODO>', '<./informe.md>', 'nombre', 'nombre "<nombre>"'):
+            with self.subTest(target=target):
+                body = example().replace(original, '[Ficha][r]') + f'\n\n[r]: {target}\n'
+                self.assertEqual(evaluate(body), evaluate(example()))
+
+    def test_decoded_destinations_cannot_hide_instructions(self):
+        original = 'Adjuntar al PR el archivo de prueba y el resultado del test por criterio.'
+        for target in ('T&#8203;ODO', '%E2%80%8BTODO', '%C2%A0TODO', 'T&#xFE0F;ODO'):
+            with self.subTest(target=target):
+                code, report = evaluate(example().replace(original, f'[Informe]({target})'))
+                self.assertEqual(code, 2)
+                self.assertEqual([error['id'] for error in report['errors']], ['Evidencia'])
+        self.assertEqual(evaluate(example().replace(original, '[Informe](./datos%20finales)')), evaluate(example()))
+
+    def test_document_references_cannot_hide_empty_labels_or_duplicate_roles(self):
+        objective = 'Conservar las marcas de tiempo al guardar una transcripción.'
+        implementation = 'Validar los tiempos antes de escribir y conservar la precisión original.'
+        for original, value, target, field in (
+                (objective, '[][ficha]', './registro.md', 'Objetivo'),
+                (objective, '[&nbsp;][Ficha]', './registro.md', 'Objetivo'),
+                (objective, '[Informe][ficha]', 'TODO', 'Objetivo'),
+                (implementation, '[][ficha]', './registro.md', 'I01'),
+                ('Equipo de control editorial', '[Equipo de transcripción][ficha]', './roles', 'Revisa')):
+            with self.subTest(value=value, field=field):
+                body = example().replace(original, value) + f'\n\n[ficha]: {target}\n'
+                code, report = evaluate(body)
+                self.assertEqual(code, 2)
+                self.assertEqual([error['id'] for error in report['errors']], [field])
+        valid = example().replace(objective, '[Informe][ficha]') + '\n\n[ficha]: ./registro.md\n'
+        self.assertEqual(evaluate(valid), evaluate(example()))
+
     def test_multiline_evidence_preserves_word_boundaries(self):
         for separator in ('\n', '  \n'):
             with self.subTest(separator=separator):

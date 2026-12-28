@@ -3,7 +3,15 @@ import re
 import unicodedata
 from urllib.parse import unquote
 
+from markdown_it.common.utils import unescapeAll
+
 from markdown_rows import MARKDOWN
+
+# Only an odd number of preceding backslashes escapes a closing bracket.
+LABEL_END = r'(?<!\\)(?:\\\\)*\]'
+ANGLE_DESTINATION = re.compile(LABEL_END + r'\(\s*<([^<>\n]+)>')
+DEFINITION_END = re.compile(LABEL_END + ':')
+DEFINITION_TARGET = re.compile(r'[ \t]*(?:\n[ \t>]*?)?<([^<>\n]+)>')
 
 QUOTED = re.compile(r'«[^»]*»|"[^"]*"|“[^”]*”|`[^`]*`')
 DECORATION = ' \t*_`«»"“”.…!?'
@@ -21,7 +29,7 @@ PROMPT_START = re.compile(
     r'N/?A\b|TODO:|completar aqu[ií]|(?:escribir|reemplazar) aqu[ií]|nombre del revisor)', re.I)
 
 
-def inline_tokens(text):
+def inline_tokens(text, environment):
     """Include nested image descriptions, which Markdown stores outside the main sequence."""
     def walk(tokens):
         for token in tokens:
@@ -29,20 +37,26 @@ def inline_tokens(text):
             if token.children:
                 yield from walk(token.children)
 
-    return walk(MARKDOWN.parseInline(text)[0].children or ())
+    return walk(MARKDOWN.parseInline(text, environment)[0].children or ())
 
 
-def visible_text(text):
+def visible_text(text, environment=None):
     """Read only the displayed label when comparing names."""
-    return token_text(inline_tokens(text))
+    return token_text(inline_tokens(text, environment))
 
 
 def token_text(tokens):
     """Ignore formatting controls and compare composed and decomposed accents alike."""
     label = ''.join(' ' if token.type in ('softbreak', 'hardbreak') else token.content
                     for token in tokens if token.type in ('text', 'code_inline', 'softbreak', 'hardbreak'))
-    visible = ''.join(char for char in label if unicodedata.category(char) != 'Cf')
-    return unicodedata.normalize('NFC', visible).strip().strip(DECORATION)
+    return normalized_text(label)
+
+
+def normalized_text(value):
+    """Ignore invisible formatting in both rendered labels and decoded destinations."""
+    visible = ''.join(char for char in value if unicodedata.category(char) != 'Cf'
+                      and not unicodedata.name(char, '').startswith('VARIATION SELECTOR-'))
+    return unicodedata.normalize('NFC', visible).strip().strip(DECORATION).strip()
 
 
 def has_instruction(text):
@@ -64,22 +78,39 @@ def is_placeholder(text):
             or has_instruction(text) or bool(PROMPT_START.search(text)))
 
 
-def incomplete(text):
+def template_destination(token, text, environment):
+    """Check bracketed identifiers where Markdown defined this particular resource."""
+    target = token.attrGet('src' if token.type == 'image' else 'href') or ''
+    destination = normalized_text(unquote(target))
+    if is_placeholder(destination):
+        return True
+    if not destination.isidentifier():
+        return False
+    label = token.meta.get('label')
+    if label:
+        start, end = environment['references'][label]['map']
+        definition = '\n'.join(environment['source_lines'][start:end])
+        # The definition may span quoted lines. Never interpret its optional title as a target.
+        delimiter = DEFINITION_END.search(definition)
+        match = delimiter and DEFINITION_TARGET.match(definition, delimiter.end())
+        return bool(match and normalized_text(unquote(unescapeAll(match[1]))) == destination)
+    return any(normalized_text(unquote(unescapeAll(raw))) == destination
+               for raw in ANGLE_DESTINATION.findall(text))
+
+
+def incomplete(text, environment=None):
     """Check link targets before removing markup. Quoted UI copy requires context."""
+    tokens = list(inline_tokens(text, environment))
+    if any(template_destination(token, text, environment)
+           for token in tokens if token.type in ('link_open', 'image')):
+        return True
     outside = QUOTED.sub(' ', text)
-    if outside != text and any(char.isalnum() for char in visible_text(outside)):
+    if outside != text and any(char.isalnum() for char in visible_text(outside, environment)):
         text = outside
-    tokens = list(inline_tokens(text))
-    for token in tokens:
-        # A template instruction such as <nombre> can parse as a hidden HTML tag.
-        if token.type == 'html_inline' and has_instruction(text):
-            return True
-        if token.type not in ('link_open', 'image'):
-            continue
-        destination = unquote(token.attrGet('src' if token.type == 'image' else 'href') or '')
-        # Markdown strips brackets from both <url> and valid paths like <./report.md>.
-        if is_placeholder(destination) or (destination.isidentifier() and f'<{destination}>' in text):
-            return True
+        tokens = list(inline_tokens(text, environment))
+    # A template instruction such as <nombre> can parse as a hidden HTML tag.
+    if any(token.type == 'html_inline' for token in tokens) and has_instruction(text):
+        return True
     # A referenced example is an input. Unlinked instructions still need replacing.
     if EXAMPLE_START.search(text.strip(DECORATION)):
         return True

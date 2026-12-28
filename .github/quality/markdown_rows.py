@@ -1,15 +1,17 @@
 """Match the GitHub document structure first, then read the project's row syntax."""
 from markdown_it import MarkdownIt
 
-MARKDOWN = MarkdownIt('gfm-like', {'linkify': False})
+MARKDOWN = MarkdownIt('gfm-like', {'linkify': False, 'store_labels': True})
 
 
-def rows(body):
+def rows(body, environment):
     """Only top-level paragraphs, headings and real list items can supply task data."""
     source = body.replace('\r\n', '\n').replace('\r', '\n').split('\n')
+    # Definitions may follow the field and the parser removes their angle brackets.
+    environment['source_lines'] = tuple(source)
     kinds = {}
     items = set()
-    for token in MARKDOWN.parse(body):
+    for token in MARKDOWN.parse(body, environment):
         if token.map is None:
             continue
         start, end = token.map
