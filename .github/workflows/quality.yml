@@ -6,12 +6,14 @@ on:
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/quality/**'
       - '.github/workflows/quality.yml'
+      - '.github/workflows/completion.yml'
   push:
     branches: [main]
     paths:
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/quality/**'
       - '.github/workflows/quality.yml'
+      - '.github/workflows/completion.yml'
 
 permissions:
   contents: read
@@ -30,9 +32,6 @@ jobs:
             .github/ISSUE_TEMPLATE
             .github/quality
       - name: Preparar el lector de Markdown
-        run: |
-          python3 -m venv "$RUNNER_TEMP/quality"
-          "$RUNNER_TEMP/quality/bin/python" -m pip install --require-hashes -r .github/quality/requirements.txt
-          echo "$RUNNER_TEMP/quality/bin" >> "$GITHUB_PATH"
+        uses: ./.github/quality
       - name: Probar preparación, rechazo y recuperación
         run: python3 -m unittest discover -s .github/quality/tests -v

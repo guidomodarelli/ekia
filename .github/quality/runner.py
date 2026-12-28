@@ -23,15 +23,19 @@ def reject_constant(value):
     raise ValueError('El documento debe usar números finitos.')
 
 
-def read_request():
+def decode_document(text):
     """Reject malformed or truncated documents without printing their contents."""
     try:
-        value = json.load(sys.stdin, object_pairs_hook=unique_keys, parse_constant=reject_constant)
+        value = json.loads(text, object_pairs_hook=unique_keys, parse_constant=reject_constant)
         # Escaped unpaired surrogates and out-of-range exponents can survive decoding.
         json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
         return value
     except (RecursionError, ValueError):
         return None
+
+
+def read_request():
+    return decode_document(sys.stdin.read())
 
 
 def read_markdown(name):
@@ -85,6 +89,10 @@ def run(name):
         report(name, errors, verified=verified)
     if name == 'verify-independent-review':
         from review import verify
+        errors, verified = verify(read_request())
+        report(name, errors, verified=verified)
+    if name == 'verify-definition-of-done':
+        from completion import verify
         errors, verified = verify(read_request())
         report(name, errors, verified=verified)
     check = {'verify-issue-readiness': readiness, 'verify-issue-checklist': checklist}[name]

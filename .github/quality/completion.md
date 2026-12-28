@@ -1,0 +1,72 @@
+# Verificar una entrega y recuperar un cierre prematuro
+
+**Primero probá en modo informativo.** El [workflow](../workflows/completion.yml) usa la rama de confianza, informa observaciones y deja la decisión a la persona responsable. Las correcciones automáticas requieren una política explícita. Ninguna de estas acciones cierra tareas, marca casillas, acepta PR ni cambia el tablero.
+
+## Preparar el registro
+
+1. Conservá el [contrato y la ejecución completa](evidence.md). Registrá en `current.events` la secuencia del [flujo por etapas](workflow.md). El primer `scope` es la URL de la tarea. La última presentación, revisión y verificación deben referirse a la misma versión.
+2. Para cada hija o dependencia directa incorporá en `current.inputs` una entrada con clave `organizacion/proyecto#23` en minúsculas. Usá como valor un objeto con `version` de la entrega, `snapshot` del dictamen vigente y `event` con el ID numérico de su último cierre comprobado en GitHub. Una relación repetida se registra una sola vez. Si no hay relaciones, omití el campo o usá un objeto vacío.
+3. Para código, en el último In Review usá la URL del PR en `change`. Tras la integración volvé a verificar el commit integrado. Guardá su SHA completo en `current.version` y su URL en `current.delivery`. Usá una prueba de integración posterior a la integración efectiva. Para contenido usá una versión identificable y enlazá en ambos campos de destino el mismo comentario de la tarea con la pieza verificada. Su primera línea es `<!-- quality:content:v3 -->` con la versión exacta. En las siguientes líneas dejá la pieza o el enlace autorizado con su descripción antes de la prueba integral. Respetá los permisos de publicación.
+4. En In Verification usá en `review` el enlace del dictamen independiente. En Done vinculá en `integration` una prueba `integration` del inventario que compruebe un criterio de aceptación. Adjuntá las pruebas de aceptación y cierre en referencias separadas. Solo completá la secuencia después de inspeccionar, reproducir y resolver los hallazgos.
+5. Guardá en `current.reviewer_id` el ID numérico de la cuenta autorizada que acreditará el dictamen. Con esos datos ya presentes, calculá de nuevo `issue-snapshot` sobre `current`. Quien [revisa](reviewer.md) debe calcularla también. En un comentario de revisión, reservá su enlace antes de calcular la huella. Encabezá ese comentario con `<!-- quality:review:approved:HUELLA -->`, sustituyendo HUELLA por los 64 caracteres de la huella. En la línea siguiente explicá el dictamen por ID. Usá solo texto visible, sin marcadores pendientes ni casillas sin cumplir. Terminá el comentario antes de registrar el cierre. También se admite una aprobación de GitHub del último commit del PR. Adjuntá siempre la revisión independiente de la entrega integrada en `audit`.
+6. Verificá la tarea con su cuerpo actual en `issue`, además de `current`, `evidence` y `audit`. El control local devuelve JSON, con salida 0 si el registro es coherente. Una salida distinta de cero incluye los ID, motivos y correcciones. No consulta GitHub. Quien revisa abre los comprobantes originales y comprueba su autoría, contenido y vigencia.
+
+```sh
+make -s -C .github/quality verify-definition-of-done < entrega.json
+```
+
+## Registrar el resultado en GitHub
+
+Una cuenta autorizada publica un comentario nuevo en la tarea antes de cerrarla. Tiene una línea exacta con `<!-- quality:delivery -->` y debajo un único bloque de código delimitado con tres acentos graves, con lenguaje `json`. Incluí el objeto completo de entrega salvo `issue`. Este comando prepara ese texto localmente tras aprobar el control. Copiá desde la línea de la marca hasta el final, dejando fuera el primer informe JSON. Revisá tamaño, contenido, enlaces y privacidad antes de publicarlo.
+
+```sh
+make -s -C .github/quality verify-definition-of-done < entrega.json &&
+python3 -c 'import json, sys
+record = json.load(sys.stdin)
+record.pop("issue")
+print("<!-- quality:delivery -->")
+print("```json")
+print(json.dumps(record, ensure_ascii=False, separators=(",", ":")))
+print("```")' < entrega.json
+```
+
+Se toma el último registro autorizado de esa clase y se rechaza si se editó, si llegó después del cierre o si pertenece a una etapa anterior a la última reapertura. Las pruebas y el dictamen deben existir antes de registrar la entrega. Ante una corrección emití un registro nuevo y repetí lo afectado. El control consulta el cuerpo vigente de la tarea, sus relaciones, el evento real de cierre, los comentarios y, para código, el destino del PR. En cada hija y dependencia completada repite la verificación del registro de entrega. Cada cierre requerido debe preceder a la prueba de integración de la tarea que lo necesita. Tras una reapertura, repetí la prueba integral, las comprobaciones independientes y el dictamen antes de registrar la nueva entrega. Si aparece `H01/D02`, falta la evidencia de la primera hija. Un comentario ajeno, una cuenta sin autorización o una aprobación de un commit anterior no alcanzan. Los permisos de lectura limitan qué relaciones se pueden comprobar.
+
+Para una cancelación justificada usá el siguiente formato y elegí el motivo de cierre correspondiente. Un descarte o duplicado queda fuera del progreso de entregas. Si falta el motivo, se informa la omisión sin reabrir.
+
+````markdown
+<!-- quality:cancellation -->
+```json
+{"reason":"El equipo retiró este alcance y registró el acuerdo en la tarea."}
+```
+````
+
+## Permisos y activación gradual
+
+| Paso | Alcance y efecto |
+| --- | --- |
+| Pruebas en PR | `quality.yml` ejecuta la suite sin permisos de escritura. Requiere `contents: read`. |
+| Inspección de PR y cierre | `completion.yml` usa `contents: read`, `issues: read`, `pull-requests: read`. Las consultas de relaciones se limitan al repositorio del evento. El token de trabajo solo se entrega al paso de verificación. |
+| Emisores | Se admite el identificador numérico del propietario. La cuenta que registra el dictamen debe ser la asignada y estar autorizada. Si un agente independiente trabaja bajo la cuenta de quien implementa, identificá al agente en Revisa y conservá su dictamen, pruebas y motivo de la delegación. El ID de la cuenta prueba quién publicó el registro. Comprobá la independencia por separado. Para una organización especificá las cuentas responsables en la variable de repositorio `QUALITY_ATTESTORS`, con ID numéricos separados por comas. Confirmá las asignaciones de implementación y revisión antes de autorizarlas. |
+| Informe inicial | Dejá `QUALITY_GATE` y `QUALITY_REOPEN` sin definir. Revisá el resumen y la salida JSON. Un bloqueo técnico siempre produce salida distinta de cero. |
+| Control de PR | Solo después del ensayo, `QUALITY_GATE=enforce` hace fallar el trabajo del PR ante observaciones, una versión obsoleta o falta de referencia a una tarea. La ejecución de `pull_request_target` usa la base de confianza. Verificá qué SHA recibe el resultado antes de exigirlo en reglas de integración. Este ajuste por sí solo no configura una protección de rama. |
+| Recuperación | Solo con la política de reapertura aprobada, `QUALITY_REOPEN=enabled` habilita un segundo trabajo exclusivo de cierres observados. Ese trabajo sustituye `issues: read` por `issues: write` para comentar y reabrir. Retirá la variable para volver al informe. |
+
+En la descripción del PR escribí `Seguimiento de #23` en una línea propia con el número real. Se exige una tarea abierta y se comprueban preparación y dependencias al apuntar a la rama predeterminada. Los enlaces manuales de cierre, las [palabras de cierre](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) del cuerpo o de los commits se señalan porque falta verificar la integración. Otros destinos difieren ese control. Un PR sin referencia no acredita trabajo. El [evento de PR](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target) inspecciona solo metadatos. Nunca ejecutes código del PR, comandos sugeridos en un comentario ni texto de una tarea con el token del workflow.
+
+## Leer el informe y recuperarse
+
+- `ready`, `unlinked` y `deferred` describen preparación, falta de vínculo o control diferido del PR. Solo `verified` corresponde a un cierre comprobado. `cancelled` y `unexplained` distinguen descartes con y sin justificación.
+- Ante `reported`, corregí el ID indicado. En el modo de recuperación el trabajo vuelve a consultar el estado, registra la causa con el ID del [evento de cierre](https://docs.github.com/en/rest/issues/events#list-issue-events) y [reabre](https://docs.github.com/en/rest/issues/issues#update-an-issue) la tarea. `origin` indica `reference` si GitHub atribuye el cierre a un commit o `manual` en su ausencia. Ambos recorridos exigen los mismos controles.
+- `reopened` indica corrección realizada. Ante una interrupción, revisá el comentario y repetí el trabajo del mismo evento. Las escrituras están serializadas por tarea. Si ya quedó el comentario del bot se conserva. Si ya está abierta, devuelve `already_open`. Solo los cierres disparan este trabajo de incidencias.
+- `stale` indica que cambió la entrega o su estado. Revisá el evento más reciente. `blocked` indica falta de acceso, configuración inválida o información incompleta. No acredita ni autoriza una corrección. Restablecé el permiso mínimo o la conectividad y repetí el control desde el evento original. Si hay un cierre prematuro confirmado y la corrección automática está deshabilitada, reabrí manualmente y registrá el motivo.
+
+### Repetir el ensayo aislado
+
+Usá el [entorno de pruebas](README.md). El caso sintético del primer comando es aceptado por el control local. La suite comprueba el rechazo de entregas alteradas, el informe sin escritura, una sola reapertura por cierre, cancelación, falta de acceso, respuesta perdida y recuperación. Aísla GitHub en el límite HTTP. Antes de activar reglas, compará también un evento real autorizado con el estado y los permisos del repositorio.
+
+```sh
+(cd .github/quality/tests && python3 -c 'import json, test_completion; print(json.dumps(test_completion.delivery()))') |
+  make -s -C .github/quality verify-definition-of-done
+python3 -m unittest discover -s .github/quality/tests -v
+```

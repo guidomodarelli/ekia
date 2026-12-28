@@ -1,0 +1,69 @@
+name: Revisión del cierre de tareas
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+  issues:
+    types: [closed]
+
+permissions: {}
+
+env:
+  QUALITY_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+  QUALITY_ATTESTORS: ${{ vars.QUALITY_ATTESTORS }}
+
+jobs:
+  review:
+    name: Comprobar referencias y entrega
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      outcome: ${{ steps.review.outputs.outcome }}
+    steps:
+      # Both events use the default branch SHA. Never check out or execute the PR head here.
+      - name: Leer los controles de la rama de confianza
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/quality
+      - uses: ./.github/quality
+      - name: Comprobar la tarea sin modificarla
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUALITY_MODE: ${{ github.event_name == 'pull_request_target' && vars.QUALITY_GATE == 'enforce' && 'enforce' || 'report' }}
+        run: python3 .github/quality/workflow.py < "$GITHUB_EVENT_PATH"
+
+  reopen:
+    name: Justificar y corregir el cierre
+    needs: review
+    if: >-
+      github.event_name == 'issues' && github.event.action == 'closed' &&
+      needs.review.outputs.outcome == 'reported' && vars.QUALITY_REOPEN == 'enabled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: quality-reopen-${{ github.repository_id }}-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Leer los controles de la rama de confianza
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/quality
+      - uses: ./.github/quality
+      - name: Volver a comprobar la entrega antes de reabrir
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUALITY_MODE: reopen
+        run: python3 .github/quality/workflow.py < "$GITHUB_EVENT_PATH"

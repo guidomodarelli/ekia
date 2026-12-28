@@ -20,17 +20,27 @@ class GitHubError(Exception):
 
 def get(path):
     """Read a GitHub resource as data. Only a structured HTTP status informs the result."""
-    command = ['gh', 'api', '--hostname', 'github.com', '--include', '--method', 'GET', path]
+    return request('GET', path)
+
+
+def request(method, path, payload=None):
+    """Use a fixed method, endpoint and JSON payload. Transport errors never expose the payload."""
+    command = ['gh', 'api', '--hostname', 'github.com', '--include', '--method', method, path]
+    options = {'stdin': subprocess.DEVNULL}
+    if payload is not None:
+        command.extend(['--input', '-'])
+        options = {'input': json.dumps(payload).encode()}
     try:
-        result = subprocess.run(command, capture_output=True, stdin=subprocess.DEVNULL, timeout=REQUEST_TIMEOUT)
+        result = subprocess.run(command, capture_output=True, timeout=REQUEST_TIMEOUT, **options)
     except subprocess.TimeoutExpired as error:
         raise GitHubError('timeout') from error
     except OSError as error:
         raise GitHubError('client') from error
-    return response_data(result.stdout, result.returncode)
+    expected = 201 if method == 'POST' and path != 'graphql' else 200
+    return response_data(result.stdout, result.returncode, expected=expected)
 
 
-def response_data(output, exit_code):
+def response_data(output, exit_code, *, expected=200):
     """Separate transport errors from incomplete records, access failures and rate limits."""
     headers, _, body = output.replace(b'\r\n', b'\n').partition(b'\n\n')
     first = headers.partition(b'\n')[0].split()
@@ -46,7 +56,7 @@ def response_data(output, exit_code):
         raise GitHubError('access', status)
     if 400 <= status < 500:
         raise GitHubError('rejected', status)
-    if exit_code or status != 200:
+    if exit_code or status != expected:
         raise GitHubError('unavailable', status)
     try:
         return json.loads(body)
@@ -66,28 +76,10 @@ def identity(data):
 
 
 def related(read, endpoint, expected):
-    """A partial or repeated page cannot stand in for a complete list."""
-    if expected is not None and (type(expected) is not int or expected < 0):
-        raise GitHubError('incomplete')
-    if expected == 0:
+    """GitHub issue URLs, rather than local numbers, identify cross-repository records."""
+    if type(expected) is int and expected == 0:
         return []
-    targets = {}
-    page = 1
-    while True:
-        entries = read(f'{endpoint}?per_page={PAGE_SIZE}&page={page}')
-        if not isinstance(entries, list):
-            raise GitHubError('incomplete')
-        for entry in entries:
-            target = identity(entry)
-            if target in targets:
-                raise GitHubError('incomplete')
-            targets[target] = None
-        if len(entries) < PAGE_SIZE:
-            break
-        page += 1
-    if expected is not None and len(targets) != expected:
-        raise GitHubError('incomplete')
-    return list(targets)
+    return list(paged(read, endpoint, expected, identity))
 
 
 def relations(read, endpoint, data):
@@ -102,3 +94,37 @@ def relations(read, endpoint, data):
             raise GitHubError('incomplete')
         result[key] = related(read, f'{endpoint}/{route}', (summary or {}).get(count))
     return result
+
+
+def numeric_id(item):
+    key = item.get('id') if isinstance(item, dict) else None
+    if type(key) is not int or key <= 0:
+        raise GitHubError('incomplete')
+    return key
+
+
+def listing(read, endpoint, expected=None):
+    return list(paged(read, endpoint, expected, numeric_id).values())
+
+
+def paged(read, endpoint, expected, identify):
+    """Require all pages and unique IDs for events, comments and other issue resources."""
+    if expected is not None and (type(expected) is not int or expected < 0):
+        raise GitHubError('incomplete')
+    entries = {}
+    page = 1
+    while True:
+        batch = read(f'{endpoint}?per_page={PAGE_SIZE}&page={page}')
+        if not isinstance(batch, list) or len(batch) > PAGE_SIZE:
+            raise GitHubError('incomplete')
+        for item in batch:
+            key = identify(item)
+            if key in entries:
+                raise GitHubError('incomplete')
+            entries[key] = item
+        if len(batch) < PAGE_SIZE:
+            break
+        page += 1
+    if expected is not None and len(entries) != expected:
+        raise GitHubError('incomplete')
+    return entries

@@ -33,6 +33,7 @@ GUIDANCE = {
 class Graph:
     root: str | None
     issues: dict[str, Issue] = field(default_factory=dict)
+    documents: dict[str, dict] = field(default_factory=dict, repr=False)
     edges: dict[str, dict[str, str]] = field(default_factory=dict)
     paths: dict[str, str] = field(default_factory=dict)
     errors: list[dict] = field(default_factory=list)
@@ -130,6 +131,7 @@ def inspect(reference, repository, allowed=(), *, read=get):
                 raise GitHubError('incomplete')
             if 'pull_request' in data:
                 raise GitHubError('pull_request')
+            graph.documents[current] = data
             issue = graph.issues[current] = parse(data['body'] or '')
             if path:
                 check_delivery(graph, path, data, issue)

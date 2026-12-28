@@ -2,7 +2,7 @@
 
 En **Issues → New issue** elegí una [épica](../ISSUE_TEMPLATE/epic.md), una [tarea](../ISSUE_TEMPLATE/issue.md) o una [subtarea](../ISSUE_TEMPLATE/subissue.md). Las tres plantillas se publican desde la rama predeterminada. Reemplazá cada indicación entre ángulos. Separá los datos privados del material publicable. Conservá los requisitos de la tarea superior.
 
-Consultá el [flujo por etapas](workflow.md) para registrar evidencia, responsables, bloqueos y vistas en GitHub Projects.
+Consultá el [flujo por etapas](workflow.md) para registrar evidencia, responsables, bloqueos y vistas en GitHub Projects. Antes de cerrar, [comprobá la entrega y la política de recuperación](completion.md).
 
 ## Antes de empezar
 
