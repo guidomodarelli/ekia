@@ -71,3 +71,41 @@ def test_a_file_added_during_review_survives(request_job):
     assert not project.output.exists() and project.output.with_suffix(".cuts.json").read_text() == "Otro", (
         "ERROR: se perdió un archivo ajeno. POR QUÉ: la revisión puede tardar varios minutos. "
         "CÓMO: comprobá la exclusividad de cada salida en tools/director/delivery.py.")
+
+
+def test_authorized_proofs_only_follow_the_selected_private_render(request_job):
+    project, candidate, job = request_job
+    job.update(format="vertical", visual_reviews=["autonomia", "independencia"], keep_review_hook=True)
+    issues = invoke(job, "ekia", project.work)
+    review = candidate.parent / "review"
+    (review / "otro.txt").write_text("Interno")
+    captions = review / candidate.with_suffix(".srt").name
+    captions.write_text("1\n00:00:00,000 --> 00:00:00,900\nOrden\n")
+    publish(project, candidate, {"attempts": [{"issues": issues}]}, {})
+    published = project.output.parent / "review"
+    assert (published / captions.name).read_bytes() == captions.read_bytes()
+    assert not (published / "otro.txt").exists()
+    samples = []
+    for name in ("autonomia.mp4", "visual.mp4"):
+        path = published / "avances" / name
+        assert path.read_bytes() == (review / "avances" / name).read_bytes()
+        tracks = subprocess.check_output([ff.ffprobe(), "-v", "error", "-show_entries", "stream=codec_type",
+                                          "-of", "json", str(path)])
+        assert json.loads(tracks)["streams"] == [{"codec_type": "video"}]
+        samples.append(subprocess.check_output([ff.ffmpeg(), "-v", "error", "-ss", "0.4",
+                                               "-i", str(path), "-frames:v", "1", "-pix_fmt", "gray",
+                                               "-f", "rawvideo", "-"]))
+    # The input and camera match. Only the chosen identifying hook differs.
+    assert sum(abs(left - right) > 45 for left, right in zip(*samples)) > 100
+
+
+@pytest.mark.parametrize("name", ["avances/autonomia.mp4", "avances/visual.mp4", "reel_v1.srt"])
+def test_competing_review_files_are_never_replaced(request_job, name):
+    project, candidate, _ = request_job
+    destination = project.output.parent / "review" / name
+    destination.parent.mkdir(parents=True)
+    destination.write_text("Previo")
+    candidate.write_text("Nuevo")
+    with pytest.raises(ValueError, match="versión"):
+        publish(project, candidate, {"attempts": [{"issues": []}]}, {})
+    assert not project.output.exists() and destination.read_text() == "Previo"

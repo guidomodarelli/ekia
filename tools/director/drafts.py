@@ -8,6 +8,7 @@ import shutil
 import ff
 from editorial.audience import validate_audience
 from editorial.plan import build_plan
+from editorial.review_copies import MODES_FIELD, review_modes
 from update import sha256_of
 from .animations import reserve_animations
 from .assembly import check_music
@@ -219,7 +220,7 @@ def plan_draft(model, project, clip, context, orientation, *, progress=None, exp
     save_json(work / SESSION, session)
     save_json(work / "catalog.json", context["catalog"])
     save_json(project.draft, {**{key: plan[key] for key in sorted(DIRECTION_FIELDS)},
-                              "captions": [word["word"] for word in words]})
+                              "captions": [word["word"] for word in words], MODES_FIELD: []})
     return draft
 
 
@@ -234,10 +235,13 @@ def read_draft(workspace, path):
         raise ValueError("Esa versión ya tiene archivos de salida. Elegí otra versión con --output al preparar un borrador.")
     session = read_record(_private_file(work, SESSION))
     edited = read_record(_private_file(work, project.draft.name))
+    modes = review_modes(edited)
+    edited.pop(MODES_FIELD, None)
     if set(edited) != DIRECTION_FIELDS | {"captions"}:
-        raise ValueError("El borrador solo admite hook, emotion, captions, cues e inserts.")
+        raise ValueError("El borrador solo admite hook, emotion, captions, cues, inserts y visual_reviews.")
     try:
         context = project_audience(_restore_context(workspace, work, session), project)
+        context[MODES_FIELD] = modes
         words = session["words"]
         captions = edited.pop("captions")
         original = [word["word"] for word in words]

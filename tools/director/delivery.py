@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 import ff
+from editorial.review_copies import AUTONOMY, MODES_FIELD, link_copies, proof_path, review_modes
 from .drafts import save_json
 from .learning import MUSIC_REFERENCE_DB
 from .scenes import materialize
@@ -41,6 +42,8 @@ def invoke(job, engine, workspace):
         if engine == KINETIC and result.returncode == UNSUITABLE:
             raise UnsuitableShot(message)
         raise RuntimeError(message)
+    if AUTONOMY in review_modes(job) and not proof_path(candidate, AUTONOMY).is_file():
+        raise RuntimeError(f"Falta la copia de autonomía pedida a {program.name}. Revisá {config}.")
     if not candidate.is_file():
         raise RuntimeError(f"{program.name} no entregó el MP4. Revisá {config}.")
     return issues
@@ -61,6 +64,7 @@ def publish(project, render, report, cuts):
                 target = project.output.with_suffix(suffix)
                 os.link(source, target)
                 published.append(target)
+        link_copies(render, project.output, published)
         for suffix, data in ((CUTS_SUFFIX, cuts), (REPORT_SUFFIX, report)):
             target = project.output.with_suffix(suffix)
             save_json(target, data)
@@ -89,6 +93,8 @@ def prepare_job(draft, folder, music, progress=None):
         job["premium"] = True
     # the comment it answers and the day of the series: only the kinetic engine draws them (pipeline.check_on_screen)
     job.update(draft.context.get("on_screen", {}))
+    if modes := review_modes(draft.context):
+        job[MODES_FIELD] = modes
     if music["path"]:
         job["music"] = str(music["path"])
         job["music_level_db"] = draft.context["preferences"].get("music_level_db", MUSIC_REFERENCE_DB)
@@ -101,6 +107,42 @@ SLATE_CODES = {
     "Volumen": "loudness", "Peso": "file_size", "Formato": "format", "Cara": "face",
     "Final": "ending", "Legible": "contrast", "Capas": "missing_layer",
 }
+
+
+def review_preflight(draft):
+    """Use the same visual board as the final check before spending time on music and 3D assets."""
+    modes = review_modes(draft.context)
+    if draft.orientation != "vertical":
+        if modes:
+            raise ValueError("Las copias para revisión de reels necesitan un montaje vertical.")
+        return None
+    from reel_contracts import versioned_reel
+    from visual_narrative.plan import story_path
+    from visual_narrative.production import check_recording, read_record
+
+    video = draft.project.output
+    path = story_path(video)
+    if not (modes or path.is_file() or versioned_reel(video)):
+        return None
+    if not path.is_file():
+        raise ValueError(f"Prepará {path.name} con la plantilla de relato, las acciones y las capas de la pieza.")
+    return check_recording(read_record(path), draft.words, ff.duration(draft.video), silent=not draft.words)
+
+
+def prepare_public_review(job, scenes):
+    """The public renderer draws a single hook and a transcription over the original clips."""
+    from visual_narrative.plan import COMPLETE, clean, text_inventory, text_visible
+    inventory = text_inventory(scenes)
+    hook = inventory.get("hook")
+    actual = clean(" ".join(job["hook"]).replace("*", ""))
+    if not hook or not text_visible(hook, COMPLETE) or clean(hook["value"]) != actual:
+        raise ValueError("Revisá el gancho actual en la historia. Usá el identificador hook para su texto.")
+    job["keep_review_hook"] = text_visible(hook, AUTONOMY)
+    for item in inventory.values():
+        if (item["id"] != "hook" and item["source"] not in ("transcripcion", "subtitulo")
+                and text_visible(item, COMPLETE) and not text_visible(item, AUTONOMY)
+                and AUTONOMY in review_modes(job)):
+            raise ValueError(f"Prepará la toma desde sus capas originales para quitar {item['id']} en autonomía.")
 
 
 def check_attempt(draft, candidate, issues, progress=None):

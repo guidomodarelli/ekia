@@ -204,3 +204,39 @@ def test_three_frame_camera_flash_is_repaired_and_explained(tmp_path):
     assert [item.get("family") for item in report["direction"]["inserts"]] == ["geometry", "geometry"], (
         "ERROR: se perdieron las familias al corregir un regreso fugaz a cámara. POR QUÉ: cambiaría la animación. "
         "CÓMO: conservá los inserts del último intento en tools/director/pipeline.py.")
+
+
+def test_visual_preflight_and_selected_copies_survive_finish(tmp_path):
+    import io
+    import json
+    from console_ui import Console
+    from director.drafts import read_draft
+    from director.pipeline import deliver
+
+    bind_workspace(WORKSPACE)
+    source = tmp_path / "video.mp4"
+    subprocess.run([ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=192x320:r=25:d=2",
+                    "-an", str(source)], check=True)
+    project = reserve(tmp_path, source)
+    model = Description()
+    clip = assemble(model, [source], project.work)
+    draft = plan_draft(model, project, clip, context_for(WORKSPACE, orientation="vertical"), "vertical", no_music=True)
+    with pytest.raises(ValueError, match="story.json"):
+        deliver(model, draft, WORKSPACE, Console(io.StringIO()), 4)
+    assert not project.output.exists() and not list(project.work.glob("render-*"))
+    story = json.loads((WORKSPACE / "plantillas" / "relato.json").read_text(encoding="utf-8"))
+    story["scenes"] = [story["scenes"][0]]
+    story["hooks"][0]["silent_reason"] = "Ejercicio visual sin locución."
+    story["scenes"][0]["text"] = [dict(id="hook", value="Formas", role="identificativo", source="rotulo",
+                                       glance=True, substitutes=False, competes=False, purpose="Nombra la figura.",
+                                       without="Quedan los colores.", simplify="Una palabra.")]
+    path = project.output.with_suffix(".story.json")
+    path.write_text(json.dumps(story), encoding="utf-8")
+    record = json.loads(project.draft.read_text(encoding="utf-8"))
+    record.update(visual_reviews=["autonomia", "independencia"], hook=["Formas"])
+    project.draft.write_text(json.dumps(record), encoding="utf-8")
+    draft = read_draft(WORKSPACE, project.draft)
+    result = deliver(model, draft, WORKSPACE, Console(io.StringIO()), 4)
+    assert project.output.is_file() and any("independiente" in warning for warning in result["warnings"])
+    for name in ("autonomia.mp4", "visual.mp4"):
+        assert (project.output.parent / "review" / "avances" / name).is_file()

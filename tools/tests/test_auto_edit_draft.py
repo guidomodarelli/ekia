@@ -206,3 +206,20 @@ def test_a_draft_without_them_sends_neither(tmp_path, planned):
     job = prepare_job(read_draft(tmp_path, project.draft), project.work, {"path": None})
     assert not set(ON_SCREEN) & set(job), (
         "ERROR: se agregó un comentario o un día que nadie pidió. CÓMO: revisá prepare_job en director/delivery.py.")
+
+
+def test_authorized_review_modes_reach_the_renderer_without_accepting_paths(tmp_path, planned):
+    from director.delivery import prepare_job
+    project, _ = planned
+    record = json.loads(project.draft.read_text())
+    assert record["visual_reviews"] == []
+    record["visual_reviews"] = ["autonomia", "independencia"]
+    project.draft.write_text(json.dumps(record))
+    draft = read_draft(tmp_path, project.draft)
+    job = prepare_job(draft, project.work, {"path": None})
+    assert job["visual_reviews"] == record["visual_reviews"]
+    for invalid in ("autonomia", ["avances/otro.mp4"], ["autonomia", "autonomia"], [None], [[]]):
+        record["visual_reviews"] = invalid
+        project.draft.write_text(json.dumps(record))
+        with pytest.raises(ValueError, match="visual_reviews"):
+            read_draft(tmp_path, project.draft)

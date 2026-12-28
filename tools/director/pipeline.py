@@ -6,7 +6,8 @@ import tempfile
 import ff
 from .assembly import assemble, bind_workspace, check_music
 from .drafts import context_for, plan_draft, read_draft, save_json
-from .delivery import UnsuitableShot, check_attempt, invoke, measurements, prepare_job, publish
+from .delivery import (UnsuitableShot, check_attempt, invoke, measurements, prepare_job, prepare_public_review,
+                       publish, review_preflight)
 from .library import validate_folder
 from .profile_data import DEFAULT_STYLE, KINETIC, validate_preferences
 from .perspective import notices, review_direction
@@ -96,7 +97,9 @@ def edit(options, console):
         for notice in guidance:
             console.status("warn", notice)
         if stop_before_render:
-            console.summary("ok", "Borrador listo", [str(project.draft),
+            hints = (["Antes de terminar, validá el relato visual junto al destino y elegí las copias autorizadas."]
+                     if draft.orientation == "vertical" else [])
+            console.summary("ok", "Borrador listo", [str(project.draft), *hints,
                             f'Para terminar, usá auto_edit.py finish "{project.draft}" --workspace "{options.workspace}"'])
             return {"draft": str(project.draft), "summary": draft.direction["summary"], "hook": draft.direction["hook"],
                     "warnings": guidance}
@@ -122,7 +125,7 @@ def _music(draft, folder, progress):
     return choose_music(draft.direction, audio, draft.context, folder, progress=progress)
 
 
-def _render_and_review(model, draft, job, workspace, folder, report, progress):
+def _render_and_review(model, draft, job, workspace, folder, report, progress, scenes=None):
     from .inspection import inspect_render, repair_job
     engine = draft.context["engine"]
     for number in range(1, MAX_ATTEMPTS + 1):
@@ -130,6 +133,8 @@ def _render_and_review(model, draft, job, workspace, folder, report, progress):
         stage.mkdir(mode=0o700)
         candidate = stage / draft.project.output.name
         job = {**job, "output": str(candidate)}
+        if scenes and engine != KINETIC:
+            prepare_public_review(job, scenes)
         progress(f"Render {number} de {MAX_ATTEMPTS} · {engine}")
         attempt = {"engine": engine, "job": str(stage / "job.json")}
         report["attempts"].append(attempt)
@@ -145,6 +150,9 @@ def _render_and_review(model, draft, job, workspace, folder, report, progress):
             save_json(stage / "review.json", attempt)
             engine = DEFAULT_STYLE
             continue
+        if scenes and draft.words and engine != KINETIC:
+            from visual_narrative.accessibility import include_subtitles
+            include_subtitles(candidate, job["words"], ff.duration(candidate), ff.ffmpeg())
         checks, cuts = check_attempt(draft, candidate, issues, progress)
         current = {**draft.direction, "hook": job["hook"], "cues": job["editorial"]["cues"], "inserts": job["inserts"]}
         issues.extend(inspect_render(model, candidate, draft.words, current,
@@ -179,6 +187,7 @@ def _render_and_review(model, draft, job, workspace, folder, report, progress):
 def deliver(model, draft, workspace, console, total):
     """Review each attempt in isolation and only expose a final file after a clean review."""
     project = draft.project
+    scenes = review_preflight(draft)
     folder = Path(tempfile.mkdtemp(dir=project.work, prefix="render-"))
     console.step(total - 1, total, "Preparar los apoyos y el sonido")
     with console.spinner("Resolviendo recursos autorizados") as spinner:
@@ -191,13 +200,15 @@ def deliver(model, draft, workspace, console, total):
               "observations": draft.observations, "warnings": list(draft.context["warnings"]), "attempts": [],
               "corrections": []}
     with console.spinner("Componiendo el video") as spinner:
-        _render_and_review(model, draft, job, workspace, folder, report, spinner.update)
+        _render_and_review(model, draft, job, workspace, folder, report, spinner.update, scenes)
     warnings = [issue["message"].removeprefix("ERROR: ") for issue in report["attempts"][-1]["issues"]]
     warnings.extend(report["warnings"])
     warnings.extend(item["reason"] for item in draft.cuts if item.get("warning"))
     path = str(project.output.with_suffix(REPORT_SUFFIX))
+    if scenes:
+        warnings.append("Borrador para revisión independiente. Verificá autonomía y experiencia completa antes de entregar.")
     warnings = list(dict.fromkeys(warnings))
     label = "aviso" if len(warnings) == 1 else "avisos"
     note = [f"{len(warnings)} {label} en el informe."] if warnings else []
-    console.summary("warn" if warnings else "ok", "Edición lista", [str(project.output), path, *note])
+    console.summary("warn" if warnings else "ok", "Borrador para revisar" if scenes else "Edición lista", [str(project.output), path, *note])
     return {"video": str(project.output), "report": path, "warnings": warnings}

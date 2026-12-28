@@ -2,6 +2,12 @@
 
 El director usa el Python del kit y la copia de Slate registrada en `.instalado`. La primera ejecución descarga unos 3,4 GB del [modelo local](runtime.md). Las decisiones, los archivos de trabajo y la revisión quedan en tu computadora. Este comando guarda el resultado localmente. La entrega en Reloop es un paso independiente.
 
+## Preparar un reel vertical con Slate
+
+Para una versión de Reels o TikTok, empezá con `--draft`. El equipo de creación prepara la historia visual antes de cerrar la locución. El plan por toma se guarda junto al destino como `reel_vN.story.json` siguiendo `plantillas/relato.json` de la carpeta de edición. Si el audio ya existe, conservá sus palabras y tiempos al construir las acciones. `finish` comprueba el plan antes de preparar música y escenas. En el estilo EKIA, identificá el rótulo de apertura con `id: "hook"`. Si el trabajo ya tiene una historia, también se comprueba aunque se use un nombre de salida propio.
+
+El director revisa el montaje técnico en privado y puede corregirlo hasta en tres intentos. Después presenta el mejor intento válido como borrador. La lectura de la copia muda y de la experiencia completa le corresponde a un revisor independiente. Verificá el archivo publicado en su carpeta con las reglas vigentes de Slate antes de compartirlo. Si falta evidencia, la revisión sigue pendiente.
+
 ## Editar en un paso
 
 Desde la carpeta del kit en Linux o macOS, pasá una o varias grabaciones en el orden en que querés verlas.
@@ -58,6 +64,7 @@ python/bin/python tools/auto_edit.py finish "primera.work/draft.json"
 Abrí `draft.json` y modificá solamente lo que te interese.
 
 - `hook` contiene una o dos líneas. `emotion` admite `neutral`, `calm` y `urgent`.
+- `visual_reviews` empieza vacío. Usá solo los modos que autorizó la persona. Con `["autonomia", "independencia"]` la primera copia conserva los apoyos que se entienden de un vistazo y la segunda intenta quitar todas las palabras. Las dos omiten sonido y subtítulos. Si una explicación ya forma parte de un recurso, prepará una variante desde la fuente editable. El diagnóstico sin palabras es opcional. Las copias se guardan en `review/avances/` y el SRT en `review/` junto a la versión.
 - `captions` admite una palabra por posición. Cada una hereda el tiempo del corte y conserva la transcripción original aparte.
 - `cues` usa `word_index` contando desde cero. Cada marca puede ser `focus`, `warning`, `action`, `result` o `rest`. La [guía de edición](../editorial/plan.md) detalla intensidad y separación.
 - `inserts` admite solo un `id` permitido por `catalog.json`, sus tiempos de inicio y fin en segundos (`start`, `end`) y el motivo opcional en `reason`. Se exige orden y se rechazan solapes y rutas ajenas al catálogo.

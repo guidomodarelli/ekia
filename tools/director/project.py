@@ -7,6 +7,7 @@ import re
 import subprocess
 
 import ff
+from editorial.review_copies import companions
 from .profile_data import local_path
 
 EDITED_FOLDER = "3 Edited"
@@ -70,7 +71,8 @@ class Project:
         return self.work / "draft.json"
 
     def occupied(self):
-        return any(os.path.lexists(self.output.with_suffix(suffix)) for suffix in ALL_OUTPUTS)
+        return (any(os.path.lexists(self.output.with_suffix(suffix)) for suffix in ALL_OUTPUTS)
+                or any(os.path.lexists(path) for path in companions(self.output)))
 
 
 def next_version_number(folder):
