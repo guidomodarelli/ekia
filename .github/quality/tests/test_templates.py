@@ -343,7 +343,9 @@ class TemplateTests(unittest.TestCase):
                   'POR QUÉ: Una tarea pendiente podría pasar o una respuesta válida podría rechazarse. '
                   'CÓMO: Revisá .github/quality/prompts.py y repetí la combinación indicada con '
                   'make -s -C .github/quality verify-issue-readiness.')
-        prefixes = ('', '> ', '1. ', '## ', '- [x] ', '> - [ ] ')
+        prefixes = ('', '> ', '1. ', '## ', '- [x] ', '> - [ ] ', '- [  ] ', '- [\t] ', '- [&#9;] ',
+                    '- [&nbsp;] ', '- [\u2800] ', '> - [ x ] ', '1. [\u2009X\u2009] ', '- [] ',
+                    '- [&NewLine;] ', '- [x&#10;] ', '- [&#x0A;x] ', '☑ ', '- [✓] ', '1. [✔️] ')
         wrappers = ('{}', '**{}**', '_{}_', '«{}»')
         separators = ('', '\u2800', '\x01', '&#8203;', '<!-- nota -->', '~~anterior~~')
         decisions = (('TO{}DO', True), ('Ej{}emplo de tarea', True), ('Pen{}diente de confirmar', True),
@@ -376,15 +378,67 @@ class TemplateTests(unittest.TestCase):
                       '- [x] --> TODO'):
             with self.subTest(objective=ascii(value)):
                 self.assert_reference(original.replace(objective, value), 'Objetivo')
-        for prefix in ('> ', '1. ', '# ', '- [x] ', '> - [ ] ', '- [x]<!-- nota -->', '@> '):
+        for prefix in ('> ', '1. ', '# ', '- [x] ', '> - [ ] ', '- [x]<!-- nota -->', '@> ',
+                       '- [  ] ', '- [\t] ', '- [&nbsp;] ', '- [\u2800] ', '- [ x ] ', '1. [] '):
+            with self.subTest(marker=ascii(prefix)):
+                self.assert_reference(original.replace(objective, prefix + 'TODO'), 'Objetivo')
             with self.subTest(prefix=prefix):
                 self.assert_reference(original.replace(reviewer, prefix + 'Equipo de transcripción'), 'Revisa')
-        for name in ('«> Equipo de transcripción»', '> «- Equipo de transcripción»'):
+        for name in ('«> Equipo de transcripción»', '> «- Equipo de transcripción»',
+                     'Equipo de transcripción [x]', 'Equipo\u2800de\u2800transcripción',
+                     'Equipo\u3164de\u3164transcripción', 'Equipo de transcripción ☑️',
+                     '- [×] Equipo de transcripción', '- [Ｘ] Equipo de transcripción',
+                     '- [x] ◦ Equipo de transcripción', '- [x] → Equipo de transcripción',
+                     'Equipo de transcripción - [x]', 'Equipo de transcripción ##',
+                     'Equipo de transcripción -&nbsp;[x]', 'Equipo de transcripción [x]&nbsp;☑',
+                     'Equipo de transcripción - [x] ##', 'Equipo de transcripción ## ##',
+                     'Equipo [x] de transcripción', 'Equipo de [ ] transcripción', 'Equipo • de transcripción',
+                     'Equipo - [x] de transcripción', 'Equipo + [x] de transcripción', 'Equipo [x]# de transcripción'):
             with self.subTest(reviewer=name):
                 self.assert_reference(original.replace(reviewer, name), 'Revisa')
+        for marker in ('[x]', '[ ]', '[&NewLine;]', '[ **x** ]', '☑️', '•', '◦', '→', '✓', '- [x]', '[x]#'):
+            for phrase in ('Ejemplo {} de tarea', 'Pendiente de {} confirmar', 'Escribir {} aquí'):
+                with self.subTest(phrase=phrase, marker=marker):
+                    self.assert_reference(original.replace(objective, phrase.format(marker)), 'Objetivo')
+        for value in ('Ejemplo[x]: tarea', 'Pendiente[x]: ana', '(TODO[x])', '([x]TODO)', '(Pendiente[✓])',
+                      'Ejemplo[ ]: tarea', 'Ejemplo☑: tarea', 'Pendiente[ **x** ]: completar',
+                      'Ejemplo [x] 1. de tarea', 'Pendiente 2) de confirmar',
+                      'TODO [x]: tarea', 'TODO [ ] : tarea', 'TODO : tarea', 'TODO&#9;: tarea',
+                      'Ejemplo [x]1. de tarea', 'Ejemplo 1.[x] de tarea', 'Ejemplo 1[x]. de tarea',
+                      'Ejemplo[x]de tarea', 'Ej[ ]emplo[x]de tarea', 'Escribir[x]aquí',
+                      'Ejemplo de[x]tarea', 'E[ ]jemplo[x]de[ ]tarea', 'Ejemplo[x]de tarea [Ficha](./datos.md)',
+                      'TO [x] DO', '[Ejemplo](./datos.md)[x]de tarea', 'Ejemplo[x]de [tarea](./datos.md)',
+                      'Pendiente de[x]confirmar', 'Ejemplo&#x2611;de tarea', 'Ejemplo * de tarea',
+                      'Pendiente de * confirmar', 'Ejemplo [x] > de tarea', 'Ejemplo [x] * de tarea',
+                      'Nom[x]bre[x]del[x]revisor', 'Por[x]decidir', 'Lorem[x]ipsum',
+                      'TO[x]DO', 'Ej[ ]emplo de tarea', 'completar [<!-- nota --> x ] aquí',
+                      'Nombre [x] del revisor', 'Ejemplo [x] de tarea [con notas](./datos.md)'):
+            with self.subTest(unanswered=value):
+                self.assert_reference(original.replace(objective, value), 'Objetivo')
+        for value in ('Nad[x]ie', 'N a d i e', 'Nin • guna', 'N i n g u n o', 'Nadie [x]'):
+            for role, assigned in (('Implementa', 'Equipo de transcripción'), ('Revisa', reviewer)):
+                with self.subTest(role=role, value=value):
+                    self.assert_reference(original.replace(assigned, value), role)
+        for suffix in ('•', '◦', '→', '+', '+ #', '[x]#', '✓#', '☑#', '[x]##', '[ x ]\u2060#', '##\u2009✓\u2060# #'):
+            with self.subTest(suffix=ascii(suffix)):
+                self.assert_reference(original.replace(reviewer, 'Equipo de transcripción ' + suffix), 'Revisa')
+                self.assert_reference(original.replace(objective, 'TODO ' + suffix), 'Objetivo')
+        for name in ('Equipo C#', 'Equipo C++', 'Equipo de transcripción II', 'Equipo de transcripción 2'):
+            with self.subTest(distinct=name):
+                author = 'Equipo C' if name.startswith('Equipo C') else 'Equipo de transcripción'
+                self.assert_reference(original.replace('Equipo de transcripción', author).replace(reviewer, name))
         for value in ('# C#', '## C++ ##', '1. Comprobar el estado', '> 40 segundos', '## Todo el conjunto conserva los tiempos.',
                       '1. Mostrar el texto «TODO» en pantalla.', '- [Ejemplo de datos](./datos.md)',
-                      '> [Ejemplo de datos][ficha]\n\n[ficha]: ./datos.md', 'Versión 1.2.3', '#23'):
+                      '> [Ejemplo de datos][ficha]\n\n[ficha]: ./datos.md', 'Versión 1.2.3', '#23',
+                      'Mostrar «Pendiente [x] de confirmar» en el visor.', 'Comparar A + B con A - B.',
+                      'Revisar la opción [x] en el informe.', '[Ejemplo [x] de datos](./datos.md)',
+                      '[Ej[ ]emplo[x]de datos](./datos.md)', 'Medir 2 > 1 y 1 < 2 en la tabla.',
+                      'Ejemplode es el nombre del recurso.', 'Identificar el archivo loremipsum.txt.',
+                      'Guardar la toma 1. Abrir la toma 2.', 'Versión 1.2.3 y 2.0.',
+                      'Ejemplo 1.5 de la tabla.', 'Ejemplo 1.5[x] de la tabla.', 'Todo el texto aparece.',
+                      '- [ **x** ] [Ejemplo de datos](./datos.md)',
+                      '1. [ ~~previo~~ X ]<!-- nota --> ![Ejemplo de datos](./datos.png)',
+                      '- [<!--nota--> x ] [Ejemplo de datos][f]\n\n[f]: ./datos.md'):
             with self.subTest(valid=value):
                 self.assert_reference(original.replace(objective, value))
         self.assert_reference(original)

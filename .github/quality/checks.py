@@ -1,6 +1,6 @@
 """Check an issue without evaluating untrusted Markdown as code."""
 from issue import FIELDS, REQUIRED, finding
-from prompts import incomplete, visible_text
+from prompts import SKIP_SYMBOLS, incomplete, visible_text
 from references import REFERENCE
 
 
@@ -9,13 +9,19 @@ def identity(name, environment=None):
     return ' '.join(visible_text(name, environment).casefold().lstrip('@').split())
 
 
+def role_key(name, environment):
+    """Spacing and stand-alone marks cannot establish a distinct role. Preserve C# and C++."""
+    label = identity(name, environment).translate(SKIP_SYMBOLS)
+    return ''.join(word for word in label.split() if any(character.isalnum() for character in word))
+
+
 def field_errors(issue):
     """Validate scope, assignments and reference syntax before any remote lookup."""
     fields = issue.fields
+    roles = {role: role_key(fields.get(role, ''), issue.environment) for role in ('Implementa', 'Revisa')}
     for name in FIELDS:
         value = fields.get(name, '')
-        unassigned = name in ('Implementa', 'Revisa') and identity(value, issue.environment) in (
-            'ninguna', 'ninguno', 'nadie')
+        unassigned = roles.get(name) in ('ninguna', 'ninguno', 'nadie')
         if incomplete(value, issue.environment) or unassigned:
             yield finding(name, 'Campo vacío o incompleto.', f'Completá {name} con los datos del caso.')
     kind = fields.get('Tipo')
@@ -33,8 +39,7 @@ def field_errors(issue):
                                             for ref in dependencies.split(',')):
         yield finding('Dependencias', 'Lista de dependencias inválida.',
                       'Separá las referencias con comas o escribí Ninguna.')
-    reviewer = identity(fields.get('Revisa', ''), issue.environment)
-    if reviewer == identity(fields.get('Implementa', ''), issue.environment):
+    if roles['Revisa'] == roles['Implementa']:
         yield finding('Revisa', 'Falta independencia.', 'Asigná otra persona o agente para revisar.')
 
 
