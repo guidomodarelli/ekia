@@ -1,14 +1,41 @@
 """Match the GitHub document structure first, then read the project's row syntax."""
-from markdown_it import MarkdownIt
+from markdown_it import MarkdownIt, helpers
 
-MARKDOWN = MarkdownIt('gfm-like', {'linkify': False, 'store_labels': True})
+
+class BracketedDestination(str):
+    """A URL whose original Markdown destination had angle brackets."""
+
+
+class LinkHelpers:
+    """Keep the parser's distinction between a destination, a title and literal code."""
+
+    def __getattr__(self, name):
+        return getattr(helpers, name)
+
+    @staticmethod
+    def parseLinkDestination(source, position, maximum):
+        result = helpers.parseLinkDestination(source, position, maximum)
+        if result.ok and source.startswith('<', position):
+            result.str = BracketedDestination(result.str)
+        return result
+
+
+class IssueMarkdown(MarkdownIt):
+    """Preserve destination syntax through URL normalization without changing the URL."""
+
+    def normalizeLink(self, url):
+        normalized = super().normalizeLink(url)
+        return BracketedDestination(normalized) if isinstance(url, BracketedDestination) else normalized
+
+
+
+MARKDOWN = IssueMarkdown('gfm-like', {'linkify': False, 'store_labels': True})
+MARKDOWN.helpers = LinkHelpers()
 
 
 def rows(body, environment):
     """Only top-level paragraphs, headings and real list items can supply task data."""
     source = body.replace('\r\n', '\n').replace('\r', '\n').split('\n')
-    # Definitions may follow the field and the parser removes their angle brackets.
-    environment['source_lines'] = tuple(source)
     kinds = {}
     items = set()
     for token in MARKDOWN.parse(body, environment):

@@ -3,15 +3,7 @@ import re
 import unicodedata
 from urllib.parse import unquote
 
-from markdown_it.common.utils import unescapeAll
-
-from markdown_rows import MARKDOWN
-
-# Only an odd number of preceding backslashes escapes a closing bracket.
-LABEL_END = r'(?<!\\)(?:\\\\)*\]'
-ANGLE_DESTINATION = re.compile(LABEL_END + r'\(\s*<([^<>\n]+)>')
-DEFINITION_END = re.compile(LABEL_END + ':')
-DEFINITION_TARGET = re.compile(r'[ \t]*(?:\n[ \t>]*?)?<([^<>\n]+)>')
+from markdown_rows import MARKDOWN, BracketedDestination
 
 QUOTED = re.compile(r'«[^»]*»|"[^"]*"|“[^”]*”|`[^`]*`')
 DECORATION = ' \t*_`«»"“”.…!?'
@@ -78,30 +70,18 @@ def is_placeholder(text):
             or has_instruction(text) or bool(PROMPT_START.search(text)))
 
 
-def template_destination(token, text, environment):
-    """Check bracketed identifiers where Markdown defined this particular resource."""
+def template_destination(token):
+    """Bracketed names are prompts. Explicit paths, filenames and URLs are resources."""
     target = token.attrGet('src' if token.type == 'image' else 'href') or ''
     destination = normalized_text(unquote(target))
-    if is_placeholder(destination):
-        return True
-    if not destination.isidentifier():
-        return False
-    label = token.meta.get('label')
-    if label:
-        start, end = environment['references'][label]['map']
-        definition = '\n'.join(environment['source_lines'][start:end])
-        # The definition may span quoted lines. Never interpret its optional title as a target.
-        delimiter = DEFINITION_END.search(definition)
-        match = delimiter and DEFINITION_TARGET.match(definition, delimiter.end())
-        return bool(match and normalized_text(unquote(unescapeAll(match[1]))) == destination)
-    return any(normalized_text(unquote(unescapeAll(raw))) == destination
-               for raw in ANGLE_DESTINATION.findall(text))
+    return (is_placeholder(destination)
+            or isinstance(target, BracketedDestination) and bool(re.fullmatch(r'[\w\s-]+', destination)))
 
 
 def incomplete(text, environment=None):
     """Check link targets before removing markup. Quoted UI copy requires context."""
     tokens = list(inline_tokens(text, environment))
-    if any(template_destination(token, text, environment)
+    if any(template_destination(token)
            for token in tokens if token.type in ('link_open', 'image')):
         return True
     outside = QUOTED.sub(' ', text)
