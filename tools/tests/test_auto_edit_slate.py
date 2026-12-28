@@ -240,3 +240,52 @@ def test_visual_preflight_and_selected_copies_survive_finish(tmp_path):
     assert project.output.is_file() and any("independiente" in warning for warning in result["warnings"])
     for name in ("autonomia.mp4", "visual.mp4"):
         assert (project.output.parent / "review" / "avances" / name).is_file()
+
+
+def test_director_keeps_the_chosen_voice_in_the_public_renderer(tmp_path):
+    """A camera or format change cannot turn the input into the mix's voice."""
+    import json
+    bind_workspace(WORKSPACE)
+    from reel_contracts import MANIFEST_SOURCE_KEY, MANIFEST_SEGMENTS_KEY, video_digest
+    from studio_lock import remember_selection
+    from voice_origin import MASTER_DIGEST, voice_sources, studio_path
+    from studio_match import verify_mix
+    from sound_checks import check_listening
+    from results import OK
+
+    source = tmp_path / "talk.mov"
+    voice = tmp_path / "listen.wav"
+    for output, brightness in ((source, ".035"), (voice, ".085")):
+        visual = ["-f", "lavfi", "-i", "testsrc2=size=320x192:rate=25:duration=2"] if output == source else []
+        subprocess.run([ff.ffmpeg(), "-v", "error", *visual, "-f", "lavfi", "-i",
+                        f"aevalsrc=0.10*sin(2*PI*271*t)+{brightness}*sin(2*PI*1805*t):s=48000:d=2",
+                        "-c:a", "pcm_s16le", str(output)], check=True)
+    project = reserve(tmp_path, source)
+    transcript = source.with_suffix(".words.json")
+    transcript.write_text(json.dumps([{"word": "Mirá", "start": 0.1, "end": 1.9}]))
+    folder = project.output.parent
+    fields = folder / "project.txt"
+    fields.write_text(f"para: presentador\nvoz: real | {video_digest(source)}\n")
+    manifest = {MANIFEST_SOURCE_KEY: str(source), MANIFEST_SEGMENTS_KEY: [[0, 2]]}
+    source.with_suffix(".cuts.json").write_text(json.dumps(manifest))
+    selection = remember_selection(project.output, source, voice_sources(source, project.output),
+                                   transcript, voice, video_digest(voice))
+    fields.write_text(fields.read_text() + selection + "\n")
+    candidate = project.work / "render-prueba" / "attempt-1" / project.output.name
+    candidate.parent.mkdir(parents=True)
+    job = dict(input=str(source), words=str(transcript), output=str(candidate), format="horizontal",
+               hook=["En orden"], editorial={"zoom": .7})
+    invoke(job, "ekia", WORKSPACE)
+    candidate.with_suffix(".cuts.json").write_text(json.dumps(manifest))
+    assert candidate.with_suffix(".words.json").read_bytes() == transcript.read_bytes()
+    report = json.loads(candidate.with_suffix(".editorial.json").read_text())
+    assert report["audio"][MASTER_DIGEST] == video_digest(voice)
+    assert verify_mix(candidate, voice) > 0
+    result = check_listening(candidate, studio_enabled=True, editorial=True)
+    assert result.status == OK, result.detail
+    studio_path(project.output).write_bytes(source.read_bytes())
+    rejected = project.work / "render-prueba" / "attempt-2" / project.output.name
+    rejected.parent.mkdir()
+    with pytest.raises(RuntimeError, match="máster"):
+        invoke({**job, "output": str(rejected)}, "ekia", WORKSPACE)
+    assert not rejected.exists()

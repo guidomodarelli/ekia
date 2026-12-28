@@ -8,6 +8,12 @@ Para una versión de Reels o TikTok, empezá con `--draft`. El equipo de creaci�
 
 El director revisa el montaje técnico en privado y puede corregirlo hasta en tres intentos. Después presenta el mejor intento válido como borrador. La lectura de la copia muda y de la experiencia completa le corresponde a un revisor independiente. Verificá el archivo publicado en su carpeta con las reglas vigentes de Slate antes de compartirlo. Si falta evidencia, la revisión sigue pendiente.
 
+## Voz de estudio en el proyecto
+
+En una carpeta de Slate se aplica el mismo criterio al usar el motor público o Kinetic. La ficha privada asocia cada original con `voz: real | <sha256>` o `voz: generada | <sha256>`. Si el origen es dudoso, consultalo una vez por grabación. La preparación genera la voz humana de estudio antes de los efectos. Una aprobación existente tiene prioridad. Si falla, recuperá la pista de la misma versión antes de continuar. El motor no acepta otra locución en el pedido.
+
+Para pausas o acentos seguí `verification/studio.md` de Slate. Una versión vieja puede servir de referencia de intención. Mantené la pista elegida hasta la última sílaba. En una revisión compará voz y mezcla al mismo nivel y escuchá el cierre en mono bajo.
+
 ## Editar en un paso
 
 Desde la carpeta del kit en Linux o macOS, pasá una o varias grabaciones en el orden en que querés verlas.

@@ -150,9 +150,6 @@ def _render_and_review(model, draft, job, workspace, folder, report, progress, s
             save_json(stage / "review.json", attempt)
             engine = DEFAULT_STYLE
             continue
-        if scenes and draft.words and engine != KINETIC:
-            from visual_narrative.accessibility import include_subtitles
-            include_subtitles(candidate, job["words"], ff.duration(candidate), ff.ffmpeg())
         checks, cuts = check_attempt(draft, candidate, issues, progress)
         current = {**draft.direction, "hook": job["hook"], "cues": job["editorial"]["cues"], "inserts": job["inserts"]}
         issues.extend(inspect_render(model, candidate, draft.words, current,

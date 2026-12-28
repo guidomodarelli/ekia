@@ -37,6 +37,7 @@ from console_ui import Console
 from editorial import b_roll
 from editorial.review_copies import AUTONOMY, DIAGNOSTIC, companions, proof_path, review_modes
 from editorial.audio import has_audio, mix_audio
+from editorial.studio import prepare_studio
 from editorial.footage import LOOK_AHEAD, SegmentJob, paint
 from editorial.geometry import FPS, FRAME_SIZES
 from editorial.plan import TRANSCRIPT_TOLERANCE, build_plan
@@ -226,14 +227,23 @@ def main(cfg_path):
         console.step(2, 4, "Sonido")
         audio_path = os.path.join(folder, "mix.wav")
         with console.spinner("Mezclando las pistas"):
-            report["audio"] = mix_audio(cfg["input"], events, duration, cfg, audio_path)
+            studio = prepare_studio(cfg, words, duration, folder)
+            report["audio"] = mix_audio(cfg["input"], events, duration, cfg, audio_path, studio=studio)
         console.status("ok", "Mezcla lista")
         console.step(3, 4, "Imagen")
         with console.spinner(f"Componiendo {width}×{height} a {FPS} fps"):
             _render(cfg, report, words, audio_path)
         console.status("ok", "Video exportado")
     console.step(4, 4, "Informe de edición")
-    words_path.write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
+    if studio and cfg.get("words"):
+        original = Path(cfg["words"]).read_bytes()
+        if json.loads(original) != words:
+            raise ValueError("La transcripción cambió durante la mezcla. Revisá el corte antes de continuar.")
+        words_path.write_bytes(original)
+    else:
+        words_path.write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
+    if studio:
+        studio.finish(output, report["audio"], words_path, duration)
     with console.spinner("Verificando imagen, sonido y sincronización"):
         report["issues"] = review(cfg["output"], report, words)
         if "diagnostic_warning" in report:

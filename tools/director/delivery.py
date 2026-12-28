@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 import ff
+from editorial.studio import SLATE_WORKSPACE
 from editorial.review_copies import AUTONOMY, MODES_FIELD, link_copies, proof_path, review_modes
 from .drafts import save_json
 from .learning import MUSIC_REFERENCE_DB
@@ -30,7 +31,9 @@ def invoke(job, engine, workspace):
     program = workspace / KINETIC_RENDERER if engine == KINETIC else PUBLIC_RENDERER
     if not program.is_file():
         raise RuntimeError(f"Falta el motor {program.name}. Actualizá el kit y la carpeta de trabajo.")
-    result = subprocess.run([sys.executable, str(program), str(config)], stdin=subprocess.DEVNULL, capture_output=True,
+    environment = {**os.environ, SLATE_WORKSPACE: str(workspace)}
+    result = subprocess.run([sys.executable, str(program), str(config)], env=environment,
+                            stdin=subprocess.DEVNULL, capture_output=True,
                             text=True, encoding="utf-8", errors="replace")
     issues = []
     if engine != KINETIC and candidate.with_suffix(EDITORIAL_SUFFIX).is_file():
@@ -79,7 +82,12 @@ def publish(project, render, report, cuts):
 def prepare_job(draft, folder, music, progress=None):
     """Build a renderer request from validated data, with no model-generated file paths."""
     captions = folder / "captions.json"
-    save_json(captions, draft.words)
+    original = draft.video.with_suffix(WORDS_SUFFIX)
+    if original.is_file() and json.loads(original.read_text(encoding="utf-8-sig")) == draft.words:
+        with captions.open("xb") as stream:
+            stream.write(original.read_bytes())
+    else:
+        save_json(captions, draft.words)
     families = {entry["id"]: entry.get("family") or entry["id"] for entry in draft.context["catalog"]}
     inserts = [{**item, "family": families[item["id"]]} for item in draft.direction["inserts"]]
     shots = materialize(inserts, draft.context["files"], folder, progress=progress)
@@ -164,6 +172,14 @@ def check_attempt(draft, candidate, issues, progress=None):
         results = check_cuts_and_room(str(manifest))
         if draft.words:
             results.append(check_ending(str(candidate), ff.duration(candidate), str(candidate.with_suffix(WORDS_SUFFIX))))
+            from editorial_lint.context import project_fields
+            from editorial_lint.direction import reel_preferences
+            from sound_checks import check_listening
+            from studio_lock import has_selection
+            fields = project_fields(candidate)
+            if dict(fields).get("para") or has_selection(candidate):
+                results.append(check_listening(candidate, studio_enabled=reel_preferences(fields).studio_voice,
+                                               editorial=candidate.with_suffix(EDITORIAL_SUFFIX).is_file()))
     checks = []
     for item in results:
         checks.append({"name": item.name, "status": item.status, "message": item.detail})
