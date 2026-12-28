@@ -405,23 +405,28 @@ class TemplateTests(unittest.TestCase):
         self.assert_reference(example().replace(inputs, '![~~viejo~~Ejemplo de datos](./datos.png)'))
 
     def test_comments_do_not_supply_the_literal_checkbox(self):
-        repair = ('ERROR: La casilla R01 no coincide con la lista visible. '
+        repair = ('ERROR: La casilla {identifier} no coincide con la lista visible. '
                   'POR QUÉ: Un comentario dentro de la marca no completa la condición. '
                   'CÓMO: Comprobá la apertura de la casilla con make -s -C .github/quality verify-issue-readiness.')
         for comment in ('<!-- nota -->', '<!-- x\ny -->'):
             for mark in (f'[{comment}x]', f'[x{comment}]', f'[x]{comment}'):
-                with self.subTest(mark=mark):
+                with self.subTest(mark=mark, identifier='R01'):
                     status, report = evaluate(example().replace('- [x] **R01**', f'- {mark} **R01**'))
-                    self.assertEqual(status, 2, repair)
-                    self.assertIn('R01', [item['id'] for item in report['errors']], repair)
+                    self.assertEqual(status, 2, repair.format(identifier='R01'))
+                    self.assertIn('R01', [item['id'] for item in report['errors']], repair.format(identifier='R01'))
             self.assert_reference(example().replace('- [x] **R01**', f'- [x] {comment}**R01**'))
             for mark in ('[x]', '[ ]'):
-                with self.subTest(mark=mark, comment=comment):
+                with self.subTest(mark=mark, comment=comment, identifier='R04'):
                     row = f'- {mark}{comment} **R04** Comprobar la duración.\n\n'
                     body = example().replace('## Implementación', row + '## Implementación')
                     status, report = evaluate(body)
-                    self.assertEqual(status, 2, repair)
-                    self.assertIn('R04', [item['id'] for item in report['errors']], repair)
+                    self.assertEqual(status, 2, repair.format(identifier='R04'))
+                    self.assertIn('R04', [item['id'] for item in report['errors']], repair.format(identifier='R04'))
+
+    def test_notes_can_cite_an_identifier_without_supplying_a_checkbox(self):
+        for reference in ('`R01`', '<code>R01</code>', '**[R01](./permisos.md)**'):
+            with self.subTest(note=reference):
+                self.assert_reference(example() + f'\n## Notas de la entrega\n\n- {reference} indica el permiso.\n')
 
     def test_only_visible_markdown_can_complete_a_field(self):
         original = 'Conservar las marcas de tiempo al guardar una transcripción.'

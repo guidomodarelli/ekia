@@ -82,7 +82,9 @@ class Issue:
     def reject_malformed(self, section, text, line_number):
         """Do not let broken checkbox syntax erase a requirement or renumber later children."""
         # A comment adjacent to a broken checkbox must not hide an extra requirement.
-        label = REQUIREMENT.match(text) or REQUIREMENT.match(visible_text(text, self.environment))
+        label = REQUIREMENT.match(text)
+        if not label and text.startswith('<!--'):
+            label = REQUIREMENT.match(visible_text(text, self.environment))
         if section == CHILDREN:
             identifier = 'Hijas'
             self.add_box(section, text, False, line_number)
