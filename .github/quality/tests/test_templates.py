@@ -1,10 +1,16 @@
 """Exercise the same Markdown boundary used by GitHub and local checks."""
 import json
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from checks import identity
+from prompts import incomplete
+
 KINDS = ('epic', 'issue', 'subissue')
 
 
@@ -228,6 +234,41 @@ class TemplateTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIn('Objetivo', {item['id'] for item in evaluate(example().replace(
                     'Conservar las marcas de tiempo al guardar una transcripción.', text))[1]['errors']})
+
+    def test_multiline_evidence_preserves_word_boundaries(self):
+        for separator in ('\n', '  \n'):
+            with self.subTest(separator=separator):
+                self.assertTrue(incomplete(f'N/A{separator}Sin observaciones'))
+                self.assertTrue(incomplete(f'Ejemplo{separator}sin completar'))
+                self.assertEqual(identity(f'Equipo de{separator}transcripción'), identity('Equipo de transcripción'))
+
+    def test_only_visible_markdown_can_complete_a_field(self):
+        original = 'Conservar las marcas de tiempo al guardar una transcripción.'
+        for text in ('[](https://example.org)', '&nbsp;', '&#160;', '[](/docs/example_(1))',
+                     '[](/docs "Descripción")', '[&nbsp;](./datos)', 'Pen&#100;iente',
+                     'Pen&ZeroWidthSpace;diente', 'Pen&#xAD;diente', '[Informe](%54ODO)',
+                     '![captura](TODO)', 'Resultado ![Captura](pendiente)', '![Captura](<url>)',
+                     '[![Captura](TODO)](https://example.org)', '![![Foto](TBD)](./captura.png)',
+                     '![&nbsp;](./foto)', '[Informe]()', '[Informe](<> "Título")'):
+            with self.subTest(text=text):
+                code, report = evaluate(example().replace(original, text))
+                self.assertNotEqual(code, 0)
+                self.assertEqual([error['id'] for error in report['errors']], ['Objetivo'])
+        for text in ('[Ver informe](./informe)', 'Medir A&nbsp;y B', 'Mostrar `&nbsp;`', '<https://example.org>',
+                     '[Informe](<./informe.md>)', '![captura](<./captura.png>)', '`[Informe](#)`',
+                     '![captura](./captura.png)', '[![Captura](./foto)](./informe)',
+                     '«Cargando…» ![](./captura.png)', '`make test`&nbsp;', '«Guardar» [](./informe)'):
+            with self.subTest(text=text):
+                self.assertEqual(evaluate(example().replace(original, text)), evaluate(example()))
+
+    def test_entity_and_link_formatting_cannot_create_a_second_reviewer(self):
+        role = 'Equipo de control editorial'
+        for name in ('Equipo&nbsp;de transcripción', 'Equipo&#8203; de transcripción',
+                     'Equipo de transcripcio\u0301n', '[Equipo de **transcripción**](./roles)'):
+            with self.subTest(name=name):
+                code, report = evaluate(example().replace(role, name))
+                self.assertNotEqual(code, 0)
+                self.assertEqual([error['id'] for error in report['errors']], ['Revisa'])
 
     def test_unassigned_or_repeated_roles_even_with_punctuation(self):
         for text in ('Ninguno', 'Ninguna.', 'Nadie.', 'Nadie…', 'Equipo de transcripción.', '@'):
