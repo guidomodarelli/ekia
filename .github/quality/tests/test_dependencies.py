@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 
+from assertion_guidance import failure_for
+
 from test_templates import ROOT, evaluate, example
 
 sys.path.insert(0, str(ROOT))
@@ -22,6 +24,11 @@ def issue_data(number, *, dependencies='Ninguna', kind='issue', state='closed', 
 
 
 class ChecklistTests(unittest.TestCase):
+    failureException = failure_for(
+        'Las casillas informadas difieren de las verificadas.',
+        'Una casilla abierta podría perderse al entregar.',
+        'Contrastá el cuerpo y los ID con make -s -C .github/quality verify-issue-checklist.')
+
     def test_checklist_rejects_open_criteria_and_accepts_a_complete_copy(self):
         for kind in ('epic', 'issue', 'subissue'):
             valid = issue_data(10, kind=kind)['body']
@@ -49,6 +56,11 @@ class ChecklistTests(unittest.TestCase):
 
 
 class DependencyCommandTests(unittest.TestCase):
+    failureException = failure_for(
+        'Cambió el resultado de la consulta de dependencias.',
+        'Una entrada inválida o una consulta fallida debe bloquear la preparación.',
+        'Revisá la entrada y la salida de make -s -C .github/quality verify-issue-dependencies.')
+
     def test_invalid_or_disallowed_references_cannot_leak_or_start_a_request(self):
         for reference, expected in (
                 ('#0', 'reference'), ('../other#42', 'reference'),
@@ -81,6 +93,11 @@ def tree():
 
 
 class ReferenceTests(unittest.TestCase):
+    failureException = failure_for(
+        'La referencia de una tarea se resolvió de forma incorrecta.',
+        'El control podría verificar otra tarea o un destino sin permiso.',
+        'Comprobá el repositorio y el número en .github/quality/references.py.')
+
     def test_malformed_dependencies_are_rejected_before_network_access(self):
         for value in ('../repo#14', 'team/..#3', 'team/.#1', '-team/editor#2', 'team空/repo#12',
                       'team/editor#1١', '#1' + '0' * 5000, 'https://github.com/team/../issues/33'):
@@ -116,7 +133,10 @@ class IssueArchive:
             return self.links[path]
         route, team, project, category, number = path.split('/')
         if route != 'repos' or category != 'issues':
-            raise AssertionError(path)
+            raise AssertionError(
+                'ERROR: La consulta de dependencias apunta a una ruta inesperada. '
+                'POR QUÉ: Consultar una ruta ajena al caso invalida el resultado. '
+                'CÓMO: Contrastá la consulta con las relaciones de .github/quality/tests/test_dependencies.py.')
         key = f'{team}/{project}#{number}'
         if key not in self.items:
             raise GitHubError('access', 404)
@@ -127,6 +147,11 @@ class IssueArchive:
 
 
 class DependencyGraphTests(unittest.TestCase):
+    failureException = failure_for(
+        'El estado calculado de las dependencias difiere del esperado.',
+        'Un ciclo, una tarea abierta o una clausura indebida cambian la preparación.',
+        'Seguí la relación indicada desde la raíz en .github/quality/dependencies.py.')
+
     def test_issue_numbers_in_the_graph_are_positive_integers(self):
         archive = IssueArchive()
         confirmed = archive.inspect()
@@ -273,6 +298,11 @@ class DependencyGraphTests(unittest.TestCase):
 
 
 class GitHubBoundaryTests(unittest.TestCase):
+    failureException = failure_for(
+        'La respuesta de GitHub se interpretó de forma incorrecta.',
+        'Una consulta incompleta no permite acreditar las relaciones.',
+        'Revisá el estado y la paginación en .github/quality/github_api.py.')
+
     def test_status_precedes_body_and_transport_details_stay_private(self):
         for status, header, code in (
                 (400, '', 'rejected'), (401, '', 'access'), (403, '', 'access'), (404, '', 'access'),
@@ -328,6 +358,11 @@ class GitHubBoundaryTests(unittest.TestCase):
 
 
 class TraceabilityTests(unittest.TestCase):
+    failureException = failure_for(
+        'El control perdió la referencia o la causa del bloqueo.',
+        'Sin una referencia precisa no es posible reparar la dependencia.',
+        'Verificá la ruta de la relación y el ID informado en .github/quality/dependencies.py.')
+
     def test_code_indentation_cannot_prove_readiness_or_delivery(self):
         for indent, valid in (('', True), ('   ', True), ('    ', False), ('\t', False)):
             body = issue_data(1)['body'].replace('- [x] **R0', f'{indent}- [x] **R0')

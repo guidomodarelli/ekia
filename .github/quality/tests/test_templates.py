@@ -5,6 +5,8 @@ import sys
 import unittest
 from pathlib import Path
 
+from assertion_guidance import failure_for
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -25,6 +27,11 @@ def example(kind='issue'):
 
 
 class TemplateTests(unittest.TestCase):
+    failureException = failure_for(
+        'La preparación de una plantilla difiere del resultado esperado.',
+        'Podría admitirse una tarea incompleta o rechazarse un ejemplo válido.',
+        'Compará el campo indicado con el ejemplo y ejecutá make -s -C .github/quality verify-issue-readiness.')
+
     def test_github_offers_three_independent_choices(self):
         templates = list((ROOT.parent / 'ISSUE_TEMPLATE').glob('*.md'))
         self.assertEqual({file.stem for file in templates}, set(KINDS))

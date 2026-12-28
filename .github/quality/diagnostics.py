@@ -2,8 +2,7 @@
 
 FIELD_IMPACT = {
     'Raíz': 'Hace falta identificar la tarea para comprobar sus dependencias.',
-    'H': 'Una hija pendiente deja incompleta la entrega de la épica.',
-    'B': 'Una entrega puede depender de trabajo pendiente o sin comprobar.',
+    'Repositorios': 'Solo se pueden consultar las dependencias de los repositorios autorizados.',
     'Markdown': 'Sin leer la estructura del documento es imposible distinguir casillas reales de ejemplos.',
     'Tipo': 'El tipo determina qué relaciones y casillas son obligatorias.',
     'Superior': 'Hace falta ubicar la tarea para comprobar los requisitos que hereda.',
@@ -36,7 +35,7 @@ def impact(identifier):
     prefix = label.rstrip('0123456789')
     if prefix != label and prefix in CHECK_IMPACT:
         return CHECK_IMPACT[prefix]
-    return 'La fila debe poder asociarse sin ambigüedad a un requisito de la tarea.'
+    return 'Este control necesita datos completos para determinar si la tarea cumple sus requisitos.'
 
 
 def diagnostic(error, command):
