@@ -130,7 +130,7 @@ def test_project_settings_use_only_the_current_metadata_name(tmp_path):
 
 def test_project_and_person_have_separate_version_counters(tmp_path):
     source = tmp_path / "Consulta.mp4"
-    folder = tmp_path / "3 Edited/lara/proyectos/taller/Consulta"
+    folder = tmp_path / "3 Edited/lara/projects/taller/Consulta"
     first = reserve(tmp_path, source, profile="lara/taller")
     assert first.output == folder / "v1/reel_v1.mp4", diagnostic(
         "La pieza se creó fuera del proyecto.",
@@ -144,7 +144,7 @@ def test_project_and_person_have_separate_version_counters(tmp_path):
         "Se cruzaron las versiones de una persona y su marca.",
         "pueden compartir nombre de toma.",
         "revisá la carpeta en director/project.py.")
-    assert reserve(tmp_path, source, profile="eva/taller").root == tmp_path / "3 Edited/eva/proyectos/taller/Consulta", diagnostic(
+    assert reserve(tmp_path, source, profile="eva/taller").root == tmp_path / "3 Edited/eva/projects/taller/Consulta", diagnostic(
         "Dos responsables comparten una pieza.",
         "un nombre de marca puede repetirse.",
         "revisá profile_parts en director/profile_data.py.")

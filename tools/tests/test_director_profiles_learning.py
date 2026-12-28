@@ -227,7 +227,7 @@ def test_a_project_learns_only_for_the_qualified_owner_and_project(tmp_path):
         "El proyecto no aplicó el ajuste.",
         "se perdería el pedido de menos zoom.",
         "revisá learn en director/learning.py.")
-    assert (tmp_path / "profiles/.learned/ana/proyectos/taller/kinetic.json").is_file(), diagnostic(
+    assert (tmp_path / "profiles/.learned/ana/projects/taller/kinetic.json").is_file(), diagnostic(
         "Falta el historial de la marca.",
         "sus preferencias son privadas.",
         "revisá learned_path en director/profile_data.py.")

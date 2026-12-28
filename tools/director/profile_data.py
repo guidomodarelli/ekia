@@ -8,7 +8,9 @@ from editorial.plan import ACCENT_GAPS, validate_options
 
 SLUG = re.compile(r"[a-z0-9][a-z0-9_-]*")
 PROFILE = re.compile(rf"{SLUG.pattern}(?:/{SLUG.pattern})?")
-PROJECTS_FOLDER = "proyectos"
+PROJECTS_FOLDER = "projects"
+RESOURCES_FOLDER = "resources"
+WORKSPACE_ROLES = {PROJECTS_FOLDER: "proyectos", RESOURCES_FOLDER: "recursos"}
 DEFAULT_STYLE = "ekia"
 KINETIC = "kinetic"
 AUTO_GRAPHICS = "auto"
@@ -25,15 +27,29 @@ def identifier(value, field):
     return value
 
 
-def profile_parts(profile):
+def workspace_folder(root, role):
+    """Honor a declared production layout only for the editor's workspace, never internal storage."""
+    if root is None:
+        return role
+    template = local_path(root, "plantillas", "edicion.json")
+    if not template.exists():
+        return role
+    layout = read_record(template).get("perfil")
+    key = WORKSPACE_ROLES[role]
+    if not isinstance(layout, dict):
+        raise ValueError("Revisá el ámbito perfil en plantillas/edicion.json.")
+    return identifier(layout.get(key), key)
+
+
+def profile_parts(profile, workspace=None):
     """Map a person or a single owner/project identifier onto private workspace folders."""
     owner, _, project = identifier(profile, "profile").partition("/")
-    return (owner, PROJECTS_FOLDER, project) if project else (owner,)
+    return (owner, workspace_folder(workspace, PROJECTS_FOLDER), project) if project else (owner,)
 
 
 def profile_path(root, profile):
     """Resolve the same project settings for preproduction and automatic direction."""
-    parts = profile_parts(profile)
+    parts = profile_parts(profile, root)
     if len(parts) == 1:
         return local_path(root, "profiles", parts[0] + ".director.json")
     return local_path(root, "profiles", *parts, "director.json")

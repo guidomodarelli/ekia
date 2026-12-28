@@ -89,7 +89,7 @@ def next_version_number(folder):
 def reserve(workspace, source, output=None, *, profile=None):
     """Reserve the version by creating its private work directory exclusively."""
     validate_output(output)
-    parts = profile_parts(profile) if profile is not None else ()
+    parts = profile_parts(profile, workspace) if profile is not None else ()
     if output is not None:
         project = Project(output.parent.resolve() / output.name)
         project.output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

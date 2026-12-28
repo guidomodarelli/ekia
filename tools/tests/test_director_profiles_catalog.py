@@ -111,12 +111,28 @@ def test_a_wrong_label_of_a_take_says_which_one(tmp_path, library, wrong):
         load_profile(tmp_path, "lara")
 
 
-def test_a_project_uses_its_own_audience_and_assets_under_one_person(tmp_path, library):
+@pytest.mark.parametrize("custom", [False, True])
+def test_a_project_uses_its_own_audience_and_assets_under_one_person(tmp_path, library, custom):
     from preproduction import script_audience
 
     profile = "lara/taller"
-    record = tmp_path / "profiles/lara/proyectos/taller/director.json"
-    assets = tmp_path / "assets/lara/proyectos/taller/recursos"
+    from director.profile_data import learned_path
+    from director.project import reserve
+
+    projects, resources = ("proyectos", "recursos") if custom else ("projects", "resources")
+    if custom:
+        save(tmp_path / "plantillas/edicion.json", {"perfil": {"proyectos": projects, "recursos": resources}})
+    record = tmp_path / "profiles/lara" / projects / "taller/director.json"
+    assets = tmp_path / "assets/lara" / projects / "taller" / resources
+    version = reserve(tmp_path, tmp_path / "Consulta.mov", profile=profile)
+    assert version.root == tmp_path / "3 Edited/lara" / projects / "taller/Consulta", diagnostic(
+        "No se respetó la ubicación de la marca.",
+        "la ficha y el montaje deben seguir la misma plantilla.",
+        "revisá reserve en director/project.py.")
+    assert learned_path(tmp_path, profile, "ekia") == tmp_path / "profiles/.learned/lara/projects/taller/ekia.json", diagnostic(
+        "El almacenamiento interno cambió con el idioma de la biblioteca.",
+        "se perderían los ajustes de la marca.",
+        "revisá learned_path en director/profile_data.py.")
     audience = {"viewer": "Quien quiere arreglar una bicicleta"}
     save(record, {"library": "taller", "preferences": {"audience": audience}})
     save(assets / "director.json", {"owner": profile, "catalog": [entry()]})
@@ -150,8 +166,15 @@ def test_a_project_uses_its_own_audience_and_assets_under_one_person(tmp_path, l
         load_profile(tmp_path, profile)
 
 
+@pytest.mark.parametrize("name", ["../otra", "otro/ambito", "/externo", ".", "", 22])
+def test_a_layout_cannot_route_profiles_outside_their_scope(tmp_path, name):
+    save(tmp_path / "plantillas/edicion.json", {"perfil": {"proyectos": name, "recursos": "resources"}})
+    with pytest.raises(ValueError, match="proyectos"):
+        load_profile(tmp_path, "lara/taller")
+
+
 def test_a_project_cannot_read_its_siblings_configuration(tmp_path):
-    target = tmp_path / "profiles/lara/proyectos/taller/director.json"
+    target = tmp_path / "profiles/lara/projects/taller/director.json"
     save(target, {"style": "kinetic"})
     (target.parent.parent / "otro").symlink_to(target.parent, target_is_directory=True)
     with pytest.raises(ValueError, match="sin enlaces"):

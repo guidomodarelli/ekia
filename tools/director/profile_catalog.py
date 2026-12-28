@@ -8,7 +8,7 @@ from PIL import Image
 from editorial.audio import has_audio
 from editorial.b_roll import STILL_IMAGES, video_length
 from editorial.plan import EMOTIONS
-from .profile_data import identifier, local_path, profile_parts, read_record
+from .profile_data import RESOURCES_FOLDER, identifier, local_path, profile_parts, read_record, workspace_folder
 
 MAX_CATALOG_SIZE = 64
 MAX_DESCRIPTION = 140
@@ -102,11 +102,11 @@ def load_catalog(root, profile, library):
     if library is None:
         return [], {}, []
     name = identifier(library, "library")
-    parts = profile_parts(profile) if profile else ()
+    parts = profile_parts(profile, root) if profile else ()
     if len(parts) > 1:
         if parts[-1] != name:
             raise ValueError("El campo library debe coincidir con el nombre del proyecto.")
-        folder = local_path(root, "assets", *parts, "recursos")
+        folder = local_path(root, "assets", *parts, workspace_folder(root, RESOURCES_FOLDER))
     else:
         folder = local_path(root, "assets", name)
     path = local_path(folder, "director.json")
