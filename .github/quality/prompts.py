@@ -3,7 +3,7 @@ import re
 import unicodedata
 from urllib.parse import unquote
 
-from markdown_rows import MARKDOWN, BracketedDestination
+from markdown_rows import MARKDOWN, BracketedDestination, active_tokens
 
 QUOTED = re.compile(r'«[^»]*»|"[^"]*"|“[^”]*”|`[^`]*`')
 # Default_Ignorable_Code_Point outside the format category (Unicode 17, DerivedCoreProperties).
@@ -58,20 +58,6 @@ PROMPT_START = re.compile(
     rf'{phrases("pendiente de definir", "pendiente de confirmar", "pendiente de decidir")}\b|'
     rf'{phrases("N/A", "NA")}\b|{phrases("TODO")}{PUNCTUATION_GAP}:|'
     rf'{phrases("completar aquí", "completar aqui")}|{REPLACE_HERE})', re.I)
-
-
-def active_tokens(tokens):
-    """Exclude withdrawn text, also inside nested image descriptions."""
-    removed = 0
-    for token in tokens:
-        if token.type == 's_open':
-            removed += 1
-        elif token.type == 's_close':
-            removed -= 1
-        elif not removed:
-            yield token
-            if token.children:
-                yield from active_tokens(token.children)
 
 
 def inline_tokens(text, environment):

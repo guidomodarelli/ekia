@@ -66,10 +66,22 @@ python3 -m unittest discover -s .github/quality/tests -p test_dependencies.py -v
 
 ## Al entregar
 
-Contrastá cada punto con la entrega real. Por cada ID registrá qué se implementó, archivos, commit o versión, fecha, pasos o comandos, resultado esperado, observado, enlace reproducible y dictamen independiente. Incluí fallos y cómo se resolvieron. Quien revisa debe inspeccionar el resultado, repetir las pruebas críticas y emitir un dictamen por criterio. Una captura o un estado verde por sí solos son insuficientes.
+Usá los [controles de criterios y evidencia por versión](evidence.md) y contrastá cada punto con la entrega real. Por cada ID registrá qué se implementó, archivos, commit o versión, fecha, pasos o comandos, resultado esperado, observado, enlace reproducible y dictamen independiente. Incluí fallos y cómo se resolvieron. Quien revisa debe inspeccionar el resultado, repetir las pruebas críticas y emitir un dictamen por criterio. Una captura o un estado verde por sí solos son insuficientes.
 
 Repetí el recorrido tras el caso adverso. En una épica comprobá todos los descendientes y el recorrido integrado. Si cambia la versión, repetí los controles afectados antes de dar por válida la evidencia. Actualizá las casillas, la documentación y la tarea superior con el PR y el commit integrado o la pieza y su versión. Mantené abierta la tarea si falta alguna condición. Si se cerró antes de tiempo, reabrila y registrá el motivo.
 
 ## Regresión automática
 
-Al cambiar las plantillas, las pruebas o el verificador, GitHub Actions ejecuta la misma suite al abrir o actualizar el PR y después de integrar en `main`. El trabajo usa solo lectura de contenido y descarga las carpetas necesarias. Ningún resultado de esta suite marca casillas ni cierra incidencias.
+Al cambiar las plantillas, las pruebas o el verificador, GitHub Actions ejecuta la misma suite al abrir o actualizar el PR y después de integrar en `main`. Los trabajos usan permisos de lectura y descargan las carpetas necesarias. Ningún resultado de esta suite marca casillas ni cierra incidencias.
+
+### Repetir un grupo de pruebas de CI
+
+La matriz de [calidad](../workflows/quality.yml) ejecuta cuatro grupos en paralelo. Cada grupo dispone de cinco minutos y usa dos procesos. Si uno falla, los demás terminan y conservan sus informes. El reparto usa los módulos descubiertos por `unittest`, de mayor a menor cantidad de pruebas. Cada módulo va al grupo con menos pruebas asignadas. Así se incluyen los archivos nuevos y se mantienen juntas las pruebas que comparten preparación.
+
+Para repetir el grupo 2 de 4 usá el índice 1. El primer índice es 0. Para ejecutar todos los módulos en un solo grupo usá índice 0 y total 1.
+
+```sh
+QUALITY_SHARD_INDEX=1 QUALITY_SHARD_TOTAL=4 python3 .github/quality/parallel_tests.py
+```
+
+Cada prueba debe tener un identificador único en toda la suite. Si aparece repetido, revisá si dos módulos importan la misma clase de pruebas. Cada grupo compara sus identificadores con los que se iniciaron, pasaron y terminaron una sola vez. Un grupo vacío, una omisión, un fallo esperado, una interrupción o un error impiden aprobar el trabajo. Para investigar un fallo en orden, repetí la orden de descubrimiento secuencial indicada arriba.

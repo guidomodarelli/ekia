@@ -7,6 +7,13 @@ REPOSITORY = re.compile(f'{OWNER}/{NAME}')
 REFERENCE = re.compile(
     rf'(?:(?P<short>{REPOSITORY.pattern})?#|https://github\.com/(?P<link>{REPOSITORY.pattern})/issues/)'
     r'(?P<number>[1-9][0-9]{0,18})')
+VERSION = re.compile(r'[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}')
+COMMIT = re.compile(r'[a-fA-F0-9]{40}')
+
+
+def canonical_version(version):
+    """Only Git object identifiers are case insensitive."""
+    return version.lower() if COMMIT.fullmatch(version) else version
 
 
 def resolve(value, repository):

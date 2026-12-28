@@ -69,8 +69,9 @@ def read_markdown(name):
     try:
         return sys.stdin.buffer.read().decode('utf-8')
     except UnicodeDecodeError:
+        summary = {'contract': {}} if name == 'issue-contract' else {}
         report(name, [finding('Markdown', 'El documento tiene una codificación inválida.',
-                              'Usá una copia completa en UTF-8 y repetí la comprobación.')])
+                              'Usá una copia completa en UTF-8 y repetí la comprobación.')], **summary)
 
 
 def run(name):
@@ -94,5 +95,22 @@ def run(name):
     if name == 'verify-issue-project':
         from project import verify
         report(name, verify(read_board_request(name)))
+    if name == 'issue-snapshot':
+        from artifacts import snapshot
+        from issue import finding
+        current = read_request()
+        if not isinstance(current, dict) or not current:
+            report(name, [finding('Informe', 'Falta un registro válido.',
+                                  'Indicá un único documento JSON sin claves repetidas.')])
+        report(name, [], snapshot=snapshot(current))
+    if name == 'issue-contract':
+        from evidence import contract
+        issue = parse(read_markdown(name))
+        errors = readiness(issue)
+        report(name, errors, contract={} if errors else contract(issue))
+    if name in ('verify-acceptance-criteria', 'verify-issue-evidence'):
+        from evidence import verify
+        errors, verified = verify(read_request(), criteria_only=name == 'verify-acceptance-criteria')
+        report(name, errors, verified=verified)
     check = {'verify-issue-readiness': readiness, 'verify-issue-checklist': checklist}[name]
     report(name, check(parse(read_markdown(name))))

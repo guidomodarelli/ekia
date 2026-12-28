@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from checks import checklist, readiness
 from issue import finding, parse
 from prompts import incomplete
-from references import REPOSITORY, proof_identity
+from references import REPOSITORY, VERSION, canonical_version, proof_identity
 
 IMPLEMENTER = 'Implementa'
 REVIEWER = 'Revisa'
@@ -42,13 +42,6 @@ PROOF = re.compile(
     r'(?:issues/[1-9][0-9]*(?:#issuecomment-[1-9][0-9]*)?'
     r'|pull/[1-9][0-9]*(?:#(?:issuecomment-|discussion_r|pullrequestreview-)[1-9][0-9]*)?'
     r'|actions/runs/[1-9][0-9]*|commit/[0-9a-fA-F]{40})')
-VERSION = re.compile(r'[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}')
-COMMIT = re.compile(r'[a-fA-F0-9]{40}')
-
-
-def canonical_version(version):
-    """Only Git object identifiers are case insensitive."""
-    return version.lower() if COMMIT.fullmatch(version) else version
 
 
 def actor_for(target):
