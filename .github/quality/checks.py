@@ -4,9 +4,9 @@ from prompts import incomplete, visible_text
 from references import REFERENCE
 
 
-def identity(name):
+def identity(name, environment=None):
     """Treat spacing and the optional GitHub mention prefix consistently."""
-    return ' '.join(visible_text(name).casefold().lstrip('@').split())
+    return ' '.join(visible_text(name, environment).casefold().lstrip('@').split())
 
 
 def field_errors(issue):
@@ -14,7 +14,9 @@ def field_errors(issue):
     fields = issue.fields
     for name in FIELDS:
         value = fields.get(name, '')
-        if incomplete(value) or (name in ('Implementa', 'Revisa') and identity(value) in ('ninguna', 'ninguno', 'nadie')):
+        unassigned = name in ('Implementa', 'Revisa') and identity(value, issue.environment) in (
+            'ninguna', 'ninguno', 'nadie')
+        if incomplete(value, issue.environment) or unassigned:
             yield finding(name, 'Campo vacío o incompleto.', f'Completá {name} con los datos del caso.')
     kind = fields.get('Tipo')
     if kind not in ('Épica', 'Tarea', 'Subtarea'):
@@ -31,7 +33,8 @@ def field_errors(issue):
                                             for ref in dependencies.split(',')):
         yield finding('Dependencias', 'Lista de dependencias inválida.',
                       'Separá las referencias con comas o escribí Ninguna.')
-    if identity(fields.get('Revisa', '')) == identity(fields.get('Implementa', '')):
+    reviewer = identity(fields.get('Revisa', ''), issue.environment)
+    if reviewer == identity(fields.get('Implementa', ''), issue.environment):
         yield finding('Revisa', 'Falta independencia.', 'Asigná otra persona o agente para revisar.')
 
 

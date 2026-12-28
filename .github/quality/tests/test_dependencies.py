@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 
+from assertion_guidance import failure_for
+
 from test_templates import ROOT, evaluate, example
 
 sys.path.insert(0, str(ROOT))
@@ -22,6 +24,11 @@ def issue_data(number, *, dependencies='Ninguna', kind='issue', state='closed', 
 
 
 class ChecklistTests(unittest.TestCase):
+    failureException = failure_for(
+        'Las casillas informadas difieren de las verificadas.',
+        'Una casilla abierta podría perderse al entregar.',
+        'Contrastá el cuerpo y los ID con make -s -C .github/quality verify-issue-checklist.')
+
     def test_checklist_rejects_open_criteria_and_accepts_a_complete_copy(self):
         for kind in ('epic', 'issue', 'subissue'):
             valid = issue_data(10, kind=kind)['body']
@@ -49,6 +56,11 @@ class ChecklistTests(unittest.TestCase):
 
 
 class DependencyCommandTests(unittest.TestCase):
+    failureException = failure_for(
+        'Cambió el resultado de la consulta de dependencias.',
+        'Una entrada inválida o una consulta fallida debe bloquear la preparación.',
+        'Revisá la entrada y la salida de make -s -C .github/quality verify-issue-dependencies.')
+
     def test_invalid_or_disallowed_references_cannot_leak_or_start_a_request(self):
         for reference, expected in (
                 ('#0', 'reference'), ('../other#42', 'reference'),
@@ -81,6 +93,11 @@ def tree():
 
 
 class ReferenceTests(unittest.TestCase):
+    failureException = failure_for(
+        'La referencia de una tarea se resolvió de forma incorrecta.',
+        'El control podría verificar otra tarea o un destino sin permiso.',
+        'Comprobá el repositorio y el número en .github/quality/references.py.')
+
     def test_malformed_dependencies_are_rejected_before_network_access(self):
         for value in ('../repo#14', 'team/..#3', 'team/.#1', '-team/editor#2', 'team空/repo#12',
                       'team/editor#1١', '#1' + '0' * 5000, 'https://github.com/team/../issues/33'):
@@ -116,7 +133,10 @@ class IssueArchive:
             return self.links[path]
         route, team, project, category, number = path.split('/')
         if route != 'repos' or category != 'issues':
-            raise AssertionError(path)
+            raise AssertionError(
+                'ERROR: La consulta de dependencias apunta a una ruta inesperada. '
+                'POR QUÉ: Consultar una ruta ajena al caso invalida el resultado. '
+                'CÓMO: Contrastá la consulta con las relaciones de .github/quality/tests/test_dependencies.py.')
         key = f'{team}/{project}#{number}'
         if key not in self.items:
             raise GitHubError('access', 404)
@@ -127,6 +147,23 @@ class IssueArchive:
 
 
 class DependencyGraphTests(unittest.TestCase):
+    failureException = failure_for(
+        'El estado calculado de las dependencias difiere del esperado.',
+        'Un ciclo, una tarea abierta o una clausura indebida cambian la preparación.',
+        'Seguí la relación indicada desde la raíz en .github/quality/dependencies.py.')
+
+    def test_issue_numbers_in_the_graph_are_positive_integers(self):
+        archive = IssueArchive()
+        confirmed = archive.inspect()
+        self.assertEqual(confirmed.errors, [])
+        for value in ('102', 102.0, True, None, 0, -1):
+            with self.subTest(value=value):
+                archive.items['team/editor#102']['number'] = value
+                errors = archive.inspect().errors
+                self.assertIn(('H02', 'incomplete'), {(error['id'], error['code']) for error in errors})
+                archive.items['team/editor#102']['number'] = 102
+                self.assertEqual(archive.inspect(), confirmed)
+
     def test_shared_delivery_checked_once_then_rejected_and_recovered(self):
         archive = IssueArchive()
         original = archive.inspect()
@@ -242,6 +279,55 @@ class DependencyGraphTests(unittest.TestCase):
                 result = archive.inspect()
                 self.assertIn(identifier, [item['id'] for item in result.errors])
 
+    def test_oversized_native_page_is_not_a_valid_list_even_if_the_total_matches(self):
+        archive = IssueArchive()
+        archive.items['team/editor#100']['sub_issues_summary']['total'] = 101
+        path = 'repos/team/editor/issues/100/sub_issues?per_page=100&page='
+        entries = [{'repository_url': 'https://api.github.com/repos/team/editor', 'number': number}
+                   for number in range(101, 202)]
+        for number in range(103, 202):
+            archive.items[f'team/editor#{number}'] = issue_data(number)
+        archive.links[path + '1'], archive.links[path + '2'] = entries, []
+        rejected = archive.inspect()
+        self.assertEqual([(item['id'], item['code']) for item in rejected.errors], [('Hijas', 'incomplete')])
+        self.assertNotIn(path + '2', archive.calls)
+        self.assertNotIn('repos/team/editor/issues/103', archive.calls)
+        archive.links[path + '1'], archive.links[path + '2'] = entries[:100], entries[100:]
+        self.assertEqual(archive.inspect().errors, [])
+
+    def test_incomplete_native_children_preserve_declared_and_other_native_findings(self):
+        for cause in ('incomplete', 'access'):
+            with self.subTest(cause=cause):
+                archive = IssueArchive()
+                root = archive.items['team/editor#100']
+                root['sub_issues_summary']['total'] = 2
+                root['issue_dependencies_summary']['total_blocked_by'] = 1
+                child_path = 'repos/team/editor/issues/100/sub_issues?per_page=100&page=1'
+                blocker_path = 'repos/team/editor/issues/100/dependencies/blocked_by?per_page=100&page=1'
+                repository = 'https://api.github.com/repos/team/editor'
+                archive.links[child_path] = [{'repository_url': repository, 'number': number}
+                                             for number in ('102', 103)]
+                archive.links[blocker_path] = [{'repository_url': repository, 'number': 104}]
+                for number in (102, 103, 104):
+                    archive.items[f'team/editor#{number}'] = issue_data(number, reason='not_planned')
+
+                def read(path):
+                    if path == child_path and cause == 'access':
+                        raise GitHubError('access', 404)
+                    return archive.read(path)
+
+                report = inspect('#100', 'team/editor', ('team/export',), read=read)
+                findings = {(item['id'], item['code']) for item in report.errors}
+                self.assertIn(('Hijas', cause), findings)
+                self.assertIn(('H02', 'discarded'), findings)
+                self.assertIn(('B01', 'discarded'), findings)
+                if cause == 'incomplete':
+                    self.assertIn(('H03', 'discarded'), findings)
+                for number in (102, 103, 104):
+                    archive.items[f'team/editor#{number}'] = issue_data(number)
+                archive.links[child_path][0]['number'] = 102
+                self.assertEqual(archive.inspect().errors, [])
+
     def test_native_pagination_must_advance_and_report_unreadable_second_page(self):
         archive = IssueArchive()
         archive.items['team/editor#100']['sub_issues_summary']['total'] = 101
@@ -261,6 +347,11 @@ class DependencyGraphTests(unittest.TestCase):
 
 
 class GitHubBoundaryTests(unittest.TestCase):
+    failureException = failure_for(
+        'La respuesta de GitHub se interpretó de forma incorrecta.',
+        'Una consulta incompleta no permite acreditar las relaciones.',
+        'Revisá el estado y la paginación en .github/quality/github_api.py.')
+
     def test_status_precedes_body_and_transport_details_stay_private(self):
         for status, header, code in (
                 (400, '', 'rejected'), (401, '', 'access'), (403, '', 'access'), (404, '', 'access'),
@@ -316,6 +407,11 @@ class GitHubBoundaryTests(unittest.TestCase):
 
 
 class TraceabilityTests(unittest.TestCase):
+    failureException = failure_for(
+        'El control perdió la referencia o la causa del bloqueo.',
+        'Sin una referencia precisa no es posible reparar la dependencia.',
+        'Verificá la ruta de la relación y el ID informado en .github/quality/dependencies.py.')
+
     def test_code_indentation_cannot_prove_readiness_or_delivery(self):
         for indent, valid in (('', True), ('   ', True), ('    ', False), ('\t', False)):
             body = issue_data(1)['body'].replace('- [x] **R0', f'{indent}- [x] **R0')

@@ -225,6 +225,7 @@ export function ReadingMode({
       <div className="max-w-[660px] text-left">
         <Button
           variant="outline"
+          className="mb-6"
           data-keep-keys=""
           onClick={() => {
             if (document.fullscreenElement) exitFullscreen();

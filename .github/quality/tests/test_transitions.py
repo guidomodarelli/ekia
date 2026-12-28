@@ -4,6 +4,8 @@ import json
 import subprocess
 import unittest
 
+from assertion_guidance import failure_for
+
 from test_templates import ROOT, example
 
 
@@ -18,11 +20,19 @@ def evaluate(events, body=None):
     command = ['make', '-s', '-C', ROOT, 'verify-issue-transition']
     result = subprocess.run(command, input=request, text=True, capture_output=True, timeout=10)
     if not result.stdout:
-        raise AssertionError('Falta el informe de la transición y su responsable.')
+        raise AssertionError(
+            'ERROR: Falta el informe de la transición y su responsable. '
+            'POR QUÉ: Una etapa sin responsable impide reconstruir el historial. '
+            'CÓMO: Revisá la salida de .github/quality/transitions.py.')
     return result.returncode, json.loads(result.stdout)
 
 
 class TransitionTests(unittest.TestCase):
+    failureException = failure_for(
+        'La transición no coincide con la etapa o el responsable esperados.',
+        'El historial debe preservar las causas y pruebas de cada cambio.',
+        'Revisá el evento indicado en .github/quality/transitions.py.')
+
     def test_each_stage_has_a_next_action_and_responsible_role(self):
         events = history()
         for index, event in enumerate(events):
@@ -48,6 +58,64 @@ class TransitionTests(unittest.TestCase):
                     self.assertFalse(report['ok'])
                     self.assertEqual(report['errors'][0]['id'], f'T{index+1:02}')
                     self.assertTrue(report['errors'][0]['correction'])
+
+    def test_receipts_keep_their_purpose_across_stages(self):
+        for index, key, prior, source in (
+            (2, 'block', 1, 'dependencies'), (6, 'finding', 5, 'tests'),
+            (7, 'plan', 6, 'finding'), (3, 'readiness', 2, 'block'),
+            (1, 'readiness', 0, 'scope'), (5, 'change', 2, 'block'),
+        ):
+            with self.subTest(key=key, source=source):
+                events = history()
+                events[index][key] = events[prior][source].replace('/issues/', '/pull/')
+                code, report = evaluate(events)
+                self.assertEqual(code, 2)
+                self.assertFalse(report['ok'])
+                self.assertEqual(report['state'], events[index - 1]['state'])
+                self.assertEqual(report['errors'][0]['id'], f'T{index+1:02}')
+                self.assertIn(key, report['errors'][0]['correction'])
+                self.assertIn(source, report['errors'][0]['correction'])
+                if key == 'change':
+                    self.assertIn('D04', {error['id'] for error in report['errors']})
+
+    def test_invisible_block_reasons_do_not_justify_a_suspension(self):
+        original = evaluate(history())
+        self.assertEqual((original[0], original[1]['state']), (0, 'Done'))
+        for reason in ('&nbsp;', '[](https://example.org)'):
+            with self.subTest(reason=reason):
+                events = history()
+                events[2]['reason'] = reason
+                code, report = evaluate(events)
+                self.assertEqual(code, 2)
+                self.assertEqual(report['state'], 'Ready')
+                self.assertEqual(report['errors'][0]['id'], 'T03')
+                self.assertIn('motivo', report['errors'][0]['correction'])
+                self.assertFalse(report['ok'])
+                self.assertIsNone(report['blocker'])
+                self.assertEqual(evaluate(history()), original)
+
+    def test_invisible_characters_cannot_disguise_a_placeholder_or_a_self_review(self):
+        repair = ('ERROR: El historial aceptó un motivo pendiente o una revisión propia. '
+                  'POR QUÉ: Los caracteres invisibles pueden simular una entrega válida. '
+                  'CÓMO: Revisá .github/quality/prompts.py y repetí '
+                  'make -s -C .github/quality verify-issue-transition con el historial corregido.')
+        valid = evaluate(history())
+        self.assertEqual((valid[0], valid[1]['state']), (0, 'Done'), repair)
+        completed = example().replace('[ ]', '[x]')
+        for filler in ('\u115f', '\u1160', '\u3164', '\uffa0', '\u2800', '\u0001'):
+            with self.subTest(filler=ascii(filler), field='reason'):
+                events = history()
+                events[2]['reason'] = f'TO{filler}DO'
+                code, report = evaluate(events)
+                self.assertEqual((code, report['ok'], report['state']), (2, False, 'Ready'), repair)
+                self.assertEqual([error['id'] for error in report['errors']], ['T03'], repair)
+                self.assertEqual(evaluate(history()), valid, repair)
+            with self.subTest(filler=ascii(filler), field='Revisa'):
+                body = completed.replace('Equipo de control editorial', f'Equipo de trans{filler}cripción')
+                code, report = evaluate(history(), body)
+                self.assertEqual((code, report['ok'], report['state']), (2, False, 'In Verification'), repair)
+                self.assertEqual([error['id'] for error in report['errors']], ['Revisa'], repair)
+                self.assertEqual(evaluate(history(), completed), valid, repair)
 
     def test_blocked_is_not_done_and_resolution_is_required_to_resume(self):
         events = history()

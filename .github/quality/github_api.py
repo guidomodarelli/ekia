@@ -7,6 +7,10 @@ from references import resolve
 REQUEST_TIMEOUT = 20
 PAGE_SIZE = 100
 REPOSITORY_URL = 'https://api.github.com/repos/'
+RELATIONS = (
+    ('H', 'sub_issues_summary', 'total', 'sub_issues'),
+    ('B', 'issue_dependencies_summary', 'total_blocked_by', 'dependencies/blocked_by'),
+)
 
 
 class GitHubError(Exception):
@@ -57,48 +61,68 @@ def response_data(output, exit_code):
 def identity(data):
     """Never credit a redirect or an inaccessible relation to the requested delivery."""
     url = data.get('repository_url') if isinstance(data, dict) else None
-    if not isinstance(url, str) or not url.startswith(REPOSITORY_URL):
+    if (not isinstance(url, str) or not url.startswith(REPOSITORY_URL)
+            or type(data.get('number')) is not int or data['number'] <= 0):
         raise GitHubError('incomplete')
-    target = resolve(f"{url.removeprefix(REPOSITORY_URL)}#{data.get('number')}", '')
+    target = resolve(f"{url.removeprefix(REPOSITORY_URL)}#{data['number']}", '')
     if not target:
         raise GitHubError('incomplete')
     return target
 
 
-def related(read, endpoint, expected):
-    """A partial or repeated page cannot stand in for a complete list."""
+def relation_count(data, field, count):
+    """Missing counts require reading all pages. A boolean is never a GitHub count."""
+    summary = data.get(field)
+    if summary is not None and not isinstance(summary, dict):
+        raise GitHubError('incomplete')
+    expected = (summary or {}).get(count)
     if expected is not None and (type(expected) is not int or expected < 0):
         raise GitHubError('incomplete')
-    if expected == 0:
-        return []
-    targets = {}
-    page = 1
-    while True:
-        entries = read(f'{endpoint}?per_page={PAGE_SIZE}&page={page}')
-        if not isinstance(entries, list):
-            raise GitHubError('incomplete')
-        for entry in entries:
-            target = identity(entry)
-            if target in targets:
-                raise GitHubError('incomplete')
-            targets[target] = None
-        if len(entries) < PAGE_SIZE:
-            break
-        page += 1
-    if expected is not None and len(targets) != expected:
-        raise GitHubError('incomplete')
-    return list(targets)
+    return expected
 
 
 def relations(read, endpoint, data):
-    """Read native children and blockers. An absent count still requires an explicit list."""
-    result = {}
-    for key, field, count, route in (
-        ('H', 'sub_issues_summary', 'total', 'sub_issues'),
-        ('B', 'issue_dependencies_summary', 'total_blocked_by', 'dependencies/blocked_by'),
-    ):
-        summary = data.get(field)
-        if summary is not None and not isinstance(summary, dict):
+    """Keep known edges when one relation is inaccessible. Failures still prevent approval."""
+    result = {'H': [], 'B': []}
+    failures = {}
+    for key, field, count, route in RELATIONS:
+        try:
+            expected = relation_count(data, field, count)
+            if expected == 0:
+                continue
+            entries = page_entries(read, f'{endpoint}/{route}', expected, identity)
+            result[key].extend(identifier for identifier, _ in entries)
+        except GitHubError as error:
+            failures[key] = error
+    return result, failures
+
+
+def page_entries(read, endpoint, expected, identify):
+    """Stream known identities. Partial results never count as a successful page."""
+    if expected is not None and (type(expected) is not int or expected < 0):
+        raise GitHubError('incomplete')
+    seen = set()
+    page = 1
+    while True:
+        batch = read(f'{endpoint}?per_page={PAGE_SIZE}&page={page}')
+        if not isinstance(batch, list) or len(batch) > PAGE_SIZE:
             raise GitHubError('incomplete')
-        result[key] = related(read, f'{endpoint}/{route}', (summary or {}).get(count))
-    return result
+        incomplete = False
+        for item in batch:
+            try:
+                key = identify(item)
+            except GitHubError:
+                incomplete = True
+                continue
+            if key in seen:
+                incomplete = True
+                continue
+            seen.add(key)
+            yield key, item
+        if incomplete:
+            raise GitHubError('incomplete')
+        if len(batch) < PAGE_SIZE:
+            break
+        page += 1
+    if expected is not None and len(seen) != expected:
+        raise GitHubError('incomplete')
