@@ -30,7 +30,7 @@ gh api 'repos/{owner}/{repo}/issues/23' --jq .body | make -s -C .github/quality 
 python3 -m unittest discover -s .github/quality/tests -v
 ```
 
-El primer caso devuelve `ok: true` y salida cero. El segundo debe fallar con salida distinta de cero y errores que identifican campo, motivo y corrección. Los comandos leen el Markdown sin ejecutarlo ni modificarlo. Corregí la entrada y repetí el control. El resultado de preparación verifica la estructura, los enlaces entre criterios y pruebas y las casillas Ready. Confirmá aparte el estado de las dependencias, la identidad de quien revisa y la validez del contenido.
+El primer caso devuelve `ok: true` y salida cero. El segundo debe fallar con salida distinta de cero y un detalle por error. Cada entrada de `errors` conserva el identificador (`id`), el problema (`reason`) y la corrección (`correction`). Leé `message` para ver qué falló, por qué importa y cómo corregirlo, incluido el comando que hay que repetir desde la raíz con la misma entrada. Los comandos leen el Markdown sin ejecutarlo ni modificarlo. Corregí la entrada y repetí el control. El resultado de preparación verifica la estructura, los enlaces entre criterios y pruebas y las casillas Ready. Confirmá aparte el estado de las dependencias, la identidad de quien revisa y la validez del contenido.
 
 ## Revisar el estado real
 

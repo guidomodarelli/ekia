@@ -2,11 +2,25 @@
 import json
 import sys
 
+from diagnostics import diagnostic
+
 
 def report(name, errors, **summary):
     """Return a nonzero exit status on any unfulfilled condition."""
+    command = f'make -s -C .github/quality {name}'
+    errors = [diagnostic(error, command) for error in errors]
     print(json.dumps({'check': name, 'ok': not errors, 'errors': errors, **summary}, ensure_ascii=False))
     raise SystemExit(int(bool(errors)))
+
+
+def read_markdown(name):
+    """Reject corrupt input before preparing or checking any part of the contract."""
+    from issue import finding
+    try:
+        return sys.stdin.buffer.read().decode('utf-8')
+    except UnicodeDecodeError:
+        report(name, [finding('Markdown', 'El documento tiene una codificación inválida.',
+                              'Usá una copia completa en UTF-8 y repetí la comprobación.')])
 
 
 def run(name):
@@ -24,4 +38,4 @@ def run(name):
         from dependencies import verify_dependencies
         return verify_dependencies()
     check = {'verify-issue-readiness': readiness, 'verify-issue-checklist': checklist}[name]
-    report(name, check(parse(sys.stdin.read())))
+    report(name, check(parse(read_markdown(name))))

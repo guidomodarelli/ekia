@@ -127,6 +127,18 @@ class IssueArchive:
 
 
 class DependencyGraphTests(unittest.TestCase):
+    def test_issue_numbers_in_the_graph_are_positive_integers(self):
+        archive = IssueArchive()
+        confirmed = archive.inspect()
+        self.assertEqual(confirmed.errors, [])
+        for value in ('102', 102.0, True, None, 0, -1):
+            with self.subTest(value=value):
+                archive.items['team/editor#102']['number'] = value
+                errors = archive.inspect().errors
+                self.assertIn(('H02', 'incomplete'), {(error['id'], error['code']) for error in errors})
+                archive.items['team/editor#102']['number'] = 102
+                self.assertEqual(archive.inspect(), confirmed)
+
     def test_shared_delivery_checked_once_then_rejected_and_recovered(self):
         archive = IssueArchive()
         original = archive.inspect()

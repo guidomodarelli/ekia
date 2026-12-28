@@ -57,9 +57,10 @@ def response_data(output, exit_code):
 def identity(data):
     """Never credit a redirect or an inaccessible relation to the requested delivery."""
     url = data.get('repository_url') if isinstance(data, dict) else None
-    if not isinstance(url, str) or not url.startswith(REPOSITORY_URL):
+    if (not isinstance(url, str) or not url.startswith(REPOSITORY_URL)
+            or type(data.get('number')) is not int or data['number'] <= 0):
         raise GitHubError('incomplete')
-    target = resolve(f"{url.removeprefix(REPOSITORY_URL)}#{data.get('number')}", '')
+    target = resolve(f"{url.removeprefix(REPOSITORY_URL)}#{data['number']}", '')
     if not target:
         raise GitHubError('incomplete')
     return target
