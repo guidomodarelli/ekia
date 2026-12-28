@@ -12,6 +12,10 @@ IGNORABLE = re.compile(
     r'[\u034f\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u2065\u3164'
     r'\ufe00-\ufe0f\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]')
 DECORATION = ' \t*_`«»"“”.…!?'
+# Formatting can surround a list marker or follow it. Keep it out of role comparisons, too.
+PROSE_EDGE = DECORATION + "'‘’~"
+BLOCK_PREFIX = re.compile(
+    rf'(?:[\s>@+•{re.escape(PROSE_EDGE)}-]|\[[ xX]\]|(?:[0-9]{{1,9}}[.)]|#{{1,6}})(?=\s|$))+')
 ANGLE_PAIR = re.compile(r'(?<!\w)<(?!https?://|=)([^<>]+)>', re.I)
 OPEN_PROMPT = re.compile(r'(?<!\w)<(?!https?://)[^\W\d_][^<>]*$', re.I)
 EXPRESSION = re.compile(r'\s(?:y|o|and|or)\s|[,;]|[-=]$', re.I)
@@ -53,9 +57,22 @@ def visible_text(text, environment=None):
 
 def token_text(tokens):
     """Ignore formatting controls and compare composed and decomposed accents alike."""
-    label = ''.join(' ' if token.type in ('softbreak', 'hardbreak') else token.content
+    label = ''.join('\n' if token.type in ('softbreak', 'hardbreak') else token.content
                     for token in tokens if token.type in ('text', 'code_inline', 'softbreak', 'hardbreak'))
-    return normalized_text(label)
+    return ' '.join(prose_label(line) for line in label.split('\n')).strip()
+
+
+def prose_label(value):
+    """Ignore list, quote and heading markers before checking the actual words."""
+    label = visible_literal(value)
+    prefix = BLOCK_PREFIX.match(label)
+    if not prefix:
+        return label.rstrip(PROSE_EDGE)
+    label = label[prefix.end():].rstrip(PROSE_EDGE)
+    # Only a space-separated closing sequence belongs to an ATX heading. Preserve C#.
+    if '#' in prefix[0] and label.rstrip('#').endswith((' ', '\t')):
+        label = label.rstrip('#').rstrip(PROSE_EDGE)
+    return label
 
 
 def visible_literal(value):
@@ -106,7 +123,7 @@ def starts_with_example_link(tokens):
             return bool(EXAMPLE_START.search(token_text(tokens[position + 1:end])))
         if token.type == 'image':
             return bool(EXAMPLE_START.search(token_text(active_tokens(token.children or ()))))
-        if token.type in ('text', 'code_inline') and normalized_text(token.content):
+        if token.type in ('text', 'code_inline') and prose_label(token.content):
             return False
     return False
 
@@ -129,4 +146,9 @@ def incomplete(text, environment=None):
     rendered = token_text(tokens)
     if EXAMPLE_START.search(rendered) and not starts_with_example_link(tokens):
         return True
-    return is_placeholder(rendered)
+    if is_placeholder(rendered):
+        return True
+    # Joining separate prompts can make them look like one sentence. Check each line
+    # with its own links and quotes. A single line never recurses.
+    lines = text.splitlines()
+    return len(lines) > 1 and all(incomplete(line, environment) for line in lines)
