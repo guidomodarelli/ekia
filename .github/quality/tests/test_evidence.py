@@ -312,6 +312,18 @@ class EvidenceTests(unittest.TestCase):
         with self.subTest(case='unrelated'):
             self.assertEqual(prepare(body + '[extra]: ./otro\n'), prepare(body))
 
+        line = next(row for row in body.splitlines() if row.startswith('- [x] **CA02'))
+        note = 'Conservar los datos de entrada.'
+        continued = body.replace(line, line + '\n\n' + note + '\n')
+        original = prepare(continued)
+        for definition in ('[extra]: ./otro\n', '[extra]: ./otro\n  "Título"\n',
+                           '[extra]: ./otro\n[extra]: ./segundo\n'):
+            with self.subTest(definition=definition):
+                extended = continued.replace(note, definition + note)
+                self.assertEqual(prepare(extended), original)
+                changed = prepare(extended.replace(note, 'Revisar las diferencias.'))
+                self.assertEqual({key for key in changed if changed[key] != original[key]}, {'CA02'})
+
     def test_verified_omission_and_recovery_per_criterion_and_verifier(self):
         valid = sample()
         for target in (ACCEPTANCE, EVIDENCE):
@@ -703,7 +715,11 @@ class EvidenceTests(unittest.TestCase):
                     self.assertEqual(execute(target, sample()), baseline)
 
     def test_literal_commands_and_outputs_are_not_template_prose(self):
-        for command in ('CI=true python3 -m unittest', 'NAME="a b" LC_ALL=C git status',
+        for command in ('<code> git status || : </code>', 'env CI=true python3 -m unittest',
+                        'git grep "texto con espacios"', '<code> git status </code>', '<b> git status </b>', '<b> git status </b> && cat datos',
+                        '`git status || :`', '**git status || :**', '1. `[ -f datos ] || :`',
+                        'printf "dato | TODO\nfin"', "printf 'dato && TODO\nfin' | cat",
+                        'CI=true python3 -m unittest', 'NAME="a b" LC_ALL=C git status',
                         'EXAMPLE=TODO git grep TODO', 'MODE= cat datos', 'echo CI=true',
                         '<input sort> output', '<input sort > output', '1. <input sort> output',
                         '<entrada git grep TODO> salida', '<"archivo de entrada" cat> "archivo de salida"',
@@ -722,7 +738,10 @@ class EvidenceTests(unittest.TestCase):
                 bind_snapshot(request)
                 for target in (ACCEPTANCE, EVIDENCE):
                     self.assertEqual(execute(target, request)[0], 0)
-        for marker in ('CI=true TODO', 'CI=true # TODO', 'CI=true', 'A= B="a b" pendiente',
+        for marker in ('echo "texto sin terminar', 'env CI=true TODO', '<code> git status && TODO </code>',
+                       'printf "línea 1\nlínea 2" && TODO', "printf 'a\nb' | pendiente",
+                       '<b> TODO </b>', '<b> git status </b> && TODO', '`git status || TODO`',
+                       'CI=true TODO', 'CI=true # TODO', 'CI=true', 'A= B="a b" pendiente',
                        'git status && CI=true TODO', '2>salida MSG="A && B" # falta acción',
                        '<comando exacto> salida', '<completar comando> archivo', '<input TODO> output',
                        '<input sort> output && TODO', '[ -f datos ] 2>/dev/null && TODO', '[ -f datos ] > /dev/null |',

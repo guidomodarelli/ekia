@@ -18,23 +18,27 @@ STEP_STYLE = r"""[*_`~'"«»“”‘’]"""
 LIST_ITEM = re.compile(rf'(?:[-+*{LIST_SYMBOLS}]|{NUMBERED_ITEM.pattern}|{CHECKBOX}){STEP_STYLE}*(?:\s+|(?=<)|$)')
 BRACKET_ITEM = re.compile(r'\[[^\]]*\](?:\s+|(?=<)|$)')
 # Quoted data, escapes, comments and a forced redirect do not start another command.
-CHAIN_OPERATOR = r'(?:&&|\|[|&]?)\s*'
+CHAIN_OPERATOR = r'(?:&&|\|[|&]?)[^\S\n]*'
 TEST_CHAIN = re.compile(r'\s*' + CHAIN_OPERATOR)
+# Use the same quote boundaries when finding a logical line and an
+# operator. A newline inside a quoted argument is just more argument data.
+QUOTED_ARGUMENT = r"""(?:'[^']*'|"(?:\\[\s\S]|[^"\\])*")"""
 SHELL_PART = re.compile(
-    r"""\\.|'[^']*'|"(?:\\.|[^"\\])*"|(?<!\S)#.*|>\||~~(?=\S).*?(?<=\S)~~|<!--.*?-->|"""
-    rf'(?P<operator>{CHAIN_OPERATOR})|(?P<join>\\$)')
-NULL_COMMAND = re.compile(r':(?=\s|[;|&<>]|$)')
+    rf'(?P<join>\\(?:\n|\Z))|\\.|{QUOTED_ARGUMENT}|(?<!\S)#.*|>\||'
+    r"""(?P<open_quote>(?<!\S)["'])|"""
+    rf'~~(?=\S).*?(?<=\S)~~|<!--.*?-->|(?P<operator>{CHAIN_OPERATOR})|(?P<end>\n)')
+NULL_COMMAND = re.compile(rf':(?={STEP_STYLE}*(?:\s|[;|&<>]|$))')
 STEP_COMMENT = re.compile(r'<!--.*?-->')
 INLINE_TAG = re.compile(r'</?([a-zA-Z][\w-]*)(?:\s[^<>]*)?>')
 FORMATTING = re.compile(STEP_STYLE + r'+\s*')
 CALL_OPERATOR = re.compile(r'(?<!\S)&\s+')
 # A hash starts a comment at a word boundary. Quotes and escapes can be part of a longer path.
-WORD_PART = r"""(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s<>'"\\;|&])"""
+WORD_PART = rf"""(?:{QUOTED_ARGUMENT}|\\.|[^\s<>'"\\;|&])"""
 REDIRECTION = re.compile(
     rf'(?:[0-9]*|&)(?:<<<|<<|<>|<&|>>|>&|>\||[<>])\s*(?!#){WORD_PART}+\s*')
 # An assignment can contain quoted spaces and operators or an empty value.
 # Only the command following these prefixes can establish the action.
-ASSIGNMENT = re.compile(rf'[A-Za-z_][A-Za-z_0-9]*\+?={WORD_PART}*(?=\s|[<>&;|]|$)\s*')
+ASSIGNMENT = re.compile(rf'(?:(?:/usr/bin/)?env\s+)?[A-Za-z_][A-Za-z_0-9]*\+?={WORD_PART}*(?=\s|[<>&;|]|$)\s*')
 # A closing bracket has to end the label. The operators >>, >& and >| belong to the command.
 # Before an argument, a multiword span can instead be a redirected
 # action (<input sort> output). Let REDIRECTION isolate that command,
@@ -115,11 +119,11 @@ def has_action(action):
             and not (ACTION_MARKER.match(label) or PROMPT_START.match(label) or PENDING.match(label)))
 
 
-def command_lines(value):
+def command_text(value):
     """Join fragments around multiline comments without consuming quoted copies in code."""
     text = visible_literal(unescape(value)).replace('\r\n', '\n').replace('\r', '\n')
     if '<!--' not in text or '\n' not in text:
-        return text.splitlines()
+        return text
     parts = []
     position = 0
     for token in inline_tokens(text, None):
@@ -129,7 +133,7 @@ def command_lines(value):
             parts.append(text[position:start])
             position = start + len(token.content)
     parts.append(text[position:])
-    return ''.join(parts).splitlines()
+    return ''.join(parts)
 
 
 def list_item(line, position):
@@ -144,15 +148,26 @@ def list_item(line, position):
 
 
 def logical_lines(value):
-    """Join escaped newlines before reading either a marker or an operator."""
-    physical = iter(command_lines(value))
-    for line in physical:
-        while line.endswith('\\') and any(part.lastgroup == 'join' for part in SHELL_PART.finditer(line)):
-            following = next(physical, None)
-            if following is None:
+    """Read quoted lines together and join escaped newlines outside literal arguments."""
+    text = command_text(value)
+    start = 0
+    parts = []
+    for part in SHELL_PART.finditer(text):
+        if part.lastgroup == 'open_quote':
+            # Balanced arguments were consumed as one token, including their newlines.
+            return
+        if part.lastgroup == 'join':
+            if not part[0].endswith('\n'):
                 return
-            line = line[:-1] + following
-        yield line
+            parts.append(text[start:part.start()])
+            start = part.end()
+        elif part.lastgroup == 'end':
+            parts.append(text[start:part.start()])
+            yield ''.join(parts)
+            parts.clear()
+            start = part.end()
+    parts.append(text[start:])
+    yield ''.join(parts)
 
 
 def next_operator(line, position):
@@ -199,15 +214,26 @@ def steps(value):
                 while position < len(line) and line[position].isspace():
                     position += 1
                 continue
-            if STEP_PROMPT.match(line, position) or line.startswith('<!--', position):
+            if line.startswith('<!--', position):
                 return False
             # Paired HTML encloses a label. A lone opening angle can redirect input.
             paired_html = False
             if line[position] == '<':
                 tokens = inline_tokens(line[position:], None)
                 first = next(tokens, None)
-                paired_html = first and first.type == 'html_inline' and any(
-                    token.type == 'html_inline' and token.content.startswith('</') for token in tokens)
+                tag = INLINE_TAG.fullmatch(first.content) if first and first.type == 'html_inline' else None
+                if tag:
+                    closing = f'</{tag[1].casefold()}>'
+                    paired_html = any(token.type == 'html_inline' and token.content.casefold() == closing
+                                      for token in tokens)
+                    if paired_html and line.casefold().endswith(closing):
+                        # Parse the whole wrapped action, including an operator inside the label.
+                        line = line[position + len(first.content):-len(closing)].strip()
+                        position = 0
+                        style_start = None
+                        continue
+            if not paired_html and STEP_PROMPT.match(line, position):
+                return False
             test = SHELL_TEST.match(line, position)
             standalone_test = False
             if test:

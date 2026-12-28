@@ -137,10 +137,12 @@ def rows(body, environment):
         for definition in group:
             start, end = definition['map']
             for position in range(start, end):
-                detail[position] = ''
+                detail[position] = None
 
     for index, line in enumerate(source):
-        yield index + 1, kinds.get(index), line.rstrip(), detail[index], references.get(index, ())
+        # Skip definition lines altogether. Real empty lines still separate paragraphs.
+        if detail[index] is not None:
+            yield index + 1, kinds.get(index), line.rstrip(), detail[index], references.get(index, ())
 
 
 def hide_comments(source, block):
