@@ -32,12 +32,14 @@ class IssueMarkdown(MarkdownIt):
 
 
 def positioned_html(state, silent):
-    """Keep the parser's position so literal copies of a comment cannot redirect it."""
+    """Keep the parser's position so literal copies of tags and comments cannot redirect it."""
     offset = state.pos
     if not html_inline(state, silent):
         return False
-    if not silent and state.tokens[-1].content.startswith('<!--'):
-        state.tokens[-1].meta['comment_offset'] = offset
+    if not silent:
+        token = state.tokens[-1]
+        key = 'comment_offset' if token.content.startswith('<!--') else 'tag_offset'
+        token.meta[key] = offset
     return True
 
 

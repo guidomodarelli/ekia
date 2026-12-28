@@ -186,6 +186,31 @@ def continuation(line, position, lines):
     return line, position
 
 
+def html_action(text):
+    """Strip one complete HTML wrapper. Keep siblings separate and leave redirects unpaired."""
+    tokens = inline_tokens(text, None)
+    first = next(tokens, None)
+    opening = INLINE_TAG.fullmatch(first.content) if first and first.type == 'html_inline' else None
+    if not opening or first.content.startswith('</') or first.content.endswith('/>'):
+        return None
+    depth = 1
+    for token in tokens:
+        if token.type != 'html_inline':
+            continue
+        tag = INLINE_TAG.fullmatch(token.content)
+        if not tag or tag[1].casefold() != opening[1].casefold() or token.content.endswith('/>'):
+            continue
+        depth += -1 if token.content.startswith('</') else 1
+        if depth == 0:
+            # Strip only the paired tags. The remainder may contain other
+            # actions or be part of the same word, including a split prompt.
+            end = token.meta.get('tag_offset')
+            if end is None or end < len(first.content) or not text.startswith(token.content, end):
+                return None
+            return (text[len(first.content):end] + text[end + len(token.content):]).strip()
+    return None
+
+
 def steps(value):
     """Check the action, leaving quoted paths, manual steps and search arguments intact."""
     if not literal(value):
@@ -217,22 +242,14 @@ def steps(value):
             if line.startswith('<!--', position):
                 return False
             # Paired HTML encloses a label. A lone opening angle can redirect input.
-            paired_html = False
             if line[position] == '<':
-                tokens = inline_tokens(line[position:], None)
-                first = next(tokens, None)
-                tag = INLINE_TAG.fullmatch(first.content) if first and first.type == 'html_inline' else None
-                if tag:
-                    closing = f'</{tag[1].casefold()}>'
-                    paired_html = any(token.type == 'html_inline' and token.content.casefold() == closing
-                                      for token in tokens)
-                    if paired_html and line.casefold().endswith(closing):
-                        # Parse the whole wrapped action, including an operator inside the label.
-                        line = line[position + len(first.content):-len(closing)].strip()
-                        position = 0
-                        style_start = None
-                        continue
-            if not paired_html and STEP_PROMPT.match(line, position):
+                action = html_action(line[position:])
+                if action is not None:
+                    line = action
+                    position = 0
+                    style_start = None
+                    continue
+            if STEP_PROMPT.match(line, position):
                 return False
             test = SHELL_TEST.match(line, position)
             standalone_test = False
@@ -268,7 +285,7 @@ def steps(value):
                 position = style.end()
                 continue
             prefix = (ASSIGNMENT.match(line, position) or CALL_OPERATOR.match(line, position)
-                      or (not paired_html and REDIRECTION.match(line, position)))
+                      or REDIRECTION.match(line, position))
             if prefix:
                 position = prefix.end()
                 style_start = None
