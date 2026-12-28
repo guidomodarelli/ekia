@@ -3,6 +3,7 @@ import json
 import subprocess
 import sys
 import unittest
+from itertools import product
 from pathlib import Path
 
 from assertion_guidance import failure_for
@@ -335,6 +336,57 @@ class TemplateTests(unittest.TestCase):
                 self.assertTrue(incomplete(f'N/A{separator}Sin observaciones'))
                 self.assertTrue(incomplete(f'Ejemplo{separator}sin completar'))
                 self.assertEqual(identity(f'Equipo de{separator}transcripción'), identity('Equipo de transcripción'))
+
+    def assert_format_invariance(self):
+        """Changing presentation alone must preserve the decision and the reviewer."""
+        repair = ('ERROR: Cambió el resultado al aplicar formato al mismo texto. '
+                  'POR QUÉ: Una tarea pendiente podría pasar o una respuesta válida podría rechazarse. '
+                  'CÓMO: Revisá .github/quality/prompts.py y repetí la combinación indicada con '
+                  'make -s -C .github/quality verify-issue-readiness.')
+        prefixes = ('', '> ', '1. ', '## ', '- [x] ', '> - [ ] ')
+        wrappers = ('{}', '**{}**', '_{}_', '«{}»')
+        separators = ('', '\u2800', '\x01', '&#8203;', '<!-- nota -->', '~~anterior~~')
+        decisions = (('TO{}DO', True), ('Ej{}emplo de tarea', True), ('Pen{}diente de confirmar', True),
+                     ('To{}do el conjunto conserva los tiempos.', False), ('Ve{}rsión 1.2.3', False),
+                     ('Ve{}rificar el compilador C#', False))
+        for prefix, wrapper, separator in product(prefixes, wrappers, separators):
+            with self.subTest(prefix=prefix, wrapper=wrapper, separator=ascii(separator)):
+                for phrase, pending in decisions:
+                    value = prefix + wrapper.format(phrase.format(separator))
+                    with self.subTest(value=ascii(value)):
+                        self.assertEqual(incomplete(value), pending, repair)
+                for team in ('transcripción', 'control editorial'):
+                    name = prefix + wrapper.format(f'Equi{separator}po de {team}')
+                    self.assertEqual(identity(name), f'equipo de {team}', repair)
+
+    def test_block_markers_cannot_complete_a_field_or_distinguish_reviewers(self):
+        self.assert_format_invariance()
+        objective = 'Conservar las marcas de tiempo al guardar una transcripción.'
+        reviewer = 'Equipo de control editorial'
+        original = example()
+        self.assert_reference(original)
+        for value in ('> TODO', '- TODO', '1. TODO', '# TODO', '> **TODO**', '> TO\u2800DO',
+                      '- TO\x01DO', '- [ ] TODO', '- [x] TODO', '> Pendiente de confirmar',
+                      '- Ejemplo de tarea', '### TODO ###', '>> 2) [X] *TODO*', '+ [x] «TODO»',
+                      '1. `TODO`', '> 2) [ ]', '1. > Ejemplo de tarea [Ficha](./datos.md)',
+                      '&gt; &#35; TO&#8203;DO', '1. [ ] ~~Anterior~~ Pendiente.',
+                      '«> TODO»', "'1. TODO'", '> «- TODO»', '- [ ]TODO', '>[x]TODO',
+                      '- [x]<!-- oculto -->TODO', '> - [x]**TODO**', '## TODO ##.', '1. ~TODO~',
+                      '- [x] --> TODO'):
+            with self.subTest(objective=ascii(value)):
+                self.assert_reference(original.replace(objective, value), 'Objetivo')
+        for prefix in ('> ', '1. ', '# ', '- [x] ', '> - [ ] ', '- [x]<!-- nota -->', '@> '):
+            with self.subTest(prefix=prefix):
+                self.assert_reference(original.replace(reviewer, prefix + 'Equipo de transcripción'), 'Revisa')
+        for name in ('«> Equipo de transcripción»', '> «- Equipo de transcripción»'):
+            with self.subTest(reviewer=name):
+                self.assert_reference(original.replace(reviewer, name), 'Revisa')
+        for value in ('# C#', '## C++ ##', '1. Comprobar el estado', '> 40 segundos', '## Todo el conjunto conserva los tiempos.',
+                      '1. Mostrar el texto «TODO» en pantalla.', '- [Ejemplo de datos](./datos.md)',
+                      '> [Ejemplo de datos][ficha]\n\n[ficha]: ./datos.md', 'Versión 1.2.3', '#23'):
+            with self.subTest(valid=value):
+                self.assert_reference(original.replace(objective, value))
+        self.assert_reference(original)
 
     def test_invisible_fillers_cannot_complete_fields_or_distinguish_reviewers(self):
         repair = ('ERROR: Un carácter sin representación visible alteró el resultado de preparación. '
