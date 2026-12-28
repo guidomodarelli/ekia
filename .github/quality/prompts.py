@@ -6,6 +6,11 @@ from urllib.parse import unquote
 from markdown_rows import MARKDOWN, BracketedDestination
 
 QUOTED = re.compile(r'«[^»]*»|"[^"]*"|“[^”]*”|`[^`]*`')
+# Default_Ignorable_Code_Point outside the format category (Unicode 17, DerivedCoreProperties).
+# Keep ordinary combining accents, punctuation and spaces between words.
+IGNORABLE = re.compile(
+    r'[\u034f\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u2065\u3164'
+    r'\ufe00-\ufe0f\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]')
 DECORATION = ' \t*_`«»"“”.…!?'
 ANGLE_PAIR = re.compile(r'(?<!\w)<(?!https?://|=)([^<>]+)>', re.I)
 OPEN_PROMPT = re.compile(r'(?<!\w)<(?!https?://)[^\W\d_][^<>]*$', re.I)
@@ -21,15 +26,24 @@ PROMPT_START = re.compile(
     r'N/?A\b|TODO:|completar aqu[ií]|(?:escribir|reemplazar) aqu[ií]|nombre del revisor)', re.I)
 
 
-def inline_tokens(text, environment):
-    """Include nested image descriptions, which Markdown stores outside the main sequence."""
-    def walk(tokens):
-        for token in tokens:
+def active_tokens(tokens):
+    """Exclude withdrawn text, also inside nested image descriptions."""
+    removed = 0
+    for token in tokens:
+        if token.type == 's_open':
+            removed += 1
+        elif token.type == 's_close':
+            removed -= 1
+        elif not removed:
             yield token
             if token.children:
-                yield from walk(token.children)
+                yield from active_tokens(token.children)
 
-    return walk(MARKDOWN.parseInline(text, environment)[0].children or ())
+
+def inline_tokens(text, environment):
+    """Remove NUL before Markdown replaces it with a visible replacement glyph."""
+    inline = MARKDOWN.parseInline(text.replace('\x00', ''), environment)[0]
+    return active_tokens(inline.children or ())
 
 
 def visible_text(text, environment=None):
@@ -44,11 +58,17 @@ def token_text(tokens):
     return normalized_text(label)
 
 
+def visible_literal(value):
+    """Compare visible characters without interpreting Markdown or stripping punctuation."""
+    # A blank Braille cell and nonprinting controls cannot distinguish roles or results.
+    visible = ''.join(char for char in IGNORABLE.sub('', value)
+                      if char != '\u2800' and (char in '\t\n\r' or unicodedata.category(char) not in ('Cc', 'Cf')))
+    return unicodedata.normalize('NFC', visible).strip()
+
+
 def normalized_text(value):
     """Ignore invisible formatting in both rendered labels and decoded destinations."""
-    visible = ''.join(char for char in value if unicodedata.category(char) != 'Cf'
-                      and not unicodedata.name(char, '').startswith('VARIATION SELECTOR-'))
-    return unicodedata.normalize('NFC', visible).strip().strip(DECORATION).strip()
+    return visible_literal(value).strip(DECORATION).strip()
 
 
 def has_instruction(text):
@@ -78,6 +98,19 @@ def template_destination(token):
             or isinstance(target, BracketedDestination) and bool(re.fullmatch(r'[\w\s-]+', destination)))
 
 
+def starts_with_example_link(tokens):
+    """Only a resource whose own label begins with the example can supply that input."""
+    for position, token in enumerate(tokens):
+        if token.type == 'link_open':
+            end = next(index for index in range(position + 1, len(tokens)) if tokens[index].type == 'link_close')
+            return bool(EXAMPLE_START.search(token_text(tokens[position + 1:end])))
+        if token.type == 'image':
+            return bool(EXAMPLE_START.search(token_text(active_tokens(token.children or ()))))
+        if token.type in ('text', 'code_inline') and normalized_text(token.content):
+            return False
+    return False
+
+
 def incomplete(text, environment=None):
     """Check link targets before removing markup. Quoted UI copy requires context."""
     tokens = list(inline_tokens(text, environment))
@@ -89,9 +122,11 @@ def incomplete(text, environment=None):
         text = outside
         tokens = list(inline_tokens(text, environment))
     # A template instruction such as <nombre> can parse as a hidden HTML tag.
-    if any(token.type == 'html_inline' for token in tokens) and has_instruction(text):
+    has_tag = any(token.type == 'html_inline' and not token.content.startswith('<!--') for token in tokens)
+    if has_tag and has_instruction(text):
         return True
     # A referenced example is an input. Unlinked instructions still need replacing.
-    if EXAMPLE_START.search(text.strip(DECORATION)):
+    rendered = token_text(tokens)
+    if EXAMPLE_START.search(rendered) and not starts_with_example_link(tokens):
         return True
-    return is_placeholder(token_text(tokens))
+    return is_placeholder(rendered)
