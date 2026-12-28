@@ -18,6 +18,7 @@ REQUIRED = ('R01', 'R02', 'R03', 'I01', 'CA01', 'CA02', 'CA03',
 CHILDREN = 'Tareas de la épica'
 REFERENCE = re.compile(r'(?:(?:[\w-]+/[\w.-]+)?#|https://github\.com/[\w-]+/[\w.-]+/issues/)[1-9]\d*')
 FIELD = re.compile(r'\*\*([^*]+)\*\* ·[ \t]*(.*)')
+LIST_PREFIX = re.compile(r' {0,3}(?:[-*+]|[0-9]{1,9}[.)]) {1,4}')
 BOX = re.compile(r'\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*))?')
 LABELED = re.compile(r'\*\*((CA|[RIVD])\d{2,})([^*]*)\*\* *(.*)')
 
@@ -99,5 +100,11 @@ def parse(body):
                     issue.errors.append(finding(name, 'Campo repetido.', 'Dejá una sola definición.'))
                 issue.fields[name] = value.strip()
         elif box := BOX.fullmatch(line):
+            # Four leading spaces or excess padding after the bullet can render as code.
+            prefix = line[:line.index('[')].expandtabs(4)
+            if not LIST_PREFIX.fullmatch(prefix):
+                issue.errors.append(finding(f'L{number}', 'La casilla no es una lista visible.',
+                                            'Escribí la fila desde el margen con un guion y un espacio.'))
+                continue
             issue.add_box(section, box[2] or '', box[1].lower() == 'x', number)
     return issue

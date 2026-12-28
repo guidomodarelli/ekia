@@ -296,3 +296,25 @@ class TemplateTests(unittest.TestCase):
                 self.assertEqual(report['ok'], valid)
                 if not valid:
                     self.assertIn('Entradas', {item['id'] for item in report['errors']})
+
+    def test_indented_code_cannot_supply_ready_checkboxes(self):
+        for indent, valid in (('', True), ('   ', True), ('    ', False), ('\t', False)):
+            with self.subTest(indent=indent):
+                body = example().replace('- [x] **R0', f'{indent}- [x] **R0')
+                code, report = evaluate(body)
+                self.assertEqual((code == 0, report['ok']), (valid, valid))
+                if not valid:
+                    self.assertTrue({'R01', 'R02', 'R03'} <= {item['id'] for item in report['errors']})
+
+    def test_an_ambiguous_nested_requirement_does_not_disappear(self):
+        body = example().replace('## Criterios de aceptación',
+                                 '## Criterios de aceptación\n    - [ ] **CA04 · Extra.** Verificar.')
+        self.assertNotEqual(evaluate(body)[0], 0)
+
+    def test_only_visible_list_markers_can_supply_checks(self):
+        for marker, valid in (('-    ', True), ('-     ', False), ('-\t', True), ('-\t\t', False),
+                              ('123456789. ', True), ('1234567890. ', False), ('\u00a0- ', False)):
+            with self.subTest(marker=marker):
+                body = example().replace('- [x] **R0', f'{marker}[x] **R0')
+                code, report = evaluate(body)
+                self.assertEqual((code == 0, report['ok']), (valid, valid))
