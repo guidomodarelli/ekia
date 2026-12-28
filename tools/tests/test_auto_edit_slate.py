@@ -246,6 +246,12 @@ def test_visual_preflight_and_selected_copies_survive_finish(tmp_path):
         "Falta el aviso de revisión independiente.",
         "un borrador técnico aún requiere otra mirada.",
         "revisá el informe en director/pipeline.py.")
+    saved = json.loads(Path(result["report"]).read_text(encoding="utf-8"))
+    pending = [warning for warning in saved["warnings"] if "independiente" in warning]
+    assert len(pending) == 1 and pending[0] in result["warnings"], diagnostic(
+        "El informe perdió la revisión independiente pendiente.",
+        "al retomar el borrador se podría confundir una medición con una aprobación.",
+        "registrá la advertencia antes de publish en director/pipeline.py.")
     for name in ("autonomia.mp4", "visual.mp4"):
         assert (project.output.parent / "review" / "avances" / name).is_file(), diagnostic(
             "Falta una prueba autorizada.",

@@ -197,14 +197,14 @@ def deliver(model, draft, workspace, console, total):
               "graphics": draft.context["graphics"], "music": music, "cuts": draft.cuts,
               "observations": draft.observations, "warnings": list(draft.context["warnings"]), "attempts": [],
               "corrections": []}
+    if scenes:
+        report["warnings"].append("Borrador para revisión independiente. Verificá autonomía y experiencia completa antes de entregar.")
     with console.spinner("Componiendo el video") as spinner:
         _render_and_review(model, draft, job, workspace, folder, report, spinner.update, scenes)
     warnings = [issue["message"].removeprefix("ERROR: ") for issue in report["attempts"][-1]["issues"]]
     warnings.extend(report["warnings"])
     warnings.extend(item["reason"] for item in draft.cuts if item.get("warning"))
     path = str(project.output.with_suffix(REPORT_SUFFIX))
-    if scenes:
-        warnings.append("Borrador para revisión independiente. Verificá autonomía y experiencia completa antes de entregar.")
     warnings = list(dict.fromkeys(warnings))
     label = "aviso" if len(warnings) == 1 else "avisos"
     note = [f"{len(warnings)} {label} en el informe."] if warnings else []
