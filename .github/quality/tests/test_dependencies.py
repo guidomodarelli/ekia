@@ -279,6 +279,55 @@ class DependencyGraphTests(unittest.TestCase):
                 result = archive.inspect()
                 self.assertIn(identifier, [item['id'] for item in result.errors])
 
+    def test_oversized_native_page_is_not_a_valid_list_even_if_the_total_matches(self):
+        archive = IssueArchive()
+        archive.items['team/editor#100']['sub_issues_summary']['total'] = 101
+        path = 'repos/team/editor/issues/100/sub_issues?per_page=100&page='
+        entries = [{'repository_url': 'https://api.github.com/repos/team/editor', 'number': number}
+                   for number in range(101, 202)]
+        for number in range(103, 202):
+            archive.items[f'team/editor#{number}'] = issue_data(number)
+        archive.links[path + '1'], archive.links[path + '2'] = entries, []
+        rejected = archive.inspect()
+        self.assertEqual([(item['id'], item['code']) for item in rejected.errors], [('Hijas', 'incomplete')])
+        self.assertNotIn(path + '2', archive.calls)
+        self.assertNotIn('repos/team/editor/issues/103', archive.calls)
+        archive.links[path + '1'], archive.links[path + '2'] = entries[:100], entries[100:]
+        self.assertEqual(archive.inspect().errors, [])
+
+    def test_incomplete_native_children_preserve_declared_and_other_native_findings(self):
+        for cause in ('incomplete', 'access'):
+            with self.subTest(cause=cause):
+                archive = IssueArchive()
+                root = archive.items['team/editor#100']
+                root['sub_issues_summary']['total'] = 2
+                root['issue_dependencies_summary']['total_blocked_by'] = 1
+                child_path = 'repos/team/editor/issues/100/sub_issues?per_page=100&page=1'
+                blocker_path = 'repos/team/editor/issues/100/dependencies/blocked_by?per_page=100&page=1'
+                repository = 'https://api.github.com/repos/team/editor'
+                archive.links[child_path] = [{'repository_url': repository, 'number': number}
+                                             for number in ('102', 103)]
+                archive.links[blocker_path] = [{'repository_url': repository, 'number': 104}]
+                for number in (102, 103, 104):
+                    archive.items[f'team/editor#{number}'] = issue_data(number, reason='not_planned')
+
+                def read(path):
+                    if path == child_path and cause == 'access':
+                        raise GitHubError('access', 404)
+                    return archive.read(path)
+
+                report = inspect('#100', 'team/editor', ('team/export',), read=read)
+                findings = {(item['id'], item['code']) for item in report.errors}
+                self.assertIn(('Hijas', cause), findings)
+                self.assertIn(('H02', 'discarded'), findings)
+                self.assertIn(('B01', 'discarded'), findings)
+                if cause == 'incomplete':
+                    self.assertIn(('H03', 'discarded'), findings)
+                for number in (102, 103, 104):
+                    archive.items[f'team/editor#{number}'] = issue_data(number)
+                archive.links[child_path][0]['number'] = 102
+                self.assertEqual(archive.inspect().errors, [])
+
     def test_native_pagination_must_advance_and_report_unreadable_second_page(self):
         archive = IssueArchive()
         archive.items['team/editor#100']['sub_issues_summary']['total'] = 101
