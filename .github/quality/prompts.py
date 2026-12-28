@@ -20,8 +20,9 @@ LIST_SYMBOLS = BOX_SYMBOLS + '•◦→'
 SKIP_SYMBOLS = str.maketrans('', '', LIST_SYMBOLS)
 PROSE_EDGE = DECORATION + "'‘’~" + LIST_SYMBOLS
 CHECKBOX = rf'\[\s*(?:[xXｘＸ×{BOX_SYMBOLS}]\s*)?\]'
+NUMBERED_ITEM = re.compile(r'[0-9]{1,9}[.)]')
 BLOCK_PREFIX = re.compile(
-    rf'(?:[\s>@+{re.escape(PROSE_EDGE)}-]|(?:[0-9]{{1,9}}[.)]|#{{1,6}})(?=\s|$))+')
+    rf'(?:[\s>@+{re.escape(PROSE_EDGE)}-]|(?:{NUMBERED_ITEM.pattern}|#{{1,6}})(?=\s|$))+')
 # Match from the end so a run of decorations is consumed once. Keep suffixes such as C# and C++.
 TRAILING_MARK = rf'[\s{re.escape(PROSE_EDGE)}-]'
 REVERSED_SUFFIX = re.compile(rf'(?:{TRAILING_MARK}|[#+]+(?={TRAILING_MARK}|$))+')
@@ -41,18 +42,19 @@ def phrases(*alternatives):
     return '(?:' + '|'.join(patterns) + ')'
 
 
+PUNCTUATION_GAP = rf'[\s{LIST_SYMBOLS}]*'
 EXAMPLE_OR_PENDING = phrases('ejemplo', 'pendiente')
 REPLACE_HERE = phrases('escribir aquí', 'escribir aqui', 'reemplazar aquí', 'reemplazar aqui', 'nombre del revisor')
 MARKER = re.compile(
-    rf'\[\s*(?:{EXAMPLE_OR_PENDING}|{phrases("todo", "completar")}|{REPLACE_HERE})\b|'
-    rf'\(\s*(?:{EXAMPLE_OR_PENDING}|{phrases("todo")})\s*\)|'
-    rf'\(\s*(?:{phrases("completar")}\b|{phrases("todo")}\s*:|{phrases("pendiente de definir")})|'
-    rf'^\(\s*{phrases("ejemplo")}\s*:|' r'\{\{[^{}]*\}\}', re.I)
+    rf'\[{PUNCTUATION_GAP}(?:{EXAMPLE_OR_PENDING}|{phrases("todo", "completar")}|{REPLACE_HERE})\b|'
+    rf'\({PUNCTUATION_GAP}(?:{EXAMPLE_OR_PENDING}|{phrases("todo")}){PUNCTUATION_GAP}\)|'
+    rf'\({PUNCTUATION_GAP}(?:{phrases("completar")}\b|{phrases("todo")}{PUNCTUATION_GAP}:|{phrases("pendiente de definir")})|'
+    rf'^\({PUNCTUATION_GAP}{phrases("ejemplo")}{PUNCTUATION_GAP}:|' r'\{\{[^{}]*\}\}', re.I)
 PENDING = re.compile(
     rf'\b{phrases("TBD", "FIXME", "XXX", "lorem ipsum", "por definir", "por confirmar", "por decidir")}\b', re.I)
 EXAMPLE_START = re.compile('^' + phrases('ejemplo de') + r'\b', re.I)
 PROMPT_START = re.compile(
-    rf'^(?:{EXAMPLE_OR_PENDING}(?:\s*:|$)|{phrases("ejemplo sin completar")}|'
+    rf'^(?:{EXAMPLE_OR_PENDING}(?:{PUNCTUATION_GAP}:|$)|{phrases("ejemplo sin completar")}|'
     rf'{phrases("pendiente de definir", "pendiente de confirmar", "pendiente de decidir")}\b|'
     rf'{phrases("N/A", "NA")}\b|{phrases("TODO:", "completar aquí", "completar aqui")}|{REPLACE_HERE})', re.I)
 
@@ -130,7 +132,7 @@ def instruction_text(label):
     """Compare the words of a prompt without changing shell operators or the original contract."""
     # A separate closing angle can belong to an instruction such as < nombre >.
     markers = LIST_SYMBOLS + ('-+#*' if '<' in label else '-+#*>')
-    return ' '.join(word for word in label.split() if word.strip(markers))
+    return ' '.join(word for word in label.split() if word.strip(markers) and not NUMBERED_ITEM.fullmatch(word))
 
 
 def single_word(text):

@@ -400,7 +400,10 @@ class TemplateTests(unittest.TestCase):
             for phrase in ('Ejemplo {} de tarea', 'Pendiente de {} confirmar', 'Escribir {} aquí'):
                 with self.subTest(phrase=phrase, marker=marker):
                     self.assert_reference(original.replace(objective, phrase.format(marker)), 'Objetivo')
-        for value in ('Ejemplo[x]de tarea', 'Ej[ ]emplo[x]de tarea', 'Escribir[x]aquí',
+        for value in ('Ejemplo[x]: tarea', 'Pendiente[x]: ana', '(TODO[x])', '([x]TODO)', '(Pendiente[✓])',
+                      'Ejemplo[ ]: tarea', 'Ejemplo☑: tarea', 'Pendiente[ **x** ]: completar',
+                      'Ejemplo [x] 1. de tarea', 'Pendiente 2) de confirmar',
+                      'Ejemplo[x]de tarea', 'Ej[ ]emplo[x]de tarea', 'Escribir[x]aquí',
                       'Ejemplo de[x]tarea', 'E[ ]jemplo[x]de[ ]tarea', 'Ejemplo[x]de tarea [Ficha](./datos.md)',
                       'TO [x] DO', '[Ejemplo](./datos.md)[x]de tarea', 'Ejemplo[x]de [tarea](./datos.md)',
                       'Pendiente de[x]confirmar', 'Ejemplo&#x2611;de tarea', 'Ejemplo * de tarea',
@@ -429,6 +432,7 @@ class TemplateTests(unittest.TestCase):
                       'Revisar la opción [x] en el informe.', '[Ejemplo [x] de datos](./datos.md)',
                       '[Ej[ ]emplo[x]de datos](./datos.md)', 'Medir 2 > 1 y 1 < 2 en la tabla.',
                       'Ejemplode es el nombre del recurso.', 'Identificar el archivo loremipsum.txt.',
+                      'Guardar la toma 1. Abrir la toma 2.', 'Versión 1.2.3 y 2.0.',
                       '- [ **x** ] [Ejemplo de datos](./datos.md)',
                       '1. [ ~~previo~~ X ]<!-- nota --> ![Ejemplo de datos](./datos.png)',
                       '- [<!--nota--> x ] [Ejemplo de datos][f]\n\n[f]: ./datos.md'):
