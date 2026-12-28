@@ -8,6 +8,7 @@ from test_workflow import environment
 from workflow import dispatch
 
 LOGGED = '2026-01-03T10:00:01Z'
+EARLIER = '2026-01-03T09:59:59Z'
 ENDPOINT = f'repos/{REPOSITORY}/issues/events/20'
 
 
@@ -53,7 +54,7 @@ class ClosureIdentityTests(unittest.TestCase):
                 archive.links[ENDPOINT].update(change)
                 self.assertEqual(archive.run(apply=True)['outcome'], 'blocked')
                 self.assertFalse(archive.writes)
-        for change in ({'closed_by': None}, {'closed_by': {'id': ACCOUNT + 1}}, {'updated_at': CLOSED},
+        for change in ({'closed_by': None}, {'closed_by': {'id': ACCOUNT + 1}}, {'updated_at': EARLIER},
                        {'id': 24}, {'id': False}):
             with self.subTest(issue=change):
                 archive = recorded_close()
@@ -75,6 +76,31 @@ class ClosureIdentityTests(unittest.TestCase):
         archive.denied.add(ENDPOINT)
         self.assertEqual(archive.run(apply=True)['outcome'], 'blocked')
         self.assertFalse(archive.writes)
+
+    def test_a_close_logged_after_the_last_update_is_reopened_once(self):
+        # GitHub can log the event after stamping both the close and the last update.
+        archive = recorded_close()
+        archive.item['updated_at'] = CLOSED
+        self.assertEqual(retry(archive)['outcome'], 'verified')
+        archive.item['body'] = archive.item['body'].replace('[x] **D05', '[ ] **D05')
+        self.assertEqual(archive.run()['outcome'], 'reported')
+        self.assertFalse(archive.writes)
+        self.assertEqual(archive.run(apply=True)['outcome'], 'reopened')
+        written = list(archive.writes)
+        self.assertEqual(archive.run(apply=True)['outcome'], 'already_open')
+        self.assertEqual(archive.writes, written)
+
+    def test_an_event_logged_long_after_the_last_update_stays_blocked(self):
+        for logged, outcome in (('2026-01-03T10:00:05Z', 'verified'), ('2026-01-03T10:00:06Z', 'blocked')):
+            with self.subTest(logged=logged):
+                archive = recorded_close()
+                archive.item['updated_at'] = CLOSED
+                archive.history[0]['created_at'] = archive.links[ENDPOINT]['created_at'] = logged
+                self.assertEqual(retry(archive)['outcome'], outcome)
+                self.assertFalse(archive.writes)
+        # A later update proves that the issue was read after the event, whatever the delay.
+        archive.item['updated_at'] = logged
+        self.assertEqual(retry(archive)['outcome'], 'verified')
 
     def test_delayed_event_does_not_extend_the_cutoff_or_merge_two_cycles(self):
         # Never let a reordered cycle move the cutoff back before the evidence.

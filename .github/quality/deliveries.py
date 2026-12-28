@@ -1,6 +1,6 @@
 """Validate current receipts in their graph and the ordering of integration checks."""
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from artifacts import recorded
 from dependencies import GUIDANCE, row
@@ -15,6 +15,17 @@ class Closure:
     identifier: int | None
     origin: str
     reopened: str | None
+
+
+# GitHub can stamp the close and the last update moments before it logs the event.
+LOG_DELAY = timedelta(seconds=5)
+
+
+def read_too_early(current, timestamp, latest):
+    """Tell whether the issue may have been read before its last close was logged."""
+    updated, closed, logged = (datetime.fromisoformat(date) for date in
+                               (current['updated_at'], timestamp, latest['created_at']))
+    return updated < closed or (updated < logged and logged - closed > LOG_DELAY)
 
 
 def closed_event(read, repository, identifier):
@@ -47,7 +58,7 @@ def confirm_event(read, endpoint, timestamp, latest, requested):
             or nested.get('closed_at') != timestamp or nested.get('state') != 'closed'
             or current.get('state_reason') != nested.get('state_reason')
             or not recorded(current.get('updated_at'))
-            or datetime.fromisoformat(current['updated_at']) < datetime.fromisoformat(latest['created_at'])
+            or read_too_early(current, timestamp, latest)
             or numeric_id(latest.get('actor')) != actor or numeric_id(current.get('closed_by')) != actor):
         raise GitHubError('incomplete')
 
