@@ -19,6 +19,17 @@
 !/.gitignore
 !/.gitattributes
 !/.github/
+# Solo los roles de revisión del proyecto. Configuración y sesiones locales quedan afuera.
+!/.codex/
+/.codex/*
+!/.codex/agents/
+/.codex/agents/*
+!/.codex/agents/quality_reviewer.toml
+!/.claude/
+/.claude/*
+!/.claude/agents/
+/.claude/agents/*
+!/.claude/agents/quality-reviewer.md
 !/README.md
 !/INSTALL.md
 !/.python-version
