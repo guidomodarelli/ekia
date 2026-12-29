@@ -1136,6 +1136,10 @@ describe("Guiones", () => {
       `ERROR: falta la referencia del total. ${TIMING_GUIDE}`,
     ).toBeTruthy();
     await openSettings();
+    expect(
+      screen.getByRole("heading", { name: "Tu idea", level: 2 }),
+      "ERROR: El resumen salta un nivel. POR QUÉ: dificulta navegar por encabezados. CÓMO: usá h2 bajo el título del guion.",
+    ).toBeTruthy();
     expect(within(screen.getByRole("tabpanel", { name: "Resumen" })).getByText(/^Contar cómo edito/)).toBeTruthy();
   });
 
@@ -1598,7 +1602,7 @@ describe("Guiones", () => {
     await unfold("Otro cierre");
     expect(screen.getByRole("button", { name: "Comentar el cierre 2" }), `${reviewFailure}`).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Listo para grabar" }));
-    expect(await screen.findByRole("button", { name: "Ya lo grabé" }), `${reviewFailure}`).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Leer mientras grabo" }), `${reviewFailure}`).toBeTruthy();
     expect(bodiesOf(reloop, "POST", path).at(-1), `${reviewFailure}`).toStrictEqual({
       estado: "por grabar",
       editado_base: 102,
@@ -1812,7 +1816,11 @@ describe("Guiones", () => {
 
   it("marks it as recorded and back, and the list follows", async () => {
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
-    fireEvent.click(await screen.findByRole("button", { name: "Ya lo grabé" }));
+    const row = await screen.findByRole("group", { name: "Acciones del guion" });
+    const issue =
+      "ERROR: Hay acciones de más en Guiones. POR QUÉ: desplazan el texto. CÓMO: reservá dos acciones y el menú en ScriptActions.";
+    expect(within(row).getAllByRole("button"), `${issue}`).toHaveLength(3);
+    await pickAction("Ya lo grabé");
 
     await waitFor(() =>
       expect(bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`).at(-1)).toEqual({
@@ -1820,7 +1828,10 @@ describe("Guiones", () => {
         editado_base: 100,
       }),
     );
-    expect(await screen.findByRole("button", { name: /Ya lo grabaste/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Crear variantes" }), `${issue}`).toBeTruthy();
+    expect(within(row).getAllByRole("button"), `${issue}`).toHaveLength(3);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Más acciones" }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Volver a Por grabar" }), `${issue}`).toBeTruthy();
     await waitFor(() =>
       expect(reloop.requests.filter((request) => request.path === "/api/preproduction").length).toBeGreaterThan(1),
     );
@@ -1828,7 +1839,7 @@ describe("Guiones", () => {
 
   it("copies the script with its hooks numbered, the body once and the final question", async () => {
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
-    fireEvent.click(await screen.findByRole("button", { name: "Copiar guion" }));
+    await pickAction("Copiar guion");
 
     await waitFor(() =>
       expect(copied).toEqual([
