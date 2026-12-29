@@ -70,7 +70,9 @@ def test_a_long_name_and_text_never_cover_each_other_or_leave_the_screen(compone
 
 
 @pytest.mark.parametrize("figure, together", [
-    ("{precio} de contado", "$ 1.250.000"), ("{hora}, ¿dale?", "16 h"), ("US$ 45.000 final", "US$ 45.000"), ("20 % menos", "20 %")])
+    ("{precio} de contado", "$ 1.250.000"), ("{hora}, ¿dale?", "16 h"), ("US$ 45.000 final", "US$ 45.000"), ("20 % menos", "20 %"),
+    ("U$S 45.000 final", "U$S 45.000"), ("-$ 500 menos", "-$ 500"), ("$ 45 mil, ¿sí?", "$ 45 mil"), ("$ 2 millones", "$ 2 millones"),
+    ("$ 1 250 000 final", "$ 1 250 000"), ("16 horas antes", "16 horas"), ("30 € más", "30 €")])
 def test_a_figure_stays_on_one_line_with_its_symbol(figure, together):
     for filler in range(1, 24):   # pushes the figure through every position of the line
         sheet = compose(screen(text=f"{'a' * filler} {figure}"))
@@ -212,3 +214,9 @@ def test_a_screen_with_many_values_does_not_keep_the_pictures_already_shown():
     assert len(alive) > 10, diagnostic("La pantalla no cambió al nombrar los datos.", "La prueba no mediría nada.", FIX)
     assert most <= 2, diagnostic(
         f"Quedaron {most} imágenes en memoria a la vez.", "Una pantalla con muchos datos agotaría la memoria.", FIX)
+
+
+def test_an_accent_written_apart_is_drawn_as_one_letter():
+    apart = "Soy I\u0301n\u0303igo Nu\u0301n\u0303ez, ¿cua\u0301nto sale?"
+    assert "Soy Íñigo Núñez, ¿cuánto sale?" in written(compose(screen(text=apart))), diagnostic(
+        "Una tilde quedó separada de su letra.", "Se vería una letra rota.", FIX)

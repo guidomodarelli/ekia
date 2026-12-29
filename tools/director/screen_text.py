@@ -17,9 +17,11 @@ SHARPNESS = 2   # drawn at twice its size, so the camera can come closer
 INK, SOFT = "#111820", "#4B5563"
 
 PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
-# «$ 45.000», «16 h» or «20 %» are read as one thing: a line never ends in the middle.
-SYMBOL, NUMBER = re.compile(r"[$€£]|[A-Z]{2,3}\$?"), re.compile(r"[+\-]?[\d.,:/]*\d[\d.,:/]*")
-UNIT = re.compile(r"(?:%|hs?|km|m|cm|kg|g|min|s|°|º|x)[.,;:!?)»]*", re.I)
+# «$ 45.000», «1 250 000», «45 mil» or «16 horas» are read as one thing: a line never ends in the middle.
+SYMBOL = re.compile(r"[+\-−]?(?:[$€£]|U\$[SD]|[A-Z]{2,3}\$?)")
+NUMBER, THOUSANDS = re.compile(r"[+\-−]?[\d.,:/]*\d[\d.,:/]*"), re.compile(r"\d{3}[.,;:!?)»]*")
+UNIT = re.compile(r"(?:[%€°ºx]|hs?|km|m|cm|kg|g|min|s|mil|mill(?:ón|ones)|pesos|dólares|euros|horas?|minutos?|segundos?|días?"
+                  r"|meses|mes|años?)[.,;:!?)»]*", re.I)
 
 
 def filled(template, case, label):
@@ -77,7 +79,8 @@ def _words(pieces):
     joined = []
     for word in words:
         text, before = plain(word), plain(joined[-1]).split(" ")[-1] if joined else ""
-        if (SYMBOL.fullmatch(before.lstrip("¿¡(«")) and NUMBER.match(text)) or (NUMBER.fullmatch(before) and UNIT.fullmatch(text)):
+        if (SYMBOL.fullmatch(before.lstrip("¿¡(«")) and NUMBER.match(text)) or (
+                NUMBER.fullmatch(before) and (UNIT.fullmatch(text) or THOUSANDS.fullmatch(text))):
             space = joined[-1][-1][1] if joined[-1][-1][1] == word[0][1] else None
             joined[-1] = [*joined[-1], (" ", space), *word]
         else:
