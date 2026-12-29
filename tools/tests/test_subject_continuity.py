@@ -13,7 +13,7 @@ FIX = "Revisá tools/director/illustrations.py, tools/director/concepts.py y too
 PAUSES = (319, 320, 321, 349, 350, 351, 390, 450, 600)
 STARTS = (0, 1, 2)
 QUERY = "Abrís la consulta de este auto"
-CAR = {"concept": "El auto de la consulta", "values": {"modelo": "A3", "año": "2020"}, "origin": "ejemplo",
+CAR = {"concept": "El auto de la consulta", "values": {"modelo": "A3", "año": "2020"}, "origin": "example",
        "identified": "La cuenta se llama Cliente de ejemplo"}
 CATALOG = {name: {"id": name, "kind": "image", "description": f"{name} de un A3 2020"} for name in ("consulta", "ficha")}
 
