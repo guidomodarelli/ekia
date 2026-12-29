@@ -1,11 +1,13 @@
 /**
  * The conversation with Faro about a script (`/api/preproduction/scripts/:id/chat`), only on the computer and only for
  * the owner. The person writes, takes it back or asks again; Faro reads what waits (`preproduction.py pending-chats`)
- * and answers (`preproduction.py reply`). Nothing here changes the script or its versions.
+ * and answers (`preproduction.py reply`). Nothing here changes the script: other words for a selected fragment are a
+ * proposal (`storage/proposals.ts`).
  */
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { AssistantProvider } from "../../comun/assistant-provider.ts";
+import { versionStamp } from "../../comun/document-selection.ts";
 import { waitingFor, type ChatMessage, type ChatMessageDraft } from "../../comun/document-chat.ts";
 import type { ReloopEnv } from "../env.ts";
 import { fail, jsonBody, objectOrEmpty, sendJson } from "../http.ts";
@@ -18,23 +20,38 @@ import {
   withPersonMessage,
   withReply,
   withoutWaiting,
+  type ChatReply,
+  type TalkedDocument,
 } from "../storage/document-chat.ts";
-import { isScriptId, PRE_SCRIPTS } from "../storage/preproduction.ts";
+import { isScriptId, type Script } from "../storage/preproduction.ts";
+import { answerWithProposal } from "../storage/proposals.ts";
+import { contentOf, signatureOf } from "../storage/revisions.ts";
+import { savedAt, scriptKey } from "../storage/script-documents.ts";
 import { currentProvider, notifyWatch } from "../storage/watch-state.ts";
 
 const MISSING_SCRIPT = "Ese guion no existe o está en la papelera.";
 
 /** The script of the path, which has to exist. */
-async function chatScript(c: Context<ReloopEnv>): Promise<string> {
+async function chatScript(c: Context<ReloopEnv>): Promise<Script> {
   const id = c.req.param("id") ?? "";
-  if (!isScriptId(id) || !(await c.env.VIDEOS.head(`${PRE_SCRIPTS}${id}.json`))) fail(404, MISSING_SCRIPT);
-  return id;
+  const stored = isScriptId(id) ? await c.env.VIDEOS.get(scriptKey(id)) : null;
+  return stored ? await stored.json<Script>() : fail(404, MISSING_SCRIPT);
 }
 
+const talked = (script: Script): TalkedDocument => ({
+  kind: "scripts",
+  content: contentOf("scripts", script),
+  stamp: versionStamp("scripts", script),
+});
+
 /** Changes the conversation and hands it to Faro while something waits for the chosen assistant. */
-async function converse(c: Context<ReloopEnv>, change: (messages: ChatMessage[]) => ChatMessage[]) {
-  const id = await chatScript(c);
-  const messages = await changeScriptChat(c.env, id, change);
+async function converse(
+  c: Context<ReloopEnv>,
+  change: (messages: ChatMessage[], document: TalkedDocument) => ChatMessage[],
+) {
+  const script = await chatScript(c);
+  const document = talked(script);
+  const messages = await changeScriptChat(c.env, script.id, (current) => change(current, document));
   const provider = await currentProvider(c.env);
   if (waitingFor(messages, provider).length) await notifyWatch(c.env, null, { kind: "scriptChat", n: 1, title: "" });
   return sendJson(c, { messages });
@@ -47,20 +64,29 @@ export const scriptChatRoutes = new Hono<ReloopEnv>()
     sendJson(c, { scripts: await scriptChatsWaiting(c.env, await currentProvider(c.env)) }),
   )
   .get("/api/preproduction/scripts/:id/chat", async (c) =>
-    sendJson(c, { messages: await readScriptChat(c.env, await chatScript(c)) }),
+    sendJson(c, { messages: await readScriptChat(c.env, (await chatScript(c)).id) }),
   )
   .post("/api/preproduction/scripts/:id/chat", jsonBody<ChatMessageDraft>(), (c) => {
     const { value } = c.req.valid("json");
-    return converse(c, (messages) => withPersonMessage(messages, value, new Date().toISOString()));
+    return converse(c, (messages, document) => withPersonMessage(messages, value, new Date().toISOString(), document));
   })
   .post("/api/preproduction/scripts/:id/chat/cancel", (c) => converse(c, withoutWaiting))
   .post("/api/preproduction/scripts/:id/chat/retry", jsonBody<{ provider: AssistantProvider }>(), (c) => {
     const { value } = c.req.valid("json");
     return converse(c, (messages) => askedAgain(messages, value));
   })
-  .post("/api/preproduction/scripts/:id/chat/reply", jsonBody<{ answers: string; message: string }>(), async (c) => {
+  .post("/api/preproduction/scripts/:id/chat/reply", jsonBody<ChatReply>(), async (c) => {
     const sent = objectOrEmpty(c.req.valid("json"));
-    const id = await chatScript(c);
-    const messages = await changeScriptChat(c.env, id, (current) => withReply(current, sent, new Date().toISOString()));
+    const script = await chatScript(c);
+    const live = { kind: "scripts" as const, document: script, at: savedAt(script) };
+    const messages = await answerWithProposal(
+      c.env,
+      live,
+      await readScriptChat(c.env, script.id),
+      sent,
+      signatureOf(c.req).author,
+      (proposal) =>
+        changeScriptChat(c.env, script.id, (current) => withReply(current, sent, new Date().toISOString(), proposal)),
+    );
     return sendJson(c, { messages });
   });

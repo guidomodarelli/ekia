@@ -1,0 +1,211 @@
+/**
+ * The words of a document a person selected, and where they are. A place is kept with the words around it, so an edit
+ * made meanwhile never makes another phrase take its place: when it cannot be told for sure, the person selects again.
+ *
+ * The page selects what it shows and the document keeps marks (`<em>`, Markdown), so both are compared without marks nor
+ * spaces.
+ */
+import { closingReviewId } from "./script-review.ts";
+import type { DocumentKind, RevisionContent } from "./revisions.ts";
+
+export interface SelectedPlace {
+  /** The field, as {@link textFields} names it. */
+  field: string;
+  /** The words next to it, without spaces. Shorter than {@link AROUND} only at an edge of the field. */
+  before: string;
+  after: string;
+  /** The text it was selected on ({@link versionStamp}). */
+  version: string;
+}
+
+/** A place in the document of now: a slice of the stored text of a field. */
+export interface FoundPlace {
+  field: TextField;
+  from: number;
+  to: number;
+}
+
+export interface TextField {
+  id: string;
+  name: string;
+  text: string;
+}
+
+/** How many characters next to a selection tell it apart. */
+export const AROUND = 40;
+
+const texts = (value: unknown, words: string): string[] =>
+  Array.isArray(value) ? value.map((item) => String((item as Record<string, unknown>)[words] ?? "")) : [];
+
+const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
+
+/** How the page calls a text, by its id. */
+export function textName(kind: DocumentKind, id: string): string {
+  if (kind === "ideas") return id === "title" ? "Título" : "Texto";
+  const [group, number = "1"] = id.split("-");
+  if (group === "body") return `Línea ${number}`;
+  const name = group === "hook" ? "Gancho" : "Cierre";
+  return number === "1" ? name : `${name} ${number}`;
+}
+
+/** Each text of the document that can be edited by itself, in the order it is read. */
+export function textFields(kind: DocumentKind, content: RevisionContent): TextField[] {
+  const field = (id: string, words: string): TextField => ({ id, name: textName(kind, id), text: words });
+  if (kind === "ideas") return [field("title", textOf(content.title)), field("body", textOf(content.body))];
+  const closings = [textOf(content.cierre), ...(Array.isArray(content.cierres_extra) ? content.cierres_extra : [])];
+  return [
+    ...[...texts(content.ganchos, "dice").slice(0, 1), ...texts(content.variantes, "dice")].map((hook, index) =>
+      field(`hook-${index + 1}`, hook),
+    ),
+    ...texts(content.partes, "texto").map((line, index) => field(`body-${index + 1}`, line)),
+    ...closings.map((closing, index) => field(closingReviewId(index + 1), textOf(closing))),
+  ];
+}
+
+/** The document with another text in one of its fields. */
+export function withFieldText(
+  kind: DocumentKind,
+  content: RevisionContent,
+  field: string,
+  text: string,
+): RevisionContent {
+  if (kind === "ideas") return { ...content, [field]: text };
+  const [group, position] = field.split("-");
+  const index = Number(position ?? 1) - 1;
+  const changed = (list: unknown, at: number, words: string) =>
+    (list as Record<string, unknown>[]).map((item, place) => (place === at ? { ...item, [words]: text } : item));
+  if (group === "body") return { ...content, partes: changed(content.partes, index, "texto") };
+  if (group === "hook")
+    return index
+      ? { ...content, variantes: changed(content.variantes, index - 1, "dice") }
+      : { ...content, ganchos: changed(content.ganchos, 0, "dice") };
+  if (!index) return { ...content, cierre: text };
+  return {
+    ...content,
+    cierres_extra: (content.cierres_extra as string[]).map((closing, place) => (place === index - 1 ? text : closing)),
+  };
+}
+
+const ENTITIES: Readonly<Record<string, string>> = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+};
+/** What a script stores and the page does not show as it is. */
+const SCRIPT_MARKS = /<[^>]*>|&(?:amp|lt|gt|quot|#39);/g;
+/** The start of a Markdown line, the target of a link and the row under the head of a table. */
+const MARKDOWN_MARKS =
+  /^[ \t]*[|:\- \t]*-{3,}[|:\- \t]*$|^[ \t]*(?:>[ \t]*)*(?:#{1,6}[ \t]+|[-*+][ \t]+(?:\[[ xX]\][ \t]+)?|\d+[.)][ \t]+)?|\]\([^)\s]*\)/gm;
+/** What a selection of the page and the stored text may not both have. */
+const SILENT = /[\s*_`~|\\[\]]/;
+
+interface Reading {
+  text: string;
+  /** Where each character of `text` is in the stored one. */
+  at: number[];
+}
+
+/** The characters that are read, with the place each one has in the stored text. */
+export function readingOf(kind: DocumentKind, stored: string): Reading {
+  const text: string[] = [];
+  const at: number[] = [];
+  const add = (characters: string, start: number, whole = false) => {
+    for (let index = 0; index < characters.length; index++) {
+      const character = characters[index]!;
+      if (SILENT.test(character)) continue;
+      text.push(character);
+      at.push(whole ? start : start + index);
+    }
+  };
+  let end = 0;
+  for (const mark of stored.matchAll(kind === "ideas" ? MARKDOWN_MARKS : SCRIPT_MARKS)) {
+    add(stored.slice(end, mark.index), end);
+    const entity = kind === "scripts" ? ENTITIES[mark[0]] : undefined;
+    if (entity) add(entity, mark.index, true);
+    end = mark.index + mark[0].length;
+  }
+  add(stored.slice(end), end);
+  return { text: text.join(""), at };
+}
+
+/** Words as the page shows them, to look for them in a {@link Reading}. */
+export const readWords = (shown: string) => [...shown].filter((character) => !SILENT.test(character)).join("");
+
+/** The words around a slice of a reading. */
+export const aroundOf = (text: string, from: number, length: number) => ({
+  before: text.slice(Math.max(0, from - AROUND), from),
+  after: text.slice(from + length, from + length + AROUND),
+});
+
+/** Every place of a text that has those words between the same ones. */
+function placesIn(reading: Reading, words: string, { before, after }: Pick<SelectedPlace, "before" | "after">) {
+  const found: number[] = [];
+  for (let from = reading.text.indexOf(words); from >= 0; from = reading.text.indexOf(words, from + 1)) {
+    const around = aroundOf(reading.text, from, words.length);
+    if (around.before === before && around.after === after) found.push(from);
+  }
+  return found;
+}
+
+/**
+ * Where the selected words are now.
+ *
+ * @param quote the words, as they were selected.
+ * @param stamp the document of now ({@link versionStamp}).
+ * @returns the place, or null when they are not there any more or more than one place could be theirs.
+ */
+export function findPlace(
+  kind: DocumentKind,
+  content: RevisionContent,
+  quote: string,
+  place: SelectedPlace,
+  stamp: string,
+): FoundPlace | null {
+  const words = readWords(quote);
+  if (!words) return null;
+  const found = textFields(kind, content).flatMap((field) => {
+    const reading = readingOf(kind, field.text);
+    return placesIn(reading, words, place).map((from): FoundPlace => {
+      const last = reading.at[from + words.length - 1]!;
+      const entity = kind === "scripts" ? /^&(?:amp|lt|gt|quot|#39);/.exec(field.text.slice(last)) : null;
+      return { field, from: reading.at[from]!, to: last + (entity?.[0].length ?? 1) };
+    });
+  });
+  if (found.length === 1) return found[0]!;
+  // the same phrase twice: only the text it was selected on says which one it was
+  const own = place.version === stamp ? found.filter(({ field }) => field.id === place.field) : [];
+  return own.length === 1 ? own[0]! : null;
+}
+
+/** Tells one text of the document from another: it changes with every save. */
+export const versionStamp = (kind: DocumentKind, document: { editado?: number; draft?: { id: string } }) =>
+  kind === "scripts" ? String(document.editado ?? "") : (document.draft?.id ?? "");
+
+const SCRIPT_PAIRS = /<\/?em>/g;
+const MARKDOWN_PAIRS = /\[[ xX]\]|\[|\]\([^)\s]*\)|\*\*|__|(?<=\S)[*_`]|[*_`](?=\S)/g;
+
+/** The marks of a slice that open or close outside it. They go after the new words, so the rest keeps its own. */
+function marksLeft(kind: DocumentKind, slice: string): string {
+  const closing: string[] = [];
+  const opening: string[] = [];
+  for (const [mark] of slice.matchAll(kind === "scripts" ? SCRIPT_PAIRS : MARKDOWN_PAIRS)) {
+    if (/^\[.\]$/.test(mark)) continue;
+    const opens = mark === "<em>" || mark === "[";
+    const closes = mark === "</em>" || mark.startsWith("](");
+    // the marks of Markdown that open and close with the same one are paired by themselves
+    const other = closes ? (mark === "</em>" ? "<em>" : "[") : mark;
+    const paired = opens ? -1 : opening.lastIndexOf(other);
+    if (paired >= 0) opening.splice(paired, 1);
+    else (closes ? closing : opening).push(mark);
+  }
+  return [...closing, ...opening].join("");
+}
+
+/** The stored text of the field with other words in that place, and nothing else changed. */
+export function replacedText(kind: DocumentKind, { field, from, to }: FoundPlace, words: string): string {
+  const written =
+    kind === "scripts" ? words.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;") : words;
+  return field.text.slice(0, from) + written + marksLeft(kind, field.text.slice(from, to)) + field.text.slice(to);
+}

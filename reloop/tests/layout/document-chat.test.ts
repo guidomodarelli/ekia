@@ -125,7 +125,7 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
         await chatOf(page).getByText("Sí, se entiende.").waitFor({ timeout: 15_000 });
 
         await select(page.getByText(LINES[11]!, { exact: true }).first());
-        await chatOf(page).getByText(`Sobre «${LINES[11]}»`).waitFor();
+        await chatOf(page).getByText(`«${LINES[11]}»`).waitFor();
         await boxOf(page).fill("Borrador del primero");
         // scrolls and lets the page hear it, which takes a frame
         await page.evaluate(
@@ -152,7 +152,7 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
           await chatOf(page).getByText("el primero", { exact: true }).waitFor();
           await chatOf(page).getByText("Sí, se entiende.").waitFor();
           await chatOf(page).getByRole("button", { name: "Plegar" }).waitFor();
-          await chatOf(page).getByText(`Sobre «${LINES[11]}»`).waitFor();
+          await chatOf(page).getByText(`«${LINES[11]}»`).waitFor();
           expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Borrador del primero");
           await expect.poll(() => scrollTop(page), { message: mixed, timeout: 10_000 }).toBe(500);
         };
@@ -401,7 +401,7 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
         await route.abort("connectionreset");
       });
       await select(page.getByText(LINES[0]!, { exact: true }).first());
-      await chatOf(page).getByText(`Sobre «${LINES[0]}»`).waitFor();
+      await chatOf(page).getByText(`«${LINES[0]}»`).waitFor();
       drop = true;
       await boxOf(page).fill("Un solo mensaje");
       await send(page);
@@ -429,9 +429,15 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       await chatOf(page).getByRole("button", { name: "Pedírselo a ChatGPT (Codex)" }).press("Enter");
       await expect.poll(async () => (await scriptChat(page, id))[0]!.provider, { message: resent }).toBe("codex");
 
-      await chatOf(page).getByRole("button", { name: "Cancelar" }).press("Enter");
+      // a key on a button that waits for the last request does nothing
+      const press = async (button: string) => {
+        const target = chatOf(page).getByRole("button", { name: button });
+        await expect.poll(() => target.isEnabled(), { message: resent }).toBe(true);
+        await target.press("Enter");
+      };
+      await press("Cancelar");
       await chatOf(page).getByText("Cancelaste este mensaje.").waitFor();
-      await chatOf(page).getByRole("button", { name: "Pedírselo a ChatGPT (Codex)" }).press("Enter");
+      await press("Pedírselo a ChatGPT (Codex)");
       await chatOf(page).getByRole("button", { name: "Cancelar" }).waitFor();
       expect(await scriptChat(page, id), `${resent}`).toHaveLength(1);
       await choose(page, "claude");

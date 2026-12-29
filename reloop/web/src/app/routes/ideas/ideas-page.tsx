@@ -26,7 +26,7 @@ import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import { DocumentHistoryDialog } from "../../history/document-history-dialog.tsx";
-import { historyLabel } from "../../history/history-model.ts";
+import { historyLabel, pendingProposals } from "../../history/history-model.ts";
 import { historyKeys, historyQuery } from "../../history/history-queries.ts";
 import { readActiveIdea, saveActiveIdea } from "../../document-chat/chat-draft.ts";
 import { CHAT_TEXTS, DocumentChat } from "../../document-chat/document-chat.tsx";
@@ -87,6 +87,8 @@ export function IdeasPage() {
   /** The person has just asked to write, so the box takes the keyboard. */
   const [writing, setWriting] = useState(false);
   const [versionsId, setVersionsId] = useState<string | null>(null);
+  /** The proposal the versions open on. */
+  const [openProposal, setOpenProposal] = useState<string | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [newIdea, setNewIdea] = useState("");
   const list = useQuery({
@@ -201,6 +203,11 @@ export function IdeasPage() {
     setWriting(true);
     setChat(id);
     if (id === chatId) document.getElementById(CHAT_BOX_ID)?.focus();
+  }
+
+  function openVersions(id: string, proposal: string | null = null): void {
+    setOpenProposal(proposal);
+    setVersionsId(id);
   }
 
   /** Back to the button that opened it. */
@@ -354,7 +361,7 @@ export function IdeasPage() {
                       onUnlink={(other) => unlink.mutate({ id: idea.id, other: other.id })}
                       onEdit={() => setEditingId(idea.id)}
                       onChat={() => openChat(idea.id)}
-                      onVersions={() => setVersionsId(idea.id)}
+                      onVersions={() => openVersions(idea.id)}
                       onCancelEdit={() => setEditingId(null)}
                       onSave={(draft, version) => saveEdit(idea.id, draft, version)}
                       onStatusChange={(status) => changeStatus.mutate({ id: idea.id, changes: { status } })}
@@ -372,6 +379,7 @@ export function IdeasPage() {
           <DocumentHistoryDialog
             open
             onOpenChange={(open) => setVersionsId(open ? versionsOf.id : null)}
+            proposal={openProposal}
             target={{ kind: "ideas", id: versionsOf.id }}
             documentName={ideaName(versionsOf)}
             approved={false}
@@ -389,6 +397,11 @@ export function IdeasPage() {
             title={chatIdea.title}
             version={historyLabel(chatVersions.data)}
             regionId={ideaRowId(chatIdea.id)}
+            openText={{ stamp: ideaVersion(chatIdea), stored: { title: chatIdea.title, body: chatIdea.body } }}
+            proposals={{
+              pending: pendingProposals(chatVersions),
+              onOpen: (proposal) => openVersions(chatIdea.id, proposal),
+            }}
             messages={chatIdea.messages}
             controlKey={!versionsOf}
             autoFocus={writing}
