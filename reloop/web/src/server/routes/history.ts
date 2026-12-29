@@ -17,7 +17,8 @@ import {
   type Revision,
   type RevisionContent,
 } from "../../comun/revisions.ts";
-import type { ReloopEnv } from "../env.ts";
+import type { VersionMarkChange } from "../../comun/version-marks.ts";
+import type { Bindings, ReloopEnv } from "../env.ts";
 import { fail, isPlainObject, jsonBody, objectOrEmpty, sendJson } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
 import { documentWithContent, mergeContent, settleReferences, type Alive } from "../storage/apply-content.ts";
@@ -48,6 +49,8 @@ import { changeScript, savedAt, scriptKey } from "../storage/script-documents.ts
 import { addProtection, readProtections, refuseLocked, removeProtection, unlock } from "../storage/protections.ts";
 import { readingsLost } from "../storage/script-verdicts.ts";
 import { episodeExists } from "../storage/series.ts";
+import { figuresOf } from "../storage/version-figures.ts";
+import { changeMark, checkedMark, readMarks } from "../storage/version-marks.ts";
 
 const MISSING_SCRIPT = "Ese guion no existe (¿lo borraste?)";
 const MISSING_CANDIDATE = "Esa propuesta no está. Volvé a abrir el historial.";
@@ -72,6 +75,13 @@ async function liveDocument(c: Context<ReloopEnv>): Promise<LiveDocument> {
   if (!stored) return fail(404, MISSING_SCRIPT);
   const script = await stored.json<Script>();
   return { kind, document: script, at: savedAt(script) };
+}
+
+/** The confirmed revision of the path. @throws a 404 when it is not there. */
+async function namedRevision(env: Bindings, kind: DocumentKind, id: string, named: string): Promise<Revision> {
+  const number = Number(named);
+  const revision = Number.isInteger(number) && number > 0 ? await readRevision(env, kind, id, number) : null;
+  return revision ?? fail(404, MISSING_REVISION);
 }
 
 const isPicks = (value: unknown): value is Pick[] => Array.isArray(value) && value.length > 0 && value.every(isPick);
@@ -188,6 +198,7 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const { kind, document, at } = await liveDocument(c);
     const content = contentOf(kind, document);
     const last = await lastRevision(c.env, kind, document.id);
+    const marks = await readMarks(c.env, kind, document.id);
     const history: DocumentHistory = {
       document: { kind, id: document.id },
       version: versionOf(document),
@@ -201,7 +212,10 @@ export const historyRoutes = new Hono<ReloopEnv>()
               at: document.draft?.at ?? at,
               content,
             },
-      revisions: await listRevisions(c.env, kind, document.id),
+      revisions: (await listRevisions(c.env, kind, document.id)).map((revision) => {
+        const mark = marks[revision.number];
+        return mark ? { ...revision, mark } : revision;
+      }),
       candidates: await pendingCandidates(c.env, kind, document.id),
       protections: await readProtections(c.env, kind, document.id),
     };
@@ -340,10 +354,21 @@ export const historyRoutes = new Hono<ReloopEnv>()
       protections: await removeProtection(c.env, kind, document.id, c.req.param("protection")),
     });
   })
+  // what the person writes about a version, never inside it
+  .put("/api/history/:kind/:id/:number/mark", jsonBody<VersionMarkChange>(), async (c) => {
+    const { kind, document } = await liveDocument(c);
+    const change = checkedMark(objectOrEmpty(c.req.valid("json")));
+    const { number } = await namedRevision(c.env, kind, document.id, c.req.param("number"));
+    return sendJson(c, await changeMark(c.env, kind, document.id, number, change));
+  })
+  .get("/api/history/:kind/:id/:number/figures", async (c) => {
+    const { kind, document } = await liveDocument(c);
+    const { id } = document;
+    const named = c.req.param("number");
+    const content = named === "now" ? contentOf(kind, document) : (await namedRevision(c.env, kind, id, named)).content;
+    return sendJson(c, await figuresOf(c.env, kind, id, content));
+  })
   .get("/api/history/:kind/:id/:number", async (c) => {
     const { kind, document } = await liveDocument(c);
-    const number = Number(c.req.param("number"));
-    const revision =
-      Number.isInteger(number) && number > 0 ? await readRevision(c.env, kind, document.id, number) : null;
-    return sendJson(c, revision ?? fail(404, MISSING_REVISION));
+    return sendJson(c, await namedRevision(c.env, kind, document.id, c.req.param("number")));
   });

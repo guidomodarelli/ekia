@@ -287,7 +287,7 @@ import json, sys
 request = json.load(sys.stdin)
 review = request.get("review") or {}
 print(json.dumps({"fingerprint": "huella", "errors": [], "warnings": [],
-                  "reading": {"decision": "rewrite", "score": 7.4, "approved": False,
+                  "reading": {"decision": "rewrite", "score": 7.4, "rubric": "reglas-1", "approved": False,
                               "critique": review.get("critique"), "pendingScores": [], "blind": True,
                               "source": "Fuente privada", "observations": [
                                   {"at": "G1", "field": "text", "quote": "Mirá esta foto.", "kind": "error",
@@ -345,7 +345,7 @@ def test_a_finished_reading_is_kept_with_the_saved_version_without_its_notes(tmp
         basis = body.pop("basis")
         assert len(basis["audience"]) == 64 and basis["references"] == [], VERDICT
         assert writes(boundary)[-2][2]["readingBasis"] == basis, VERDICT
-        assert body == {"fingerprint": "huella", "decision": "rewrite", "score": 7.4, "best": 1, "pace": 2.5,
+        assert body == {"fingerprint": "huella", "decision": "rewrite", "score": 7.4, "rubric": "reglas-1", "best": 1, "pace": 2.5,
                         **NOTES,
                         "versions": [{"opening": 1, "id": "v-uno"}, {"opening": 2, "id": "v-dos"}]}, VERDICT
         assert "privad" not in str(writes(boundary)), PRIVACY

@@ -82,7 +82,7 @@ def reading_verdict(report, review):
     score = reading.get("score")
     evidence = hashlib.sha256(json.dumps(review, sort_keys=True).encode()).hexdigest()
     return {"fingerprint": report["fingerprint"], "evidence": evidence, "decision": reading["decision"],
-            "score": None if score is None else float(score), "best": int(best[1]) if best else None,
+            "score": None if score is None else float(score), "rubric": reading.get("rubric"), "best": int(best[1]) if best else None,
             **reading_notes(reading)}
 
 

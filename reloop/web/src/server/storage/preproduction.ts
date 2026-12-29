@@ -2,6 +2,7 @@
  * Guiones: the documents (`preproduction/scripts/<id>.json`, `preproduction/styles/<id>.json`, the trash) and the
  * checks of what Claude and the page send. Texts keep only `<em>` (and `<br>` on the slides); the rest is escaped.
  */
+import type { Bindings } from "../env.ts";
 import {
   automaticHookCard,
   SCRIPT_STATE,
@@ -208,6 +209,12 @@ export function readingBasisOf(sent: unknown): ReadingBasis | undefined {
 export const PACE_KEY = "preproduction/pace.json";
 /** Words per second while nobody measured a voice. */
 export const DEFAULT_PACE = 2.7;
+
+/** Words per second: the measured ones, or the usual ones until then. */
+export async function readPace(env: Bindings): Promise<number> {
+  const stored = await env.VIDEOS.get(PACE_KEY);
+  return (stored ? (await stored.json<PaceRecord>()).valor : 0) || DEFAULT_PACE;
+}
 /** The speaking pace (`preproduction/pace.json`): words per second, where it was measured and when. */
 export interface PaceRecord {
   valor: number;

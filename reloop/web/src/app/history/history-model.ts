@@ -9,6 +9,7 @@ import type {
   RevisionOrigin,
   RevisionSource,
 } from "../../comun/revisions.ts";
+import type { VersionMark } from "../../comun/version-marks.ts";
 import { plainTextOf } from "../routes/preproduction/script-text.ts";
 
 /** A version to look at: a confirmed one or the open document, with what was not confirmed yet. */
@@ -98,6 +99,10 @@ export function originText({ origin, source }: { origin: RevisionOrigin; source?
 }
 
 export const versionName = (version: VersionRef) => (version === "now" ? "Ahora" : `V${version}`);
+
+/** «V3 · La del ejemplo corto»: its number and the name the person gave it. */
+export const namedVersion = (number: number, mark?: VersionMark) =>
+  [versionName(number), mark?.name].filter(Boolean).join(" · ");
 
 /** What is open: the draft over the last version, or the last version when nothing changed since. */
 export const openVersion = (history: DocumentHistory): VersionRef =>

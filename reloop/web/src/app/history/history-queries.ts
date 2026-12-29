@@ -8,7 +8,9 @@ import type {
   ProtectedPreview,
   Revision,
 } from "../../comun/revisions.ts";
+import type { VersionFigures } from "../../comun/version-figures.ts";
 import type { ApiClient } from "../api/api-client.ts";
+import type { VersionRef } from "./history-model.ts";
 
 /** The document whose versions are open. */
 export interface HistoryTarget {
@@ -37,6 +39,20 @@ export function revisionQuery(api: ApiClient, target: HistoryTarget, number: num
     queryFn: (): Promise<Revision> =>
       api.call(
         api.rpc.api.history[":kind"][":id"][":number"].$get({
+          param: { kind: target.kind, id: target.id, number: String(number) },
+        }),
+      ),
+  });
+}
+
+/** A version in numbers. Another reading or another pace changes them, so they are asked for again each time. */
+export function figuresQuery(api: ApiClient, target: HistoryTarget, number: VersionRef, live: string) {
+  return queryOptions({
+    queryKey: [...historyKeys.of(target), "figures", number, live],
+    staleTime: 0,
+    queryFn: (): Promise<VersionFigures> =>
+      api.call(
+        api.rpc.api.history[":kind"][":id"][":number"].figures.$get({
           param: { kind: target.kind, id: target.id, number: String(number) },
         }),
       ),

@@ -20,7 +20,7 @@ import {
 } from "../../comun/script-verdicts.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
-import { DEFAULT_PACE, PACE_KEY, readingBasisOf, type Hook, type PaceRecord, type Script } from "./preproduction.ts";
+import { readingBasisOf, readPace, type Hook, type Script } from "./preproduction.ts";
 import { readProtections } from "./protections.ts";
 import { listRevisions, readRevision, revisionOfDraft } from "./revisions.ts";
 import { signalsOf } from "./script-signals.ts";
@@ -161,13 +161,12 @@ const PART_OF_CHANGE: Partial<Record<ReadingChange, string>> = { opening: "hook"
 
 /** What the page shows when a script is opened: which versions were read as they are now, and with what result. */
 export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptVerdicts> {
-  const [versions, verdicts, stored, protections] = await Promise.all([
+  const [versions, verdicts, pace, protections] = await Promise.all([
     versionsOf(script),
     listVerdicts(env, script.id),
-    env.VIDEOS.get(PACE_KEY),
+    readPace(env),
     readProtections(env, "scripts", script.id),
   ]);
-  const pace = (stored ? (await stored.json<PaceRecord>()).valor : 0) || DEFAULT_PACE;
   return {
     editado: script.editado,
     versions: await Promise.all(
@@ -284,6 +283,9 @@ export function checkedVerdict(
   const evidence = sent.evidence ?? null;
   if (evidence !== null && !(typeof evidence === "string" && evidence.length <= MAX_FINGERPRINT_LENGTH))
     return fail(400, "La huella de la evidencia no es válida.");
+  const rubric = sent.rubric ?? null;
+  if (rubric !== null && !(typeof rubric === "string" && rubric.trim() && rubric.length <= MAX_FINGERPRINT_LENGTH))
+    return fail(400, "La identificación de la rúbrica no es válida.");
   if (score !== null && !(typeof score === "number" && score >= 0 && score <= TOP_SCORE))
     return fail(400, `La nota va de 0 a ${TOP_SCORE}, o null si queda pendiente.`);
   const basis = readingBasisOf(sent.basis);
@@ -309,6 +311,7 @@ export function checkedVerdict(
     ...(basis ? { basis } : {}),
     decision,
     score,
+    rubric,
     best: best as number | null,
     ...notes,
     versions: read,

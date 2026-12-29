@@ -21,6 +21,7 @@ import {
 import type { Bindings } from "../env.ts";
 import { deleteCandidates } from "./candidates.ts";
 import { deleteProtections, refuseWriteOver } from "./protections.ts";
+import { deleteMarks } from "./version-marks.ts";
 
 const REVISIONS = "history/revisions/";
 const NUMBER_DIGITS = 6;
@@ -233,4 +234,5 @@ export async function deleteHistory(env: Bindings, kind: DocumentKind, id: strin
   for (const number of await revisionNumbers(env, kind, id)) await env.VIDEOS.delete(revisionKey(kind, id, number));
   await deleteCandidates(env, kind, id);
   await deleteProtections(env, kind, id);
+  await deleteMarks(env, kind, id);
 }

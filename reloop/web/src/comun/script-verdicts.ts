@@ -114,6 +114,8 @@ export interface ScriptVerdict extends ReadingNotes {
   decision: VerdictDecision;
   /** Out of ten, or null when a criterion could not be judged (`missing`). */
   score: number | null;
+  /** The weights and limits of that score. Null when the check did not say them: it is not compared with another. */
+  rubric: string | null;
   /** The opening the reader would keep. */
   best: number | null;
   versions: ScriptVersion[];
@@ -152,6 +154,7 @@ export interface VerdictRequest extends ReadingNotes {
   basis?: ReadingBasis;
   decision: VerdictDecision;
   score: number | null;
+  rubric?: string | null;
   best: number | null;
   versions: Pick<ScriptVersion, "opening" | "id">[];
 }
