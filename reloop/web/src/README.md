@@ -221,7 +221,10 @@ Convenciones:
   - La voz es la del dispositivo y el texto no sale de ahí. `voice-engine.ts` es el único que habla con el navegador, y
     descarta las voces que lo mandan a internet. Prefiere la argentina, y si no está lo dice (`listening-voice.ts`).
   - El tiempo cuenta desde el primer sonido, y las pausas entre frases son parte de él. Una apertura más corta termina
-    cuando termina la voz. Pausar corta la voz y seguir retoma en la misma palabra (`listening-player.ts`).
+    cuando termina la voz. Si el dispositivo marca las palabras, la escucha se retoma en la palabra del corte.
+    Con voces que solo marcan oraciones o que no informan posiciones, al llegar a los 3 segundos se avisa que el
+    punto para seguir es aproximado. Se estima con la velocidad de la voz y el tiempo dentro de esa frase.
+    Una pausa manual sin posiciones vuelve al inicio de la frase (`listening-player.ts`).
   - La velocidad sale del ritmo medido de la persona. Las pausas se eligen a mano: el kit no las mide aparte. Reloop
     aprende cuán rápida es cada voz al escucharla y lo aplica la próxima vez que se abre la página, así dos aperturas
     seguidas suenan igual.

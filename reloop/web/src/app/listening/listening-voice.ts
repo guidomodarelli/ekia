@@ -127,7 +127,8 @@ export function voiceSettings(view: VoicesView, wordsPerSecond: number): VoiceSe
   const { voiceName, speed, pause } = listeningSettings.view();
   const voice = voiceFor(view.voices, voiceName);
   if (!voice) return null;
-  return { voice, rate: rateFor(wordsPerSecond, Number(speed), voicePaceOf(voice.name)), pause: Number(pause) };
+  const voicePace = voicePaceOf(voice.name);
+  return { voice, voicePace, rate: rateFor(wordsPerSecond, Number(speed), voicePace), pause: Number(pause) };
 }
 
 /** What the person has to know about the voice. A `warning` changes how much what they hear can be trusted. */
