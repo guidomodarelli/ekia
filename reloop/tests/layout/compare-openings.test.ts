@@ -1,0 +1,115 @@
+// @vitest-environment node
+/** Compare openings on the compiled page with the keyboard. */
+import { chromium, webkit, type Browser, type Page } from "playwright-core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startApp, type TestApp } from "./real-browser.ts";
+
+const BROWSERS = process.env.RELOOP_TEST_WEBKIT === "1" ? { chromium, webkit } : { chromium };
+const SCREENS = [
+  ["celular", { width: 375, height: 812 }],
+  ["computadora", { width: 1280, height: 800 }],
+] as const;
+const asClaude = { "x-reloop-author": "claude" };
+const issue =
+  "ERROR: cambió el guion o se perdieron las notas. POR QUÉ: comparar solo cambia las notas de la apertura elegida. CÓMO: revisá routes/preproduction/compare-openings.tsx.";
+const LONG_OPENING = "Todos los días alguien abre la planilla equivocada y nadie se da cuenta hasta el final.";
+const SCRIPT = {
+  titulo: "Dos planillas",
+  ganchos: [
+    { dice: `[mirá a cámara] ${LONG_OPENING}`, tomas: [{ accion: "Tira dos planillas iguales sobre la mesa" }] },
+  ],
+  variantes: [{ dice: "¿Cuál es la última?", placa: "¿Cuál va?" }],
+  partes: [{ texto: "Abrí las dos planillas." }, { texto: "Compará <em>la hora</em> y el nombre." }],
+  cierre: "¿Cómo las distinguís?",
+};
+
+let app: TestApp;
+beforeAll(async () => {
+  app = await startApp();
+}, 120_000);
+afterAll(async () => {
+  await app.stop();
+});
+
+const scriptPath = (id: string) => `${app.url}/api/preproduction/scripts/${id}`;
+const scriptOf = async (page: Page, id: string) => (await page.request.get(scriptPath(id))).json();
+async function openScript(browser: Browser, viewport: { width: number; height: number }, id: string) {
+  const page = await browser.newPage({ viewport });
+  page.setDefaultTimeout(12_000);
+
+  await page.request.put(`${app.url}/api/watch`, { data: { provider: "claude" } });
+  const saved = await page.request.put(scriptPath(id), { data: SCRIPT, headers: asClaude });
+  expect(saved.status(), `${issue} ${await saved.text()}`).toBe(200);
+  await page.goto(`${app.url}/preproduction#/g/${id}`);
+  await page.getByRole("textbox", { name: "Tu mensaje para Faro" }).waitFor();
+  return page;
+}
+const shot = async (page: Page, name: string) => {
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/openings-${name}.png` });
+};
+const fitsTheScreen = async (page: Page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${issue}`).toBeLessThanOrEqual(
+    0,
+  );
+describe.each(Object.entries(BROWSERS))("Aperturas en %s", (name, engine) => {
+  const tag = name === "webkit" ? 1 : 0;
+
+  it.each(SCREENS)(
+    "compara dos aperturas con sus imágenes y guarda lo que se nota (%s)",
+    async (screen, viewport) => {
+      const browser = await engine.launch();
+      try {
+        const id = `20261229-44${tag}00${screen === "celular" ? 1 : 2}`;
+        const page = await openScript(browser, viewport, id);
+        const before = await scriptOf(page, id);
+        expect(await page.getByRole("button", { name: "Escuchar", exact: true }).count(), `${issue}`).toBe(0);
+        await page.getByRole("button", { name: "Comparar aperturas" }).press("Enter");
+        const panel = page.getByRole("dialog", { name: "Comparar aperturas" });
+        const [first, second] = [
+          panel.getByRole("region", { name: "Opción A" }),
+          panel.getByRole("region", { name: "Opción B" }),
+        ];
+        await first.getByText("Tira dos planillas iguales sobre la mesa").waitFor();
+        await first.getByText(LONG_OPENING).waitFor();
+        await second.getByText("¿Cuál es la última?").waitFor();
+        await second.getByText("En pantalla dice «¿Cuál va?»").waitFor();
+        expect(await panel.getByRole("button", { name: /Escuchar|Las dos seguidas/ }).count(), `${issue}`).toBe(0);
+        const alone = first.getByRole("textbox", { name: /voz sola/ });
+        await panel.getByRole("table", { name: "Duración por versión" }).waitFor();
+        await panel.evaluate(async (node) => {
+          await Promise.all(node.getAnimations().map((animation) => animation.finished));
+        });
+        await alone.fill(LONG_OPENING.repeat(3));
+        for (const field of [/voz sola/, /primera imagen/]) {
+          const top = async (side: typeof first) => (await side.getByRole("textbox", { name: field }).boundingBox())!.y;
+          const offset = (await top(second)) - (await top(first));
+          expect(
+            screen === "computadora" ? Math.abs(offset) < 1 : offset > 0,
+            "ERROR: las notas se desalinearon. POR QUÉ: cuesta comparar las aperturas. CÓMO: revisá la grilla de compare-openings.tsx.",
+          ).toBe(true);
+        }
+        await alone.fill("Alguien abre la que no es.");
+        await alone.press("Tab");
+        await first.getByRole("textbox", { name: /primera imagen/ }).fill("Se ven dos iguales.");
+        await second.getByRole("textbox", { name: /voz sola/ }).focus();
+        await fitsTheScreen(page);
+        await shot(page, `${name}-${screen}-compare`);
+        const notes = async () => (await (await page.request.get(`${scriptPath(id)}/opening-notes`)).json()).notes;
+        await expect
+          .poll(notes, { timeout: 8000 })
+          .toEqual([expect.objectContaining({ voice: "Alguien abre la que no es.", image: "Se ven dos iguales." })]);
+        expect(await scriptOf(page, id), `${issue}`).toEqual(before);
+
+        await page.reload();
+        await page.getByRole("button", { name: "Comparar aperturas" }).press("Enter");
+        await expect
+          .poll(() => first.getByRole("textbox", { name: /voz sola/ }).inputValue())
+          .toBe("Alguien abre la que no es.");
+        expect(await second.getByRole("textbox", { name: /voz sola/ }).inputValue(), `${issue}`).toBe("");
+      } finally {
+        await browser.close();
+      }
+    },
+    90_000,
+  );
+});

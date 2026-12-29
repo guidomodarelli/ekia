@@ -46,7 +46,6 @@ const score = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
 
 const LINE = "m-0 text-xs leading-5 text-muted-foreground";
 const TRIGGER = "ml-0 h-auto min-h-5 justify-start gap-1 p-0 text-left text-xs leading-5 font-normal whitespace-normal";
-const UNREAD = "Borrador · nadie leyó esta versión";
 
 // a missing score is said, never filled in
 const resultText = ({ decision, score: points, missing }: Pick<ScriptVerdict, "decision" | "score" | "missing">) =>
@@ -54,8 +53,8 @@ const resultText = ({ decision, score: points, missing }: Pick<ScriptVerdict, "d
     .filter(Boolean)
     .join(" · ");
 
-function verdictText({ verdict, stale }: ScriptVersionStatus): string {
-  if (!verdict) return stale ? `Borrador · ${changedText(stale.changed)} desde la V${stale.revision}` : UNREAD;
+function verdictText({ verdict, stale }: ScriptVersionStatus): string | null {
+  if (!verdict) return stale ? `Borrador · ${changedText(stale.changed)} desde la V${stale.revision}` : null;
   const state = isApproved(verdict.decision) ? "Versión aprobada" : "Borrador";
   const choice = verdict.preferred ? ["la que elegiría quien leyó"] : [];
   return [state, resultText(verdict), `leída en la V${verdict.revision}`, ...choice].join(" · ");
@@ -135,19 +134,11 @@ export function VersionVerdict({ script, opening, unsaved, onShow, onVersion }: 
         </Button>
       </p>
     );
-  // its place is kept while it comes, so the phrase below does not move
-  if (verdicts.isPending)
-    return (
-      <p className={LINE} aria-hidden="true">
-        &nbsp;
-      </p>
-    );
   const version = verdicts.data?.versions.find((known) => known.opening === opening);
   if (!version) return null;
-  // the line stays while the person writes: a text nobody read yet is a draft
   const current = verdicts.data?.editado === script.editado && !unsaved;
   const { stale } = version;
-  if (!current || (!version.verdict && !stale)) return <p className={LINE}>{UNREAD}</p>;
+  if (!current || (!version.verdict && !stale)) return null;
   const unchecked = uncheckedText(version.unchecked);
   if (stale)
     return (

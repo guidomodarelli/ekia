@@ -261,9 +261,11 @@ describe("«Descripción» y «Recursos para compartir»", () => {
     it("no cambia cuánto dura el guion: las palabras cuentan solo las líneas", async () => {
       openScript(BASE_SCRIPT);
       const comparison = { name: "Duración por versión" };
+      fireEvent.click(await screen.findByRole("button", { name: "Comparar aperturas" }));
       const before = (await screen.findByRole("table", comparison)).textContent;
       cleanup();
       openScript({ ...SHARING_SCRIPT, descripcion: "Texto para publicar" });
+      fireEvent.click(await screen.findByRole("button", { name: "Comparar aperturas" }));
       expect(
         (await screen.findByRole("table", comparison)).textContent,
         "ERROR: cambió la duración al sumar recursos. POR QUÉ: solo se cuenta lo que se dice. CÓMO: revisá las líneas de measureVersions en script-editor.tsx.",

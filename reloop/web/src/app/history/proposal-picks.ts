@@ -34,6 +34,8 @@ export interface IncomingChange {
   picks: Pick[] | null;
   /** What the document says there now, when it is not what the proposal started from. */
   now: string | null;
+  /** No matching phrase in the current document. */
+  absent?: boolean;
   /** Where to bring it from, for a phrase that waits for a place, and the one it leaves. */
   waiting?: WaitingPhrase;
   /** It goes right after a new first opening or closing: without that one, it goes after the one that is chosen now. */
@@ -145,8 +147,11 @@ function incomingPassage(texts: Texts, change: PassageChange): Incoming {
   const index = indexIn(list, before, open, change.from);
   const start = before[change.from]!;
   if (index === undefined) {
-    const now = "Esa frase ya no está.";
-    return change.to === null ? { picks: [], now } : { picks: null, now, waiting: { list, from: change.to } };
+    return {
+      absent: true,
+      now: null,
+      ...(change.to === null ? { picks: [] } : { picks: null, waiting: { list, from: change.to } }),
+    };
   }
   const piece = open[index]!;
   const now = same(piece, start) ? null : saysNow(piece, start);
@@ -213,6 +218,7 @@ export function incomingChanges(
       key: passageKey(list, change),
       ...incoming,
       safe:
+        !incoming.absent &&
         incoming.picks !== null &&
         incoming.now === null &&
         !(incoming.needs && held.has(incoming.needs)) &&

@@ -50,10 +50,10 @@ const clampSpeed = (speed: number) => Math.max(MIN_SPEED, Math.min(MAX_SPEED, sp
 export function Teleprompter({
   text,
   onClose,
-  onUseVoice,
+  onUsePhrases,
 }: {
   text: TeleprompterText;
-  onUseVoice: () => void;
+  onUsePhrases: () => void;
   onClose: () => void;
 }) {
   const [paused, setPaused] = useState(false);
@@ -199,7 +199,7 @@ export function Teleprompter({
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
           {plainTextOf(text.title)}
         </span>
-        <Button variant="ghost" className="flex-none" onClick={onUseVoice}>
+        <Button variant="ghost" className="flex-none" onClick={onUsePhrases}>
           <Rows3 aria-hidden="true" />
           Por frases
         </Button>

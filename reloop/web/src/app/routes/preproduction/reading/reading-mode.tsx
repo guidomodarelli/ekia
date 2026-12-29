@@ -1,5 +1,5 @@
 /**
- * «Leer mientras grabo», on the computer next to the camera: it says each sentence out loud, the person repeats it
+ * «Leer mientras grabo», on the computer next to the camera: the person reads each sentence
  * looking at the camera and, while they talk, the words already said light up. A complete sentence: a second of silence,
  * a soft chime and the next one. A missing part: a short notice and they say it again. Chrome's speech recognition
  * listens (it uses the internet); nothing is recorded. Without recognition (Safari, Firefox), the person moves on with →.
@@ -23,19 +23,17 @@ import {
   Play,
   Repeat,
   RotateCcw,
-  Volume2,
   X,
 } from "lucide-react";
 import { cn } from "cn";
 import { useCompactLayout } from "../../../../ui/responsive.ts";
 import { Button } from "../../../../ui/button.tsx";
 import { Kbd, ProgressBar } from "../../../../ui/feedback.tsx";
-import { SelectField } from "../../../../ui/fields.tsx";
 import { Toggle } from "../../../../ui/toggle.tsx";
 import { Teleprompter, type TeleprompterText } from "./teleprompter.tsx";
 import { readPreference } from "../../../lib/preferences.ts";
 import { PREPRODUCTION_STORAGE_KEYS } from "../preproduction-constants.ts";
-import { chosenVoice, spanishVoices, speechRecognition } from "./reading-audio.ts";
+import { speechRecognition } from "./reading-audio.ts";
 import {
   SEEN_TUTORIAL,
   TUTORIAL_STEPS,
@@ -62,9 +60,7 @@ export interface ReadingScript {
 const readPreferences = (): ReadingPreferences => ({
   tutorialStep:
     readPreference(PREPRODUCTION_STORAGE_KEYS.readingTutorial) === SEEN_TUTORIAL ? TUTORIAL_STEPS.length : 0,
-  voiceOn: readPreference(PREPRODUCTION_STORAGE_KEYS.readingVoice) !== "no",
   soundsOn: readPreference(PREPRODUCTION_STORAGE_KEYS.readingSounds) !== "no",
-  voiceName: readPreference(PREPRODUCTION_STORAGE_KEYS.readingVoiceName) ?? "",
 });
 
 /** Leaves full screen, if the reader is in it. */
@@ -84,7 +80,6 @@ const readingDepthOf = (state: unknown): number => {
 /** What the status of each kind looks like (the reading's footer): its text and its dot. */
 const STATUS_LOOK: Record<ReadingStatusKind, { text: string; dot: string }> = {
   "": { text: "text-muted-foreground", dot: "bg-muted-foreground" },
-  lee: { text: "text-muted-foreground", dot: "animate-pulse bg-foreground" },
   oye: { text: "text-foreground", dot: "animate-pulse bg-destructive" },
   bien: { text: "text-success", dot: "bg-success" },
   mal: { text: "text-destructive", dot: "bg-destructive" },
@@ -148,7 +143,6 @@ export function ReadingMode({
     }, FOCUS_DELAY_MS);
     return () => clearTimeout(timer);
   }, [view.reading, view.tutorialStep]);
-  const [voices, setVoices] = useState(spanishVoices);
 
   /** «Salir», «Cerrar» or Esc: closes and takes the reading out of the history. */
   function exit(): void {
@@ -192,8 +186,6 @@ export function ReadingMode({
     router.history.push(router.history.location.href, { lectura: 1 });
     engine.goToTutorialStep(engine.view().tutorialStep);
     document.body.style.overflow = "hidden";
-    const refreshVoices = () => setVoices(spanishVoices());
-    if ("speechSynthesis" in window) speechSynthesis.addEventListener("voiceschanged", refreshVoices);
     const unsubscribe = router.history.subscribe(({ action }) => {
       if (action.type === "PUSH" || action.type === "REPLACE") return;
       onHistoryMove();
@@ -204,20 +196,15 @@ export function ReadingMode({
       engine.stopReading();
       unsubscribe();
       document.removeEventListener("keydown", listenKeys);
-      if ("speechSynthesis" in window) speechSynthesis.removeEventListener("voiceschanged", refreshVoices);
       document.body.style.overflow = "";
     };
   }, [engine, router]);
 
   const { tutorialStep, reading, finished, current, status, doneCount } = view;
   const progressPercent = finished ? 100 : reading ? (100 * current) / sentences.length : 0;
-  const shownVoice = chosenVoice(view.voiceName, voices);
-  const voiceOptions = voices.length
-    ? voices.map((voice) => ({ value: voice.name, label: `${voice.name.replace(/^Google /, "")} · ${voice.lang}` }))
-    : [{ value: "", label: "La de tu compu" }];
   const statusLook = STATUS_LOOK[status.kind];
 
-  if (scrolling) return <Teleprompter text={prompter} onClose={exit} onUseVoice={() => setScrolling(false)} />;
+  if (scrolling) return <Teleprompter text={prompter} onClose={exit} onUsePhrases={() => setScrolling(false)} />;
   let center: ReactNode;
   if (!reading) {
     center = (
@@ -234,7 +221,7 @@ export function ReadingMode({
           <ArrowDownFromLine aria-hidden="true" />
           Desplazamiento automático
         </Button>
-        <h2 className={BIG_HEADING}>Reloop te va diciendo el guion</h2>
+        <h2 className={BIG_HEADING}>Leé el guion por frases</h2>
         {tutorialStep < TUTORIAL_STEPS.length ? (
           <div key={tutorialStep} className={STEP_APPEARS}>
             <p className="max-w-[640px] text-[clamp(22px,2.2vw,28px)] leading-[1.45] text-foreground">
@@ -270,21 +257,6 @@ export function ReadingMode({
           </div>
         ) : (
           <div className={STEP_APPEARS}>
-            <div className="flex flex-wrap items-center gap-2 text-[14.5px] text-muted-foreground" data-keep-keys="">
-              Voz que te lee
-              <SelectField
-                compact
-                aria-label="Voz que te lee"
-                value={shownVoice?.name ?? ""}
-                options={voiceOptions}
-                onValueChange={engine.chooseVoice}
-                className="ml-1.5 max-w-[260px]"
-              />
-              <Button variant="outline" data-keep-keys="" onClick={engine.testVoice}>
-                <Volume2 aria-hidden="true" />
-                Probar
-              </Button>
-            </div>
             {hasRecognition ? (
               <p className="mt-[18px] text-[14.5px] leading-normal text-muted-foreground">
                 Chrome te va a pedir permiso para usar el micrófono: tocá <b className="text-foreground">Permitir</b>.
@@ -370,14 +342,6 @@ export function ReadingMode({
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
           Leer mientras grabo · {script.title}
         </span>
-        <Toggle
-          variant="outline"
-          pressed={view.voiceOn}
-          title="La compu te dice cada frase en voz alta"
-          onPressedChange={() => engine.toggleVoice()}
-        >
-          {view.voiceOn ? "🔈 Voz alta" : "🔇 Sin voz"}
-        </Toggle>
         <Toggle
           variant="outline"
           pressed={view.soundsOn}

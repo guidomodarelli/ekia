@@ -1,12 +1,12 @@
 /** What the person noticed about an opening: with the voice alone, and what its first image adds. It saves by itself. */
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MAX_OPENING_NOTE, type OpeningNoteChange } from "../../comun/opening-notes.ts";
-import { AutoGrowTextarea, Label } from "../../ui/fields.tsx";
-import { notify } from "../../ui/toaster.tsx";
-import { useApi } from "../api/api-context.tsx";
-import { openingNotesKey, openingNotesQuery } from "../api/queries/opening-notes.ts";
-import { ApiErrorNotice, reasonForPerson } from "../components/api-error-notice.tsx";
+import { MAX_OPENING_NOTE, type OpeningNoteChange } from "../../../comun/opening-notes.ts";
+import { AutoGrowTextarea, Label } from "../../../ui/fields.tsx";
+import { notify } from "../../../ui/toaster.tsx";
+import { useApi } from "../../api/api-context.tsx";
+import { openingNotesKey, openingNotesQuery } from "../../api/queries/opening-notes.ts";
+import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 
 const FIELDS = [
   { name: "voice", label: "Qué se entiende con la voz sola" },
@@ -43,9 +43,9 @@ export function OpeningNotes({ scriptId, letter, opening }: { scriptId: string; 
     );
   const saved = notes.data?.find((note) => note.opening === opening);
   return (
-    <div className="mt-1 grid gap-2">
+    <div className="mt-1 grid gap-2 sm:row-span-2 sm:grid-rows-subgrid">
       {FIELDS.map(({ name, label }) => (
-        <div key={name} className="grid gap-1">
+        <div key={name} className="grid content-start gap-1">
           <Label htmlFor={`${id}-${name}`} className="text-[13px] font-normal text-muted-foreground">
             {label}
           </Label>

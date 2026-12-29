@@ -239,6 +239,12 @@ async function unfold(name: string): Promise<void> {
 }
 const pedidoButton = () => screen.getByRole("button", { name: /^Pedido:/ });
 
+const showTimes = () => fireEvent.click(screen.getByRole("button", { name: "Comparar aperturas" }));
+const closeTimes = () =>
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Comparar aperturas" })).getByRole("button", { name: "Cerrar" }),
+  );
+
 /** Reads the visible comparison without unfolding or committing a hook. */
 function durationRows() {
   const table = screen.queryByRole("table", { name: "Duración por versión" });
@@ -1159,6 +1165,7 @@ describe("Guiones", () => {
     expect(within(script).getByText("Cierre")).toBeTruthy();
     await unfold("Otro cierre");
     expect(within(script).getByText("¿Probaste editar así?")).toBeTruthy();
+    showTimes();
     expect(durationRows(), `ERROR: los tiempos de los dos ganchos no coinciden. ${TIMING_GUIDE}`).toStrictEqual([
       ["A tu ritmo", "Gancho", "Palabras", "Total"],
       ["G1", "1,5 s", "16", "0:08", "−17 s por debajo del rango"],
@@ -1168,6 +1175,7 @@ describe("Guiones", () => {
       screen.getByText("Rango del video 25–35 s"),
       `ERROR: falta la referencia del total. ${TIMING_GUIDE}`,
     ).toBeTruthy();
+    closeTimes();
     await openSettings();
     expect(
       screen.getByRole("heading", { name: "Tu idea", level: 2 }),
@@ -1198,6 +1206,7 @@ describe("Guiones", () => {
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
     const script = await screen.findByRole("region", { name: "Guion abierto" });
 
+    showTimes();
     expect(durationRows()?.slice(1), `ERROR: el guion libre tiene desvíos. ${TIMING_GUIDE}`).toStrictEqual([
       ["G1", "1,5 s", "16", "0:08", ""],
       ["G2", "2,5 s", "18", "0:09", ""],
@@ -1237,12 +1246,14 @@ describe("Guiones", () => {
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
     const fold = await screen.findByRole("button", { name: "Otros 2 ganchos" });
 
+    showTimes();
     expect(durationRows(), `ERROR: el tiempo de alguna versión es incorrecto. ${TIMING_GUIDE}`).toStrictEqual([
       ["A tu ritmo", "Gancho", "Palabras", "Total"],
       ["G1", "2,5 s", "26", "0:13", ""],
       ["G2", "0,5 s", "22", "0:11", "−1 s por debajo del rango"],
       ["G3", "5 s", "31", "0:16", ""],
     ]);
+    closeTimes();
     expect(screen.queryByText("Quedó corto"), `ERROR: una versión afecta el aviso general. ${TIMING_GUIDE}`).toBeNull();
     fireEvent.click(fold);
     const second = screen.getByRole("textbox", { name: "Gancho 2" });
@@ -1250,6 +1261,7 @@ describe("Guiones", () => {
       "¿Qué cambió? Ahora podés comparar cada importe y <em>revisar</em> el detalle en casa paso a paso.";
     fireEvent.input(second);
 
+    showTimes();
     expect(durationRows()?.[2], `ERROR: G2 no se actualizó al escribir. ${TIMING_GUIDE}`).toStrictEqual([
       "G2",
       "8 s",
@@ -1261,6 +1273,7 @@ describe("Guiones", () => {
       bodiesOf(reloop, "POST", `/api/preproduction/scripts/${OPEN_ID}`),
       `ERROR: el cálculo disparó un guardado. ${TIMING_GUIDE}`,
     ).toStrictEqual([]);
+    closeTimes();
     const body = screen.getByRole("textbox", { name: "Línea 1" });
     body.textContent = "Un ejemplo.";
     fireEvent.input(body);
@@ -1268,6 +1281,7 @@ describe("Guiones", () => {
     closing.textContent = "¿Lo probaste hoy?";
     fireEvent.input(closing);
 
+    showTimes();
     expect(
       durationRows()?.slice(1),
       `ERROR: no se actualizó el cuerpo o el cierre de todas las versiones. ${TIMING_GUIDE}`,
@@ -1294,6 +1308,7 @@ describe("Guiones", () => {
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
     await screen.findByRole("region", { name: "Guion abierto" });
 
+    showTimes();
     expect(
       durationRows()?.slice(1),
       "ERROR: se perdió un desvío de menos de una décima. POR QUÉ: redondearía a cero. CÓMO: indicá el lado y el límite más cercano en script-durations.tsx.",
@@ -1363,7 +1378,7 @@ describe("Guiones", () => {
     expect(summary.getByText("Antes y después"), `${issue}`).toBeTruthy();
     expect(summary.getByText(SCRIPT.idea), `${issue}`).toBeTruthy();
     expect(summary.getByText("En revisión"), `${issue}`).toBeTruthy();
-    expect(summary.getByRole("table", { name: "Duración por versión" }), `${issue}`).toBeTruthy();
+    expect(summary.queryByRole("table", { name: "Duración por versión" }), `${issue}`).toBeNull();
     expect(within(screen.getByRole("list", { name: "Tu guion" })).queryByText(SCRIPT.idea), `${issue}`).toBeNull();
     await openSettings();
     await user.click(screen.getByRole("button", { name: "Para qué es: Enseñar" }));
@@ -1670,6 +1685,7 @@ describe("Guiones", () => {
       }),
     );
     expect(await screen.findByText("Cierre reordenado.")).toBeTruthy();
+    showTimes();
     expect(durationRows()?.slice(1), `ERROR: no se contó el cierre elegido. ${TIMING_GUIDE}`).toStrictEqual([
       ["G1", "1,5 s", "15", "0:08", "−17,5 s por debajo del rango"],
       ["G2", "1,5 s", "15", "0:08", "−17,5 s por debajo del rango"],
@@ -1929,7 +1945,11 @@ describe("Guiones", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Leer mientras grabo" }));
 
     const reader = await screen.findByRole("dialog", { name: "Leer mientras grabo" });
-    expect(within(reader).getByText("Reloop te va diciendo el guion")).toBeTruthy();
+    const issue =
+      "ERROR: el lector ofrece una voz sintética. POR QUÉ: el guion se lee en pantalla. CÓMO: revisá reading-mode.tsx.";
+    expect(within(reader).getByText("Leé el guion por frases"), `${issue}`).toBeTruthy();
+    expect(within(reader).queryByLabelText("Voz que te lee"), `${issue}`).toBeNull();
+    expect(within(reader).queryByRole("button", { name: /Voz alta|Sin voz/ }), `${issue}`).toBeNull();
     fireEvent.click(within(reader).getByRole("button", { name: "Ver cómo funciona" }));
     expect(await within(reader).findByText(/Poné la compu al costado de la cámara/)).toBeTruthy();
     fireEvent.click(within(reader).getByRole("button", { name: "Siguiente" }));

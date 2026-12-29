@@ -92,6 +92,7 @@ function BothSides({ runs, layout }: { runs: readonly WordRun[]; layout: Compari
 
 /** What each row can offer: recovering it, or choosing it in a proposal. */
 export interface ComparisonActions {
+  beside?: boolean;
   passage: (list: PieceList, change: PassageChange) => ReactNode;
   field: (change: FieldChange) => ReactNode;
 }
@@ -108,6 +109,7 @@ export interface PassageNote {
 function Row({
   kind,
   paired,
+  beside,
   children,
   action,
   note,
@@ -115,12 +117,14 @@ function Row({
 }: {
   kind: PassageKind;
   paired?: boolean;
+  beside?: boolean | undefined;
   note?: string | undefined;
   children: ReactNode;
   action: ReactNode;
   onFocusChange?: () => void;
 }) {
   const label = LABELS[kind];
+  const sign = kind === "added" ? "+" : kind === "removed" ? "−" : null;
   const nameId = useId();
   const row = useRef<HTMLLIElement | null>(null);
   useEffect(() => {
@@ -135,23 +139,42 @@ function Row({
       {...(kind === "same" ? {} : { "data-change": "", tabIndex: -1, "aria-describedby": nameId })}
       onFocus={onFocusChange}
       className={cn(
-        "min-w-0 scroll-mt-14 py-3 text-base leading-relaxed outline-offset-4",
+        "min-w-0 scroll-mt-14 py-1.5 text-base leading-relaxed outline-offset-4",
         !paired && "col-span-full",
-        kind === "same" ? "text-muted-foreground" : "border-b border-border",
+        kind === "same" && "text-muted-foreground",
+        (sign || beside) && "flex items-start",
       )}
     >
-      <div className="min-w-0">
+      {beside ? (
+        <div className="mr-2 flex w-7 shrink-0 flex-col items-center gap-1 pointer-coarse:w-10">{action}</div>
+      ) : null}
+      {sign ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "w-5 shrink-0 font-mono font-semibold",
+            kind === "added"
+              ? "text-success-foreground dark:text-success"
+              : "text-destructive-foreground dark:text-destructive",
+          )}
+        >
+          {sign}
+        </span>
+      ) : null}
+      <div className="min-w-0 flex-1">
         {kind === "same" ? null : (
           <p
             id={nameId}
-            className={kind === "changed" ? "sr-only" : "m-0 mb-1 text-xs font-medium text-muted-foreground"}
+            className={sign || kind === "changed" ? "sr-only" : "m-0 mb-1 text-xs font-medium text-muted-foreground"}
           >
             {label}
           </p>
         )}
         {children}
         {note ? <p className="m-0 mt-1.5 text-sm text-muted-foreground [overflow-wrap:anywhere]">{note}</p> : null}
-        {action ? <div className="mt-1.5 flex flex-wrap items-center gap-2">{action}</div> : null}
+        {!beside && action ? (
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 empty:hidden">{action}</div>
+        ) : null}
       </div>
     </li>
   );
@@ -184,14 +207,28 @@ function Extras({
   );
 }
 
-/** Rows that stayed the same show from the first when they are this few: folding them would not save anything. */
-const FOLD_FROM = 2;
+/** Tres frases a cada lado del cambio. Solo se pliega el tramo lejano. */
+const CONTEXT = 3;
 
-function SameRows({ count, shown, children }: { count: number; shown: boolean; children: ReactNode }) {
+function SameRows({
+  leading,
+  trailing,
+  shown,
+  children,
+}: {
+  leading: boolean;
+  trailing: boolean;
+  shown: boolean;
+  children: ReactNode[];
+}) {
   const [open, setOpen] = useState(shown);
-  if (count < FOLD_FROM) return children;
+  const start = leading ? CONTEXT : 0;
+  const end = children.length - (trailing ? CONTEXT : 0);
+  const count = end - start;
+  if (count < 2) return children;
   return (
     <>
+      {children.slice(0, start)}
       <li className="col-span-full flex items-center gap-3 py-2 after:h-px after:flex-1 after:bg-border">
         <Button
           variant="link"
@@ -203,7 +240,8 @@ function SameRows({ count, shown, children }: { count: number; shown: boolean; c
           {open ? "Ocultar" : "Ver"} {count} partes sin cambios
         </Button>
       </li>
-      {open ? children : null}
+      {open ? children.slice(start, end) : null}
+      {children.slice(end)}
     </>
   );
 }
@@ -300,7 +338,13 @@ export function VersionComparison({
       {diff.fields.length ? (
         <ul aria-label="Datos" className="m-0 list-none p-0">
           {diff.fields.map((change) => (
-            <Row key={change.field} kind="changed" action={actions?.field(change)} onFocusChange={follow}>
+            <Row
+              key={change.field}
+              kind="changed"
+              beside={actions?.beside}
+              action={actions?.field(change)}
+              onFocusChange={follow}
+            >
               <h3 className="m-0 text-sm font-medium">{fieldName(change.field)}</h3>
               <BothSides
                 layout={layout}
@@ -321,12 +365,13 @@ export function VersionComparison({
           <section key={list} aria-label={LIST_NAMES[list]} className="mt-4">
             <h3 className="m-0 text-sm font-medium">{LIST_NAMES[list]}</h3>
             <ul className="m-0 grid list-none grid-cols-1 gap-x-6 p-0 sm:grid-cols-2">
-              {grouped(passages).map((group) => {
+              {grouped(passages).map((group, index, groups) => {
                 const pair = layout === "parallel" && group[0]?.kind === "removed" && group.length === 2;
                 const shown = group.map((change) => (
                   <Row
                     key={passageKey(list, change)}
                     paired={pair}
+                    beside={actions?.beside}
                     kind={change.kind}
                     note={noteOf(list, change)}
                     action={actions?.passage(list, change)}
@@ -339,7 +384,8 @@ export function VersionComparison({
                 return group[0]!.kind === "same" ? (
                   <SameRows
                     key={`same-${passageKey(list, group[0]!)}`}
-                    count={group.length}
+                    leading={index > 0}
+                    trailing={index < groups.length - 1}
                     shown={group.some((change) => noteOf(list, change))}
                   >
                     {shown}

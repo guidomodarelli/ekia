@@ -18,7 +18,6 @@ import {
   RotateCcw,
   Sparkles,
   Square,
-  Volume2,
   X,
 } from "lucide-react";
 import { cn } from "cn";
@@ -248,7 +247,6 @@ export function DocumentChat({
   actions,
   controlKey,
   autoFocus = false,
-  onListen,
   boxId,
   onClose,
   className,
@@ -269,8 +267,6 @@ export function DocumentChat({
   actions: ChatActions;
   controlKey: boolean;
   autoFocus?: boolean;
-  /** Reads aloud what is selected. Absent where nothing is said. */
-  onListen?: ((selected: Selected) => void) | undefined;
   boxId: string;
   onClose?: () => void;
   className?: string;
@@ -827,14 +823,6 @@ export function DocumentChat({
             change((current) => ({ ...current, quote: "", place: undefined, observation: undefined }))
           }
         />
-        {fragment && onListen ? (
-          <IconButton
-            label="Escuchar el fragmento elegido"
-            size="icon-xs"
-            icon={<Volume2 className="size-3" />}
-            onClick={() => onListen(draft)}
-          />
-        ) : null}
         {fragment && draft.place && meaning ? (
           <MeaningForm
             saving={pending === "protect"}

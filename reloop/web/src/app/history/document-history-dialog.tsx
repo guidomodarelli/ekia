@@ -6,7 +6,7 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, History } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, History } from "lucide-react";
 import { SceneEffects } from "./scene-impact.tsx";
 import { newContentId } from "../../comun/content-id.ts";
 import { openComments } from "../../comun/document-comments.ts";
@@ -68,7 +68,7 @@ import { optionPicks, placedPicks, waitingPhrase, type WaitingPhrase } from "./p
 import { NOTHING_DECIDED, ProposalReview, type ProposalDecisions } from "./proposal-review.tsx";
 import { VersionFiguresTable } from "./version-figures.tsx";
 import { AcceptedOrigin, ExploreVersion, Origins, PromiseCheck, type ProposalRequest } from "./creative-paths.tsx";
-import { VersionListening } from "./version-listening.tsx";
+import { Timeline, TimelineEntry } from "../../ui/timeline.tsx";
 import { FavoriteToggle, useChangeMark, VersionNotes } from "./version-marks.tsx";
 import { ScriptPreview } from "./script-preview.tsx";
 import { VersionComparison, Words, type ComparisonLayout, type PassageNote } from "./version-comparison.tsx";
@@ -401,14 +401,18 @@ function HistoryBody({
                   aria-label="Detalles de las versiones"
                   className="min-w-0 border-t border-border pt-4 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-5"
                 >
-                  <h3 className="m-0 text-sm font-semibold">Detalles de las versiones</h3>
+                  <h3 className="m-0 text-sm font-semibold">
+                    {pair.from === pair.to
+                      ? `Detalles de ${versionName(pair.to)}`
+                      : `Comparación de ${versionName(pair.from)} con ${versionName(pair.to)}`}
+                  </h3>
                   {target.kind === "scenes" || pair.from === pair.to ? null : (
                     <VersionFiguresTable target={target} version={data.version} {...pair} />
                   )}
                   <div className="mt-4 border-t border-border pt-2">
                     {pair.to === "now" ? null : (
                       <VersionNotes
-                        key={pair.to}
+                        key={`notes-${pair.to}`}
                         number={pair.to}
                         mark={selected?.mark}
                         onChange={(change) => changeMark.mutateAsync({ number: Number(pair.to), change })}
@@ -418,7 +422,7 @@ function HistoryBody({
                       <AcceptedOrigin key={selected.source.candidate} id={selected.source.candidate} target={target} />
                     ) : null}
                     {pair.to !== "now" && onVariant ? (
-                      <ExploreVersion key={pair.to} number={pair.to} ask={onVariant} />
+                      <ExploreVersion key={`explore-${pair.to}`} number={pair.to} ask={onVariant} />
                     ) : null}
                   </div>
                 </aside>
@@ -565,13 +569,18 @@ function VersionList({
   // without any, the filter goes away and the whole list comes back
   const filtered = onlyFavorites && favorites.length > 0;
   const row = (version: VersionRef, title: string, detail: string, star?: ReactNode) => (
-    <li key={version} className="flex items-start gap-1">
-      <button type="button" className={ROW} aria-current={shown === version} onClick={() => onShow(version)}>
+    <TimelineEntry key={version} step={version === "now" ? revisions.length + 1 : version} current={shown === version}>
+      <button
+        type="button"
+        className={cn(ROW, "min-w-0 wrap-anywhere aria-[current=true]:bg-primary/10")}
+        aria-current={shown === version}
+        onClick={() => onShow(version)}
+      >
         <span className="block text-sm font-medium">{title}</span>
         <span className="block text-xs text-muted-foreground">{detail}</span>
       </button>
       {star}
-    </li>
+    </TimelineEntry>
   );
   return (
     <div className="min-h-0 overflow-y-auto overscroll-contain max-md:mb-3 max-md:max-h-[40svh]">
@@ -582,7 +591,7 @@ function VersionList({
       ) : null}
       {candidates.length ? (
         <>
-          <h3 className="m-0 px-2 text-xs text-muted-foreground">Propuestas sin resolver</h3>
+          <h3 className="m-0 px-2 text-xs text-muted-foreground">Propuestas pendientes</h3>
           <ul className="m-0 mb-3 list-none p-0">
             {candidates.map((one) => (
               <li key={one.id}>
@@ -603,13 +612,15 @@ function VersionList({
           </ul>
         </>
       ) : null}
-      <details open={!folded}>
+      {candidates.length && !folded ? <h3 className="m-0 mb-1 px-2 text-xs text-muted-foreground">Historial</h3> : null}
+      <details className="group/versions" open={!folded}>
         <summary
           className={cn(
-            "w-fit cursor-pointer rounded-sm px-2 py-1 text-xs text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+            "flex items-center gap-1 list-none [&::-webkit-details-marker]:hidden w-fit cursor-pointer rounded-sm px-2 py-1 text-xs text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
             !folded && "sr-only",
           )}
         >
+          <ChevronRight aria-hidden="true" className="size-4 group-open/versions:rotate-90" />
           {revisions.length === 1 ? "1 versión" : `${revisions.length} versiones`}
         </summary>
         {favorites.length ? (
@@ -617,7 +628,7 @@ function VersionList({
             Solo favoritas
           </Toggle>
         ) : null}
-        <ul aria-label="Versiones" className="m-0 list-none p-0">
+        <Timeline label="Versiones">
           {draft && !filtered
             ? row("now", "Ahora", `${authorName(draft.author)} · ${when(draft.at)} · Sin guardar como versión`)
             : null}
@@ -633,7 +644,7 @@ function VersionList({
               />,
             ),
           )}
-        </ul>
+        </Timeline>
       </details>
     </div>
   );
@@ -771,16 +782,6 @@ function Comparison({
             ))}
           </div>
         ) : null}
-        {from === to ? null : (
-          <VersionListening
-            target={target}
-            versions={[
-              { id: String(from), name: versionName(from), content: before.content },
-              { id: String(to), name: versionName(to), content: after.content },
-            ]}
-            first={[String(from), String(to)]}
-          />
-        )}
       </div>
       <VersionComparison
         diff={comparePieces(first, second)}
@@ -790,6 +791,7 @@ function Comparison({
         layout={layout}
         onLayoutChange={onLayoutChange}
         actions={{
+          beside: true,
           passage: (list, change) =>
             sides.map(({ version, pieces, index }) => {
               const position = index(change);
@@ -800,11 +802,12 @@ function Comparison({
               if (change.kind !== "moved" && now.some((piece) => canonical(piece) === canonical(source[position])))
                 return null;
               return (
-                <Button
+                <IconButton
                   key={version}
-                  variant="ghost"
-                  size="xs"
-                  className="-ml-2"
+                  label={`Recuperar de V${version}`}
+                  icon={<History />}
+                  size="icon-sm"
+                  className="pointer-coarse:size-10"
                   onClick={() => {
                     const picks = picksFor(list, source, now, position, change.kind === "moved");
                     onRecover({
@@ -820,9 +823,7 @@ function Comparison({
                           }),
                     });
                   }}
-                >
-                  <History aria-hidden="true" /> Recuperar de V{version}
-                </Button>
+                />
               );
             }),
           field: ({ field }) =>
@@ -830,10 +831,12 @@ function Comparison({
               ? null
               : sides.map(({ version, pieces }) =>
                   version === "now" || canonical(pieces.fields[field]) === canonical(current.fields[field]) ? null : (
-                    <Button
+                    <IconButton
                       key={version}
-                      variant="ghost"
-                      size="xs"
+                      label={`Recuperar de V${version}`}
+                      icon={<History />}
+                      size="icon-sm"
+                      className="pointer-coarse:size-10"
                       onClick={() =>
                         onRecover({
                           title: `Recuperar un dato de V${version}`,
@@ -841,9 +844,7 @@ function Comparison({
                           picks: [{ field }],
                         })
                       }
-                    >
-                      <History aria-hidden="true" /> Recuperar de V{version}
-                    </Button>
+                    />
                   ),
                 ),
         }}
@@ -902,15 +903,9 @@ function Proposal({
         {title}
       </h3>
       {title.endsWith(`V${candidate.data.base}`) ? null : (
-        <p className="mt-1 mb-0 text-sm text-muted-foreground">Sale de V{candidate.data.base}</p>
+        <p className="mt-1 mb-0 text-sm text-muted-foreground">Versión de origen · V{candidate.data.base}</p>
       )}
       <Origins origins={candidate.data.origins} />
-      <VersionListening
-        target={target}
-        versions={[{ id: "now", name: "Como está ahora", content: open.content }]}
-        options={optionsWith(history, candidateId)}
-        first={["now", candidateId]}
-      />
       <ProposalReview
         {...review}
         original={original}

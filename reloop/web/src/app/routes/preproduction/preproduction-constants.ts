@@ -17,16 +17,10 @@ export const PREPRODUCTION_STORAGE_KEYS = {
   lastScript: "preproduction_last_script",
   filter: "script_filter",
   seen: "seen_scripts",
-  /** «Leer mientras grabo»: the voice on («no» when off), the sounds, the chosen voice and the steps already seen. */
-  readingVoice: "reading_voice",
+  /** «Leer mientras grabo»: scroll speed, feedback sounds and tutorial progress. */
   readerSpeed: "reading_speed",
   readingSounds: "reading_sounds",
-  readingVoiceName: "reading_voice_name",
   readingTutorial: "reading_tutorial_seen",
-  /** «Escuchar»: how fast, with which pauses, and how fast each voice of this device turned out to be. */
-  listeningSpeed: "listening_speed",
-  listeningPause: "listening_pause",
-  listeningVoicePaces: "listening_voice_paces",
 } as const;
 
 /** The length bar: from 15 s to 90 s, 30 s until the person picks one; a tick every 15 s. */

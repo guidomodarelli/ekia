@@ -220,7 +220,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
           await route.continue();
         });
         await page.keyboard.type(" Mirá.");
-        await expect.poll(() => texts(page), { message: issue, timeout: 5000 }).toEqual([UNREAD, REJECTED]);
+        await expect.poll(() => texts(page), { message: issue, timeout: 5000 }).toEqual([REJECTED]);
         gate.open?.();
         // still a draft once it is saved, and after opening it again
         const saved = async () => (await (await page.request.get(path)).json()).ganchos[0].dice;
@@ -395,13 +395,13 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
       await description.focus();
       await page.keyboard.press("Control+End");
       await page.keyboard.type(" Cambia la hora.");
-      await expect.poll(() => texts(page), { message: issue, timeout: 5000 }).toEqual([UNREAD]);
+      await expect.poll(() => texts(page), { message: issue, timeout: 5000 }).toEqual([]);
       await page.keyboard.press("Tab");
       await page
         .getByText(/No se pudo guardar/)
         .first()
         .waitFor();
-      expect(await texts(page), `${issue}`).toEqual([UNREAD]);
+      expect(await texts(page), `${issue}`).toEqual([]);
     } finally {
       await browser.close();
     }
@@ -430,8 +430,10 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
       const top = async () => Math.round((await hook.boundingBox())!.y);
       const before = await top();
       expect(await texts(page), `${issue}`).toEqual([]);
+      const response = page.waitForResponse("**/verdicts");
       gate.open?.();
-      await page.getByText(UNREAD).waitFor();
+      await (await response).finished();
+      expect(await page.getByText(UNREAD).count(), `${issue}`).toBe(0);
       expect(await top(), "ERROR: el dictamen empujó el texto al llegar.").toBe(before);
 
       await page.unroute("**/verdicts");
@@ -442,7 +444,8 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
       expect(await texts(page), `${issue}`).toEqual([]);
       await page.unroute("**/verdicts");
       await retry.press("Enter");
-      await page.getByText(UNREAD).waitFor();
+      await retry.waitFor({ state: "hidden" });
+      expect(await page.getByText(UNREAD).count(), `${issue}`).toBe(0);
     } finally {
       await browser.close();
     }

@@ -71,6 +71,7 @@ function ReviewRow({
     <div
       className={cn(
         "mt-1 min-w-0",
+        failed ? "col-span-full" : "@min-[34rem]/script:mt-0 @min-[34rem]/script:ml-2",
         !vote &&
           !comments &&
           !pending &&
