@@ -231,10 +231,23 @@ export function waitingPhrase(
   return { list, from, leaves: new Map(matchPassages(list, source, now)).get(from) };
 }
 
-/** A phrase in the place the person chose. It leaves the one it had, so it is never there twice. */
-export function placedPicks({ list, from, leaves }: WaitingPhrase, place: PiecePlace): Pick[] {
-  const stays = leaves === undefined || ("over" in place && place.over === leaves);
-  return [...(stays ? [] : [{ list, remove: leaves }]), { list, from, place }];
+/** Whether something goes in before the first one, which is what lets a chosen opening or closing leave. */
+const opensWith = (list: PieceList, picks: readonly Pick[]) =>
+  picks.some(
+    (pick) => "from" in pick && pick.list === list && !!pick.place && "before" in pick.place && pick.place.before === 0,
+  );
+
+/**
+ * A phrase in the place the person chose. It leaves the one it had, so it is never there twice. The chosen opening or
+ * closing only leaves when another one takes its place.
+ */
+export function placedPicks({ list, from, leaves }: WaitingPhrase, place: PiecePlace, others: Pick[] = []): Pick[] {
+  const goes: Pick = { list, from, place };
+  const stays =
+    leaves === undefined ||
+    ("over" in place && place.over === leaves) ||
+    (CHOSEN_FIRST.has(list) && leaves === 0 && !opensWith(list, [...others, goes]));
+  return [...(stays ? [] : [{ list, remove: leaves }]), goes];
 }
 
 /** What to bring for the chosen changes, or null while one of them waits for a place. */
@@ -243,23 +256,23 @@ export function chosenPicks(
   chosen: (key: string) => boolean,
   places: Readonly<Record<string, PiecePlace>>,
 ): Pick[] | null {
+  const going = changes.filter(({ key, needs }) => chosen(key) && (needs === undefined || chosen(needs)));
+  const settled = going.map(({ picks, after }) => {
+    const alone = after !== undefined && !chosen(after);
+    return picks?.map((pick) =>
+      alone && "from" in pick && pick.place && "before" in pick.place && pick.place.before === 0
+        ? { ...pick, place: { before: 1 } }
+        : pick,
+    );
+  });
+  const others = settled.flatMap((picks) => picks ?? []);
   const picks: Pick[] = [];
-  for (const { key, picks: settled, waiting, after, needs } of changes) {
-    if (!chosen(key) || (needs !== undefined && !chosen(needs))) continue;
-    if (settled) {
-      const alone = after !== undefined && !chosen(after);
-      picks.push(
-        ...settled.map((pick) =>
-          alone && "from" in pick && pick.place && "before" in pick.place && pick.place.before === 0
-            ? { ...pick, place: { before: 1 } }
-            : pick,
-        ),
-      );
-      continue;
-    }
+  for (const [index, { key, waiting }] of going.entries()) {
+    const ready = settled[index];
     const place = places[key];
-    if (!place || !waiting) return null;
-    picks.push(...placedPicks(waiting, place));
+    if (ready) picks.push(...ready);
+    else if (place && waiting) picks.push(...placedPicks(waiting, place, others));
+    else return null;
   }
   return picks;
 }

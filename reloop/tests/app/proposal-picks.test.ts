@@ -193,4 +193,40 @@ describe("Sumar una propuesta a un texto que cambió", () => {
     expect(texts({ over: 0 })).toEqual([WORDS.C, WORDS.B]);
     expect(texts({ over: 2 })).toEqual(["Otra cosa muy distinta.", WORDS.B, WORDS.C]);
   });
+
+  it.each(["openings", "closings"] as const)(
+    "en %s, una alternativa que hoy es la elegida puede ir a cualquier lugar",
+    (list) => {
+      const [source, open] = [
+        textOf(list, ["Abrí la planilla nueva.", "Compará los precios viejos."]),
+        textOf(list, ["Compará los precios ahora.", "Abrí la planilla nueva."]),
+      ];
+      const waiting = waitingPhrase(list, source.lists[list]!, open.lists[list]!, 1);
+      expect(waiting.leaves).toBe(0);
+      const texts = (place: PiecePlace) =>
+        applyPicks(open, source, placedPicks(waiting, place)).lists[list]!.map(({ text }) => text);
+      expect(texts({ before: 2 })).toEqual([
+        "Compará los precios ahora.",
+        "Abrí la planilla nueva.",
+        "Compará los precios viejos.",
+      ]);
+      expect(texts({ before: 1 })).toEqual([
+        "Compará los precios ahora.",
+        "Compará los precios viejos.",
+        "Abrí la planilla nueva.",
+      ]);
+      expect(texts({ over: 1 })).toEqual(["Compará los precios ahora.", "Compará los precios viejos."]);
+      expect(texts({ over: 0 })).toEqual(["Compará los precios viejos.", "Abrí la planilla nueva."]);
+    },
+  );
+
+  it("si otro cambio pone la elegida, la que esperaba un lugar no queda dos veces", () => {
+    const open = textOf("openings", [WORDS.A, WORDS.B]);
+    const source = textOf("openings", [WORDS.C, WORDS.B, WORDS.A]);
+    const picks = placedPicks({ list: "openings", from: 2, leaves: 0 }, { before: 2 }, [
+      { list: "openings", from: 0, place: { before: 0 } },
+    ]);
+    const result = applyPicks(open, source, [{ list: "openings", from: 0, place: { before: 0 } }, ...picks]);
+    expect(result.lists.openings!.map(({ text }) => text)).toEqual([WORDS.C, WORDS.B, WORDS.A]);
+  });
 });
