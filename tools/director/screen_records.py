@@ -59,7 +59,7 @@ def _date(value, weekday, label):
     if chosen.weekday() != weekday:
         raise ValueError(f"{label} dice {WEEKDAYS[weekday]}, y el {chosen.day} de {MONTHS[chosen.month - 1]} de {chosen.year} es "
                          f"{WEEKDAYS[chosen.weekday()]}. Corregí day o date.")
-    return chosen
+    return value
 
 
 def _amount(pieces):
@@ -148,14 +148,15 @@ def _lines(sheet, screen, size):
 def _week(sheet, screen):
     column = (WIDTH - 2 * PADDING) / len(WEEKDAYS)
     height = 64 if screen["date"] is None else 112
+    today = screen["date"] and date.fromisoformat(screen["date"])
     for index, name in enumerate(WEEKDAYS):
         chosen = index == screen["weekday"]
         left = PADDING + index * column
         if chosen:
             sheet.shapes.append(("box", (left + 3, sheet.height, left + column - 3, sheet.height + height), ACCENT, 16))
         rows = [name[:3]]
-        if screen["date"]:
-            rows.append(str((screen["date"] + timedelta(days=index - screen["weekday"])).day))
+        if today:
+            rows.append(str((today + timedelta(days=index - screen["weekday"])).day))
         for row, text in enumerate(rows):
             weight = "SemiBold" if chosen else "Medium"
             sheet.letters.append((text, left + (column - measure(text, weight, NOTE_SIZE)) / 2, sheet.height + 32 + row * 46, weight,
@@ -190,7 +191,8 @@ def _hours(sheet, screen, size):
 def lay_record(sheet, screen, size, state):
     """Put the record on the sheet, from top to bottom."""
     if screen["component"] == "calendar" and screen["date"]:
-        state = f"{state} · {MONTHS[screen['date'].month - 1]} de {screen['date'].year}"
+        today = date.fromisoformat(screen["date"])
+        state = f"{state} · {MONTHS[today.month - 1]} de {today.year}"
     _title(sheet, screen, state)
     if screen["component"] == "calendar":
         _week(sheet, screen)

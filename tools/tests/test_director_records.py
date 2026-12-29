@@ -1,4 +1,6 @@
 """A form, a document, a quote and a calendar carry the data of the case, and what contradicts itself is refused."""
+import json
+
 import pytest
 
 from diagnostics import diagnostic
@@ -24,6 +26,14 @@ def test_every_state_is_read_and_drawn_apart():
     for component in RECORDS:
         drawn = [draw(record(component, state=state), {}).tobytes() for state in COMPONENTS[component]]
         assert len(set(drawn)) == len(drawn), diagnostic(f"Dos estados de {component} se ven igual.", "No se distinguirían.", FIX)
+
+
+def test_what_the_report_keeps_draws_the_same_screen():
+    for component, changes in (("form", {}), ("quote", {}), ("calendar", {"date": "2026-12-31"}), ("document", {})):
+        screen = record(component, **changes)
+        kept = json.loads(json.dumps(screen))
+        assert draw(kept, {}).tobytes() == draw(screen, {}).tobytes(), diagnostic(
+            f"{component} cambia al guardarse en el informe.", "Otro intento dibujaría otra cosa.", FIX)
 
 
 def record(component, **changes):
