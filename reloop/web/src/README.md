@@ -216,6 +216,12 @@ Convenciones:
   - En Guiones, conversar no cambia el guion ni crea una versión (`routes/preproduction/script-chat.tsx`,
     `tools/preproduction.py reply`). La conversación sigue al guion a la papelera y vuelve con él.
   - Las reglas de qué espera respuesta están en `comun/document-chat.ts`.
+  - Si lo elegido está dentro de un solo texto (`data-chat-field`), aparecen Mejorar, Acortar, Alternativas, Preguntar y
+    «Más» (`selection-actions.tsx`). Salen de un toque y no tocan el borrador. Lo que cruza varios textos es solo una cita.
+  - El fragmento viaja con las palabras de alrededor (`comun/document-selection.ts`). Reloop lo ubica al recibir el
+    mensaje y otra vez al contestar. Si cambió o puede ser más de uno, pide elegirlo de nuevo: nunca cambia otra frase.
+  - Faro contesta con `reply … --replace <mensaje> "<texto>"`. Eso crea una propuesta que cambia solo ese fragmento
+    (`server/storage/proposals.ts`), y «Ver el cambio» la abre en «Versiones» para aceptarla o descartarla.
 - **Ideas** (`routes/ideas/`): un solo cuadro (`new-idea-box.tsx`) para escribir o dictar (⌃ Control en la compu, el
   micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Faro con
   `tools/ideas.py organize`. Mientras haya una sin ordenar, la lista se vuelve a pedir cada 3 s y la fila dice

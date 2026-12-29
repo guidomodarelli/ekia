@@ -28,6 +28,6 @@ export const forecastRoutes = new Hono<ReloopEnv>()
     const sent = objectOrNull(c.req.valid("json"));
     if (!sent) return fail(400, "Falta la previsión.");
     const script = await scriptOf(c.env, sent.script);
-    const { number } = await confirmRevision(c.env, "scripts", script, savedAt(script));
-    return sendJson(c, await saveForecast(c.env, videoIdParam(c), script, number, sent));
+    const confirmed = async () => (await confirmRevision(c.env, "scripts", script, savedAt(script))).number;
+    return sendJson(c, await saveForecast(c.env, videoIdParam(c), script, confirmed, sent));
   });
