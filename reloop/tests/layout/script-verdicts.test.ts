@@ -72,10 +72,9 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
           },
           headers: { "x-reloop-author": "claude" },
         });
-        const { editado, versions } = (await (await page.request.get(`${path}/verdicts`)).json()) as ScriptVerdicts;
+        const { versions } = (await (await page.request.get(`${path}/verdicts`)).json()) as ScriptVerdicts;
         const answer = await page.request.post(`${path}/verdicts`, {
           data: {
-            editado_base: editado,
             fingerprint: id,
             decision: "candidate",
             score: 8.4,
@@ -87,7 +86,6 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
         // the highest score with a rejection is still a draft
         const rejection = await page.request.post(`${path}/verdicts`, {
           data: {
-            editado_base: editado,
             fingerprint: `${id}-2`,
             decision: "blocked",
             score: 10,
@@ -119,7 +117,20 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
         const saved = async () => (await (await page.request.get(path)).json()).ganchos[0].dice;
         await expect.poll(saved, { message: issue, timeout: 10_000 }).toBe("¿Cuál es la última? Mirá.");
         await page.reload();
-        await expect.poll(async () => (await texts(page))[0], { message: issue, timeout: 10_000 }).toBe(UNREAD);
+        const stale = "Borrador · cambió el gancho desde la V1";
+        await expect.poll(async () => (await texts(page))[0], { message: issue, timeout: 10_000 }).toBe(stale);
+        const why = page.getByRole("button", { name: stale });
+        await why.focus();
+        await page.keyboard.press("Enter");
+        await page
+          .getByText(
+            "Nadie leyó esta versión. Hay que volver a mirar si el gancho engancha y promete lo que sigue, si el desarrollo cumple esa promesa, " +
+              "si el cierre responde a lo que se contó y los tiempos. La lectura de la V1 sigue guardada: lista para " +
+              "grabar · 8,4 de 10.",
+          )
+          .waitFor();
+        if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/stale-${name}-${device}.png` });
+        await page.keyboard.press("Enter");
 
         await hook.focus();
         await page.keyboard.press("End");
@@ -157,7 +168,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
           },
           headers: { "x-reloop-author": "claude" },
         });
-        const { editado, versions } = (await (await page.request.get(`${path}/verdicts`)).json()) as ScriptVerdicts;
+        const { versions } = (await (await page.request.get(`${path}/verdicts`)).json()) as ScriptVerdicts;
         const observations = [
           note({ at: "D", kind: "editorial", quote: "misma fecha" }),
           note({ at: "B1", kind: "error", quote: "Ayer", field: "card" }),
@@ -166,7 +177,6 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
         ];
         const answer = await page.request.post(`${path}/verdicts`, {
           data: {
-            editado_base: editado,
             fingerprint: id,
             decision: "blocked",
             score: null,
@@ -244,10 +254,9 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
         },
         headers: { "x-reloop-author": "claude" },
       });
-      const { editado, versions } = (await (await page.request.get(`${path}/verdicts`)).json()) as ScriptVerdicts;
+      const { versions } = (await (await page.request.get(`${path}/verdicts`)).json()) as ScriptVerdicts;
       const answer = await page.request.post(`${path}/verdicts`, {
         data: {
-          editado_base: editado,
           fingerprint: id,
           decision: "candidate",
           score: 8.4,
@@ -283,7 +292,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
     const browser = await engine.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
-      const id = `20261229-22${name === "chromium" ? "0" : "1"}000`;
+      const id = `20261229-25${name === "chromium" ? "0" : "1"}000`;
       const path = `${app.url}/api/preproduction/scripts/${id}`;
       const saved = await page.request.put(path, {
         data: { titulo: "Un gancho", ganchos: [{ dice: "Mirá la hora." }], partes: [{ texto: "Compará." }] },

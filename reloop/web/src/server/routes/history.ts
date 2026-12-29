@@ -56,6 +56,7 @@ import {
 import { changeScript, savedAt, scriptKey } from "../storage/script-documents.ts";
 import { addProtection, readProtections, refuseLocked, removeProtection, unlock } from "../storage/protections.ts";
 import { changeScenes, MISSING_SCENES, readScenes } from "../storage/scenes.ts";
+import { readingsLost } from "../storage/script-verdicts.ts";
 import { episodeExists } from "../storage/series.ts";
 
 const MISSING_SCRIPT = "Ese guion no existe (¿lo borraste?)";
@@ -170,7 +171,7 @@ function protectedIn(
   current: RevisionContent,
   { content, lost }: ApplyPreview,
   candidate: Candidate | null,
-): ProtectedPreview {
+): Omit<ProtectedPreview, "unread"> {
   if (sameContent(current, content)) return { content, lost, broken: [], meanings: [] };
   const words = wordsLost(kind, protections, current, content);
   const broken = protections.filter(
@@ -284,7 +285,11 @@ export const historyRoutes = new Hono<ReloopEnv>()
         bring(kind, live, incoming, request, { ideas: known, episode }),
         incoming.candidate,
       );
-    if (request.preview) return sendJson(c, checked(document, ideas));
+    if (request.preview) {
+      const result = checked(document, ideas);
+      const unread = "ganchos" in document ? await readingsLost(c.env, document, result.content) : [];
+      return sendJson(c, { ...result, unread } satisfies ProtectedPreview);
+    }
     let lost: string[] = [];
     const signature: Signature = {
       ...signatureOf(c.req),

@@ -216,6 +216,17 @@ Convenciones:
   - En Guiones, conversar no cambia el guion ni crea una versión (`routes/preproduction/script-chat.tsx`,
     `tools/preproduction.py reply`). La conversación sigue al guion a la papelera y vuelve con él.
   - Las reglas de qué espera respuesta están en `comun/document-chat.ts`.
+- **Lecturas de un guion** (`comun/script-verdicts.ts`, `server/storage/script-verdicts.ts`): cada dictamen vale para
+  una apertura con su desarrollo y su cierre, tal como se leyeron.
+  - Si cambia el texto, para qué es, el público, las fuentes o el ritmo, la versión vuelve a borrador. La página dice qué
+    cambió, qué hay que volver a mirar (`checksAfter`) y conserva el resultado anterior. Otra apertura pide volver a
+    leer también el desarrollo y el cierre. Renombrar el guion o cambiar su estado no invalida nada.
+  - El público y las fuentes no salen de la carpeta de trabajo: el kit manda solo sus huellas (`readingBasis`).
+  - Un dictamen que llega cuando el guion ya cambió queda con la versión del historial que leyó (`readText`) y no aprueba
+    la de ahora. Tampoco reemplaza una lectura de una versión posterior, aunque llegue después.
+  - Proteger algo no invalida la lectura. Las ideas protegidas después de leer (`readAt`, la fecha en que se escribió la
+    revisión), o en una parte que cambió, figuran como no
+    comprobadas (`unchecked`).
   - Si lo elegido está dentro de un solo texto (`data-chat-field`), aparecen Mejorar, Acortar, Alternativas, Preguntar y
     «Más» (`selection-actions.tsx`). Salen de un toque y no tocan el borrador. Lo que cruza varios textos es solo una cita.
   - El fragmento viaja con las palabras de alrededor (`comun/document-selection.ts`). Reloop lo ubica al recibir el
@@ -318,7 +329,7 @@ Cada medición conserva qué significa:
 - **Distribución.** Orgánica, con publicidad o las dos sin separar (`organic`, `paid`, `mixed`). Los números orgánicos y los de un anuncio de la misma publicación son dos mediciones.
 - **Ventana.** Sin período, los números van desde la publicación hasta el día en que se leyeron (`capturedAt`). Con `from` y `to`, solo cubren esos días. **Cargar otra medición** empieza sin los números anteriores. **Corregir la última** los trae.
 - **Unidad y denominador.** La retención inicial y la finalización son porcentajes de las reproducciones. En CTR y conversión se elige sobre qué se calculan (`bases`). Un porcentaje sobre cero se rechaza.
-- **Consultas y conversiones.** Pasan fuera de la red, así que cuentan para el video solo con su origen (`origins`): cómo se sabe (`kind`), la referencia que lo prueba (`reference`, sin datos personales) y cuántas lo tienen (`count`). Sin origen quedan «sin atribución», aunque hayan llegado después de publicar. Un cero no necesita origen.
+- **Consultas y conversiones.** Pasan fuera de la red, así que cuentan para el video solo con su origen (`origins`): cómo se sabe (`kind`), la referencia que lo prueba (`reference`, sin datos personales) y cuántas lo tienen (`count`). Sin origen quedan «sin atribución», aunque hayan llegado después de publicar. Un cero no necesita origen. La conversión y el costo por cliente se muestran como se anotaron, sin comprobar de dónde vinieron.
 - **Procedencia.** `source` dice si se anotó a mano (`typed`), salió de una captura (`capture`) o de un archivo (`export`).
 - **Número que falta.** Cero es un número. Un campo vacío es un dato que nadie miró. `unavailable` guarda el motivo: sin permiso (`noAccess`), no corresponde (`notApplicable`) o muy pocos datos (`smallSample`).
 
@@ -331,6 +342,16 @@ curl "http://127.0.0.1:8795/api/outcomes/$VID"
 ```
 
 La respuesta trae `history` de más reciente a más antigua y `comparable` con la última medición de hasta 20 videos de la biblioteca, primero los medidos hace menos. Si hay más, llega `truncated: true`. El orden no es un ranking: fijate cuánto llevaba publicado cada video al medirlo.
+
+### Frase por frase
+
+Muestra en qué segundo del video se dice cada frase del guion, qué riesgo se había previsto y qué retención se midió. Sale de la última previsión, la transcripción del video y la medición elegida en el historial. Las reglas están en `comun/moments.ts` y `GET /api/forecasts/$VID/moments` da las frases sin los números.
+
+- **Tiempo real.** Una frase prevista a los 8 segundos que quedó a los 5 aparece a los 5, con su estimación al lado. Con «≈», el segundo se calcula dentro de un tramo de la transcripción. Lo que se cortó dice «No está en el video» y lo que se improvisó, «No está en el guion».
+- **Dos bandas.** «Riesgo editorial previsto» es una opinión y «Retención observada» es lo que midió la red. Se puede ocultar cada una. La tabla de abajo dice lo mismo y se recorre con el teclado.
+- **Medición por intervalos.** Se muestran los segundos medidos antes y después de la frase, nunca uno intermedio. Si abarcan más que la frase, lo aclara.
+- **Números de otro corte.** Un video sin medir muestra solo la lectura editorial. Si el archivo cambió (`replaced`), o la medición se leyó antes de subir el archivo que está ahora (`cutSince`), la retención no se muestra.
+- **Detalle.** Al elegir una frase se ven su cuadro, lo que esperabas, lo medido y otras explicaciones posibles. «Probar otra apertura» abre el guion con los otros ganchos desplegados (`#/g/<id>/hooks`). La nueva se escribe aparte. El gancho publicado y su previsión no cambian.
 
 ### Contra tus propios videos
 

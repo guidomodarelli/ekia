@@ -1,5 +1,6 @@
 """A comment, a message or a post is drawn whole, with the data of its case and nothing covered."""
 import json
+import weakref
 
 import numpy as np
 from PIL import Image
@@ -69,7 +70,9 @@ def test_a_long_name_and_text_never_cover_each_other_or_leave_the_screen(compone
 
 
 @pytest.mark.parametrize("figure, together", [
-    ("{precio} de contado", "$ 1.250.000"), ("{hora}, ¿dale?", "16 h"), ("US$ 45.000 final", "US$ 45.000"), ("20 % menos", "20 %")])
+    ("{precio} de contado", "$ 1.250.000"), ("{hora}, ¿dale?", "16 h"), ("US$ 45.000 final", "US$ 45.000"), ("20 % menos", "20 %"),
+    ("U$S 45.000 final", "U$S 45.000"), ("-$ 500 menos", "-$ 500"), ("$ 45 mil, ¿sí?", "$ 45 mil"), ("$ 2 millones", "$ 2 millones"),
+    ("$ 1 250 000 final", "$ 1 250 000"), ("16 horas antes", "16 horas"), ("30 € más", "30 €"), ("u$s 45.000 final", "u$s 45.000")])
 def test_a_figure_stays_on_one_line_with_its_symbol(figure, together):
     for filler in range(1, 24):   # pushes the figure through every position of the line
         sheet = compose(screen(text=f"{'a' * filler} {figure}"))
@@ -197,3 +200,34 @@ def test_the_draft_is_exported_with_its_own_screen(tmp_path, spoken_draft):   # 
     assert ff.duration(shot["path"]) > 0 and job["inserts"][0]["family"] == "auto", diagnostic(
         "La pantalla no llega al motor.", "La frase quedaría sin imagen.", FIX)
     json.dumps(ready.direction["scenes"])  # it goes to the report as it is
+
+
+def test_a_screen_with_many_values_does_not_keep_the_pictures_already_shown():
+    shows = [{"field": field, "at": 1 + index * .5} for index, field in enumerate(("marca", "modelo", "año"))]
+    resolved = screen(shows=[value["field"] for value in shows])
+    alive, most = [], 0
+    for picture in frames(resolved, shows, {}, 0, 0, 3 * FPS, FPS):
+        if not any(known() is picture for known in alive):
+            alive.append(weakref.ref(picture))
+        del picture
+        most = max(most, sum(known() is not None for known in alive))
+    assert len(alive) > 10, diagnostic("La pantalla no cambió al nombrar los datos.", "La prueba no mediría nada.", FIX)
+    assert most <= 2, diagnostic(
+        f"Quedaron {most} imágenes en memoria a la vez.", "Una pantalla con muchos datos agotaría la memoria.", FIX)
+
+
+@pytest.mark.parametrize("apart", [
+    "Códigos 101, 102, 103, 104, 105, 106, 107, 108.", "¿Tenés talles 100, 110, 120, 130, 140, 150 y 160?",
+    "Medidas: 100 200 300 400 500 600 700", "CBU 000 123 456 789 012 345 678 9"])
+def test_a_list_of_numbers_is_not_one_figure(apart):
+    sheet = compose(screen(text=apart))
+    sizes = {letter[4] for letter in sheet.letters if any(character.isdigit() for character in letter[0])}
+    assert sizes == {BODY_SIZES[0]}, diagnostic(
+        f"Varios números quedaron pegados como uno, con letra {sizes}.", "Un texto que entra se achicaría o se rechazaría.",
+        "Revisá _thousands en tools/director/screen_text.py.")
+
+
+def test_an_accent_written_apart_is_drawn_as_one_letter():
+    apart = "Soy I\u0301n\u0303igo Nu\u0301n\u0303ez, ¿cua\u0301nto sale?"
+    assert "Soy Íñigo Núñez, ¿cuánto sale?" in written(compose(screen(text=apart))), diagnostic(
+        "Una tilde quedó separada de su letra.", "Se vería una letra rota.", FIX)

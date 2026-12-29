@@ -99,7 +99,7 @@ def describe(screen):
     """One line for the catalog of the draft and the report."""
     if screen["component"] in RECORDS:
         parts = [*(f"{plain(name)}: {plain(value)}" for name, value in screen["fields"]),
-                 *(plain(text) for text in (screen["text"], screen["total"], screen.get("day", []), screen.get("time", [])) if text)]
+                 *(plain(text) for text in (screen["text"], screen["total"], screen.get("day", []), screen.get("date_text", []), screen.get("time", [])) if text)]
         return f"{plain(screen['name'])}, {STATES[screen['state']].lower()} · {', '.join(parts)}"
     return f"{CHANNELS[screen['channel']][0]}, {STATES[screen['state']].lower()} · {plain(screen['name'])}: {plain(screen['text'])}"
 
@@ -242,18 +242,22 @@ def _light(at, moments, time):
 
 
 def frames(screen, shows, files, start, first, count, fps):
-    """One picture per frame: it rises into place and lights each value while the voice names it."""
-    drawn, stills = {}, {}
+    """One picture per frame: it rises into place and lights each value while the voice names it.
+
+    Neither the lights nor the entrance come back to an earlier picture, so only the last one of each is worth keeping:
+    all of them together would be hundreds of megabytes in a screen with many values.
+    """
+    still = drawn = still_state = drawn_state = None
     moments = sorted(value["at"] for value in shows)
     for index in range(first, first + count):
         time = index / fps
         lit = tuple((value["field"], _light(value["at"], moments, time)) for value in shows)
         entered = _eased(time - start + 1 / fps, ENTER)
-        if (lit, entered) not in drawn:
-            if lit not in stills:
-                stills[lit] = draw(screen, files, dict(lit))
-            drawn[lit, entered] = _risen(stills[lit], entered)
-        yield drawn[lit, entered]
+        if lit != still_state:
+            still, still_state = draw(screen, files, dict(lit)), lit
+        if (lit, entered) != drawn_state:
+            drawn, drawn_state = _risen(still, entered), (lit, entered)
+        yield drawn
 
 
 def _risen(still, entered):
