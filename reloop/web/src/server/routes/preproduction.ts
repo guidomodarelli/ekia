@@ -40,6 +40,7 @@ import {
   type ScriptSummary,
   type Style,
 } from "../storage/preproduction.ts";
+import { deleteScriptChat } from "../storage/document-chat.ts";
 import { changeScript, savedAt } from "../storage/script-documents.ts";
 import {
   contentDispositionOf,
@@ -155,6 +156,7 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
           await deleteHistory(c.env, "scripts", trashed.id);
           await deleteVerdicts(c.env, trashed.id);
           await deleteSignals(c.env, trashed.id);
+          await deleteScriptChat(c.env, trashed.id);
         }
         await c.env.VIDEOS.delete(`${PRE_TRASH}${trashed.id}.json`);
       }

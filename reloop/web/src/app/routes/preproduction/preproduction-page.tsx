@@ -71,6 +71,8 @@ import {
   RECONNECT_MS,
   VISIBLE_REFRESH_DELAY_MS,
 } from "./preproduction-constants.ts";
+import { useReadingPosition } from "../../document-chat/use-reading-position.ts";
+import { ScriptChat } from "./script-chat.tsx";
 import { SCRIPT_VERSIONS_ID } from "./script-actions.tsx";
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
 import { isIntent, isShape, type ScriptIntent, type ScriptShape } from "./script-intent-model.ts";
@@ -568,6 +570,7 @@ function ScriptWorkspace() {
 
   const selecting = showsList && selection.ids.length > 0;
   const opened = shown?.script;
+  useReadingPosition("scripts", opened?.id ?? null);
 
   const offNotice = list.isError ? (
     <Notice tone="warning" title="Reloop está apagado." className="mb-6">
@@ -680,7 +683,7 @@ function ScriptWorkspace() {
           />
         </main>
       ) : (
-        <main className="mx-auto max-w-[760px] px-4 pt-6 sm:px-6 sm:pt-8 xl:max-w-[70rem]">
+        <main className="mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-6 sm:px-6 sm:pt-8 xl:max-w-[70rem] [&>*]:w-full [&>*]:min-w-0">
           {offNotice}
           {aboutScript.status}
           {opened && shown ? (
@@ -738,6 +741,14 @@ function ScriptWorkspace() {
               <Skeleton className="h-40 w-full" />
             </div>
           )}
+          {opened ? (
+            <ScriptChat
+              key={opened.id}
+              id={opened.id}
+              title={plainTextOf(opened.titulo) || "Tu guion"}
+              version={historyLabel(versions.data)}
+            />
+          ) : null}
         </main>
       )}
       {opened ? (

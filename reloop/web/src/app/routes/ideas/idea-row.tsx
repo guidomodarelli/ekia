@@ -125,6 +125,7 @@ export function IdeaRow({
               />
               {raw ? null : (
                 <IconButton
+                  id={ideaChatId(idea.id)}
                   label={`Editar «${name}» con Faro`}
                   icon={<Sparkles className="size-4" />}
                   onClick={onChat}
@@ -189,6 +190,9 @@ export function IdeaRow({
     </li>
   );
 }
+
+/** The button that opens the conversation about an idea: the focus goes back there. */
+export const ideaChatId = (id: string) => `idea-chat-${id}`;
 
 /** The button that opens the versions of an idea: the focus goes back there. */
 export const ideaVersionsId = (id: string) => `idea-versions-${id}`;

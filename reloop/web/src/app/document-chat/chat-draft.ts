@@ -1,0 +1,73 @@
+/**
+ * What the person left half done in the conversation about each document, for as long as the tab lives: the text, the
+ * words they had selected, whether the conversation was unfolded and where they were reading. Each document has its own.
+ */
+export interface ChatDocument {
+  kind: "ideas" | "scripts";
+  id: string;
+}
+
+export interface ChatDraft {
+  text: string;
+  quote: string;
+  /** The conversation was unfolded. */
+  unfolded: boolean;
+  /** The last send, to repeat it as the same message when its answer was lost. */
+  attempt?: { id: string; text: string; quote: string } | undefined;
+}
+
+const EMPTY_DRAFT: ChatDraft = { text: "", quote: "", unfolded: false };
+const keyOf = ({ kind, id }: ChatDocument, what: string) => `document-chat:${kind}:${id}:${what}`;
+const ACTIVE_IDEA = "document-chat:active-idea";
+
+function read(key: string): string | null {
+  try {
+    return sessionStorage.getItem(key);
+  } catch (storageError) {
+    console.warn(`chat-draft:read no pudo leer ${key}`, storageError);
+    return null;
+  }
+}
+
+function write(key: string, value: string | null): void {
+  try {
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, value);
+  } catch (storageError) {
+    console.warn(`chat-draft:write no pudo guardar ${key}`, storageError);
+  }
+}
+
+export function readDraft(document: ChatDocument): ChatDraft {
+  const saved = read(keyOf(document, "draft"));
+  if (!saved) return EMPTY_DRAFT;
+  try {
+    return { ...EMPTY_DRAFT, ...(JSON.parse(saved) as Partial<ChatDraft>) };
+  } catch (parseError) {
+    console.warn(`chat-draft:readDraft el borrador de ${document.kind}/${document.id} no es JSON`, parseError);
+    return EMPTY_DRAFT;
+  }
+}
+
+export const saveDraft = (document: ChatDocument, draft: ChatDraft): void =>
+  write(keyOf(document, "draft"), JSON.stringify(draft));
+
+/** The draft once Reloop has its last send: what was written after it stays. */
+export function withoutSent(draft: ChatDraft): ChatDraft {
+  const { attempt } = draft;
+  if (!attempt) return draft;
+  return {
+    ...draft,
+    attempt: undefined,
+    text: draft.text === attempt.text ? "" : draft.text,
+    quote: draft.quote === attempt.quote ? "" : draft.quote,
+  };
+}
+
+export const readPosition = (document: ChatDocument): number => Number(read(keyOf(document, "position"))) || 0;
+export const savePosition = (document: ChatDocument, top: number): void =>
+  write(keyOf(document, "position"), String(Math.round(top)));
+
+/** The idea whose conversation is open. */
+export const readActiveIdea = (): string | null => read(ACTIVE_IDEA);
+export const saveActiveIdea = (id: string | null): void => write(ACTIVE_IDEA, id);

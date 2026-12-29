@@ -2,9 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Idea } from "../../web/src/app/api/queries/ideas.ts";
 import {
-  awaitsClaude,
   bodyPreview,
-  chatWaitText,
   countInFilter,
   hasIdeasWaitingForClaude,
   ideaAsScriptIdea,
@@ -67,27 +65,6 @@ describe("raw ideas", () => {
     expect(rawIdeaMark({ enabled: true, listening: false })).toBe("Sin ordenar");
     expect(rawIdeaMark({ enabled: true, listening: true, claude: "needs_authorization" })).toBe("Sin ordenar");
     expect(rawIdeaMark(null)).toBe("Sin ordenar");
-  });
-});
-
-describe("the conversation with Claude", () => {
-  it("waits for Claude while the last message is the person's", () => {
-    expect(awaitsClaude(idea("a", "new"))).toBe(false);
-    expect(awaitsClaude(withMessages("person"))).toBe(true);
-    expect(awaitsClaude(withMessages("person", "claude"))).toBe(false);
-    expect(awaitsClaude(withMessages("person", "claude", "person"))).toBe(true);
-  });
-
-  it("distingue el interruptor apagado, la conexión y la sesión necesaria para editar", () => {
-    expect(chatWaitText({ enabled: true, listening: true, claude: "ready" })).toBe("Faro está editando…");
-    expect(chatWaitText({ enabled: true, working: true })).toBe("Faro está editando…");
-    expect(chatWaitText({ enabled: true, starting: true })).toBe("Faro está editando…");
-    expect(chatWaitText({ enabled: true, listening: false })).toContain("no está corriendo");
-    expect(chatWaitText({ enabled: true, listening: true, provider: "codex", codex: "needs_authorization" })).toContain(
-      "codex login",
-    );
-    for (const off of [{ enabled: false }, null])
-      expect(chatWaitText(off)).toBe("Faro está apagado: prendelo para que te responda.");
   });
 });
 

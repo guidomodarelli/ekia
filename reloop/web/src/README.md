@@ -205,15 +205,23 @@ Convenciones:
   (`refusalOfStoryFile`: foto hasta 20 MB, video hasta 100 MB). `/stories?open=<id>` abre esa historia. Las historias guardadas conservan
   su vínculo con el guion. En el celular se puede editar, copiar el texto, guardar el archivo y compartirlo si el navegador lo admite. El primer toque prepara el archivo y el segundo abre la hoja de compartir. Borrar manda la historia a la papelera 7 días
   («Deshacer»); sus archivos se borran al vaciarla.
+- **Chat de un documento** (`document-chat/`): la misma caja para hablar con Faro en Ideas y en Guiones. Queda pegada
+  abajo, sobre el teclado del celu (`use-chat-dock.ts`), y le guarda su lugar al botón flotante de Faro
+  (`data-attentive-seat`). Dice de qué documento y versión se habla y quién contesta. Se ve la última respuesta, y
+  «Conversación» despliega el resto. Lo que la persona selecciona en el documento viaja con el mensaje. El borrador, el
+  fragmento y la posición de lectura quedan por documento mientras viva la pestaña (`chat-draft.ts`).
+  - Cada mensaje va a un solo asistente. Si la persona cambia de asistente, el chat lo avisa y ofrece pedírselo al nuevo.
+    El nuevo recibe lo que ya se conversó, pero no lo que espera a otro ni lo que se le canceló a otro.
+    Si se corta la conexión, lo escrito queda y volver a mandarlo no lo repite.
+  - En Guiones, conversar no cambia el guion ni crea una versión (`routes/preproduction/script-chat.tsx`,
+    `tools/preproduction.py reply`). La conversación sigue al guion a la papelera y vuelve con él.
+  - Las reglas de qué espera respuesta están en `comun/document-chat.ts`.
 - **Ideas** (`routes/ideas/`): un solo cuadro (`new-idea-box.tsx`) para escribir o dictar (⌃ Control en la compu, el
   micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Faro con
   `tools/ideas.py organize`. Mientras haya una sin ordenar, la lista se vuelve a pedir cada 3 s y la fila dice
-  «Ordenando…» (Faro puede trabajar) o «Sin ordenar». Cada idea ordenada tiene «Editar con Faro»
-  (`idea-chat-sheet.tsx`): un `Sheet` (del costado en la compu, desde abajo en el celu o en menos de 768 px) con la
-  idea como está ahora, la conversación como filas (`messages`, la de Claude con una línea violeta) y el mismo cuadro
-  para escribir o dictar (`dictated-box.tsx`, que usa también la idea nueva; ⌃ Control dicta en el cuadro que está a la
-  vista). El mensaje va a Faro como «Editar ideas» y Claude contesta con `tools/ideas.py reply`; mientras
-  espera, el panel dice «Faro está editando…» o que Faro está apagado, y la lista se vuelve a pedir cada 3 s.
+  «Ordenando…» (Faro puede trabajar) o «Sin ordenar». Cada idea ordenada tiene «Editar con Faro»,
+  que abre su chat al pie de la página (abajo, «Chat de un documento»). Faro contesta con `tools/ideas.py reply`, que
+  también edita la idea.
   Las relaciones entre ideas (`links`, guardadas una sola vez en la idea que las declara; `ideaRelations` las muestra en
   las dos) y lo que Claude fusionó en una idea (`merges`) van en `idea-relations.tsx`: «Variante de …», «Variantes: …» y
   «Relacionada con: …» como links que llevan a esa idea (si el filtro la esconde, pasa a «Todas» y la resalta), con ✕

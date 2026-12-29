@@ -382,14 +382,15 @@ class IdeasTests(ClaudeAtentoCase):
 
 class IdeaChatTests(ClaudeAtentoCase):
     def test_a_message_about_an_idea_opens_claude_to_edit_it(self):
-        """«Editar con Claude» (30/11/2026): a message of the person about an idea opens Claude atento to answer it with
+        """«Editar con Faro» (30/11/2026): a message of the person about an idea opens Claude atento to answer it with
         `ideas.py reply`. The card says «Editar 1 idea» (never the person's words as the task) and a good run sends no
         «listo para revisar» notification: the panel shows the answer by itself."""
         status, idea = self.server.request("POST", "/api/ideas", {"title": "Reel de luz"})
         self.assertEqual(status, 200, idea)
         self.switch(True)
         self.start_with_reloop()
-        status, waiting = self.server.request("POST", f"/api/ideas/{idea['id']}/messages", {"text": "que sea de noche"})
+        status, waiting = self.server.request("POST", f"/api/ideas/{idea['id']}/messages",
+                                              {"id": "a1b2c3d4e5f6", "text": "que sea de noche", "provider": "claude"})
         self.assertEqual(status, 200, waiting)
         run = wait_for(lambda: (self.runs(finished_only=True) or [None])[0], JOB_WITHIN_SECONDS,
                        "ERROR: mandar un mensaje sobre una idea no abrió a Claude. POR QUÉ: Claude atento lo tiene que "
@@ -402,7 +403,7 @@ class IdeaChatTests(ClaudeAtentoCase):
         self.assertIn("ideas.py reply", run["prompt"])
         progress = wait_for(lambda: self.finished_progress(True), 20, "ERROR: la tarjeta no muestra el fin del trabajo.")
         self.assertEqual(progress["task"], "Editar 1 idea", "ERROR: la tarjeta de Claude atento no dice qué hace con la "
-                         "conversación. CÓMO: watcher.task_title con RX_IDEA_JOBS.")
+                         "conversación. CÓMO: watcher.task_title con RX_TEXT_JOBS.")
         self.wait_until_listened()   # the batch closes on the next poll: that is when a notification would go out
         log_path = os.path.join(self.state_dir, "ayudante.log")
         with open(log_path, encoding="utf-8", errors="replace") as log:
