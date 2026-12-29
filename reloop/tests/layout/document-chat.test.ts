@@ -202,13 +202,19 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
         const history = chat.getByRole("button", { name: "Ver conversación (2)" });
         expect(await history.isVisible(), `${misplaced}`).toBe(false);
         const toggle = page.locator("[data-atento-abrir]");
-        await toggle.click();
+        const reading = await scrollTop(page);
+        await toggle.press("Enter");
         const panel = page.locator("[data-atento-panel]");
         await panel.waitFor();
         const rect = (await panel.boundingBox())!;
         expect(rect.x, `${covered}`).toBeGreaterThanOrEqual(0);
         expect(rect.x + rect.width, `${covered}`).toBeLessThanOrEqual(viewport.width);
-        await toggle.click();
+        await page.keyboard.press("Escape");
+        await panel.waitFor({ state: "hidden" });
+        expect(
+          await scrollTop(page),
+          "ERROR: abrir Faro mueve el guion. POR QUÉ: se pierde el renglón de lectura. CÓMO: revisá focusedLine en use-chat-dock.ts.",
+        ).toBe(reading);
         await restore.press("Space");
         expect(await answer.getByText("Sí, se entiende.").isVisible(), `${mixed}`).toBe(true);
         await history.click();
