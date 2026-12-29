@@ -6,6 +6,7 @@ import {
   basedMetrics,
   bases,
   daysLive,
+  distributions,
   metrics,
   metricNames,
   missingReasons,
@@ -50,8 +51,11 @@ function windowOf(values: Outcome) {
 
 /** Where the numbers come from and what they cover, only what was filled in. */
 function contextOf(values: Outcome) {
-  const { platform, account, campaign, audience } = values;
-  return [platform && platforms[platform], account, campaign, audience, windowOf(values)].filter(Boolean).join(" · ");
+  const { platform, account, distribution, campaign, audience } = values;
+  const spread = distribution && distributions[distribution];
+  return [platform && platforms[platform], account, spread, campaign, audience, windowOf(values)]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** Who gave the numbers and when, and the publication itself when it is a link. */

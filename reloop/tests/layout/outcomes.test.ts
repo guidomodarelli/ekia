@@ -164,4 +164,68 @@ describe.each(Object.entries(BROWSERS))("Resultados en %s", (name, engine) => {
       await browser.close();
     }
   }, 90_000);
+
+  it("en el celular, completar la distribución alcanza para ver el video contra los comparables", async () => {
+    const referenceIssue =
+      "ERROR: la referencia no siguió a los números. POR QUÉ: se compara solo con videos equivalentes. " +
+      "CÓMO: revisá components/outcomes/reference-section.tsx y comun/references.ts.";
+    const browser = await engine.launch();
+    try {
+      const page = await (await browser.newContext({ viewport: { width: 375, height: 812 } })).newPage();
+      const script = "20261229-14000" + Object.keys(BROWSERS).indexOf(name);
+      const put = await page.request.put(`${app.url}/api/preproduction/scripts/${script}`, {
+        data: {
+          titulo: "Comparar " + name,
+          ganchos: [{ dice: "Abrí la última." }],
+          partes: [{ texto: "Mirá la hora." }],
+          intencion: "educar",
+          forma: "demo",
+        },
+      });
+      const { editado } = (await put.json()) as { editado: number };
+      const account = "cuenta " + name;
+      const addMeasured = async (views: number, extra: object) => {
+        const started = await page.request.post(`${app.url}/api/upload/start`, {
+          data: { title: `Con ${views}`, type: "video/mp4", duration: 12 },
+        });
+        const { vid } = (await started.json()) as { vid: string };
+        const opened = await page.request.post(`${app.url}/api/upload/open?vid=${vid}&type=video/mp4`, { data: {} });
+        const { uploadId } = (await opened.json()) as { uploadId: string };
+        const part = await page.request.put(`${app.url}/api/upload/part?vid=${vid}&uploadId=${uploadId}&n=1`, {
+          data: Buffer.from("not really a video"),
+        });
+        await page.request.post(`${app.url}/api/upload/finish`, {
+          data: { vid, uploadId, parts: [await part.json()] },
+        });
+        const forecast = await page.request.post(`${app.url}/api/forecasts/${vid}`, {
+          data: { script, editado_base: editado, opening: 1, hypothesis: "Siguen." },
+        });
+        expect(forecast.status(), `${referenceIssue}`).toBe(200);
+        const days = { publishedAt: "2026-12-01", capturedAt: "2026-12-08" };
+        const saved = await page.request.put(`${app.url}/api/outcomes/${vid}`, {
+          data: { revision: 0, values: { platform: "instagram", account, ...days, views, ...extra } },
+        });
+        expect(saved.status(), `${referenceIssue}`).toBe(200);
+        return vid;
+      };
+      for (const views of [100, 200, 300, 400, 500]) await addMeasured(views, { distribution: "organic" });
+      const vid = await addMeasured(450, {});
+
+      const dialog = await openResults(page, vid);
+      await dialog.getByText(/falta saber más de este/).waitFor();
+      await dialog.getByRole("button", { name: "Corregir la última" }).press("Enter");
+      await dialog.getByRole("combobox", { name: "Distribución" }).selectOption("Orgánica");
+      await dialog.getByRole("button", { name: "Guardar resultados" }).press("Enter");
+      const row = dialog.getByRole("row", { name: /^Reproducciones De 100 a 500, en 5 videos/ });
+      await row.waitFor();
+      expect(await row.getByRole("cell").allTextContents(), `${referenceIssue}`).toEqual(["450", "300", "+50 %"]);
+      const spare = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
+      expect(spare, `${referenceIssue}`).toBeLessThanOrEqual(0);
+      await dialog.getByRole("button", { name: "Qué videos se compararon" }).press("Enter");
+      await dialog.getByRole("link", { name: "Con 300" }).waitFor();
+      if (process.env.SHOT) await dialog.screenshot({ path: `${process.env.SHOT}/reference-${name}.png` });
+    } finally {
+      await browser.close();
+    }
+  }, 90_000);
 });

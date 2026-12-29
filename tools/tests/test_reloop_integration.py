@@ -1392,6 +1392,7 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(first.returncode, 0, reason + first.stderr)
         kept = json.loads(first.stdout)
         self.assertEqual((kept["opening"], kept["heard"], kept["retrospective"]), (2, 2, False), reason)
+        self.assertIn("todavía no tiene números", run_reloop(self, "reference", vid).stderr)
         self.server.request("PUT", f"/api/outcomes/{vid}", {"revision": 0, "values": {"views": 40}})
         late = run_reloop(self, "forecast", vid, "--script-id", script_id, "--hypothesis", "Se entiende.", "--seen", "no")
         self.assertTrue(json.loads(late.stdout)["retrospective"], reason)
@@ -1403,6 +1404,9 @@ class ReloopPromisesTests(unittest.TestCase):
         for wrong in (["--hypothesis", "Sin guion"], ["--script-id", script_id, "--hypothesis", "A", "--quote", "frase sola"],
                       ["--script-id", script_id, "--hypothesis", "A", "--opening", "7"]):
             self.assertNotEqual(run_reloop(self, "forecast", vid, *wrong).returncode, 0, reason)
+        # with numbers it says what this video does not tell
+        reference = json.loads(run_reloop(self, "reference", vid).stdout)
+        self.assertEqual((reference["missing"][:3], reference["metrics"]), (["platform", "account", "distribution"], []), reason)
 
     def test_a_series_claude_saves_reaches_the_page_and_its_episodes_link_to_their_scripts(self):
         """Series (`/series`, 08/12/2026): `series.py save` puts a series in Reloop with its episodes (ids, days from
