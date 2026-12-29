@@ -124,7 +124,7 @@ export function OptionBar({
             <ChevronLeft aria-hidden="true" />
           </Button>
         ) : null}
-        <p role="status" aria-label={title} className="m-0 text-sm tabular-nums">
+        <p role="status" aria-label={title} className={option.of > 1 ? "m-0 text-sm tabular-nums" : "sr-only"}>
           {option.of > 1 ? `${option.number} de ${option.of}` : "Una opción"}
         </p>
         {several ? (

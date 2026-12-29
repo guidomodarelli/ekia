@@ -192,6 +192,20 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
         await expect.poll(() => box.evaluate((node) => node === document.activeElement), { message: issue }).toBe(true);
         await page.keyboard.type("En la toma se ven las dos.");
         await shoot(page, `answer-${width}`);
+        // La respuesta ya está guardada aunque siga en viaje la actualización de Versiones.
+        const historyUrl = `${app.url}/api/history/scripts/${id}`;
+        let release!: () => void;
+        const pending = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await page.route(
+          historyUrl,
+          async (route) => {
+            await pending;
+            await route.continue();
+          },
+          { times: 1 },
+        );
         await page.keyboard.press("Control+Enter");
         await page.getByText("Tu respuesta: En la toma se ven las dos.").waitFor();
         const items = first(page).getByRole("listitem");
@@ -203,6 +217,7 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
         await expect
           .poll(() => reply.evaluate((node) => node === document.activeElement), { message: issue })
           .toBe(true);
+        release();
         await page.keyboard.type("Fue así.");
         await page.keyboard.press("Control+Enter");
         await page.getByText("Tu respuesta: Fue así.").waitFor();
