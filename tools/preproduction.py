@@ -272,10 +272,11 @@ def new_id():
     return time.strftime("%Y%m%d-%H%M%S")
 
 
-def free_id():
+def free_id(reserved_ids=()):
     """A new id no other script uses: with the time down to the second, two saves in the same second overwrote each other (28/11/2026)."""
     base = new_id()
     used = {g.get("id") for g in reloop.request("GET", "/api/preproduction").get("guiones") or []}
+    used.update(reserved_ids)
     gid, n = base, 2
     while gid in used:
         gid, n = f"{base}-{n}", n + 1
@@ -1177,7 +1178,8 @@ def print_signals(signals):
         print(f"    {line}")
 
 
-def save(path, gid=None, open_browser=False, *, review_path=None, check_only=False):
+def save(path, gid=None, open_browser=False, *, review_path=None, check_only=False, on_id=None, reserved_ids=()):
+    """Check a script and save it. `on_id` gets its id before anything is written, so a cut save can be repeated on it."""
     if gid and not ID_PATTERN.fullmatch(gid):
         sys.exit("El id tiene que ser como 20261108-153000")
     document = read_json(path)
@@ -1226,7 +1228,9 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     basis = reading_basis(audience, review)
     if basis:
         g["readingBasis"] = basis
-    gid = gid or free_id()
+    gid = gid or free_id(reserved_ids)
+    if on_id:
+        on_id(gid)
     if isinstance(g.get("recursos"), dict) and isinstance(g["recursos"].get("archivos"), list):
         upload_resource_files(gid, g, files)
     saved = reloop.request("PUT", f"/api/preproduction/scripts/{gid}", g)
