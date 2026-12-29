@@ -9,8 +9,9 @@
  *
  * «Editar con Faro»: the person talks with Claude about an organized idea (`POST /api/ideas/:id/messages`, 409 for a
  * raw one), takes it back (`…/messages/cancel`) or asks again (`…/messages/retry`). Each message goes to Claude atento as
- * an «Editar ideas» change, and Claude answers with `ideas.py reply` (`POST /api/ideas/:id/reply`: the idea's new fields
- * and its message in one step, 409 when nothing waits).
+ * an «Editar ideas» change, and Claude answers with `ideas.py reply` (`POST /api/ideas/:id/reply`: its message and, when
+ * it changes the idea, the new fields with the `version` they start from). What it changes waits as a proposal; 409 when
+ * nothing waits or the idea changed meanwhile.
  *
  * Relations (`storage/idea-links.ts`): `links` on `POST /api/ideas` and on organize (404 for an idea that is not there),
  * `DELETE /api/ideas/:id/links/:other` removes one by hand, and `POST /api/ideas/:id/merge` merges a raw idea (`from`)
@@ -211,7 +212,7 @@ export const ideasRoutes = new Hono<ReloopEnv>()
     return sendJson(c, {
       ideas: ideas.flatMap((idea) => {
         const chat = chatFor(idea.messages, provider);
-        return chat ? [{ ...idea, ...chat }] : [];
+        return chat ? [{ ...idea, ...chat, version: versionStamp("ideas", idea) }] : [];
       }),
     });
   })

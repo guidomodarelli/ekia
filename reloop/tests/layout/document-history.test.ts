@@ -237,6 +237,118 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
     }
   }, 60_000);
 
+  it.each([
+    ["celular", PHONE],
+    ["computadora", COMPUTER],
+  ])(
+    "suma dos de tres cambios de Faro, avisa los que van juntos y un doble clic guarda una sola versión (%s)",
+    async (screen, viewport) => {
+      const browser = await engine.launch();
+      try {
+        const page = await browser.newPage({ viewport });
+        page.setDefaultTimeout(10_000);
+        const title = `Planillas en ${name} (${screen})`;
+        const paragraphs = [FIRST, "Compará la hora del último cambio.", LAST];
+        const data = { title, body: paragraphs.join("\n\n"), tags: ["orden"] };
+        const idea = await (await page.request.post(`${app.url}/api/ideas`, { data, headers: asClaude })).json();
+        const message = "a1b2c3d4e5f6";
+        await page.request.post(`${app.url}/api/ideas/${idea.id}/messages`, {
+          data: { id: message, text: "Hacela más corta", provider: "claude" },
+        });
+        // two changes that say the same thing in another place, and one of its own
+        const body = ["Abrí las dos planillas y compará la hora del último cambio.", "Borrá la más vieja."].join(
+          "\n\n",
+        );
+        const reply = await page.request.post(`${app.url}/api/ideas/${idea.id}/reply`, {
+          data: { answers: message, message: "Junté dos pasos.", body, tags: ["archivos"], version: idea.draft.id },
+          headers: asClaude,
+        });
+        expect(reply.status(), `${issue}`).toBe(200);
+        const stored = async () =>
+          (await read(page, "/api/ideas")).ideas.find((one: { id: string }) => one.id === idea.id);
+        expect((await stored()).body, `${issue}`).toBe(data.body);
+
+        await page.goto(`${app.url}/ideas`);
+        const opener = page.getByRole("button", { name: `Versiones de «${title}»` });
+        await opener.press("Enter");
+        const dialog = dialogOf(page);
+        await dialog.getByRole("button", { name: /^Propuesta sobre V1/ }).press("Enter");
+        const boxes = dialog.getByRole("checkbox");
+        await boxes.first().waitFor();
+        const total = await boxes.count();
+        const tags = dialog.getByRole("checkbox", { name: "Sumar el cambio de «Etiquetas»" });
+        await tags.press("Space");
+        expect(await dialog.getByText("Va junto con").count(), `${issue}`).toBe(0);
+        await dialog.getByText(`${total - 1} de ${total} cambios elegidos`).waitFor();
+
+        // one of the two that go together stays out: it says so here and before saving, and one press brings it back
+        const merged = dialog.getByRole("checkbox", { name: /Abrí las dos planillas y compará/ });
+        await merged.press("Space");
+        await dialog.getByText("Va junto con").first().waitFor();
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        await dialog.getByRole("button", { name: "Ver cómo queda" }).press("Enter");
+        await dialog.getByText("Sumás solo una parte de cambios que van juntos.").waitFor();
+        await dialog.getByRole("button", { name: "Volver" }).press("Enter");
+        await dialog
+          .getByRole("button", { name: /^Sumar (los dos|todos)$/ })
+          .first()
+          .press("Enter");
+        expect(await merged.isChecked(), `${issue}`).toBe(true);
+        await expect.poll(() => dialog.getByText("Va junto con").count()).toBe(0);
+
+        await dialog.getByRole("button", { name: "Ver cómo queda" }).press("Enter");
+        await dialog.getByRole("button", { name: "Guardar como V2" }).dblclick();
+        await dialog.getByText("Guardaste V2.").waitFor();
+        expect([(await stored()).body, (await stored()).tags], `${issue}`).toEqual([body, ["orden"]]);
+        const saved = await read(page, `/api/history/ideas/${idea.id}`);
+        expect(saved.revisions, `${issue}`).toMatchObject([{ number: 2, source: { partial: true } }, { number: 1 }]);
+        expect(saved.candidates, `${issue}`).toEqual([]);
+
+        await page.reload();
+        await opener.press("Enter");
+        await comparePair(page, "1", "2");
+        await dialog.getByText("Borrá", { exact: false }).first().waitFor();
+        expect(await dialog.getByText("archivos").count(), `${issue}`).toBe(0);
+      } finally {
+        await browser.close();
+      }
+    },
+    60_000,
+  );
+
+  it("no saca el gancho elegido sin sumar el que ocupa su lugar", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: PHONE });
+      page.setDefaultTimeout(10_000);
+      const id = `20261229-1${name === "webkit" ? 1 : 0}0009`;
+      const path = `${app.url}/api/preproduction/scripts/${id}`;
+      const other = { variantes: [{ dice: "Tu socio borró una fila." }] };
+      await page.request.put(path, { data: { ...script([FIRST, LAST]), ...other }, headers: asClaude });
+      // the other opening, written again, takes the place of the chosen one
+      const opening = "Tu socio borró una fila ayer.";
+      const candidate = await page.request.post(`${app.url}/api/history/scripts/${id}/candidates`, {
+        data: { ganchos: [{ dice: opening }], variantes: [], partes: script(["Abrí las dos a la vez.", LAST]).partes },
+        headers: asClaude,
+      });
+      expect(candidate.status(), `${issue}`).toBe(200);
+      await page.goto(`${app.url}/preproduction#/g/${id}`);
+      await page.getByRole("button", { name: /^Versiones/ }).press("Enter");
+      const dialog = dialogOf(page);
+      await dialog.getByRole("button", { name: /^Propuesta sobre V1/ }).press("Enter");
+      const added = dialog.getByRole("checkbox", { name: /una fila ayer/ });
+      await added.press("Space");
+      await dialog.getByText("Un cambio no puede entrar sin el que va con él.").waitFor();
+      const preview = dialog.getByRole("button", { name: "Ver cómo queda" });
+      expect(await preview.isDisabled(), `${issue}`).toBe(true);
+      await dialog.getByRole("button", { name: "Sumar los dos" }).press("Enter");
+      expect(await added.isChecked(), `${issue}`).toBe(true);
+      expect(await preview.isEnabled(), `${issue}`).toBe(true);
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
+
   it.each(["ideas", "scripts"] as const)(
     "conserva cada estado de un texto largo al aceptar, recargar, restaurar y volver al original (%s)",
     async (kind) => {
@@ -508,7 +620,8 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
         history.revisions.map(({ number }: { number: number }) => number),
         `${issue}`,
       ).toEqual([3, 2, 1]);
-      await page.getByText("Con la hora a la vista.").waitFor();
+      const row = page.getByRole("listitem", { name: `Planillas en ${name}`, exact: true });
+      await row.getByText("Con la hora a la vista.").waitFor();
     } finally {
       await browser.close();
     }

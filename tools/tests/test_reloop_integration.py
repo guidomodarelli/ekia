@@ -2070,9 +2070,9 @@ class ReloopRawIdeasTests(unittest.TestCase):
 
     def test_a_message_about_an_idea_reaches_claude_atento_and_ideas_py_replies(self):
         """«Editar con Faro» (30/11/2026): the person writes about an organized idea on the page, Claude atento gets an
-        «Editar ideas» job, `ideas.py pending-chats` shows it with the idea and the guide, and `ideas.py reply` changes the
-        idea and answers in one step. The page reads the edited idea with the answer and nothing waits any more; a second
-        reply fails with its message, never overwriting."""
+        «Editar ideas» job, `ideas.py pending-chats` shows it with the idea and the guide, and `ideas.py reply` answers with
+        a proposal: the idea is the same until the person accepts it. A change over an older text and a second reply fail
+        with their message, never overwriting."""
         import watcher
         status, idea = self.server.request("POST", "/api/ideas", {"title": "Pedido vago vs. pedido claro",
                                                                    "body": "## 💡 La idea\n- El contraste"})
@@ -2103,14 +2103,23 @@ class ReloopRawIdeasTests(unittest.TestCase):
                               "está o la guía. POR QUÉ: Claude responde a partir de eso. CÓMO: pending_chats y REPLY_GUIDE "
                               "en tools/ideas.py.")
 
-            replied = run_ideas(self, "reply", idea["id"], "--answers", "a1b2c3d4e5f6", "--message", "Listo: el vago come papas fritas en el sillón.",
-                                "--body", "## 💡 La idea\n- El vago **come papas fritas**", "--tag", "humor")
+            version = re.search(r"--version (\w+):", pending.stdout).group(1)
+            change = ("reply", idea["id"], "--answers", "a1b2c3d4e5f6", "--message", "Listo: el vago come papas fritas en el sillón.",
+                      "--body", "## 💡 La idea\n- El vago **come papas fritas**", "--tag", "humor", "--version")
+            late = run_ideas(self, *change, "a" * 12)
+            self.assertNotEqual(late.returncode, 0, late.stdout)
+            self.assertIn("La idea cambió mientras preparabas la respuesta", late.stdout + late.stderr)
+            replied = run_ideas(self, *change, version)
             self.assertEqual(replied.returncode, 0, replied.stdout + replied.stderr)
+            self.assertIn("espera que lo acepte", replied.stdout)
             after = idea_from_api(self, idea["id"])
-            self.assertEqual((after["title"], after["body"], after["tags"]),
-                             ("Pedido vago vs. pedido claro", "## 💡 La idea\n- El vago **come papas fritas**", ["humor"]),
-                             "ERROR: la página no lee la idea como la editó ideas.py reply. CÓMO: revisá tools/ideas.py "
-                             "(reply) y POST /api/ideas/:id/reply.")
+            self.assertEqual((after["title"], after["body"], after["tags"]), (idea["title"], idea["body"], idea["tags"]),
+                             "ERROR: ideas.py reply cambió la idea sin esperar. POR QUÉ: la persona decide qué entra. CÓMO: "
+                             "revisá proposeRewrite en reloop/web/src/server/storage/proposals.ts.")
+            _, candidate = self.server.request(
+                "GET", f"/api/history/ideas/{idea['id']}/candidates/{after['messages'][-1]['proposal']}")
+            self.assertEqual((candidate["content"]["body"], candidate["content"]["tags"]),
+                             ("## 💡 La idea\n- El vago **come papas fritas**", ["humor"]))
             self.assertEqual([(m["author"], m["text"]) for m in after["messages"]],
                              [("person", said), ("claude", "Listo: el vago come papas fritas en el sillón.")])
             self.assertNotIn(idea["id"], run_ideas(self, "pending-chats").stdout,

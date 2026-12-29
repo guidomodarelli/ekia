@@ -324,14 +324,7 @@ export function withClaudeReply(idea: Idea, body: unknown, now: string, proposal
     ["title", "body", "tags"].some((field) => Object.hasOwn(sent, field))
   )
     fail(400, ONLY_THE_SELECTION);
-  return {
-    ...idea,
-    ...(Object.hasOwn(sent, "title") ? { title: cleanTitle(sent.title) } : {}),
-    ...(Object.hasOwn(sent, "body") ? { body: cleanBody(sent.body) } : {}),
-    ...(Object.hasOwn(sent, "tags") ? { tags: cleanTags(sent.tags) } : {}),
-    messages,
-    updatedAt: now,
-  };
+  return { ...idea, messages, updatedAt: now };
 }
 
 /** The 404 of a script that says it comes from an idea that is not there. */
