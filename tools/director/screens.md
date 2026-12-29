@@ -91,7 +91,7 @@ En un video vertical, `finish --check` ubica cada pantalla con el título, los s
 | La pantalla queda fuera de los controles de la red, también cuando la cámara se acerca | Se detiene |
 | El título, los subtítulos y las marcas no la pisan | Se detiene |
 | Se ve al menos 0,32 s | Se detiene |
-| Alcanza el tiempo para leerla, a 17 caracteres por segundo | Avisa y propone un `hold`, o pide acortarla si después viene otro plano |
+| Alcanza el tiempo para leerla, a 17 caracteres por segundo, incluidos los nombres y las etiquetas que señala la voz | Avisa y propone un `hold`, o pide acortarla si después viene otro plano |
 
 Si falta tiempo y después de la frase hay un silencio, la pantalla se queda lo necesario. Nunca se extiende sola sobre otra frase ni sobre otro plano. El dato que se nombra queda con el resaltado fuerte y los anteriores, con uno suave.
 

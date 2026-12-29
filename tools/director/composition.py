@@ -32,6 +32,7 @@ def reading_seconds(scene):
     """What it takes to read the message whole and to see the last value the voice names."""
     _, sheet = next(sheets(scene[SCREEN]))
     letters = sum(len(text) for text, *_, size, _ in sheet.letters if size in BODY_SIZES)
+    letters += sum(len(item["value"]) for item in scene["shows"] if item["field"] in sheet.caption_fields)
     named = max((value["at"] - scene["start"] + FOCUS_SECONDS for value in scene["shows"]), default=0)
     return round(max(ENTER + letters / READING_SPEED, named), 2)
 
