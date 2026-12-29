@@ -126,6 +126,9 @@ export function DocumentHistoryDialog({
   function change(next: boolean): void {
     // what is written while a version is being saved would be replaced by it
     if (!next && applying) return;
+    // Escape unmounts the editor before its normal blur can save the last edit.
+    const field = document.activeElement;
+    if (!next && field instanceof HTMLElement && field.hasAttribute("data-version-mark")) field.blur();
     onOpenChange(next);
     if (next) return;
     setTimeout(() => {
