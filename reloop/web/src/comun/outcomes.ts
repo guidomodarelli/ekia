@@ -11,15 +11,37 @@ export const metrics = {
   saves: "Guardados",
   shares: "Compartidos",
   reach: "Cuentas alcanzadas",
+  profileVisits: "Visitas al perfil",
   follows: "Seguidores nuevos",
   averageSeconds: "Tiempo medio (s)",
   initialRetention: "Retención a los 3 s (%)",
   completion: "Finalización (%)",
-  inquiries: "Consultas",
   ctr: "CTR (%)",
+  inquiries: "Consultas",
+  conversions: "Conversiones",
   conversion: "Conversión (%)",
   costPerCustomer: "Costo por cliente",
 } as const;
+/** What each number is a sign of. A video with few views can still bring customers, and one that is saved a lot, none. */
+export const metricGroups = {
+  "Alcance y atención": ["views", "reach", "averageSeconds", "initialRetention", "completion"],
+  Interacción: ["likes", "comments", "saves", "shares"],
+  Visitas: ["profileVisits", "follows", "ctr"],
+  "Acciones comerciales": ["inquiries", "conversions", "conversion", "costPerCustomer"],
+} as const satisfies Record<string, readonly (keyof typeof metrics)[]>;
+/** What happens outside the network: nobody but the person knows whether it came from this video. */
+export const originMetrics = ["inquiries", "conversions"] as const satisfies readonly (keyof typeof metrics)[];
+export type OriginMetric = (typeof originMetrics)[number];
+/** How it is known that they came from this video. Arriving after it was published is not one of them. */
+export const originKinds = {
+  link: "Entró por un enlace propio de este video",
+  code: "Usó un código o una palabra de este video",
+  reply: "Escribió desde este video",
+  mention: "Dijo que venía de este video",
+  report: "Lo cuenta el informe de este video",
+} as const;
+/** `count` is how many of them have it. The rest stay without an origin. */
+export type Origin = { kind: keyof typeof originKinds; reference: string; count: number };
 /** Which publication was measured. It stays the same from one measurement to the next. */
 export const publicationFields = {
   platform: "Red",
@@ -89,6 +111,7 @@ export type Outcome = Partial<Record<Exclude<ContextField, "platform" | "source"
     distribution?: keyof typeof distributions;
     bases?: Partial<Record<BasedMetric, Base>>;
     unavailable?: Partial<Record<Metric, MissingReason>>;
+    origins?: Partial<Record<OriginMetric, Origin>>;
     currency?: string;
     retentionBySecond?: (number | null)[];
   };
@@ -151,6 +174,35 @@ function problemOfMissing(data: Outcome): string | null {
   return null;
 }
 
+function problemOfOrigins(data: Outcome): string | null {
+  const wrong = "Revisá de dónde vinieron las consultas o las conversiones.";
+  if (data.origins === undefined) return null;
+  if (!data.origins || typeof data.origins !== "object" || Array.isArray(data.origins)) return wrong;
+  for (const [key, origin] of Object.entries(data.origins)) {
+    const metric = originMetrics.find((name) => name === key);
+    if (!metric || !origin || typeof origin !== "object") return wrong;
+    const { kind, reference, count, ...unknown } = origin;
+    if (Object.keys(unknown).length) return wrong;
+    const name = metrics[metric];
+    if (!data[metric]) return `${name}: anotá cuántas hubo antes de decir de dónde vinieron.`;
+    if (!isIn(originKinds, kind)) return `${name}: elegí cómo sabés que vinieron de este video.`;
+    if (typeof reference !== "string" || !reference.trim())
+      return `${name}: falta la referencia que lo prueba, por ejemplo el enlace o el código.`;
+    const problem = tooLong(reference, 200, `La referencia de «${name}»`);
+    if (problem) return problem;
+    if (!Number.isSafeInteger(count) || count < 1 || count > data[metric])
+      return `${name}: las que tienen origen van de 1 a ${data[metric]}.`;
+  }
+  return null;
+}
+
+/**
+ * How many of them came from this video for sure, or undefined when nobody can tell. None is known without an origin.
+ */
+export function attributedTo(data: Outcome, metric: OriginMetric): number | undefined {
+  return data[metric] ? data.origins?.[metric]?.count : data[metric];
+}
+
 /** Use the same limits before sending a form and before committing an API write. */
 export function validateOutcome(value: unknown): string | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return "Revisá los datos de la medición.";
@@ -162,6 +214,7 @@ export function validateOutcome(value: unknown): string | null {
     "retentionBySecond",
     "bases",
     "unavailable",
+    "origins",
   ]);
   if (Object.keys(data).some((key) => !allowed.has(key))) return "Hay campos de medición desconocidos.";
   for (const key of contextNames) {
@@ -207,7 +260,7 @@ export function validateOutcome(value: unknown): string | null {
       curve.some((point) => point !== null && !percent(point)))
   )
     return "Revisá la retención. Usá hasta 3600 porcentajes entre 0 y 100 o un guion para un segundo sin dato.";
-  const problem = problemOfBases(data) ?? problemOfMissing(data);
+  const problem = problemOfBases(data) ?? problemOfMissing(data) ?? problemOfOrigins(data);
   if (problem) return problem;
   if (data.unavailable && Object.keys(data.unavailable).length) return null;
   if (!curve && !metricNames.some((key) => data[key] !== undefined)) return "Ingresá al menos un número.";
@@ -303,6 +356,10 @@ export function withReading(known: Outcome | undefined, read: Outcome): Outcome 
   }
   const told = { ...known.bases, ...read.bases };
   for (const key of basedMetrics) if (joined[key] === undefined) delete told[key];
+  const origins = { ...known.origins, ...read.origins };
+  for (const key of originMetrics) if ((joined[key] ?? 0) < (origins[key]?.count ?? 0)) delete origins[key];
+  delete joined.origins;
+  if (Object.keys(origins).length) joined.origins = origins;
   delete joined.unavailable;
   delete joined.bases;
   if (Object.keys(unavailable).length) joined.unavailable = unavailable;

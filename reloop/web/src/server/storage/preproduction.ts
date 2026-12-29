@@ -107,8 +107,11 @@ export interface Script {
   recording?: RecordingProgress;
   /** Locations of words the kit flagged for this audience, without the dictionary or profile. */
   reviewTerms?: ReviewTerm[];
-  /** Who the kit wrote it for and with which sources, as hashes: neither of them is in the script. */
-  readingBasis?: ReadingBasis;
+  /**
+   * Who the kit wrote it for and with which sources, as hashes: neither of them is in the script. `openings` says which
+   * opening each source is of, because the person can change their order.
+   */
+  readingBasis?: ReadingBasis & { openings: string[] };
   titulo: string;
   ganchos: [Hook];
   partes: ScriptPart[];
@@ -205,6 +208,10 @@ export function readingBasisOf(sent: unknown): ReadingBasis | undefined {
     ? { audience, references }
     : undefined;
 }
+
+/** The openings as they are heard, the chosen one first. */
+export const openingsOf = ({ ganchos, variantes }: Pick<Script, "ganchos" | "variantes">): string[] =>
+  [ganchos[0], ...(variantes ?? [])].map(({ dice }) => dice);
 
 export const PACE_KEY = "preproduction/pace.json";
 /** Words per second while nobody measured a voice. */
@@ -465,7 +472,7 @@ const descriptionOf = (sent: unknown, previous: string | undefined): string =>
 /** Refuses a short text reel that does not fit on screen. @throws a 400 that says what does not fit. */
 function checkShortText(script: Script): Script {
   if (!isShortText(script.forma)) return script;
-  const hooks = [script.ganchos[0].dice, ...script.variantes.map((variant) => variant.dice)];
+  const hooks = openingsOf(script);
   const problem = shortTextProblem(hooks, [...script.partes.map((part) => part.texto), script.cierre]);
   return problem ? fail(400, problem) : script;
 }
@@ -522,7 +529,6 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
   const script: Script = {
     id,
     ...(reviewTerms.length ? { reviewTerms } : {}),
-    ...(readingBasis ? { readingBasis } : {}),
     titulo: readableWithin(sent.titulo, MAX_SCRIPT_TITLE_LENGTH, "El título") || "Guion nuevo",
     ganchos: [hook],
     partes: parts,
@@ -555,6 +561,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     creado: existing?.creado || nowSeconds(),
     editado: nextEdited(existing?.editado),
   };
+  if (readingBasis) script.readingBasis = { ...readingBasis, openings: openingsOf(script) };
   return carryPhraseReviews(existing, carryRecording(existing, checkShortText(script)));
 }
 
@@ -608,7 +615,7 @@ export function editScript(previous: Script, edit: Record<string, unknown>): Scr
   }
   if (Array.isArray(edit.variantes)) script.variantes = extraHooks(edit.variantes);
   const readingBasis = readingBasisOf(edit.readingBasis);
-  if (readingBasis) script.readingBasis = readingBasis;
+  if (readingBasis) script.readingBasis = { ...readingBasis, openings: openingsOf(script) };
   if (edit.segundos !== undefined) script.segundos = targetSeconds(edit.segundos, script.segundos);
   script.intencion = choiceOf(edit.intencion, "intencion", SCRIPT_INTENTS, script.intencion ?? "");
   script.forma = choiceOf(edit.forma, "forma", SCRIPT_SHAPES, script.forma ?? "");

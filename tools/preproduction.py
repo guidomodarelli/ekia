@@ -1223,7 +1223,7 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     if positions:
         g["reviewTerms"] = positions
     g["ritmo"] = round(pace, 2)
-    basis = reading_basis(candidate, review, PRIVATE_FIELDS)
+    basis = reading_basis(audience, review)
     if basis:
         g["readingBasis"] = basis
     gid = gid or free_id()
@@ -1398,7 +1398,7 @@ def add_hook(gid, says, card, angle, *, review_path=None, check_only=False):
         return with_signals(report, candidate, pace, review_path)
     review, verdict = report
     signals = spare_passages(candidate, pace, review)
-    basis = reading_basis(candidate, review, PRIVATE_FIELDS)
+    basis = reading_basis(audience, review)
     saved = post_script_edit(gid, script, {"variantes": variants, **({"readingBasis": basis} if basis else {})}, "hook")
     remember_script(gid, saved, candidate, review)
     remember_verdict(gid, saved, verdict, pace, basis)

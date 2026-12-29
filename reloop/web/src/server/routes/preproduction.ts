@@ -58,6 +58,7 @@ import {
   checkedVerdict,
   deleteVerdicts,
   readText,
+  readAtOf,
   saveVerdict,
   scriptOfDraft,
   verdictsOf,
@@ -234,8 +235,8 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     const sent = parsedOrThrow(c.req.valid("json"));
     const read = await readText(c.env, script, sent);
     const verdict = checkedVerdict(sent, read.versions);
-    const revision = read.revision ?? (await confirmRevision(c.env, "scripts", script, savedAt(script))).number;
-    const saved = await saveVerdict(c.env, id, verdict, revision);
+    const revision = read.revision ?? (await confirmRevision(c.env, "scripts", script, savedAt(script)));
+    const saved = await saveVerdict(c.env, id, verdict, revision.number, readAtOf(sent) ?? read.revision?.at ?? null);
     return sendJson(c, { ...saved, late: read.revision !== null } satisfies KeptVerdict);
   })
   // what the kit suggests cutting in the version it just saved

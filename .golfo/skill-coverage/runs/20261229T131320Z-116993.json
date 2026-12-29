@@ -1,0 +1,79 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/outcome-origins",
+    "commit": "d6c9a0bebab4573e96afdf358814e48a768d0356",
+    "fingerprint": "sha256:763d01bac91612cfa7975896fc5ee0f0abc14fbe5195070887447b5307e5287c",
+    "uncommittedFiles": [],
+    "fileCount": 180,
+    "inputCount": 191
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T13:13:20.609Z",
+      "source": "attested",
+      "summary": "Elegir «No lo sé» quita el origen y esconde sus dos datos"
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/outcome-capture.test.tsx",
+      "durationMs": 8591,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "e3839fafb008ca54dc1021826c5f6c2824c2afbee3ff8dd21dae918500a64d88",
+      "recordedAt": "2026-12-29T13:13:29.262Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T13:13:29.320Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T13:13:29.429Z",
+  "result": "verified",
+  "runId": "20261229T131320Z-116993",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "1 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-form.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/components/outcomes/outcome-form.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Elegir «No lo sé» quita el origen y esconde sus dos datos",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T13:13:20.543Z",
+  "unitId": "video.outcomes"
+}

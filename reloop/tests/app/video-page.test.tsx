@@ -1010,7 +1010,7 @@ it("opens saved outcomes on demand and compares matching variants", async () => 
       .getAllByRole("rowheader")
       .map((cell) => cell.textContent),
     "ERROR: la tabla muestra números que nadie midió. POR QUÉ: las filas vacías tapan los que sí hay. CÓMO: revisá Measurements en outcome-view.tsx.",
-  ).toEqual(["Reproducciones", "Compartidos", "Tiempo medio (s)"]);
+  ).toEqual(["Alcance y atención", "Reproducciones", "Tiempo medio (s)", "Interacción", "Compartidos"]);
   expect(dialog.getByRole("img", { name: /Retención por segundo/ })).toBeTruthy();
   expect(dialog.getByText(/Del segundo 3 al 4 bajó 7,5 puntos porcentuales/)).toBeTruthy();
   expect(dialog.getByText(/Del segundo 1 al 2 bajó 20 puntos porcentuales/)).toBeTruthy();
