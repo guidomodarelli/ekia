@@ -86,7 +86,7 @@ function TestForm({ vid, revision, finding, onDirty, onClose, onSaved, onStale }
       onSubmit={(event) => {
         event.preventDefault();
         setTried(true);
-        if (!missing && !save.isPending) save.mutate();
+        if (!missing) save.mutate();
       }}
     >
       <fieldset disabled={save.isPending} className="grid min-w-0 gap-3">

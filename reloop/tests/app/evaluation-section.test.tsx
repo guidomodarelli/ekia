@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { ApiProvider } from "../../web/src/app/api/api-context.tsx";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { EvaluationSection } from "../../web/src/app/components/outcomes/evaluation-section.tsx";
@@ -40,13 +40,21 @@ const answer: Evaluations = {
 let server: FakeReloop;
 let routes: FakeRoutes;
 let dirty: boolean[];
+let numbersAsked: number;
+/** The numbers of the video, on the same screen. */
+function Numbers() {
+  useQuery({ queryKey: ["video", VID, "outcomes"], queryFn: () => ++numbersAsked });
+  return null;
+}
 beforeEach(async () => {
   dirty = [];
+  numbersAsked = 0;
   routes = { ["GET " + path]: { status: 200, body: answer } };
   server = await startFakeReloop(routes);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ApiProvider client={createApiClient({ baseUrl: server.baseUrl })}>
+        <Numbers />
         <EvaluationSection vid={VID} revision={2} onDirty={(value) => dirty.push(value)} />
       </ApiProvider>
     </QueryClientProvider>,
@@ -118,6 +126,18 @@ it("keeps the proposed test after changing it, once, with what it came from", as
   });
   expect(dirty.at(-1)).toBe(false);
   expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+it("asks for the numbers again when there are newer ones, and keeps what was written", async () => {
+  await userEvent.click((await screen.findAllByRole("button", { name: "Anotar esta prueba" }))[0]!);
+  const variable = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Qué cambiar" });
+  await userEvent.type(variable, " Y nada más.");
+  routes["POST " + path] = { status: 409, body: { error: "Los números cambiaron." } };
+  expect(numbersAsked).toBe(1);
+  await userEvent.click(screen.getByRole("button", { name: "Guardar prueba" }));
+  await screen.findByText("Los números cambiaron.");
+  await waitFor(() => expect(numbersAsked, `ERROR: siguen a la vista los números viejos. ${guide}`).toBe(2));
+  expect(variable.value).toBe("Solo la apertura. Y nada más.");
 });
 
 it("a failed reading can be asked again", async () => {

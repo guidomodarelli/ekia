@@ -340,6 +340,24 @@ it("a capture already confirmed keeps its day when it is sent again", async () =
   });
 });
 
+it("a capture sent again completes its own measurement, not a later one", async () => {
+  reading("completed", { metrics: { views: 900 } });
+  const later = { ...measured({ capturedAt: "2026-12-20", likes: 77 }), revision: 2 };
+  const own = measured({ saves: 5 }, { captures: [CAPTURE] });
+  routes["GET " + path] = ok({ history: [later, own], comparable: [] });
+  routes["PUT " + path] = (request) => ok({ ...measured({}), ...(request.json as object), revision: 3 });
+  const dialog = await openResults();
+  await dialog.findByText(/Ya habías cargado esta captura/);
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await dialog.findByText(/Resultados guardados/);
+  const { values } = sentResult();
+  expect([values.capturedAt, values.saves, values.likes], `ERROR: mezcló dos mediciones. ${guide}`).toEqual([
+    "2026-12-04",
+    5,
+    undefined,
+  ]);
+});
+
 it("tells a corrected measurement and a percentage without its base", async () => {
   const later = { ...measured({ capturedAt: "2026-12-03", ctr: 2 }), revision: 2, corrects: 1 };
   routes["GET " + path] = ok({ history: [later, measured({})], comparable: [] });

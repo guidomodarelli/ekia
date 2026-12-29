@@ -14,6 +14,7 @@ import {
 import type { Forecast } from "../../web/src/comun/forecasts.ts";
 import type { Outcome } from "../../web/src/comun/outcomes.ts";
 import type { Reference, ReferenceMetric } from "../../web/src/comun/references.ts";
+import type { ScriptVerdicts } from "../../web/src/comun/script-verdicts.ts";
 import type { Script } from "../../web/src/server/storage/preproduction.ts";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
 
@@ -191,6 +192,15 @@ it("names everything that changed between two cuts, also what nobody told", () =
     }),
     `ERROR: se escondió un cambio que impide aislar el efecto. ${guide}`,
   ).toEqual(["la apertura", "la duración", "la distribución (con publicidad)", "el día de publicación"]);
+  // nobody told it for any of the two: it cannot be said to be the same
+  const untold = { values: {}, forecast };
+  expect(changesBetween(untold, untold)).toEqual([
+    "la duración",
+    "la red (sin anotar)",
+    "la cuenta",
+    "la distribución (sin anotar)",
+    "el día de publicación",
+  ]);
 });
 
 let server: TestServer;
@@ -261,6 +271,61 @@ it("keeps the test with what was known that day, once, and touches nothing else"
   ]);
 });
 
+it("two people choosing a test at once lose none that was said to be kept", async () => {
+  const vid = await addVideo(server);
+  await measure(vid, 0, { views: 9 });
+  const answers = await Promise.all(
+    ["a", "b", "c", "d"].map((variable) =>
+      choose(vid, { variable, control: "x", signal: "y", topic: "reach", revision: 1 }),
+    ),
+  );
+  expect(answers.every(([status]) => status === 200 || status === 409)).toBe(true);
+  const kept = answers.flatMap(([status, { variable }]) => (status === 200 ? [variable] : []));
+  const stays = (await read(vid)).experiments.map(({ variable }) => variable);
+  expect(new Set(stays), `ERROR: se perdió una prueba que dijo guardada. ${guide}`).toEqual(new Set(kept));
+});
+
+const said = async (vid: string) =>
+  (await read(vid)).evaluation!.findings.find(({ topic }) => topic === "sales")!.before;
+it("only a forecast of this file, written before its numbers, was right or wrong", async () => {
+  const id = "20261229-170000";
+  const path = "/api/preproduction/scripts/" + id;
+  const [, script] = await server.json<Script>("PUT", path, {
+    json: { titulo: "Venta", ganchos: [{ dice: "Uno." }], partes: [{ texto: "Mirá." }], intencion: "vender" },
+  });
+  const [, { editado, versions }] = await server.json<ScriptVerdicts>("GET", path + "/verdicts");
+  const [version] = versions;
+  const verdict = {
+    observations: [],
+    impressions: { 1: { understood: "Algo.", expects: "Verlo.", leave: "Si tarda." } },
+    blind: true,
+    missing: [],
+    editado_base: editado,
+    fingerprint: "huella-1",
+    decision: "rewrite",
+    score: 5,
+    best: 1,
+    versions: [{ opening: 1, id: version!.id }],
+  };
+  expect((await server.json("POST", path + "/verdicts", { json: verdict }))[0]).toBe(200);
+  const values: Outcome = { views: 900, inquiries: 0 };
+  const forecast = (vid: string) =>
+    server.json("POST", "/api/forecasts/" + vid, {
+      json: { script: id, editado_base: script.editado, opening: 1, hypothesis: "Nadie consulta.", seen: false },
+    });
+  const [before, after, replaced] = [await addVideo(server), await addVideo(server), await addVideo(server)];
+  await forecast(before);
+  await measure(before, 0, values);
+  expect(await said(before)).toBe("right");
+  await measure(after, 0, values);
+  await forecast(after);
+  expect(await said(after), `ERROR: un análisis posterior cuenta como acierto. ${guide}`).toBeNull();
+  await forecast(replaced);
+  await server.bucket.put("v/" + replaced, "another cut");
+  await measure(replaced, 0, values);
+  expect(await said(replaced), `ERROR: acertó sobre otro archivo. ${guide}`).toBeNull();
+});
+
 it("asks for one variable, one control and one signal, and for a conclusion this video has", async () => {
   const vid = await addVideo(server);
   await measure(vid, 0, { views: 9 });
@@ -291,7 +356,7 @@ it("another cut of the script brings its differences, only when it was measured,
   const cuts = [];
   for (const opening of [1, 2]) {
     const vid = await addVideo(server);
-    const json = { script: id, editado_base: script.editado, opening, hypothesis: "Siguen." };
+    const json = { script: id, editado_base: script.editado, opening, hypothesis: "Siguen.", seen: false };
     expect((await server.json("POST", "/api/forecasts/" + vid, { json }))[0]).toBe(200);
     cuts.push(vid);
   }
