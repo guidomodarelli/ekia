@@ -23,6 +23,8 @@ Para separar renglones dentro de `text`, escribí `\n` en el JSON. Un renglón v
 
 `{marca}` toma el valor de `cases`. Los datos de `shows` se resaltan cuando la voz los nombra, y tienen que estar escritos en la pantalla.
 
+Para dirigir la mirada solo al año, dejá los tres datos en `screen.text` y usá `"shows": {"año": "año"}`. Se conserva el comentario completo y se anima el año cuando se lo nombra. Para destacar los tres en orden, usá el ejemplo de arriba. El estilo fija la entrada y la intensidad del resaltado.
+
 ## Qué podés mostrar
 
 | `component` | Qué es | `state`, con el habitual primero |

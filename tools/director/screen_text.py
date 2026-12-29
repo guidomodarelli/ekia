@@ -19,12 +19,13 @@ INK, SOFT = "#111820", "#4B5563"
 PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
 # «$ 45.000», «1 250 000», «45 mil» or «16 horas» are read as one thing: a line never ends in the middle.
 SYMBOL = re.compile(r"[+\-−]?(?:[$€£]|[Uu]\$[SsDd]|[A-Z]{1,3}\$|ARS|USD|EUR|GBP|BRL|CLP|COP|MXN|UYU|PEN|BOB|PYG|CAD|AUD|JPY|CHF|CNY)")
-OPENING_SIGNS = "¿¡(«[“"
+OPENING_SIGNS = "¿¡(«[“‘\"'"
+CLOSING_SIGNS = re.escape(".,;:!?)»]”’\"'…")
 NUMBER = re.compile(r"[+\-−]?[\d.,:/]*\d")
-LEADING_GROUP, NEXT_GROUP = re.compile(r"[+\-−$]?[1-9]\d{0,2}"), re.compile(r"\d{3}(?P<end>[.,;:!?)»]*)")
+LEADING_GROUP, NEXT_GROUP = re.compile(r"[+\-−$]?[1-9]\d{0,2}"), re.compile(r"\d{3}" rf"(?P<end>[{CLOSING_SIGNS}]*)")
 MOST_GROUPS = 4   # «1 250 000 000». A longer run is a list or an account, not a figure
 UNIT = re.compile(r"(?:[%€°ºx]|hs?|km|m|cm|kg|g|min|s|mil|mill(?:ón|ones)|pesos|dólares|euros|horas?|minutos?|segundos?|días?"
-                  r"|meses|mes|años?)[.,;:!?)»]*", re.I)
+                  rf"|meses|mes|años?)[{CLOSING_SIGNS}]*", re.I)
 
 
 def filled(template, case, label):
