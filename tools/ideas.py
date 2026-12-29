@@ -163,6 +163,7 @@ compruebe. Después elegí:
   qué se ve · y la palabra Desarrollar, Reformular o Guardar. Si falta un dato, decí cuál en esa misma línea.
   Después, las partes:
   ## 💡 La idea — qué es y para qué, en 2 o 3 viñetas, con lo que dijo la persona, sus matices y sus dudas.
+    Contá qué le frena hoy a quien mira y qué pregunta se haría («¿esto me sirve si…?»), si se sabe o se puede deducir.
   ## 🎬 Cómo se vería — bajala a tierra: formato (reel, carrusel, historia), gancho de arranque, estructura y la prueba que
     se ve. Vestuario, lugar, luz, color o texto en pantalla, solo si cuentan algo que la idea necesita.
     Si la persona pidió aclarar algo, mostralo en la escena además de decirlo.
