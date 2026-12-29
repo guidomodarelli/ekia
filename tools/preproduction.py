@@ -1581,11 +1581,8 @@ def show_protected(gid, seconds=None):
 
 def reply(gid, answers, message, replace=None, keeps=None, breaks=None, alternative=None, version=None, resolve=None, leave=None):
     reloop.ensure_running()
-    reloop.request("POST", f"/api/preproduction/scripts/{gid}/chat/reply", {"answers": answers, "message": message, **document_chats.replacements(replace),
-                                                                            **document_chats.protection_claims(keeps, breaks),
-                                                                            **document_chats.alternatives(alternative),
-                                                                            **document_chats.comment_answers(resolve, leave),
-                                                                            **({"version": version} if version else {})})
+    sent = document_chats.reply_payload(answers, message, replace, keeps, breaks, alternative, version, resolve, leave)
+    reloop.request("POST", f"/api/preproduction/scripts/{gid}/chat/reply", sent)
     print("✔ Respondiste sobre el guion")
 
 

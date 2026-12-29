@@ -1,3 +1,37 @@
+<!-- BEGIN AGENT-READY MANAGED -->
+<!-- Managed by agent-ready-setup: content inside this block is replaced on every sync. Add project instructions outside it. -->
+## Rules
+
+Claude Code already loads these rules from `.claude/rules/`; do not read them again. Other agents read and follow each file listed below.
+
+Rules, skills, agents, commands, and hooks published by agent-ready-setup are managed and pinned in `.agents/agent-ready.lock.json`: do not edit them. The next apply overwrites any local edit. To add or change behavior, create a new rule under `.agents/rules/` (listed below as a project rule) or a new skill.
+
+- Read and follow `.agents/rules/browser-before-user-questions.md`.
+- Read and follow `.agents/rules/findings-become-checks.md`.
+- Read and follow `.agents/rules/language-consistency.md`.
+- Read and follow `.agents/rules/speculative-complexity-approval.md`.
+- Read and follow `.agents/rules/task-contract.md`.
+- Read and follow `.agents/rules/ui-critique.md`.
+- Read and follow `.agents/rules/user-actions-first.md`.
+- Read and follow `.agents/rules/verify-changes.md`.
+
+## Centralización recursiva de instrucciones
+
+`AGENTS.md` es fuente canónica para instrucciones de agente. Regla aplica a cada `CLAUDE.md` del proyecto, tanto en raíz como en subdirectorios.
+
+Para cada `CLAUDE.md`, usar únicamente `AGENTS.md` hermano ubicado en mismo directorio. Nunca sustituirlo por `AGENTS.md` de raíz, directorio padre u otro nivel.
+
+Cuando usuario solicite agregar, modificar o eliminar contenido de cualquier `CLAUDE.md`:
+
+1. Identificar directorio exacto de `CLAUDE.md` solicitado.
+2. Resolver `AGENTS.md` hermano en ese directorio.
+3. Aplicar cambio en `AGENTS.md`.
+4. No editar directamente `CLAUDE.md`.
+5. Evitar instrucciones duplicadas o contradictorias entre ambos archivos.
+
+La referencia `@AGENTS.md` se resuelve relativa al directorio que contiene `CLAUDE.md`.
+<!-- END AGENT-READY MANAGED -->
+
 # AGENTS.md
 
 Reglas para los agentes (Claude, Codex) que trabajan en el kit ekia y en Reloop. Este archivo es la fuente canónica: `CLAUDE.md` solo lo importa. Para agregar o cambiar una regla, editá acá.
@@ -28,7 +62,7 @@ Seguí el [flujo por etapas](.github/quality/workflow.md) para épicas, tareas y
 Adaptado de Trama (`AGENTS.md`, «Orquestación con subagentes»).
 
 - El agente principal orquesta: antes de editar o reasignar trabajo, identificá el resultado verificable de cada cambio y llevá en la conversación un mapa cambio → subagente → estado. Al recibir un pedido nuevo o retomar una sesión, consultá primero los agentes activos.
-- Trabajá en el agente principal por defecto. Delegá solo un cambio grande e independiente cuando lo que se gana supera el costo de darle el contexto y releer su informe, y con la menor cantidad de subagentes posible. No delegues lo que se resuelve en pocas llamadas ni la revisión de tu propio trabajo. Al delegar, pasá de una vez el objetivo, los archivos o módulos que puede editar, las dependencias y las pruebas que tiene que correr. Ese subagente lleva también los tests, la documentación y las correcciones de su cambio.
+- Trabajá en el agente principal por defecto. Delegá solo un cambio grande e independiente cuando lo que se gana supera el costo de darle el contexto y releer su informe, y con la menor cantidad de subagentes posible. No delegues lo que se resuelve en pocas llamadas ni la revisión de tu propio trabajo, salvo la crítica independiente de interfaz de ui-critique. Al delegar, pasá de una vez el objetivo, los archivos o módulos que puede editar, las dependencias y las pruebas que tiene que correr. Ese subagente lleva también los tests, la documentación y las correcciones de su cambio.
 - Lo que amplía, corrige o desbloquea un cambio ya asignado va al mismo subagente; si ya no se puede recuperar, asigná un reemplazo y pasale lo hecho y lo que falta.
 - Paralelizá solo tramos grandes que avanzan por separado. Si dos cambios comparten archivos o un contrato que todavía cambia, ordená las entregas o dejá un único responsable de esas ediciones. Al llegar al límite de concurrencia, encolá; si la sesión no permite delegar, decilo y hacé los cambios uno detrás de otro.
 - El orquestador revisa los diffs, integra los resultados, verifica el conjunto y comunica el estado final. Lo que tiene impacto visible lo revisa él en el navegador antes de entregarlo, aunque lo haya hecho un subagente.
@@ -36,6 +70,8 @@ Adaptado de Trama (`AGENTS.md`, «Orquestación con subagentes»).
 - Los cambios chicos y puntuales (una línea, un texto, un color) los hace el orquestador directamente: delegarlos cuesta más que hacerlos. Hacerlos directo no saltea nada: llevan las mismas pruebas y verificaciones que correría un subagente. Tocar comportamiento, datos o un contrato no obliga a delegar.
 
 ## Verificación visual de Reloop
+
+La crítica de interfaz complementa la comprobación del orquestador. Ante diferencias con las reglas generales, conservá el gate completo de Reloop al entregar y aplicá el criterio local de «Promoción de hallazgos de revisión» a los chequeos de regresión.
 
 - Cada cambio con impacto visible en Reloop lo revisa el agente principal en el navegador antes de entregarlo, aunque haya delegado la implementación o las pruebas.
 - Probá el flujo afectado con datos reales, en escritorio y en un ancho angosto (un reel vertical deja poco lugar a los controles), con textos largos (títulos, comentarios, guiones) y estados límite (vacío, muchos ítems, un error): que todo se lea completo y los controles sigan usables. Si encontrás un problema, corregilo y volvé a mirar.
