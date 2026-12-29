@@ -34,11 +34,9 @@ import type { HistoryTarget } from "../history/history-queries.ts";
 const PREFERENCES = "preferences";
 const DAY = new Intl.DateTimeFormat("es", { day: "numeric", month: "short" });
 
-const THIS_ONE: Record<DocumentKind, string> = { ideas: "Solo esta idea", scripts: "Solo este guion" };
-
 /** How far it reaches, as the person reads it. */
 function reachName(kind: DocumentKind, scope: PreferenceScope, owner: string | null): string {
-  if (scope === "document") return THIS_ONE[kind];
+  if (scope === "document") return kind === "ideas" ? "Solo esta idea" : "Solo este guion";
   const [profile, project] = owner ? [profileOf(owner), projectOf(owner)] : ["", ""];
   if (scope === "project") return project ? `Proyecto ${project}` : "Un proyecto";
   return profile ? `Todo lo de ${profile}` : "Un perfil";

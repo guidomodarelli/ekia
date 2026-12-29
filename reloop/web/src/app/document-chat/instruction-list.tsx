@@ -27,7 +27,11 @@ export interface DraftInstruction {
 export const chosenOf = (instructions: readonly DraftInstruction[]) =>
   instructions.filter(({ chosen, text }) => chosen && text.trim());
 
-const WHOLE: Readonly<Record<DocumentKind, string>> = { ideas: "Toda la idea", scripts: "Todo el guion" };
+const WHOLE: Readonly<Record<DocumentKind, string>> = {
+  ideas: "Toda la idea",
+  scripts: "Todo el guion",
+  scenes: "Todas las escenas",
+};
 
 function aboutText(kind: DocumentKind, { keep, name, missing, locks }: ReadInstruction, selected: boolean): string {
   if (missing) return `${missing} no está en el guion`;

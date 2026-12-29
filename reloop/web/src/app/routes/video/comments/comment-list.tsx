@@ -14,6 +14,7 @@ import { initials, timecode } from "../model/time.ts";
 import { NO_PERSON_COLOR, type VideoComment } from "../model/video-meta.ts";
 import { usePlayback, useReview, useReviewValue, useVideoMeta } from "../state/review-context.tsx";
 import { CommentAction } from "../../production/comment-action.tsx";
+import { sceneAt, useSceneBoard } from "../scenes/scene-queries.ts";
 import { editComment } from "./draft-actions.ts";
 
 const isClaude = (name: string): boolean => /^claude$/i.test(name.trim());
@@ -48,6 +49,7 @@ function CommentRow({ comment, lit }: { comment: VideoComment; lit: boolean }) {
     .filter(Boolean)
     .join(" · ");
   const claude = isClaude(comment.name);
+  const scene = sceneAt(useSceneBoard().data, comment.t);
 
   useEffect(() => {
     if (replying) replyRef.current?.focus();
@@ -176,6 +178,11 @@ function CommentRow({ comment, lit }: { comment: VideoComment; lit: boolean }) {
               Responder
             </Button>
           </>
+        ) : null}
+        {scene ? (
+          <Button variant="ghost" size="xs" onClick={() => review.showScene(scene.link)}>
+            Ver escena
+          </Button>
         ) : null}
         {review.isOwner ? <CommentAction video={review.vid} title={meta.title ?? ""} comment={comment} /> : null}
         {review.isOwner ? (

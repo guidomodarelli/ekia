@@ -26,6 +26,8 @@ export type ListeningStatus =
 
 export interface ListeningView {
   status: ListeningStatus;
+  /** The timed cut came without word positions from this voice. */
+  approximate: boolean;
   /** The phrase that is being said. */
   index: number;
   /** How much was heard when it stopped by itself, in seconds. Null after going to another phrase: it is not the whole. */
@@ -37,6 +39,8 @@ export interface ListeningView {
 export interface VoiceSettings {
   voice: DeviceVoice;
   rate: number;
+  /** Words per second of this device voice at normal speed. */
+  voicePace: number;
   /** Between two phrases, in seconds. */
   pause: number;
 }
@@ -77,7 +81,7 @@ const STUCK_PER_WORD_MS = 1000;
 /** Shorter phrases do not say how fast a voice is. */
 const MEASURED_WORDS = 5;
 
-const IDLE: ListeningView = { status: "idle", index: 0, heard: null, failure: "" };
+const IDLE: ListeningView = { status: "idle", approximate: false, index: 0, heard: null, failure: "" };
 
 /** The browser stopped it, not a failure of the voice. */
 const INTERRUPTED: ReadonlySet<string> = new Set(["canceled", "interrupted"]);
@@ -98,6 +102,8 @@ export function createListeningPlayer<Phrase extends Speakable>(
   let mark = { index: 0, at: 0, heard: 0 };
   /** When the time that counts would have begun, or null while nothing sounds. */
   let since: number | null = null;
+  /** Time already counted when the current utterance started. A word event supersedes it. */
+  let unmarkedSince: number | null = null;
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const listeners = new Set<() => void>();
 
@@ -117,6 +123,7 @@ export function createListeningPlayer<Phrase extends Speakable>(
     // the voice may be saying what another player asked for
     if (stopSpeaking === stop) engine.stop();
     since = null;
+    unmarkedSince = null;
   }
   function stop(): void {
     silence();
@@ -128,8 +135,19 @@ export function createListeningPlayer<Phrase extends Speakable>(
   }
   function finish(status: "cut" | "done", heard: number): void {
     const onFinish = playback?.onFinish;
+    const start = unmarkedSince;
+    const approximate = status === "cut" && start !== null;
+    if (approximate && playback) {
+      // Only time inside this utterance counts. It has not ended, so keep at least the last word.
+      const { voicePace, rate } = playback.settings;
+      const text = playback.phrases[mark.index]!.text.slice(mark.at);
+      const words = [...text.matchAll(/\S+/g)];
+      const passed = Math.round((Math.max(0, heard - start) * voicePace * rate) / 1000);
+      const offset = words[Math.min(passed, words.length - 1)]?.index ?? 0;
+      mark = { ...mark, at: mark.at + offset, heard };
+    }
     silence();
-    show({ status, heard: jumped ? null : heard / 1000 });
+    show({ status, approximate, heard: jumped ? null : heard / 1000 });
     onFinish?.();
   }
   function fail(failure: string): void {
@@ -163,13 +181,16 @@ export function createListeningPlayer<Phrase extends Speakable>(
             setTimer("limit", () => finish("cut", stopAt), stopAt - mark.heard);
           }
         }
+        unmarkedSince = startedAt - since;
         show({ status: "playing" });
         setTimer("voice", () => fail("stuck"), (STUCK_BASE_MS + words * STUCK_PER_WORD_MS) / settings.rate);
       },
       onWord: (at) => {
+        unmarkedSince = null;
         mark = { index, at: from + at, heard: heardMs() };
       },
       onEnd: () => {
+        unmarkedSince = null;
         clearTimeout(timers.get("voice"));
         const heard = heardMs();
         if (from === 0 && words >= MEASURED_WORDS && startedAt)
@@ -190,7 +211,7 @@ export function createListeningPlayer<Phrase extends Speakable>(
   function go(): void {
     silence();
     takeTheVoice();
-    show({ status: "starting", failure: "", heard: null });
+    show({ status: "starting", failure: "", heard: null, approximate: false });
     say();
   }
   const sounding = () => view.status === "playing" || view.status === "starting";

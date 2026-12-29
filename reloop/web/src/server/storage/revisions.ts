@@ -46,10 +46,12 @@ const OUTSIDE_THE_TEXT: Record<DocumentKind, ReadonlySet<string>> = {
     "borrado",
     "draft",
   ]),
+  scenes: new Set(["id", "shown", "draftFile", "times", "previews", "film", "draft", "createdAt", "updatedAt"]),
 };
 
 /** A document that can have a history. */
 export interface TrackedDocument {
+  readingBasis?: Revision["readingBasis"];
   id: string;
   draft?: DraftStamp;
 }
@@ -135,7 +137,9 @@ export async function readRevisions(env: Bindings, kind: DocumentKind, id: strin
 
 /** Every confirmed revision without its text, newest first. */
 export const listRevisions = async (env: Bindings, kind: DocumentKind, id: string): Promise<RevisionSummary[]> =>
-  (await readRevisions(env, kind, id)).map(({ content: _content, document: _document, ...summary }) => summary);
+  (await readRevisions(env, kind, id)).map(
+    ({ content: _content, document: _document, readingBasis: _basis, ...summary }) => summary,
+  );
 
 /**
  * Turns the live document into a revision. Repeating it gives the revision that is already there.
@@ -163,6 +167,7 @@ export async function confirmRevision(
     }
     const revision: Revision = {
       document: { kind, id },
+      ...(kind === "scripts" && document.readingBasis ? { readingBasis: document.readingBasis } : {}),
       number: last + 1,
       draftId: draft?.id ?? null,
       base: draft ? draft.base : last || null,

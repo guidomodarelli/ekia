@@ -101,21 +101,34 @@ export function VersionNotes({
 }: {
   number: number;
   mark: VersionMark | undefined;
-  onChange: (change: VersionMarkChange) => void;
+  onChange: (change: VersionMarkChange) => Promise<unknown>;
 }) {
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState(mark?.name ?? "");
-  const [note, setNote] = useState(mark?.note ?? "");
-  const saveName = () => {
-    if (name.trim() !== (mark?.name ?? "")) onChange({ name });
-  };
+  // Untouched fields follow the query, even when it refreshes after opening.
+  const [name, setName] = useState<string>();
+  const [note, setNote] = useState<string>();
+  async function save(field: "name" | "note", value: string | undefined) {
+    if (value === undefined) return;
+    if (value.trim() !== (mark?.[field] ?? "")) {
+      try {
+        await onChange({ [field]: value });
+      } catch {
+        // The mutation reports the error. Keep the draft for another attempt.
+        return;
+      }
+    }
+    const clear = field === "name" ? setName : setNote;
+    clear((current) => (current === value ? undefined : current));
+  }
+  const saveName = () => void save("name", name);
   return (
     <Collapsible label={`Nombre y notas de la V${number}`} open={open} onOpenChange={setOpen} className="mt-2">
       <div className="grid max-w-md gap-3 pt-1 pb-2">
         <label className="grid gap-1.5 text-sm">
           Nombre
           <TextInput
-            value={name}
+            value={name ?? mark?.name ?? ""}
+            data-version-mark=""
             maxLength={MAX_VERSION_NAME}
             placeholder="Por ejemplo, «La del ejemplo corto»"
             onChange={(event) => setName(event.target.value)}
@@ -128,13 +141,12 @@ export function VersionNotes({
         <label className="grid gap-1.5 text-sm">
           Notas
           <AutoGrowTextarea
-            value={note}
+            value={note ?? mark?.note ?? ""}
+            data-version-mark=""
             maxLength={MAX_VERSION_NOTE}
             className="min-h-16"
             onChange={(event) => setNote(event.target.value)}
-            onBlur={() => {
-              if (note.trim() !== (mark?.note ?? "")) onChange({ note });
-            }}
+            onBlur={() => void save("note", note)}
           />
         </label>
       </div>

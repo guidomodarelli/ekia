@@ -1,7 +1,9 @@
 """Tests for install.py: what it downloads, what it refuses to touch and how an interrupted run goes on.
 
 Downloads come from a real HTTP server on this computer and everything is installed in temporary folders: no test uses
-the internet, the person's home or the kit that runs them.
+the internet or the person's home. To exercise a working self-contained encoder, run with the kit's Python:
+EKIA_TEST_EMBEDDED_MODEL=/path/to/unpacked/model python -m unittest tools.tests.test_install
+The optional model is copied to a temporary kit before running --check.
 """
 import functools
 import hashlib
@@ -96,6 +98,38 @@ class DownloadTests(InstallCase):
         source = install.Source(f"http://127.0.0.1:{self.server.server_port}/falta.zip", "0" * 64)
         with self.assertRaisesRegex(install.InstallError, "falta.zip.*404"):
             install.download(source, self.folder("downloads"))
+
+
+class ModelTests(InstallCase):
+    def test_an_invalid_package_never_replaces_the_active_model(self):
+        destination = self.folder("kit", "model", ff.MODEL_NAME)
+        active = os.path.join(destination, "tokens.txt")
+        with open(active, "wb") as handle:
+            handle.write(b"activo")
+        staging = self.folder("kit", ".install")
+        archive = "parakeet.tar.bz2"
+        for weights in (None, b"parcial"):
+            with self.subTest(weights=weights):
+                with tarfile.open(os.path.join(self.published, archive), "w:bz2") as opened:
+                    for name in install.MODEL_FILES:
+                        data = weights if name == "encoder.int8.weights" else b"nuevo"
+                        if data is not None:
+                            member = tarfile.TarInfo(f"{ff.MODEL_NAME}/{name}")
+                            member.size = len(data)
+                            opened.addfile(member, io.BytesIO(data))
+                source = self.source_of(archive)
+                self.assert_preserved(source, staging, destination, active, "encoder.int8.weights")
+        self.publish(archive, b"descarga truncada")
+        os.remove(os.path.join(staging, archive))
+        self.assert_preserved(source, staging, destination, active, "sha256")
+
+    def assert_preserved(self, source, staging, destination, active, error):
+        message = ("ERROR: se publicó una descarga incompleta. POR QUÉ: rompe la transcripción que funcionaba. "
+                   "CÓMO: en tools/install.py validá Parakeet antes de llamar a publish_folder.")
+        with self.assertRaisesRegex(install.InstallError, error, msg=message):
+            install.install_model(source, staging, destination, None)
+        with open(active, "rb") as handle:
+            self.assertEqual(handle.read(), b"activo", message)
 
 
 class SupportedSystemTests(unittest.TestCase):
@@ -265,6 +299,41 @@ class CommandTests(InstallCase):
             self.assertIn(expected, result.stderr)
         self.assertNotIn("Traceback", result.stderr)
         self.assertEqual(self.tree(), before, "ERROR: --check cambió algo.")
+
+    def test_check_reports_missing_encoder_weights_until_the_file_is_complete(self):
+        model = self.folder("clon", "model", ff.MODEL_NAME)
+        for name in ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt",
+                     "test_wavs/es.wav"):
+            path = os.path.join(model, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as handle:
+                handle.write(b"archivo")
+        weights = "encoder.int8.weights"
+        message = ("ERROR: --check no distingue los pesos completos de una instalación interrumpida. "
+                   "POR QUÉ: Slate necesita el archivo entero. CÓMO: revisá la detección del modelo en tools/install.py.")
+        self.assertIn(weights, self.run_install("--check").stderr, message)
+        with open(os.path.join(model, weights), "wb") as handle:
+            handle.truncate(610_897_919)
+        self.assertIn(weights, self.run_install("--check").stderr, message)
+        with open(os.path.join(model, weights), "ab") as handle:
+            handle.write(b"x")
+        result = self.run_install("--check")
+        self.assertIn("Modelo de transcripción", result.stderr, message)
+        self.assertNotIn(weights, result.stderr, message)
+
+    @unittest.skipUnless(os.environ.get("EKIA_TEST_EMBEDDED_MODEL"), "requiere Parakeet con pesos integrados")
+    def test_a_working_embedded_model_needs_no_replacement(self):
+        model = os.path.join(self.kit, "model", ff.MODEL_NAME)
+        shutil.copytree(os.environ["EKIA_TEST_EMBEDDED_MODEL"], model)
+        os.symlink(sys.prefix, os.path.join(self.kit, "python"))
+        message = ("ERROR: se pide reinstalar un modelo que transcribe. POR QUÉ: este encoder ya contiene los pesos. "
+                   "CÓMO: probá la muestra de castellano en tools/install.py antes de reemplazarlo.")
+        self.assertFalse(os.path.exists(os.path.join(model, "encoder.int8.weights")),
+                         "ERROR: la muestra usa pesos externos. POR QUÉ: no prueba el encoder integrado. "
+                         "CÓMO: indicá en EKIA_TEST_EMBEDDED_MODEL el modelo con pesos integrados.")
+        result = self.run_install("--check")
+        self.assertIn("✓ Modelo de transcripción", result.stderr, message)
+        self.assertNotIn("encoder.int8.weights", result.stderr, message)
 
     def test_a_busy_kit_address_stops_before_installing_anything(self):
         with open(os.path.join(self.folder("home", "ekia"), "mio.txt"), "w") as handle:

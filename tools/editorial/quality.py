@@ -4,7 +4,7 @@ from collections import defaultdict
 from itertools import groupby
 
 from .audio import MUSIC_MARGIN_DB, SFX_MARGIN_DB
-from .geometry import MIN_MOTION_FRAMES, safe_bounds
+from .geometry import MIN_MOTION_FRAMES, boxes_overlap, in_safe_area
 from .plan import CAMERA_LEAD, MIN_GRAPHIC_SECONDS
 from .quality_export import inspect_export
 
@@ -28,15 +28,11 @@ def _layout(report, add):
     active = []
     for box in sorted(report.get("boxes", []), key=lambda item: item["start"]):
         when = f'{box["start"]:.2f} s'
-        x, y = box["x"], box["y"]
-        right, bottom = x + box["width"], y + box["height"]
-        left_bound, top_bound, right_bound, bottom_bound = safe_bounds(width, height, bottom)
-        if not (left_bound <= x < right <= right_bound and top_bound <= y < bottom <= bottom_bound):
+        if not in_safe_area(box, width, height):
             add("safe_area", f"Fuera de zona segura a los {when}", "la interfaz tapa contenido",
                 "ajustá el tamaño o la posición en el plan")
         active = [other for other in active if other["end"] > box["start"]]
-        if any(other["x"] < right and x < other["x"] + other["width"] and
-               other["y"] < bottom and y < other["y"] + other["height"] for other in active):
+        if any(boxes_overlap(box, other) for other in active):
             add("overlap", f"Elementos superpuestos a los {when}", "compiten por el mismo espacio",
                 "separá las posiciones o los tiempos")
         active.append(box)
