@@ -7,13 +7,13 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/reading-observations",
-      "commit": "d6a9662434ab8061002dc685945fd1e405a69252",
+      "commit": "771a94f9e68febfeb8f0a3c00cafdb699164c9f1",
       "files": {
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx": "ab2448bd219069a8",
         "reloop/web/src/server/storage/script-verdicts.ts": "e1db157b4187cd3a",
         "reloop/web/src/comun/script-verdicts.ts": "f723f659f5570c75",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
-        "reloop/web/src/ui/collapsible.tsx": "68a80b90b4e4d56f",
+        "reloop/web/src/ui/collapsible.tsx": "b62816f152df998c",
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/scripts.ts": "101b094619937af4",
         "reloop/web/src/app/routes/preproduction/reading-notes.ts": "0a600e01a061b222",
@@ -117,7 +117,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:c070b1e7c6ca44aad76ce0b409520b9235f039a68ba64ea9449a0814b239363e",
+      "fingerprint": "sha256:fdecfd792c85b8a79f56d03f9d844c7259210bca0d0bdb78c3fad72574eb0e0a",
       "inputs": {
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*": "ab2448bd219069a8",
         "pkg:react": "8564c18c9e62c01d",
@@ -126,7 +126,7 @@
         "reloop/web/src/server/storage/script-verdicts.ts#*": "e1db157b4187cd3a",
         "reloop/web/src/comun/script-verdicts.ts#*": "f723f659f5570c75",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
-        "reloop/web/src/ui/collapsible.tsx#*": "68a80b90b4e4d56f",
+        "reloop/web/src/ui/collapsible.tsx#*": "b62816f152df998c",
         "pkg:lucide-react": "c9f8c585b62b74c0",
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/scripts.ts#*": "101b094619937af4",
@@ -241,25 +241,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T08:24:27.490Z",
+        "recordedAt": "2026-12-29T08:32:21.041Z",
         "source": "attested",
-        "summary": "Primera impresión, observaciones por tipo y enlace a cada frase. Una nota ausente dice qué falta."
+        "summary": "La marca de solo íconos dice qué abre con un tooltip."
       },
       {
-        "command": "cd reloop && node_modules/.bin/vitest run tests/server/script-verdicts.test.ts tests/layout/script-verdicts.test.ts",
-        "durationMs": 15765,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/layout/script-verdicts.test.ts",
+        "durationMs": 37321,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "fb428d9d98ad17a586bd1df566c802c380891f4ebe68ee76ef6e6c69424a8ee0",
-        "recordedAt": "2026-12-29T08:24:43.317Z",
+        "outputSha256": "f0dfdf5257e7bb08b2f2327b70b4f197009849266ca3900ce3e8675e925f5322",
+        "recordedAt": "2026-12-29T08:32:58.490Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T08:24:43.375Z",
+        "recordedAt": "2026-12-29T08:32:58.639Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -268,72 +268,23 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T08:24:43.475Z",
+    "recordedAt": "2026-12-29T08:32:58.877Z",
     "result": "verified",
-    "runId": "20261229T082427Z-7d0901",
+    "runId": "20261229T083220Z-7cc71f",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
-        "9 relevant change(s) since the verified run"
+        "1 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
-          "change": "added",
-          "key": "pkg:lucide-react",
-          "reason": "code added"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/preproduction/reading-notes.ts#*",
-          "reason": "code added"
-        },
-        {
           "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/script-signals.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/script-verdicts.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/script-signals.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "added",
           "key": "reloop/web/src/ui/collapsible.tsx#*",
-          "reason": "code added"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/ui/reui/collapsible.tsx#*",
-          "reason": "code added"
+          "reason": "code modified"
         }
       ],
       "suggestedScope": [
-        "package lucide-react",
-        "reloop/web/src/app/routes/preproduction/reading-notes.ts (whole file)",
-        "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file)",
-        "reloop/web/src/comun/script-signals.ts (whole file)",
-        "reloop/web/src/comun/script-verdicts.ts (whole file)",
-        "reloop/web/src/server/storage/script-signals.ts (whole file)",
-        "reloop/web/src/server/storage/script-verdicts.ts (whole file)",
-        "reloop/web/src/ui/collapsible.tsx (whole file)",
-        "reloop/web/src/ui/reui/collapsible.tsx (whole file)"
+        "reloop/web/src/ui/collapsible.tsx (whole file)"
       ]
     },
     "skill": {
@@ -351,7 +302,7 @@
       "name": "ui-simplification",
       "version": "2.0.0"
     },
-    "summary": "Primera impresión, observaciones por tipo y enlace a cada frase. Una nota ausente dice qué falta.",
-    "report": "runs/20261229T082427Z-7d0901.json"
+    "summary": "La marca de solo íconos dice qué abre con un tooltip.",
+    "report": "runs/20261229T083220Z-7cc71f.json"
   }
 }
