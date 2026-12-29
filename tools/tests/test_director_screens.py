@@ -12,7 +12,7 @@ from director.concepts import resolve, scene_notices, screen_catalog, with_scene
 from director.delivery import prepare_job
 from director.drafts import read_draft
 from director.scenes import materialize
-from director.screen_text import BODY_SIZES, BODY_SIZES, MAX_HEIGHT, NOTE_SIZE, PADDING, WIDTH, measure
+from director.screen_text import BODY_SIZES, MAX_HEIGHT, NOTE_SIZE, PADDING, WIDTH, measure
 from director.screens import COMPONENTS, HIGHLIGHT, MARK, STATES, compose, draw, frames, resolve_screen
 from editorial.b_roll import MATTE
 from editorial.geometry import FPS
