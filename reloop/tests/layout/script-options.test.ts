@@ -90,6 +90,18 @@ describe.each(Object.entries(BROWSERS))("Opciones en %s", (name, engine) => {
         await dialog.getByRole("button", { name: "Combinar opciones" }).press("Enter");
         const combine = dialog.getByRole("button", { name: "Ver la combinación" });
         expect(await combine.isDisabled(), `${issue}`).toBe(true);
+        const boxes = dialog.getByRole("checkbox");
+        await boxes.first().focus();
+        await page.keyboard.press("Tab");
+        const visible = () =>
+          boxes.nth(1).evaluate((box) => {
+            const rect = box.getBoundingClientRect();
+            return (
+              document.activeElement === box &&
+              box.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+            );
+          });
+        await expect.poll(visible, { timeout: 1800 }).toBe(true);
         await checkAll();
         await dialog.getByText("Cambios elegidos: 2 de la 2").waitFor();
         await next.press("Enter");
@@ -132,7 +144,7 @@ describe.each(Object.entries(BROWSERS))("Opciones en %s", (name, engine) => {
         await dialog.getByRole("button", { name: "Otra variante" }).press("Enter");
         await dialog.getByText("Le pediste otra variante a Faro.").waitFor();
         const { messages } = await (await page.request.get(`${app.url}${path}/chat`)).json();
-        expect(messages.at(-1).variantOf, `${issue}`).toBe(left.candidates[0]!.id);
+        expect(messages.at(-1), `${issue}`).toMatchObject({ mode: "explore", variantOf: left.candidates[0]!.id });
         await reply(messages.at(-1).id, [{ approach: "Más corto", partes: partes("La fecha.", LAST) }]);
         const after = await historyOf(page, id);
         expect([after.revisions.length, after.candidates.length, after.candidates[1]], `${issue}`).toEqual([
@@ -145,5 +157,127 @@ describe.each(Object.entries(BROWSERS))("Opciones en %s", (name, engine) => {
       }
     },
     60_000,
+  );
+});
+
+describe.each(Object.entries(BROWSERS))("Exploración en %s", (name, engine) => {
+  it.each(["ideas", "scripts"] as const)(
+    "explora desde V1 sin cambiar el original de %s",
+    async (kind) => {
+      const browser = await engine.launch();
+      try {
+        const idea = kind === "ideas";
+        const page = await browser.newPage({ viewport: { width: idea ? 320 : 1280, height: 812 } });
+        page.setDefaultTimeout(7000);
+        const title = "Dos títulos en " + name;
+        const input = { title, body: "Veamos la portada. Elegí la más clara." };
+        const id = idea
+          ? (await post(page, "/api/ideas", input, asClaude)).id
+          : `20261229-15100${name === "webkit" ? 1 : 2}`;
+        const live = idea ? "/api/ideas/" + id : "/api/preproduction/scripts/" + id;
+        const history = "/api/history/" + kind + "/" + id;
+        const get = async (path: string) => (await page.request.get(app.url + path)).json();
+        const status = idea
+          ? 200
+          : (
+              await page.request.put(app.url + live, {
+                data: {
+                  titulo: title,
+                  ganchos: [{ dice: "Compará estos dos títulos." }],
+                  partes: partes("Veamos la portada.", "Elegí la más clara."),
+                  cierre: "Probalo.",
+                },
+                headers: asClaude,
+              })
+            ).status();
+        expect(status).toBe(200);
+        await post(page, history, {});
+        await page.request.put(app.url + "/api/watch", { data: { provider: "claude" } });
+        await page.goto(app.url + (idea ? "/ideas" : "/preproduction#/g/" + id));
+        const open = page.getByRole("button", { name: idea ? "Versiones de «" + title + "»" : /^Versiones, V1/ });
+        await open.press("Enter");
+        const dialog = page.getByRole("dialog", { name: "Versiones" });
+        await dialog.getByText("Explorar otra dirección", { exact: true }).press("Enter");
+        await dialog.getByRole("button", { name: "Comparar dos desarrollos" }).press("Enter");
+        await dialog.getByText("Le pediste a Faro otra dirección desde V1.").waitFor();
+        const messages = idea
+          ? (await get("/api/ideas")).ideas.find((one: { id: string }) => one.id === id).messages
+          : (await get(live + "/chat")).messages;
+        expect(messages.at(-1)).toMatchObject({ mode: "explore", exploreFrom: 1 });
+        const options = [
+          ["Relato", "Hay un solo título.", "Elegí la más clara."],
+          ["Ejemplo", "Veamos la portada.", "Buscá la diferencia."],
+        ].map(([approach, a, b]) => ({ approach, ...(idea ? { body: a + " " + b } : { partes: partes(a!, b!) }) }));
+        await post(
+          page,
+          live + (idea ? "/reply" : "/chat/reply"),
+          { answers: messages.at(-1).id, message: "El ejemplo muestra qué mirar.", alternatives: options },
+          asClaude,
+        );
+        await page.reload();
+        await open.press("Enter");
+        const press = (label: string | RegExp) => dialog.getByRole("button", { name: label }).press("Enter");
+        await press(/^Opción 1 · Relato/);
+        await press("Combinar opciones");
+        await dialog.getByText("Marcá qué sumar de cada opción.", { exact: false }).waitFor();
+        const boxes = dialog.getByRole("checkbox");
+        await boxes.first().waitFor();
+        expect(await boxes.count()).toBeGreaterThan(0);
+        for (const box of await dialog.getByRole("checkbox").all()) await box.press("Space");
+        await dialog.getByText(/^Cambios elegidos: \d+ de la 1$/).waitFor();
+        await press("Opción siguiente");
+        await dialog.getByRole("heading", { name: "Opción 2 · Ejemplo" }).waitFor();
+        for (const box of await dialog.getByRole("checkbox").all()) await box.press("Space");
+        await dialog.getByText(/^Cambios elegidos: \d+ de la 1, \d+ de la 2$/).waitFor();
+        await press("Ver la combinación");
+        await dialog.getByText("Origen de los cambios").press("Enter");
+        const origins = dialog.locator("details").filter({ hasText: "Origen de los cambios" });
+        await origins.getByText(/Opción 1 · Relato/).waitFor();
+        await origins.getByText(/Opción 2 · Ejemplo/).waitFor();
+        await press("Ver cómo queda");
+        if (!idea)
+          await dialog.getByText("El comienzo promete dos títulos y el desarrollo menciona uno solo.").waitFor();
+        expect((await get(history)).revisions).toHaveLength(1);
+        expect(await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+        if (process.env.SHOT)
+          await page.screenshot({ path: process.env.SHOT + "/explore-" + kind + "-" + name + ".png" });
+        await press("Guardar como V2");
+        await dialog.getByText(/Guardaste V2/).waitFor();
+        const mixed = await get(history + "/2");
+        expect(mixed.content).toMatchObject(
+          idea
+            ? { body: "Hay un solo título. Buscá la diferencia." }
+            : {
+                ganchos: [{ dice: "Compará estos dos títulos." }],
+                partes: partes("Hay un solo título.", "Buscá la diferencia."),
+                cierre: "Probalo.",
+              },
+        );
+        await press("Deshacer");
+        await press("Guardar como V3");
+        await dialog.getByText(/Guardaste V3/).waitFor();
+        const stored = await get(history);
+        await app.restart();
+        expect(await get(history)).toEqual(stored);
+        expect(await get(history + "/2")).toEqual(mixed);
+        await page.reload();
+        expect((await get(history + "/3")).content).toEqual((await get(history + "/1")).content);
+        expect((await get(history)).revisions).toHaveLength(3);
+        await page
+          .getByRole("button", { name: idea ? "Versiones de «" + title + "»" : /^Versiones, V3/ })
+          .press("Enter");
+        await dialog.getByLabel("Hasta", { exact: true }).selectOption("2");
+        await dialog.getByText("Origen de la propuesta", { exact: true }).press("Enter");
+
+        const evidence = dialog.locator("details").filter({ hasText: "Origen de la propuesta" });
+        await evidence.getByText(/Opción 1 · Relato/).waitFor();
+        await evidence.getByText(/Opción 2 · Ejemplo/).waitFor();
+        expect(await evidence.textContent()).toContain("Relato");
+        expect(await evidence.textContent()).toContain("Ejemplo");
+      } finally {
+        await browser.close();
+      }
+    },
+    90000,
   );
 });

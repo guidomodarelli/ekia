@@ -87,6 +87,8 @@ export function QuickRequest() {
   useEffect(() => {
     const show = () => setOpen(true);
     const keyboard = (event: KeyboardEvent) => {
+      // an open document used them for what is selected in it
+      if (event.defaultPrevented) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !event.altKey && !event.isComposing) {
         event.preventDefault();
         setOpen(true);

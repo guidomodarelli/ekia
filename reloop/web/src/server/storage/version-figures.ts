@@ -27,7 +27,11 @@ export async function figuresOf(
     .find(
       (known) =>
         (revision === undefined || known.revision === revision) &&
-        known.versions.some((read) => read.id === first!.id && !changesSince(known, read, first!, script, pace).length),
+        known.versions.some(
+          (read) =>
+            read.id === first!.id &&
+            !changesSince(known, read, first!, script, revision === undefined ? pace : (known.pace ?? pace)).length,
+        ),
     );
   const signals = await checkedSignalsOf(env, id, first!, versions);
   return {

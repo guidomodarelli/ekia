@@ -4,6 +4,7 @@
  * talked about, or when the person asks again.
  */
 import type { AssistantProvider } from "./assistant-provider.ts";
+import type { ChatMode } from "./chat-modes.ts";
 import type { SelectedPlace } from "./document-selection.ts";
 
 export interface ChatMessage {
@@ -11,14 +12,20 @@ export interface ChatMessage {
   /** `claude` is Faro, whichever assistant it uses. */
   author: "person" | "claude";
   text: string;
+  /** What the person wants back. Without it Faro works it out. */
+  mode?: ChatMode;
   /** The words of the document the person had selected. */
   quote?: string;
   /** Where those words were, when they can be edited. Without it they are only what the message talks about. */
   place?: ChatPlace;
   /** In an answer, the proposal it brings (`revisions.ts`). It changes nothing until the person accepts it. */
   proposal?: string;
+  /** In an answer, it only asks the person what they meant. */
+  clarify?: true;
   /** The proposal the person wants another take on. The new one joins its set. */
   variantOf?: string;
+  /** The confirmed version whose development the person wants to explore. */
+  exploreFrom?: number;
   /** The comments the person wants resolved. The answer says what happens with each one. */
   comments?: string[];
   /** When it was written, ISO UTC. */
@@ -42,9 +49,12 @@ export interface ChatPlace extends SelectedPlace {
 export interface ChatMessageDraft {
   id: string;
   text: string;
+  mode?: ChatMode;
   quote?: string;
   place?: SelectedPlace;
   variantOf?: string;
+  /** The confirmed version whose development the person wants to explore. */
+  exploreFrom?: number;
   comments?: string[];
   provider: AssistantProvider;
 }

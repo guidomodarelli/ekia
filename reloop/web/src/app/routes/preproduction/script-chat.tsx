@@ -3,30 +3,38 @@ import { useEffect, type RefObject } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { providerOf } from "../../../comun/assistant-provider.ts";
 import { newContentId } from "../../../comun/content-id.ts";
-import type { ChatMessage } from "../../../comun/document-chat.ts";
+import type { ChatMessage, ChatMessageDraft } from "../../../comun/document-chat.ts";
 import type { RevisionContent } from "../../../comun/revisions.ts";
 import { notify } from "../../../ui/toaster.tsx";
 import { reasonForPerson } from "../../components/api-error-notice.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { scriptChatKey, scriptChatQuery } from "../../api/queries/document-chat.ts";
+import type { ProposalRequest } from "../../history/creative-paths.tsx";
 import { historyKeys } from "../../history/history-queries.ts";
 import { CHAT_TEXTS, DocumentChat, type ChatProposals } from "../../document-chat/document-chat.tsx";
+import type { Selected } from "../../document-chat/selection-place.ts";
 import type { TimeLimit } from "../../document-chat/protected-texts.tsx";
 import { SCRIPT_SECTION_ID } from "./script-editor.tsx";
 
-/** Asks Faro in the chat of the script for another take on a proposal. Answers whether it was sent. */
-export function useAskScriptVariant(id: string | null) {
+/**
+ * Asks Faro in the chat of the script for another take on a proposal, or for other words for a phrase. Answers whether it
+ * was sent.
+ */
+export function useAskScriptChat(id: string | null) {
   const api = useApi();
   const queryClient = useQueryClient();
   const response = useAttentiveResponse();
-  return async (text: string, variantOf: string): Promise<boolean> => {
+  return async (
+    text: string,
+    source: ProposalRequest | Pick<ChatMessageDraft, "quote" | "place">,
+  ): Promise<boolean> => {
     if (!id || !response) {
       notify.error(CHAT_TEXTS.unknown);
       return false;
     }
     try {
-      const json = { id: newContentId(), text, variantOf, provider: providerOf(response) };
+      const json = { id: newContentId(), text, mode: "explore" as const, ...source, provider: providerOf(response) };
       const { messages } = await api.call(api.rpc.api.preproduction.scripts[":id"].chat.$post({ param: { id }, json }));
       await queryClient.cancelQueries({ queryKey: scriptChatKey(id) });
       queryClient.setQueryData(scriptChatKey(id), messages);
@@ -47,6 +55,7 @@ export function ScriptChat({
   limit,
   proposals,
   settledRef,
+  onListen,
 }: {
   id: string;
   title: string;
@@ -57,6 +66,7 @@ export function ScriptChat({
   proposals: ChatProposals;
   /** Waits for what the person has just written in the script. */
   settledRef: RefObject<(() => Promise<unknown>) | null>;
+  onListen?: ((selected: Selected) => void) | undefined;
 }) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -102,6 +112,7 @@ export function ScriptChat({
       messages={conversation.data}
       loadError={conversation.error}
       controlKey
+      onListen={onListen}
       boxId="script-chat-message"
       actions={{
         send: async (json) => {

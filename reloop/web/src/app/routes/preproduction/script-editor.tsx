@@ -15,7 +15,15 @@
  * person types. A folded hook stays in the page for the same reason. What is unfolded lives in the page, so a new version
  * does not close it.
  */
-import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { flushSync } from "react-dom";
 import { cn } from "cn";
 import { useNavigate } from "@tanstack/react-router";
@@ -211,6 +219,7 @@ export function ScriptEditor({
   versionsLabel,
   unfolded,
   onUnfold,
+  listen,
 }: {
   script: Script;
   wordsPerSecond: number;
@@ -219,6 +228,8 @@ export function ScriptEditor({
   /** Which version it is («V6»), on the button that opens them. */
   versionsLabel: string;
   unfolded: ScriptUnfolded;
+  /** «Escuchar», among the actions. */
+  listen?: ReactNode;
 } & ScriptEditorEvents) {
   const projectDialogs = useProjectDialogs();
   const navigate = useNavigate();
@@ -1043,6 +1054,7 @@ export function ScriptEditor({
       </ScriptAside>
       <ScriptActions
         spoken={!shortText}
+        listen={listen}
         recorded={recorded}
         hasProject={projectId !== null}
         online={online}

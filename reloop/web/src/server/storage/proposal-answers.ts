@@ -2,6 +2,7 @@
  * The proposals Faro answers with: other words for a selection, a whole idea written again or several takes on the same
  * request. One about the words a person selected can only change those words.
  */
+import { canBring, CHAT_MODES } from "../../comun/chat-modes.ts";
 import { newContentId } from "../../comun/content-id.ts";
 import type { ChatMessage } from "../../comun/document-chat.ts";
 import {
@@ -45,6 +46,12 @@ const ONLY_THE_FRAGMENT = "La persona eligió un fragmento: cada alternativa va 
 const LOST_WHILE_WRITING =
   "El fragmento cambió mientras lo preparabas. Contestá sin reemplazo y pedile que lo vuelva a elegir.";
 
+const ONLY_BODY =
+  "Para explorar otra dirección, mandá solo alternativas del desarrollo. Conservá el comienzo y el cierre.";
+
+const hasDirectChange = (sent: Record<string, unknown>) =>
+  ["replace", "resolve", "title", "body", "tags"].some((field) => Object.hasOwn(sent, field));
+
 const NOT_RESOLUTIONS =
   'Mandá cada cambio (resolve) con sus comentarios y el texto nuevo: [{"comments": ["…"], "text": "…"}], y los que quedan (leave) con el motivo: [{"comment": "…", "reason": "…"}].';
 const NOT_ASKED = "Ese comentario no está entre los que pidió resolver:";
@@ -54,7 +61,44 @@ const APART = "Esos comentarios son sobre palabras distintas: mandá un cambio p
 const ONLY_COMMENTS = "Mandá los cambios de los comentarios solos, sin otro reemplazo, texto entero ni alternativas.";
 const MOVED_ON = "Cambiaste esa frase mientras lo preparaba y no la toqué. Mirá si todavía hace falta.";
 
+const CLARIFY_ALONE =
+  "Si pedís una precisión (clarify), mandá solo la pregunta. El cambio va cuando la persona conteste.";
+const readOnly = (label: string) =>
+  `La persona eligió ${label}: contestá sin propuesta. Si conviene un cambio, contalo y que ella elija Editar.`;
+const ONLY_OPTIONS =
+  "La persona eligió Explorar: mandá alternativas (alternatives), así el original queda para comparar.";
+
 const approachOf = ({ approach }: Record<string, unknown>) => (typeof approach === "string" ? approach.trim() : "");
+
+/** The messages whose words these changes replace. */
+const replacedBy = (replace: unknown): unknown[] =>
+  Array.isArray(replace) ? replace.filter(isPlainObject).map(({ message }) => message) : [];
+
+/**
+ * An answer brings only what the person wanted back. The messages it names decide, and without names any of the ones it
+ * answers can be the one that asked for it.
+ *
+ * @throws a 400 that says how to answer.
+ */
+function checkModes(answered: readonly ChatMessage[], sent: Record<string, unknown>): void {
+  const brought = ["replace", "resolve", "alternatives", "title", "body", "tags"].filter(
+    (field) => sent[field] !== undefined,
+  );
+  if (!brought.length) return;
+  if (sent.clarify) fail(400, CLARIFY_ALONE);
+  const what = brought.every((field) => field === "alternatives") ? "options" : "changes";
+  const options = Array.isArray(sent.alternatives) ? sent.alternatives.filter(isPlainObject) : [];
+  const names = new Set([sent.replace, ...options.map(({ replace }) => replace)].flatMap(replacedBy));
+  const live = answered.filter(({ cancelled }) => !cancelled);
+  const named = live.filter(({ id, comments }) => names.has(id) || (sent.resolve !== undefined && comments));
+  const allowed = named.length
+    ? named.every((message) => canBring(message, what))
+    : live.some((message) => canBring(message, what));
+  if (allowed) return;
+  const refusing = (named.length ? named : live).find((message) => !canBring(message, what))!;
+  const { label, brings } = CHAT_MODES[refusing.mode!];
+  fail(400, brings === "options" ? ONLY_OPTIONS : readOnly(label));
+}
 
 /**
  * Answers a conversation, with the proposal the answer brings. The proposal exists before the answer that shows it, and
@@ -72,7 +116,18 @@ export async function answerWithProposal<Answer>(
 ): Promise<Answer> {
   const at = new Date().toISOString();
   const answer = withReply(messages, sent, at).at(-1)!;
-  const answered = answeredBy(messages, answer);
+  const answered = answeredBy(messages, answer).filter(({ cancelled }) => !cancelled);
+  checkModes(answered, sent);
+  const exploring = answered.filter(({ exploreFrom }) => exploreFrom !== undefined);
+  if (exploring.length) {
+    if (hasDirectChange(sent)) fail(400, ONLY_BODY);
+    if (
+      sent.alternatives !== undefined &&
+      (new Set(exploring.map((message) => message.exploreFrom)).size > 1 ||
+        answered.some(({ place, variantOf }) => place || variantOf))
+    )
+      fail(409, "Hay pedidos con orígenes distintos. Respondé primero al pedido anterior.");
+  }
   const comments = await answeredComments(env, live, answered, sent, at, author);
   const made = sent.alternatives === undefined ? [] : await proposeAlternatives(env, live, answered, sent, author);
   if (!made.length) {
@@ -94,6 +149,18 @@ export async function answerWithProposal<Answer>(
 
 /** A proposal the person wants another take on, with what its set has and the text it was written from. */
 async function variantBase(env: Bindings, { kind, document }: LiveDocument, answered: readonly ChatMessage[]) {
+  const from = answered.find(({ exploreFrom }) => exploreFrom !== undefined)?.exploreFrom;
+  if (from !== undefined) {
+    const revision =
+      (await readRevision(env, kind, document.id, from)) ??
+      fail(409, "No encontré esa versión. Volvé a abrir Versiones.");
+    return {
+      set: undefined,
+      base: { content: revision.content, number: () => Promise.resolve(revision.number) },
+      known: [],
+      exploring: true,
+    };
+  }
   const asked = answered.flatMap(({ variantOf }) => variantOf ?? []).at(-1);
   const all = asked ? await allCandidates(env, kind, document.id) : [];
   const original = all.find(({ id }) => id === asked);
@@ -102,6 +169,7 @@ async function variantBase(env: Bindings, { kind, document }: LiveDocument, answ
   const set = setOf(original);
   return {
     set,
+    exploring: !!original.exploring,
     base: { content: revision.content, number: () => Promise.resolve(revision.number) } satisfies ProposalBase,
     known: all.filter((one) => setOf(one) === set).map(({ content }) => content),
   };
@@ -121,7 +189,7 @@ async function proposeAlternatives(
   author: RevisionAuthor,
 ): Promise<Candidate[]> {
   const { kind, document } = live;
-  if (["replace", "title", "body", "tags"].some((field) => Object.hasOwn(rest, field))) fail(400, ONLY_ALTERNATIVES);
+  if (hasDirectChange(rest)) fail(400, ONLY_ALTERNATIVES);
   const sent = Array.isArray(alternatives) && alternatives.every(isPlainObject) ? alternatives : [];
   const named = sent.every((one) => approachOf(one) && approachOf(one).length <= MAX_APPROACH_LENGTH);
   if (!sent.length || sent.length > MAX_OPTIONS_PER_ANSWER || !named) fail(400, NOT_ALTERNATIVES);
@@ -130,6 +198,11 @@ async function proposeAlternatives(
   const selected = answered.some(({ place }) => place);
   const checked: Awaited<ReturnType<typeof checkedProposal>>[] = [];
   for (const { approach: _approach, keeps, breaks, replace, ...text } of sent) {
+    if (
+      variant?.exploring &&
+      (replace !== undefined || Object.keys(text).some((key) => key !== (kind === "scripts" ? "partes" : "body")))
+    )
+      fail(400, ONLY_BODY);
     if (selected && replace === undefined) fail(400, ONLY_THE_FRAGMENT);
     if (replace === undefined && !variant) {
       if (typeof version !== "string") fail(400, NO_VERSION);
@@ -149,7 +222,16 @@ async function proposeAlternatives(
     const option = { set: variant?.set ?? ids[0]!, order, approach: approachOf(sent[order]!) };
     const id = ids[order]!;
     made.push(
-      await saveCandidate(env, { id, document: { kind, id: document.id }, base: number, author, at, option, ...one }),
+      await saveCandidate(env, {
+        id,
+        document: { kind, id: document.id },
+        base: number,
+        author,
+        at,
+        option,
+        ...(variant?.exploring ? { exploring: true } : {}),
+        ...one,
+      }),
     );
   }
   return made;

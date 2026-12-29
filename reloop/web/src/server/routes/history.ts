@@ -43,6 +43,7 @@ import {
   settleComments,
 } from "../storage/document-comments.ts";
 import { changeIdeas, MISSING_IDEA, readIdeas } from "../storage/ideas.ts";
+import { isVideoId } from "../../comun/video-id.ts";
 import { isScriptId, type Script } from "../storage/preproduction.ts";
 import { partOf, timesThere, wordsLost, type Protection, type ProtectionDraft } from "../../comun/protections.ts";
 import { combineCandidates } from "../storage/proposal-options.ts";
@@ -68,9 +69,8 @@ import {
 } from "../storage/revisions.ts";
 import { changeScript, savedAt, scriptKey } from "../storage/script-documents.ts";
 import { addProtection, readProtections, refuseLocked, removeProtection, unlock } from "../storage/protections.ts";
-import { isVideoId } from "../../comun/video-id.ts";
-import { changeScenes, MISSING_SCENES, readScenes } from "../storage/scenes.ts";
 import { observationOf, readingsLost } from "../storage/script-verdicts.ts";
+import { changeScenes, MISSING_SCENES, readScenes } from "../storage/scenes.ts";
 import { episodeExists } from "../storage/series.ts";
 import { figuresOf } from "../storage/version-figures.ts";
 import { changeMark, checkedMark, readMarks } from "../storage/version-marks.ts";
@@ -88,7 +88,7 @@ const LOCKED = "Este cambio toca algo que protegiste. Desbloquealo para que entr
 const MISSING_REVISION = "Esa versión no está en el historial. Volvé a abrir la lista de versiones.";
 
 /** The live document of the path and when it was saved. @throws a 404 when it is not there. */
-async function liveDocument(c: Context<ReloopEnv>): Promise<LiveDocument> {
+export async function liveDocument(c: Context<ReloopEnv>): Promise<LiveDocument> {
   const kind = DOCUMENT_KINDS.find((known) => known === c.req.param("kind"));
   const id = c.req.param("id") ?? "";
   if (kind === "ideas") {

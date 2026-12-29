@@ -216,6 +216,15 @@ Convenciones:
   - En Guiones, conversar no cambia el guion ni crea una versión (`routes/preproduction/script-chat.tsx`,
     `tools/preproduction.py reply`). La conversación sigue al guion a la papelera y vuelve con él.
   - Las reglas de qué espera respuesta están en `comun/document-chat.ts`.
+  - Sobre la caja se elige el modo (`comun/chat-modes.ts`, `document-chat/chat-mode-line.tsx`) y se lee qué va a hacer Faro
+    y sobre qué parte. Vale para el próximo mensaje. Sin elegir es Automático, que interpreta el pedido y, si no queda
+    claro, pregunta con `reply … --clarify` y no propone nada.
+  - Conversar, Criticar y Revisar no admiten propuestas, y Explorar solo admite alternativas. El servidor rechaza lo demás
+    (`checkModes` en `server/storage/proposal-answers.ts`). Los pedidos sobre un fragmento ya mandan el suyo.
+  - Criticar es una opinión informal. Revisar pide una lectura independiente de todo el documento, y el dictamen de un
+    guion se guarda aparte (ver «Lecturas de un guion»). Nada de lo que se conversa lo cambia.
+  - Quien contesta lee qué hacer en cada modo en `MODE_GUIDES` (`tools/document_chats.py`).
+- **Selección y preferencias**
   - Si lo elegido está dentro de un solo texto (`data-chat-field`), aparecen Mejorar, Acortar, Alternativas, Preguntar y
     «Más» (`selection-actions.tsx`). Salen de un toque y no tocan el borrador. Lo que cruza varios textos es solo una cita.
   - El fragmento viaja con las palabras de alrededor (`comun/document-selection.ts`). Reloop lo ubica al recibir el
@@ -230,6 +239,18 @@ Convenciones:
     un documento entero, ni quitar una protección. Quien escribe a mano no tiene límites.
   - Las protecciones son del documento y no de su texto: no crean versiones ni vuelven con una anterior. Si solo decir lo
     protegido ya pasa el tiempo elegido, el chat lo avisa y no recorta nada.
+  - «Preferencias» (`document-chat/document-preferences.tsx`, `comun/preferences.ts`, `server/storage/preferences.ts`)
+    guarda lo que Faro tiene que tener en cuenta, con su alcance: este documento, el proyecto o todo el perfil. Lo de un
+    proyecto no llega a otro. Una regla que ya vale acá no se guarda dos veces, tampoco si está en «Lo que Faro recuerda».
+  - Al guardar o deshacer una baja, `expectedOwner` identifica el perfil y proyecto que se veían al elegir el alcance.
+    Si cambiaron, el servidor rechaza el pedido (409). El panel actualiza los destinos y conserva lo escrito.
+  - Lo que la persona corrige tres veces se sugiere con sus ejemplos (`comun/corrections.ts`). Cuenta sin un modelo las
+    palabras que cambió a mano y lo que pidió en el chat o en comentarios. No aplica nada sola. Ignorar no agrega ninguna
+    regla. Si sumás un pedido fijo al menú de selección, decí en `RULE_OF_REQUEST` si corrige algo.
+  - De quién es cada documento es solo un nombre (`ana` o `ana/taller`). Lo manda el kit al guardar o lo dice la persona, y
+    lo que dice la persona queda. La ficha del perfil sigue en la carpeta de trabajo y nunca llega a Reloop.
+  - Guardar, ignorar y quitar es de la persona (Claude recibe 403). `preference-store.ts` no importa nada de los
+    documentos: el historial lo usa al borrar, y un ciclo entre esos módulos rompe el servidor.
   - Lo elegido también se comenta (`comun/document-comments.ts`, `server/storage/document-comments.ts`,
     `document-chat/document-comments.tsx`). El comentario guarda la versión y las palabras de alrededor. Si esas palabras
     cambian, queda en su versión y nunca pasa a otra frase. En Guiones, cada frase en revisión tiene además su botón.
@@ -244,6 +265,39 @@ Convenciones:
     cuáles mandar (`instruction-list.tsx`). Las separa `comun/spoken-instructions.ts` con reglas fijas, sin modelo. Lo
     dudoso queda junto. «No toques el final» protege esas palabras antes de mandar el mensaje, y solo si la indicación
     no dice nada más. En los otros casos se la lleva Faro. Lo que no se mandó vuelve con «Deshacer».
+- **Explorar otra dirección** en Ideas y Guiones. En «Versiones», elegí en «Hasta» la versión desde la que querés
+  partir. Podés pedir dos desarrollos, otra forma de contar lo que suena a tutorial o cinco enfoques. La conversación
+  recibe la recomendación y su motivo. Si solo querés una opinión usá «Preguntar» sobre el fragmento. Para cambiar
+  esa frase usá «Mejorar» o «Alternativas». Ningún pedido reemplaza lo escrito.
+  - El chat manda `exploreFrom` con el número de una revisión guardada. `pending-chats` muestra su texto y
+    `--alternative` recibe el desarrollo entero en `partes` del guion o `body` de la idea. Las variantes conservan esa
+    base. El servidor rechaza cambiar otros campos en esa exploración o mezclarla con un pedido sobre otra base.
+  - Para conservar una frase de una opción sin aceptar el resto, entrá a «Combinar opciones», elegí sus cambios
+    y abrí «Ver la combinación». Marcá la estrella de esa nueva propuesta. «Descartar propuesta» deja intacto el
+    original. Cada combinación guarda en `origins` los identificadores de las opciones, sus nombres y las partes elegidas.
+    Revisá «Origen de los cambios» antes de aceptar o «Origen de la propuesta» al consultar la versión guardada.
+    Si aceptaste solo una parte, la comparación de versiones muestra qué entró.
+  - «Ver cómo queda» contrasta el texto con la versión abierta y las protecciones. Una alerta señala contradicciones
+    explícitas de cantidad entre apertura y desarrollo, por ejemplo dos títulos frente a uno solo. Verificá la prueba
+    en la toma y las conexiones con el cierre. Guardar crea otra versión. La lectura del texto anterior queda con él.
+    «Deshacer» recupera el contenido como una versión nueva, con su historial.
+- **Escuchar un guion** (`listening/`): los primeros 3 segundos, el gancho, el guion entero o lo que la persona elige.
+  Escuchar nunca cambia el guion ni crea una versión.
+  - La voz es la del dispositivo y el texto no sale de ahí. `voice-engine.ts` es el único que habla con el navegador, y
+    descarta las voces que lo mandan a internet. Prefiere la argentina, y si no está lo dice (`listening-voice.ts`).
+  - El tiempo cuenta desde el primer sonido, y las pausas entre frases son parte de él. Una apertura más corta termina
+    cuando termina la voz. Si el dispositivo marca las palabras, la escucha se retoma en la palabra del corte.
+    Con voces que solo marcan oraciones o que no informan posiciones, al llegar a los 3 segundos se avisa que el
+    punto para seguir es aproximado. Se estima con la velocidad de la voz y el tiempo dentro de esa frase.
+    Una pausa manual sin posiciones vuelve al inicio de la frase (`listening-player.ts`).
+  - La velocidad sale del ritmo medido de la persona. Las pausas se eligen a mano: el kit no las mide aparte. Reloop
+    aprende cuán rápida es cada voz al escucharla y lo aplica la próxima vez que se abre la página, así dos aperturas
+    seguidas suenan igual.
+  - Se leen las palabras que están en la página (`data-chat-field`). Lo que va entre corchetes es para la cámara y no se
+    lee. Si cambia un texto que se está escuchando, la voz se detiene.
+  - «Comparar aperturas» y «Escuchar y comparar» en «Versiones» usan `listening-comparison.tsx`, con la misma voz para
+    las dos. Lo que se entiende con la voz y lo que suma la primera imagen se anotan por separado
+    (`server/storage/opening-notes.ts`) y valen para esas palabras exactas.
 - **Lecturas de un guion** (`comun/script-verdicts.ts`, `server/storage/script-verdicts.ts`): cada dictamen vale para
   una apertura con su desarrollo y su cierre, tal como se leyeron.
   - Si cambia el texto, para qué es, el público, las fuentes o el ritmo, la versión vuelve a borrador. La página dice qué

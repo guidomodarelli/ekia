@@ -28,6 +28,8 @@ def _shared(path, report, points):
         return
     case = data.get("case") if isinstance(data, dict) else None
     if (not isinstance(case, dict) or case.get("cut", False) is not None
+            or not isinstance(case.get("account"), str) or not case["account"].strip()
+            or len(case["account"].splitlines()) != 1
             or not isinstance(case.get("synthetic"), bool) or case.get("fingerprint") != report["fingerprint"]
             or data.get("critique") != report["reading"]["critique"]
             or not isinstance(data.get("participants"), list)):
@@ -39,6 +41,8 @@ def _shared(path, report, points):
     for row in data["participants"]:
         share = row.get("share") if isinstance(row, dict) else None
         if (not isinstance(share, dict) or row.get("source") != "participant" or row.get("case") != case
+                or row["case"]["synthetic"] is not case["synthetic"]
+                or share.keys() - {"at", "field", "quote", "reason"}
                 or row.get("authorized") is not True or row.get("mode") not in MODES
                 or row.get("group") not in ("target", "outside")
                 or not all(isinstance(share.get(k), str) and 0 < len(share[k].strip()) <= 2000

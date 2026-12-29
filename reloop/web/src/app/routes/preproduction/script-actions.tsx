@@ -3,6 +3,7 @@
  * recorded are always one tap away; once it is recorded (or has its project) so is taking it to Variantes de video, the
  * next step. The menu keeps what is used now and then.
  */
+import type { ReactNode } from "react";
 import { History, ListChecks, Copy, CircleCheck, MessageSquare, Ellipsis, Layers3, RefreshCw } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../../ui/popover.tsx";
@@ -41,6 +42,7 @@ export function ScriptActions({
   onDelete,
   versions,
   related,
+  listen,
 }: {
   recorded: boolean;
   reviewing: boolean;
@@ -63,6 +65,8 @@ export function ScriptActions({
   versions: { label: string; opening: boolean; open: () => void };
   /** Opens what goes with the script. Absent where there is no local workspace. */
   related: { resource: string; open: () => void } | undefined;
+  /** «Escuchar», for a script that someone says. */
+  listen: ReactNode;
 }) {
   const scaleLabel = hasProject ? "Abrir variantes" : "Crear variantes";
   const scaleIsNext = !reviewing && (recorded || hasProject);
@@ -103,6 +107,7 @@ export function ScriptActions({
           </Tooltip>
         </>
       ) : null}
+      {spoken ? listen : null}
       <Button variant="outline" disabled={changingStatus} onClick={onCopy}>
         <Copy aria-hidden="true" />
         Copiar guion

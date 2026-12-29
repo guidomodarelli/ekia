@@ -66,6 +66,8 @@ import { PlaceField } from "./place-field.tsx";
 import { optionPicks, placedPicks, waitingPhrase, type WaitingPhrase } from "./proposal-picks.ts";
 import { NOTHING_DECIDED, ProposalReview, type ProposalDecisions } from "./proposal-review.tsx";
 import { VersionFiguresTable } from "./version-figures.tsx";
+import { AcceptedOrigin, ExploreVersion, Origins, PromiseCheck, type ProposalRequest } from "./creative-paths.tsx";
+import { VersionListening } from "./version-listening.tsx";
 import { FavoriteToggle, useChangeMark, VersionNotes } from "./version-marks.tsx";
 import { VersionComparison, Words, type ComparisonLayout, type PassageNote } from "./version-comparison.tsx";
 
@@ -106,7 +108,7 @@ export interface DocumentHistoryProps {
   /** Asks Faro about the document and answers whether it was sent. Absent where nobody can be asked. */
   onAsk?: ((request: string) => Promise<boolean>) | undefined;
   /** Asks Faro for another take on a proposal and answers whether it was sent. */
-  onVariant?: ((request: string, candidate: string) => Promise<boolean>) | undefined;
+  onVariant?: ((request: string, source: ProposalRequest) => Promise<boolean>) | undefined;
   /** Opens on this proposal instead of the last changes. */
   proposal?: string | null;
   /** Opens on what changed since this version. */
@@ -132,6 +134,9 @@ export function DocumentHistoryDialog({
   function change(next: boolean): void {
     // what is written while a version is being saved would be replaced by it
     if (!next && applying) return;
+    // Escape unmounts the editor before its normal blur can save the last edit.
+    const field = document.activeElement;
+    if (!next && field instanceof HTMLElement && field.hasAttribute("data-version-mark")) field.blur();
     onOpenChange(next);
     if (next) return;
     setTimeout(() => {
@@ -214,7 +219,7 @@ function HistoryBody({
   const askVariant = useMutation({
     mutationKey: ["history", "variant"],
     mutationFn: ({ request, candidate }: { request: string; candidate: string }) =>
-      onVariant ? onVariant(request, candidate) : Promise.resolve(false),
+      onVariant ? onVariant(request, { variantOf: candidate }) : Promise.resolve(false),
     onSuccess: (sent) => {
       if (sent)
         setNotice(
@@ -306,6 +311,7 @@ function HistoryBody({
   }
 
   // an answer with several is named after the first one, which may already be decided
+  const selected = data.revisions.find(({ number }) => number === pair.to);
   const requested = view.name === "proposal" ? view.candidate : null;
   const option =
     data.candidates.find(({ id }) => id === requested) ??
@@ -377,11 +383,19 @@ function HistoryBody({
                 <VersionNotes
                   key={pair.to}
                   number={pair.to}
-                  mark={data.revisions.find(({ number }) => number === pair.to)?.mark}
-                  onChange={(change) => changeMark.mutate({ number: Number(pair.to), change })}
+                  mark={selected?.mark}
+                  onChange={(change) => changeMark.mutateAsync({ number: Number(pair.to), change })}
                 />
               )}
-              {pair.from === pair.to ? null : <VersionFiguresTable target={target} version={data.version} {...pair} />}
+              {selected?.source?.candidate ? (
+                <AcceptedOrigin key={selected.source.candidate} id={selected.source.candidate} target={target} />
+              ) : null}
+              {pair.to !== "now" && onVariant ? (
+                <ExploreVersion key={pair.to} number={pair.to} ask={onVariant} />
+              ) : null}
+              {target.kind === "scenes" || pair.from === pair.to ? null : (
+                <VersionFiguresTable target={target} version={data.version} {...pair} />
+              )}
               <Comparison
                 key={`${pair.from}-${pair.to}`}
                 target={target}
@@ -732,6 +746,16 @@ function Comparison({
           ))}
         </div>
       ) : null}
+      {from === to ? null : (
+        <VersionListening
+          target={target}
+          versions={[
+            { id: String(from), name: versionName(from), content: before.content },
+            { id: String(to), name: versionName(to), content: after.content },
+          ]}
+          first={[String(from), String(to)]}
+        />
+      )}
       <VersionComparison
         diff={comparePieces(first, second)}
         before={first}
@@ -853,6 +877,13 @@ function Proposal({
       {title.endsWith(`V${candidate.data.base}`) ? null : (
         <p className="mt-1 mb-0 text-sm text-muted-foreground">Sale de V{candidate.data.base}</p>
       )}
+      <Origins origins={candidate.data.origins} />
+      <VersionListening
+        target={target}
+        versions={[{ id: "now", name: "Como está ahora", content: open.content }]}
+        options={optionsWith(history, candidateId)}
+        first={["now", candidateId]}
+      />
       <ProposalReview
         {...review}
         original={original}
@@ -982,6 +1013,7 @@ function RecoveryPreview({
             {history.draft ? ` Lo que tenés ahora queda como V${nextNumber(history) - 1}.` : null}
             {approved ? " Si cambian las palabras, el guion vuelve a «En revisión»." : null}
           </p>
+          <PromiseCheck result={result} />
           {recovery.split?.length ? (
             <Notice tone="warning" title="Sumás solo una parte de cambios que van juntos.">
               {recovery.split.map(({ names }) => names.join(" va con ")).join(". ")}. Leé cómo queda antes de guardar.

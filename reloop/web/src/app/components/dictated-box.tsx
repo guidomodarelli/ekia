@@ -2,9 +2,9 @@
  * A box to write or dictate a text and send it: a new idea, a request or a message about an open document. It is typed, or dictated with the microphone button (the
  * phone; pressed, for as long as it is held) or, on the computer, with ⌃ Control (a tap opens and closes the microphone; holding it dictates while it is
  * held), from anywhere on the page while `controlKey` is on. On the computer Enter sends (Shift+Enter adds a line); on
- * the phone Enter adds a line and the button sends.
+ * the phone Enter adds a line and the button sends. Ctrl or ⌘ with Enter sends on both.
  */
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type AriaAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "cn";
 import { Button } from "../../ui/button.tsx";
 import { Kbd } from "../../ui/feedback.tsx";
@@ -47,6 +47,8 @@ export function DictatedBox({
   autoFocus = false,
   blocked = false,
   compact = false,
+  onBoxKeyDown,
+  boxAria,
   offer,
   className,
   boxClassName,
@@ -62,6 +64,9 @@ export function DictatedBox({
   blocked?: boolean;
   /** The buttons next to the text and no key hints, for a box that is always on screen. */
   compact?: boolean;
+  /** The keys of a list over the box, before the box takes them. */
+  onBoxKeyDown?: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+  boxAria?: AriaAttributes;
   /** What else can be done with the text. It waits until the dictation is over. */
   offer?: ReactNode;
   className?: string;
@@ -119,6 +124,7 @@ export function DictatedBox({
         <AutoGrowTextarea
           ref={box}
           id={boxId}
+          {...boxAria}
           aria-label={texts.box}
           placeholder={texts.placeholder}
           value={value}
@@ -131,7 +137,10 @@ export function DictatedBox({
             setProblem("");
           }}
           onKeyDown={(event) => {
-            if (event.key !== "Enter" || event.shiftKey || IS_PHONE || event.nativeEvent.isComposing) return;
+            onBoxKeyDown?.(event);
+            if (event.defaultPrevented || event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing)
+              return;
+            if (IS_PHONE && !event.ctrlKey && !event.metaKey) return;
             event.preventDefault();
             if (canSend) onSend();
           }}

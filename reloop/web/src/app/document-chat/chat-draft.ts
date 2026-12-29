@@ -2,6 +2,7 @@
  * What the person left half done in the conversation about each document, for as long as the tab lives: the text, the
  * words they had selected, whether the conversation was unfolded and where they were reading. Each document has its own.
  */
+import type { ChatMode } from "../../comun/chat-modes.ts";
 import { instructionsMessage } from "../../comun/spoken-instructions.ts";
 import { chosenOf, type DraftInstruction } from "./instruction-list.tsx";
 import type { Selected } from "./selection-place.ts";
@@ -13,6 +14,8 @@ export interface ChatDocument {
 
 export interface ChatDraft {
   text: string;
+  /** What they want back from the next message. Without it Faro works it out. */
+  mode?: ChatMode | undefined;
   quote: string;
   /** Where those words are, when they can be edited. */
   place?: Selected["place"];
@@ -25,7 +28,7 @@ export interface ChatDraft {
   /** The conversation was unfolded. */
   unfolded: boolean;
   /** The last send, to repeat it as the same message when its answer was lost. */
-  attempt?: { id: string; text: string; quote: string } | undefined;
+  attempt?: { id: string; text: string; quote: string; mode?: ChatMode | undefined } | undefined;
 }
 
 const EMPTY_DRAFT: ChatDraft = { text: "", quote: "", unfolded: false };
@@ -72,7 +75,8 @@ export function withoutSent(draft: ChatDraft): ChatDraft {
   return {
     ...draft,
     attempt: undefined,
-    text: draft.text === attempt.text ? "" : draft.text,
+    // the mode was for that message: the next one starts without a choice, as the person sees it
+    ...(draft.text === attempt.text ? { text: "", ...(draft.mode === attempt.mode ? { mode: undefined } : {}) } : {}),
     ...(listed ? { instructions: undefined } : {}),
     ...(draft.quote === attempt.quote ? { quote: "", place: undefined } : {}),
   };
