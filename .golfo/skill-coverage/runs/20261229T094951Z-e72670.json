@@ -1,0 +1,140 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": null,
+    "commit": "1c88ff2d27426c22f54ef9bf8fe6a30e172ee350",
+    "fingerprint": "sha256:e831757572a80af82344e0a359e737b9a9c7b241928042c796c4db5dba240b12",
+    "uncommittedFiles": [],
+    "fileCount": 260,
+    "inputCount": 275
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T09:49:52.015Z",
+      "source": "attested",
+      "summary": "Selección de una frase repetida: se pide elegir otra vez cuando el texto cambió"
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/selection-place.test.ts tests/app/document-chat.test.ts",
+      "durationMs": 1199,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "26a0fe36b49130ed6ad603d7126b79b9d2ed003f5b6507042732a3668c9e0592",
+      "recordedAt": "2026-12-29T09:49:53.274Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T09:49:53.332Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T09:49:53.450Z",
+  "result": "verified",
+  "runId": "20261229T094951Z-e72670",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "11 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/selection-place.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/passage-notes.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/preproduction/passage-signals.tsx#*",
+        "reason": "code removed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/reading-notes.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-selection.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/script-verdicts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/document-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/collapsible.tsx#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/document-chat/selection-place.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/passage-notes.tsx (whole file)",
+      "reloop/web/src/app/routes/preproduction/passage-signals.tsx (whole file)",
+      "reloop/web/src/app/routes/preproduction/reading-notes.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx (whole file)",
+      "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file)",
+      "reloop/web/src/comun/document-selection.ts (whole file)",
+      "reloop/web/src/comun/script-verdicts.ts (whole file)",
+      "reloop/web/src/server/storage/document-chat.ts (whole file)",
+      "reloop/web/src/server/storage/script-verdicts.ts (whole file)",
+      "reloop/web/src/ui/collapsible.tsx (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Selección de una frase repetida: se pide elegir otra vez cuando el texto cambió",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T09:49:51.953Z",
+  "unitId": "documents.chat"
+}

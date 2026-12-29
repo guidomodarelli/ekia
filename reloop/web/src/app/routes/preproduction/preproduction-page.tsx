@@ -33,7 +33,8 @@ import { Skeleton } from "../../../ui/skeleton.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import { DocumentHistoryDialog } from "../../history/document-history-dialog.tsx";
-import { historyLabel } from "../../history/history-model.ts";
+import { versionStamp } from "../../../comun/document-selection.ts";
+import { historyLabel, pendingProposals } from "../../history/history-model.ts";
 import { historyKeys, historyQuery } from "../../history/history-queries.ts";
 import { RecordingPage } from "../recording/recording-entry.tsx";
 import { isRecordingSearch } from "../recording/recording-links.ts";
@@ -220,6 +221,9 @@ function ScriptWorkspace() {
     enabled: !!openId,
   });
   const [versionsOpen, setVersionsOpen] = useState(false);
+  /** The proposal the versions open on. */
+  const [openProposal, setOpenProposal] = useState<string | null>(null);
+  const scriptSettled = useRef<(() => Promise<unknown>) | null>(null);
   const projects = useQuery(scaleProjectsQuery(api));
 
   const online = list.isSuccess;
@@ -708,7 +712,11 @@ function ScriptWorkspace() {
               }}
               onConflict={() => showCurrent(opened.id)}
               versionsLabel={historyLabel(versions.data)}
-              onVersions={() => setVersionsOpen(true)}
+              onVersions={() => {
+                setOpenProposal(null);
+                setVersionsOpen(true);
+              }}
+              settledRef={scriptSettled}
               verifyForReading={async () => {
                 // staleTime alone would reuse a refresh started before the request to read.
                 const query = scriptQuery(api, opened.id);
@@ -747,6 +755,15 @@ function ScriptWorkspace() {
               id={opened.id}
               title={plainTextOf(opened.titulo) || "Tu guion"}
               version={historyLabel(versions.data)}
+              stamp={versionStamp("scripts", script.data ?? opened)}
+              settledRef={scriptSettled}
+              proposals={{
+                pending: pendingProposals(versions),
+                onOpen: (proposal) => {
+                  setOpenProposal(proposal);
+                  setVersionsOpen(true);
+                },
+              }}
             />
           ) : null}
         </main>
@@ -755,6 +772,7 @@ function ScriptWorkspace() {
         <DocumentHistoryDialog
           open={versionsOpen}
           onOpenChange={setVersionsOpen}
+          proposal={openProposal}
           target={{ kind: "scripts", id: opened.id }}
           documentName={plainTextOf(opened.titulo)}
           approved={(script.data ?? opened).estado !== SCRIPT_STATE.review}

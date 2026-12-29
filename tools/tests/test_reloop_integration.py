@@ -1388,13 +1388,13 @@ class ReloopPromisesTests(unittest.TestCase):
         reason = ("ERROR: la previsión no quedó con su versión. POR QUÉ: sin ella no se sabe qué se esperaba de lo que se publicó. "
                   "CÓMO: revisá forecast en tools/reloop.py y server/storage/forecasts.ts.")
         first = run_reloop(self, "forecast", vid, "--script-id", script_id, "--hypothesis", "Siguen hasta el orden.",
-                           "--risk", "Es larga", "--quote", "Ordená los mensajes.")
+                           "--risk", "Es larga", "--quote", "Ordená los mensajes.", "--seen", "no")
         self.assertEqual(first.returncode, 0, reason + first.stderr)
         kept = json.loads(first.stdout)
         self.assertEqual((kept["opening"], kept["heard"], kept["retrospective"]), (2, 2, False), reason)
         self.assertIn("todavía no tiene números", run_reloop(self, "reference", vid).stderr)
         self.server.request("PUT", f"/api/outcomes/{vid}", {"revision": 0, "values": {"views": 40}})
-        late = run_reloop(self, "forecast", vid, "--script-id", script_id, "--hypothesis", "Se entiende.", "--seen", "no")
+        late = run_reloop(self, "forecast", vid, "--script-id", script_id, "--hypothesis", "Se entiende.")
         self.assertTrue(json.loads(late.stdout)["retrospective"], reason)
         shown = json.loads(run_reloop(self, "forecast", vid).stdout)
         self.assertEqual([(item["hypothesis"], item["retrospective"]) for item in shown["history"]],
@@ -2159,6 +2159,31 @@ class ReloopRawIdeasTests(unittest.TestCase):
                              "atento. CÓMO: watchPendingJobs con pendingIdeaJobs (storage/watch-state.ts).")
         finally:
             self.server.request("PUT", "/api/watch", {"enabled": False})
+
+    def test_a_selected_phrase_is_answered_with_a_proposal_of_that_phrase(self):
+        """`--replace` proposes other words for the ones the message selected. The script changes only if the person accepts."""
+        script_id, message = "20261229-130000", "a1b2c3d4e5f8"
+        path = f"/api/preproduction/scripts/{script_id}"
+        status, script = self.server.request("PUT", path, {"titulo": "La hora de la foto", "ganchos": [{"dice": "Mirá la hora."}],
+                                                           "partes": [{"texto": "Compará con tu comprobante."}]})
+        self.assertEqual(status, 200, script)
+        before = self.server.request("GET", path)
+        place = {"field": "body-1", "before": "Comparácon", "after": ".", "version": str(before[1]["editado"]),
+                 "alone": True}
+        status, sent = self.server.request("POST", f"{path}/chat", {"id": message, "text": "Acortalo", "provider": "claude",
+                                                                    "quote": "tu comprobante", "place": place})
+        self.assertEqual(status, 200, sent)
+        shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
+        for expected in (f"(Línea 1, mensaje {message}): «tu comprobante»", "--replace <mensaje>"):
+            self.assertIn(expected, shown, "ERROR: Claude no sabe qué fragmento cambiar ni cómo. CÓMO: tools/document_chats.py.")
+        replied = run_kit_tool(self, "preproduction.py", "reply", script_id, "--answers", message, "--message", "Más corto.",
+                               "--replace", message, "el ticket")
+        self.assertEqual(replied.returncode, 0, replied.stdout + replied.stderr)
+        self.assertEqual(self.server.request("GET", path), before, "ERROR: la propuesta cambió el guion sin que la persona "
+                         "la acepte. CÓMO: storage/proposals.ts.")
+        _, chat = self.server.request("GET", f"{path}/chat")
+        _, candidate = self.server.request("GET", f"/api/history/scripts/{script_id}/candidates/{chat['messages'][-1]['proposal']}")
+        self.assertEqual(candidate["content"]["partes"][0]["texto"], "Compará con el ticket.")
 
     def test_a_question_about_a_script_is_answered_without_changing_it(self):
         """The chat of a script: Claude atento gets «Conversar guiones», `preproduction.py pending-chats` shows the script,

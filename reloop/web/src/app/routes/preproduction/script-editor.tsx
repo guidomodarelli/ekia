@@ -15,7 +15,7 @@
  * person types. A folded hook stays in the page for the same reason. What is unfolded lives in the page, so a new version
  * does not close it.
  */
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "cn";
 import { useNavigate } from "@tanstack/react-router";
@@ -55,6 +55,7 @@ import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } f
 import { PassageNotes } from "./passage-notes.tsx";
 import type { PassagePlace } from "./reading-notes.ts";
 import { VersionVerdict } from "./version-verdict.tsx";
+import { CHAT_FIELD_ATTRIBUTE } from "../../document-chat/selection-place.ts";
 import { AskClaudeButton } from "./ask-claude-button.tsx";
 import { descriptionRequest, promisesResources, resourceRequest } from "./recording-model.ts";
 import {
@@ -110,6 +111,8 @@ export interface ScriptEditorEvents {
   onReadingChange: (open: boolean) => void;
   /** Whether something on screen was not taken by Reloop (the page does not refresh the script over it). */
   onUnsavedChange: (unsaved: boolean) => void;
+  /** Gives the page what waits for the saves already on their way. */
+  settledRef: RefObject<(() => Promise<unknown>) | null>;
   /** Opens the versions, once everything on screen is saved. */
   onVersions: () => void;
   /** «Borrar guion». */
@@ -201,6 +204,7 @@ export function ScriptEditor({
   onReadingChange,
   onUnsavedChange,
   onDelete,
+  settledRef,
   onVersions,
   versionsLabel,
   unfolded,
@@ -242,6 +246,7 @@ export function ScriptEditor({
     settled: () => saving.current.queue,
     hasUnsavedWork: () => refusedFields.current.size > 0,
   });
+  useImperativeHandle(settledRef, () => () => saving.current.queue, []);
   const [relatedOpen, setRelatedOpen] = useState(false);
   const [afterSave, setAfterSave] = useState<{
     action: "guide" | "description" | "read" | "versions";
@@ -1004,7 +1009,7 @@ export function ScriptEditor({
           </div>
           <div className="mt-4 border-t border-border pt-4 text-foreground">
             <ScriptDecisions decisions={decisions} online={online} onChange={changeDecisions} />
-            <ScriptCuts scriptId={script.id} />
+            <ScriptCuts scriptId={script.id} editado={reviewed.editado} />
             {script.idea ? (
               <div className="mt-4">
                 <h3 className="m-0 text-sm font-medium">Tu idea</h3>
@@ -1088,6 +1093,7 @@ export function ScriptEditor({
               >
                 <EditableLine
                   label="Gancho"
+                  field="hook-1"
                   html={hookHtml}
                   className="font-semibold"
                   lineRef={(element) => {
@@ -1160,6 +1166,7 @@ export function ScriptEditor({
                         >
                           <EditableLine
                             label={`Gancho ${label}`}
+                            field={`hook-${number}`}
                             html={row.initial}
                             placeholder="Escribí otra forma de arrancar el video…"
                             className="font-medium"
@@ -1232,6 +1239,7 @@ export function ScriptEditor({
                 >
                   <EditableLine
                     label={`Línea ${index + 1}`}
+                    field={`body-${index + 1}`}
                     html={html}
                     lineRef={(element) => {
                       lines.current.parts[index] = element;
@@ -1264,6 +1272,7 @@ export function ScriptEditor({
                 >
                   <EditableLine
                     label={closing.name}
+                    field={closingReviewId(1)}
                     html={closings.chosen}
                     placeholder={closing.placeholder}
                     className="font-semibold"
@@ -1308,6 +1317,7 @@ export function ScriptEditor({
                         ) : null}
                         <p
                           className={cn("m-0 text-muted-foreground", PHRASE_TEXT, KEY_WORDS)}
+                          {...{ [CHAT_FIELD_ATTRIBUTE]: closingReviewId(index + 2) }}
                           dangerouslySetInnerHTML={{ __html: scriptHtml(other) }}
                         />
                         <PhraseReview

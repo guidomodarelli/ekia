@@ -160,6 +160,14 @@ describe.each(Object.entries(BROWSERS))("Resultados en %s", (name, engine) => {
       expect(await page.getByText("Gancho 2 · publicado · el guion cambió después").count(), `${forecastIssue}`).toBe(
         1,
       );
+      // back to the text of the video, in the editor: it says so without reloading
+      const other = page.getByText("Otra apertura.", { exact: true }).first();
+      await page.getByRole("button", { name: /^Otr.*gancho/ }).press("Enter");
+      await other.click();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.insertText("Hay dos planillas iguales.");
+      await page.keyboard.press("Tab");
+      await page.getByText("Gancho 2 · publicado", { exact: true }).waitFor();
     } finally {
       await browser.close();
     }
