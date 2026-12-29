@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  CONTROL_HOLD_MS,
+  DICTATION_HOLD_MS,
   DICTATION_MESSAGES,
   createDictation,
   listenToControlKey,
@@ -181,6 +181,69 @@ describe("dictation", () => {
   });
 });
 
+describe("dictation: cancelling", () => {
+  it("leaves the text as it was, closes the microphone and sends no audio", async () => {
+    microphone = installFakeMicrophone();
+    const page = dictationOver("Ojo con ");
+    await page.dictation.toggle();
+    microphone.recognitions[0]!.hear("el corte");
+    expect(page.text()).toBe("Ojo con el corte");
+
+    page.dictation.cancel();
+    microphone.recognitions[0]!.hear("el corte del final");
+    await settle();
+    expect(page.text()).toBe("Ojo con ");
+    expect([page.dictation.recording(), page.dictation.hint(), page.dictation.wrote()]).toEqual([false, null, false]);
+    expect([page.transcribed.length, page.notices.length, microphone.stoppedTracks()]).toEqual([0, 0, 1]);
+
+    // and it can start again
+    await page.dictation.toggle();
+    microphone.recognitions[1]!.hear("la luz");
+    page.dictation.stop();
+    await settle();
+    expect([page.text(), page.dictation.wrote()]).toEqual(["Ojo con la luz", true]);
+  });
+
+  it("ignores the transcription that arrives after it", async () => {
+    microphone = installFakeMicrophone({ liveRecognition: false });
+    const answers: ((text: string) => void)[] = [];
+    const page = dictationOver("", { transcribe: () => new Promise((resolve) => void answers.push(resolve)) });
+    await page.dictation.toggle();
+    page.dictation.stop();
+    await settle();
+    expect(page.dictation.hint()).toBe("transcribing");
+    page.dictation.cancel();
+    answers[0]!("tarde");
+    await settle();
+    expect([page.text(), page.dictation.hint(), page.notices]).toEqual(["", null, []]);
+  });
+
+  it("while the browser asks for the microphone, stopping or tapping again never opens it", async () => {
+    microphone = installFakeMicrophone();
+    for (const change of ["stop", "toggle"] as const) {
+      const page = dictationOver("");
+      const opening = page.dictation.toggle();
+      expect(page.dictation.starting()).toBe(true);
+      void page.dictation[change]();
+      expect(page.dictation.starting()).toBe(false);
+      await opening;
+      expect(page.dictation.recording()).toBe(false);
+    }
+    expect([microphone.recorders.length, microphone.stoppedTracks()]).toEqual([0, 2]);
+  });
+});
+
+it("tells a missing microphone from one without permission", async () => {
+  microphone = installFakeMicrophone({ connected: false });
+  const page = dictationOver("lo escrito");
+  await page.dictation.toggle();
+  expect([page.notices, page.text(), page.dictation.starting()]).toEqual([
+    [DICTATION_MESSAGES.noMicrophone],
+    "lo escrito",
+    false,
+  ]);
+});
+
 /** Presses or lets go of ⌃ Control alone. */
 const press = (type: "keydown" | "keyup"): void =>
   void document.dispatchEvent(new KeyboardEvent(type, { key: "Control", bubbles: true }));
@@ -214,7 +277,7 @@ describe("dictation: ⌃ Control", () => {
     stopListening = listenToControlKey(page.dictation);
 
     press("keydown");
-    await new Promise((resolve) => setTimeout(resolve, CONTROL_HOLD_MS + 50));
+    await new Promise((resolve) => setTimeout(resolve, DICTATION_HOLD_MS + 50));
     await settle();
     expect(page.dictation.recording()).toBe(true);
     expect(page.dictation.hint()).toBe("holding");

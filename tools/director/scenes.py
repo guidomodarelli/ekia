@@ -1,4 +1,5 @@
 """Resolve approved illustrations into the clips used by the video compositor."""
+from itertools import chain
 import json
 import logging
 from math import ceil, isfinite
@@ -11,6 +12,7 @@ import ff
 import hyperframes
 from editorial.b_roll import MATTE, frame_range, validate
 from editorial.geometry import FPS
+from .screens import SCREEN, frames as screen_frames
 
 SOURCE = Path(__file__).resolve().parent / "scenes"
 # Resolve dependencies next to this source even when a worktree uses another kit's runtimes.
@@ -46,6 +48,27 @@ def template_catalog():
             for name, (family, description, _) in TEMPLATES.items()]
 
 
+def _encode(path, source, chunks, label):
+    """Keep the exact color of the drawing in a clip the compositor can read like any other."""
+    command = [ff.ffmpeg(), "-nostdin", "-v", "error", "-n", *source, "-i", "pipe:0", "-an", "-c:v", "libx264",
+               "-crf", "16", "-pix_fmt", "yuv420p", "-vf",
+               "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,"
+               "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709", path]
+    with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
+        for chunk in chunks:
+            encoder.stdin.write(chunk)
+    if encoder.returncode:
+        raise RuntimeError(f"FFmpeg no pudo generar {label} (código {encoder.returncode}).")
+
+
+def _draw_screen(scene, files, first, count, path):
+    pictures = screen_frames(scene[SCREEN], scene["shows"], files, scene["start"], first, count, FPS)
+    opening = next(pictures)
+    source = ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "{}x{}".format(*opening.size), "-framerate", str(FPS)]
+    _encode(path, source, (picture.tobytes() for picture in chain([opening], pictures)),
+            f"la pantalla de «{scene['phrase']}»")
+
+
 def _animate(bundle, shots, folder):
     """Drive the existing WebGL models from one frame-indexed GSAP timeline."""
     samples = [{key: shot[key] for key in ("state", "previous", "offset", "frames")} for shot in shots]
@@ -58,16 +81,8 @@ def _animate(bundle, shots, folder):
     start = 0
     for shot in shots:
         stop = start + shot["frames"]
-        command = [ff.ffmpeg(), "-nostdin", "-v", "error", "-n", "-f", "image2pipe",
-                   "-framerate", str(FPS), "-c:v", "png", "-i", "pipe:0", "-an", "-c:v", "libx264",
-                   "-crf", "16", "-pix_fmt", "yuv420p", "-vf",
-                   "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,"
-                   "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709", shot["path"]]
-        with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
-            for path in paths[start:stop]:
-                encoder.stdin.write(path.read_bytes())
-        if encoder.returncode:
-            raise RuntimeError(f"FFmpeg no pudo generar el apoyo 3D {shot['index']} (código {encoder.returncode}).")
+        _encode(shot["path"], ["-f", "image2pipe", "-framerate", str(FPS), "-c:v", "png"],
+                (path.read_bytes() for path in paths[start:stop]), f"el apoyo 3D {shot['index']}")
         start = stop
 
 
@@ -95,9 +110,10 @@ def _render(shots):
                                f"Desde reloop, corré bunx playwright-core install chromium. {detail.strip()}") from error
 
 
-def materialize(inserts, files, folder, *, progress=None):
+def materialize(inserts, files, folder, *, progress=None, screens=None):
     """Map the selected ids to approved files, preserving the timeline and personal style."""
     result, shots = [], []
+    drawings = None
     previous_end = 0
     previous_state = previous_family = None
     offset = stop = 0
@@ -118,6 +134,15 @@ def materialize(inserts, files, folder, *, progress=None):
             if not path.is_file():
                 raise ValueError(f"Falta el archivo del apoyo inserts[{index}]. Revisá el catálogo de la persona.")
             item["path"] = str(path.resolve())
+            previous_family = None
+        elif isinstance(name, str) and name in (screens or {}):
+            if drawings is None:
+                if progress:
+                    progress("Dibujando las pantallas")
+                Path(folder).mkdir(parents=True, exist_ok=True)
+                drawings = Path(tempfile.mkdtemp(prefix="screens-", dir=Path(folder).resolve()))
+            item["path"] = str(drawings / f"{index:03d}.mp4")
+            _draw_screen(screens[name], files, first, stop - first, item["path"])
             previous_family = None
         elif isinstance(name, str) and name in TEMPLATES:
             family, _, state = TEMPLATES[name]

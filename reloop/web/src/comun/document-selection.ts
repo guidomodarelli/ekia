@@ -7,6 +7,7 @@
  */
 import { closingReviewId } from "./script-review.ts";
 import type { DocumentKind, RevisionContent } from "./revisions.ts";
+import { contentAsDirection } from "./scenes.ts";
 
 export interface SelectedPlace {
   /** The field, as {@link textFields} names it. */
@@ -37,7 +38,7 @@ export interface TextField {
 type TextSyntax = "plain" | "markdown" | "script";
 /** The page shows the title of an idea as it is written: `1. Una idea` is not a list there. */
 export const syntaxOf = (kind: DocumentKind, field: string): TextSyntax =>
-  kind === "scripts" ? "script" : field === "title" ? "plain" : "markdown";
+  kind === "scripts" ? "script" : kind === "scenes" || field === "title" ? "plain" : "markdown";
 
 /** How many characters next to a selection tell it apart. */
 export const AROUND = 40;
@@ -56,10 +57,18 @@ export function textName(kind: DocumentKind, id: string): string {
   return number === "1" ? name : `${name} ${number}`;
 }
 
+/** The id of a datum of a case among the texts of its document. */
+export const valueFieldId = (caseName: string, datum: string) => `value-${caseName}.${datum}`;
+
 /** Each text of the document that can be edited by itself, in the order it is read. */
 export function textFields(kind: DocumentKind, content: RevisionContent): TextField[] {
   const field = (id: string, words: string): TextField => ({ id, name: textName(kind, id), text: words });
   if (kind === "ideas") return [field("title", textOf(content.title)), field("body", textOf(content.body))];
+  // the data of a case is what a change of picture cannot touch, so it is what can be protected
+  if (kind === "scenes")
+    return Object.entries(contentAsDirection(content).cases).flatMap(([name, { values }]) =>
+      Object.entries(values).map(([datum, value]) => ({ id: valueFieldId(name, datum), name: datum, text: value })),
+    );
   const closings = [textOf(content.cierre), ...(Array.isArray(content.cierres_extra) ? content.cierres_extra : [])];
   return [
     ...[...texts(content.ganchos, "dice").slice(0, 1), ...texts(content.variantes, "dice")].map((hook, index) =>
@@ -193,6 +202,12 @@ export function wordRanges(reading: Reading, shown: string): { from: number; to:
 /** Words as the page shows them, to look for them in a {@link Reading}. */
 export const readWords = (shown: string) => [...shown].filter((character) => !SILENT.test(character)).join("");
 
+/** Position of the quoted words in normalized text, or -1 when the whole field must be used. */
+export function uniqueQuoteStart(text: string, words: string): number {
+  const from = words ? text.indexOf(words) : -1;
+  return from >= 0 && text.indexOf(words, from + 1) < 0 ? from : -1;
+}
+
 /** The words around a slice of a reading. */
 export const aroundOf = (text: string, from: number, length: number) => ({
   before: text.slice(Math.max(0, from - AROUND), from),
@@ -210,7 +225,12 @@ export function placesIn(text: string, words: string, { before, after }: Pick<Se
 }
 
 /** Every place of the document of now that could be the selected words. */
-function placesOf(kind: DocumentKind, content: RevisionContent, quote: string, place: SelectedPlace): FoundPlace[] {
+function placesOf(
+  kind: DocumentKind,
+  content: RevisionContent,
+  quote: string,
+  place: Pick<SelectedPlace, "before" | "after">,
+): FoundPlace[] {
   const words = readWords(quote);
   if (!words) return [];
   return textFields(kind, content).flatMap((field) => {
@@ -221,6 +241,27 @@ function placesOf(kind: DocumentKind, content: RevisionContent, quote: string, p
       const entity = syntax === "plain" ? null : ENTITY.exec(field.text.slice(last));
       return { field, from: reading.at[from]!, to: last + (entity?.[0].length ?? 1) };
     });
+  });
+}
+
+/** Every place of a document with those words, whatever is around, with what is. */
+export function wordPlaces(
+  kind: DocumentKind,
+  content: RevisionContent,
+  quote: string,
+): (FoundPlace & { before: string; after: string })[] {
+  const words = readWords(quote);
+  if (!words) return [];
+  return textFields(kind, content).flatMap((field) => {
+    const { text } = readingOf(syntaxOf(kind, field.id), field.text);
+    const arounds: { before: string; after: string }[] = [];
+    for (let from = text.indexOf(words); from >= 0; from = text.indexOf(words, from + 1))
+      arounds.push(aroundOf(text, from, words.length));
+    return arounds.flatMap((around) =>
+      placesOf(kind, content, quote, around)
+        .filter((place) => place.field.id === field.id)
+        .map((place) => ({ ...place, ...around })),
+    );
   });
 }
 

@@ -1,16 +1,17 @@
 /**
- * The history of an idea or a script. Three things that never mix:
+ * The history of an idea, a script or the scenes of a video. Three things that never mix:
  *
  * - The **draft** is the live document. The page saves it by itself, so it is not a version yet.
  * - A **candidate** is a whole proposal that starts from a revision and waits for a decision. It changes nothing.
  * - A **revision** is confirmed: numbered, with its base, and never written again.
  */
-import type { ReadingChange } from "./script-verdicts.ts";
+import type { AddressedComments, LocatedComment } from "./document-comments.ts";
+import type { ReadingBasis, ReadingChange } from "./script-verdicts.ts";
 import type { MeaningCheck, Protection } from "./protections.ts";
 import type { VersionMark } from "./version-marks.ts";
 import type { Pick, PieceList } from "./document-pieces.ts";
 
-export const DOCUMENT_KINDS = ["ideas", "scripts"] as const;
+export const DOCUMENT_KINDS = ["ideas", "scripts", "scenes"] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
 export const REVISION_AUTHORS = ["person", "claude"] as const;
@@ -59,6 +60,8 @@ export interface RevisionSummary {
 export type RevisionContent = Record<string, unknown>;
 
 export interface Revision extends RevisionSummary {
+  /** Used to place late readings, never copied into the live document on restore. */
+  readingBasis?: ReadingBasis & { openings: string[] };
   document: { kind: DocumentKind; id: string };
   content: RevisionContent;
 }
@@ -97,6 +100,7 @@ export interface CandidateSummary {
 
 /** Its number in its set. Deciding about one or asking for another never moves it. */
 export interface NumberedCandidate extends CandidateSummary {
+  addresses?: AddressedComments[];
   number: number;
   /** How many there are in its set, also the decided ones. */
   of: number;
@@ -122,6 +126,8 @@ export interface Candidate extends CandidateSummary {
   keeps?: Record<string, string>;
   /** The protections it does not respect. The person unlocks them to accept it. */
   breaks?: string[];
+  /** The comments each of its changes answers. They are resolved with the ones that go in. */
+  addresses?: AddressedComments[];
   /** The request that is writing it in the document. Meanwhile nobody can discard it. */
   applying?: { request: string; at: string };
 }
@@ -139,6 +145,8 @@ export interface DocumentHistory {
   candidates: NumberedCandidate[];
   /** What the person does not want to lose, oldest first. */
   protections: Protection[];
+  /** What was noted about its words, oldest first. */
+  comments: LocatedComment[];
 }
 
 /** What `POST /api/history/:kind/:id/apply` takes: bring back a revision or accept a proposal, whole or some pieces. */

@@ -15,7 +15,7 @@ const NEW_IDEA_TEXTS: DictatedBoxTexts = {
   // what the notice above the box says while the dictation listens, transcribes and after it (as in Guiones)
   notices: {
     listening: "Te escucho…",
-    holding: "Contá tu idea. Soltá ⌃ Control cuando termines.",
+    holding: "Contá tu idea. Soltá cuando termines.",
     transcribing: "Pasando a texto…",
     review: "Revisá la idea y guardala: Faro le pone título y etiquetas.",
   },

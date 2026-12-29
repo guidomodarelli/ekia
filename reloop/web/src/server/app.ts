@@ -18,16 +18,20 @@ import { fileRoutes } from "./routes/files.ts";
 import { historyRoutes } from "./routes/history.ts";
 import { ideasRoutes } from "./routes/ideas.ts";
 import { libraryRoutes } from "./routes/library.ts";
+import { evaluationRoutes } from "./routes/evaluations.ts";
 import { forecastRoutes } from "./routes/forecasts.ts";
 import { outcomeRoutes } from "./routes/outcomes.ts";
 import { pageRoutes } from "./routes/pages.ts";
 import { pausesRoutes } from "./routes/pauses.ts";
 import { preproductionRoutes } from "./routes/preproduction.ts";
+import { openingNoteRoutes } from "./routes/opening-notes.ts";
 import { scriptChatRoutes } from "./routes/script-chat.ts";
+import { preferencesRoutes } from "./routes/preferences.ts";
 import { productionRoutes } from "./routes/production.ts";
 import { recordingRoutes } from "./routes/recording.ts";
 import { reviewRoutes } from "./routes/review.ts";
 import { scaleRoutes } from "./routes/scale.ts";
+import { scenesRoutes } from "./routes/scenes.ts";
 import { seriesRoutes } from "./routes/series.ts";
 import { sessionRoutes } from "./routes/session.ts";
 import { storiesRoutes } from "./routes/stories.ts";
@@ -41,11 +45,13 @@ const api = new Hono<ReloopEnv>()
   .route("/", sessionRoutes)
   .route("/", skillsRoutes)
   .route("/", scriptChatRoutes)
+  .route("/", openingNoteRoutes)
   .route("/", preproductionRoutes)
   .route("/", productionRoutes)
   .route("/", recordingRoutes)
   .route("/", ideasRoutes)
   .route("/", historyRoutes)
+  .route("/", preferencesRoutes)
   .route("/", seriesRoutes)
   .route("/", storiesRoutes)
   .route("/", studioRoutes)
@@ -55,9 +61,11 @@ const api = new Hono<ReloopEnv>()
   .route("/", libraryRoutes)
   .route("/", outcomeRoutes)
   .route("/", forecastRoutes)
+  .route("/", evaluationRoutes)
   .route("/", comparisonRoutes)
   .route("/", reviewRoutes)
-  .route("/", pausesRoutes);
+  .route("/", pausesRoutes)
+  .route("/", scenesRoutes);
 
 /** The routes of the API, for the app's typed client. */
 export type AppType = typeof api;

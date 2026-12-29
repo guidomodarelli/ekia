@@ -8,6 +8,7 @@ import { cn } from "cn";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, History } from "lucide-react";
 import { newContentId } from "../../comun/content-id.ts";
+import { openComments } from "../../comun/document-comments.ts";
 import { canonical, comparePieces, picksFor, type PassageChange, type WordRun } from "../../comun/document-diff.ts";
 import type { Pick, PiecePlace } from "../../comun/document-pieces.ts";
 import {
@@ -60,13 +61,15 @@ import {
   useFavoriteOption,
   type Combination,
 } from "./option-bar.tsx";
+import { addressedComments } from "./addressed-comments.ts";
 import { PlaceField } from "./place-field.tsx";
 import { optionPicks, placedPicks, waitingPhrase, type WaitingPhrase } from "./proposal-picks.ts";
 import { NOTHING_DECIDED, ProposalReview, type ProposalDecisions } from "./proposal-review.tsx";
 import { VersionFiguresTable } from "./version-figures.tsx";
 import { AcceptedOrigin, ExploreVersion, Origins, PromiseCheck, type ProposalRequest } from "./creative-paths.tsx";
+import { VersionListening } from "./version-listening.tsx";
 import { FavoriteToggle, useChangeMark, VersionNotes } from "./version-marks.tsx";
-import { VersionComparison, Words, type ComparisonLayout } from "./version-comparison.tsx";
+import { VersionComparison, Words, type ComparisonLayout, type PassageNote } from "./version-comparison.tsx";
 
 /** What the person asked to bring, before it is written. */
 interface Recovery {
@@ -108,6 +111,10 @@ export interface DocumentHistoryProps {
   onVariant?: ((request: string, source: ProposalRequest) => Promise<boolean>) | undefined;
   /** Opens on this proposal instead of the last changes. */
   proposal?: string | null;
+  /** Opens on what changed since this version. */
+  revision?: number | null;
+  /** What was said about a phrase of that version. */
+  note?: PassageNote | null;
   /** The button that opens it. Saving a version draws the page again, and the focus has to go back there. */
   openerId: string;
 }
@@ -127,6 +134,9 @@ export function DocumentHistoryDialog({
   function change(next: boolean): void {
     // what is written while a version is being saved would be replaced by it
     if (!next && applying) return;
+    // Escape unmounts the editor before its normal blur can save the last edit.
+    const field = document.activeElement;
+    if (!next && field instanceof HTMLElement && field.hasAttribute("data-version-mark")) field.blur();
     onOpenChange(next);
     if (next) return;
     setTimeout(() => {
@@ -140,12 +150,23 @@ export function DocumentHistoryDialog({
   );
 }
 
-function HistoryBody({ target, approved, onChanged, onAsk, onVariant, proposal }: DocumentHistoryProps) {
+function HistoryBody({
+  target,
+  approved,
+  onChanged,
+  onAsk,
+  onVariant,
+  proposal,
+  revision: opened,
+  note,
+}: DocumentHistoryProps) {
   const api = useApi();
   const queryClient = useQueryClient();
   const compact = useCompactLayout();
   const history = useQuery({ ...historyQuery(api, target), refetchOnMount: "always" });
-  const [chosen, setChosen] = useState<{ from: VersionRef; to: VersionRef } | null>(null);
+  const [chosen, setChosen] = useState<{ from: VersionRef; to: VersionRef } | null>(
+    opened ? { from: opened, to: "now" } : null,
+  );
   const [view, setView] = useState<View>(proposal ? { name: "proposal", candidate: proposal } : { name: "compare" });
   const [layout, setLayout] = useState<ComparisonLayout>("inline");
   const [notice, setNotice] = useState<ReactNode>(null);
@@ -256,7 +277,7 @@ function HistoryBody({ target, approved, onChanged, onAsk, onVariant, proposal }
     setView({ name: "recover", recovery: { ...ask, expected, request: newContentId() }, back });
   }
 
-  async function onApplied(revision: Revision, lost: string[]): Promise<void> {
+  async function onApplied(revision: Revision, lost: string[], resolved: number): Promise<void> {
     await Promise.all([refresh(), onChanged()]);
     const before = revision.base;
     comparisonTop.current = 0;
@@ -266,6 +287,11 @@ function HistoryBody({ target, approved, onChanged, onAsk, onVariant, proposal }
       <SavedNotice
         number={revision.number}
         lost={lost}
+        comments={{
+          resolved,
+          open: openComments(queryClient.getQueryData<DocumentHistory>(historyKeys.list(target))?.comments ?? [])
+            .length,
+        }}
         {...(before
           ? {
               onUndo: () =>
@@ -358,7 +384,7 @@ function HistoryBody({ target, approved, onChanged, onAsk, onVariant, proposal }
                   key={pair.to}
                   number={pair.to}
                   mark={selected?.mark}
-                  onChange={(change) => changeMark.mutate({ number: Number(pair.to), change })}
+                  onChange={(change) => changeMark.mutateAsync({ number: Number(pair.to), change })}
                 />
               )}
               {selected?.source?.candidate ? (
@@ -367,13 +393,16 @@ function HistoryBody({ target, approved, onChanged, onAsk, onVariant, proposal }
               {pair.to !== "now" && onVariant ? (
                 <ExploreVersion key={pair.to} number={pair.to} ask={onVariant} />
               ) : null}
-              {pair.from === pair.to ? null : <VersionFiguresTable target={target} version={data.version} {...pair} />}
+              {target.kind === "scenes" || pair.from === pair.to ? null : (
+                <VersionFiguresTable target={target} version={data.version} {...pair} />
+              )}
               <Comparison
                 key={`${pair.from}-${pair.to}`}
                 target={target}
                 history={data}
                 {...pair}
                 layout={layout}
+                note={note && pair.from === opened ? note : undefined}
                 onLayoutChange={setLayout}
                 onRecover={(asked) => recover(asked, { name: "compare" })}
                 isLast={(version) => version === "now" || (!data.draft && version === last)}
@@ -455,7 +484,24 @@ function HistoryBody({ target, approved, onChanged, onAsk, onVariant, proposal }
   );
 }
 
-function SavedNotice({ number, lost = [], onUndo }: { number: number; lost?: string[]; onUndo?: () => void }) {
+function SavedNotice({
+  number,
+  lost = [],
+  comments = { resolved: 0, open: 0 },
+  onUndo,
+}: {
+  number: number;
+  lost?: string[];
+  /** The comments this version resolved and the ones that are left. */
+  comments?: { resolved: number; open: number };
+  onUndo?: () => void;
+}) {
+  const { resolved, open } = comments;
+  const said = [
+    ...(lost.length ? [`Quedó afuera: ${lost.join(". ")}.`] : []),
+    ...(resolved ? [resolved === 1 ? "Resolviste un comentario." : `Resolviste ${resolved} comentarios.`] : []),
+    ...(open ? [open === 1 ? "Queda uno abierto." : `Quedan ${open} abiertos.`] : []),
+  ];
   return (
     <Notice
       tone="success"
@@ -468,7 +514,7 @@ function SavedNotice({ number, lost = [], onUndo }: { number: number; lost?: str
         ) : undefined
       }
     >
-      {lost.length ? `Quedó afuera: ${lost.join(". ")}.` : null}
+      {lost.length || resolved ? said.join(" ") : null}
     </Notice>
   );
 }
@@ -652,6 +698,7 @@ function Comparison({
   onLayoutChange,
   onRecover,
   isLast,
+  note,
 }: {
   target: HistoryTarget;
   history: DocumentHistory;
@@ -661,6 +708,7 @@ function Comparison({
   onLayoutChange: (layout: ComparisonLayout) => void;
   onRecover: (asked: RecoveryAsk) => void;
   isLast: (version: VersionRef) => boolean;
+  note?: PassageNote | undefined;
 }) {
   const before = useVersionContent(target, history, from);
   const after = useVersionContent(target, history, to);
@@ -698,10 +746,21 @@ function Comparison({
           ))}
         </div>
       ) : null}
+      {from === to ? null : (
+        <VersionListening
+          target={target}
+          versions={[
+            { id: String(from), name: versionName(from), content: before.content },
+            { id: String(to), name: versionName(to), content: after.content },
+          ]}
+          first={[String(from), String(to)]}
+        />
+      )}
       <VersionComparison
         diff={comparePieces(first, second)}
         before={first}
         after={second}
+        note={note}
         layout={layout}
         onLayoutChange={onLayoutChange}
         actions={{
@@ -819,12 +878,19 @@ function Proposal({
         <p className="mt-1 mb-0 text-sm text-muted-foreground">Sale de V{candidate.data.base}</p>
       )}
       <Origins origins={candidate.data.origins} />
+      <VersionListening
+        target={target}
+        versions={[{ id: "now", name: "Como está ahora", content: open.content }]}
+        options={optionsWith(history, candidateId)}
+        first={["now", candidateId]}
+      />
       <ProposalReview
         {...review}
         original={original}
         proposal={proposal}
         // the parts of several options go over the text they all start from
         current={review.combination ? original : pieces(open.content)}
+        addressed={addressedComments(target.kind, candidate.data.addresses, history.comments)}
         late={!review.combination && canonical(base.data.content) !== canonical(open.content)}
         onDecide={(decided) => onDecide(decided, optionPicks(original, proposal, decided.choices))}
       />
@@ -853,7 +919,7 @@ function RecoveryPreview({
   layout: ComparisonLayout;
   onLayoutChange: (layout: ComparisonLayout) => void;
   onBack: () => void;
-  onApplied: (revision: Revision, lost: string[]) => Promise<void>;
+  onApplied: (revision: Revision, lost: string[], resolved: number) => Promise<void>;
   onOutdated: () => Promise<void>;
 }) {
   const api = useApi();
@@ -875,8 +941,8 @@ function RecoveryPreview({
           param: { kind: target.kind, id: target.id },
           json: { ...asked, request: recovery.request, ...(unlock.length ? { unlock } : {}) },
         }),
-      ) as Promise<{ revision: Revision; lost: string[] }>,
-    onSuccess: ({ revision, lost }) => onApplied(revision, lost),
+      ) as Promise<{ revision: Revision; lost: string[]; comments: { resolved: number } }>,
+    onSuccess: ({ revision, lost, comments }) => onApplied(revision, lost, comments.resolved),
     onError: async (error) => {
       if (isConflict(error)) await onOutdated();
       // protected in another tab meanwhile: the preview says what

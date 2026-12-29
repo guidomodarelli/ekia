@@ -268,7 +268,9 @@ describe("explorar desde una versión", () => {
     const { id, path } = await withOptions();
     await ok("POST", `/api/preproduction/scripts/${id}`, { gancho: "¿Qué cambió ayer?" });
     const before = await read(id);
-    const asked = await send(id, { exploreFrom: 1 });
+    const asked = await send(id, { exploreFrom: 1, mode: "explore" });
+    const [refused] = await reply(id, asked, { body: "Reemplazo directo" });
+    expect(refused).toBe(400);
     const [status, answer] = await reply(id, asked, { alternatives: TAKES.slice(0, 2) });
     expect({ status, answer }).toMatchObject({ status: 200 });
     const first = await ok<Candidate>("GET", path + "/candidates/" + answer.messages.at(-1)!.proposal);

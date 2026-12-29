@@ -53,6 +53,7 @@ const PART_NAMES: Readonly<Record<string, string>> = {
   body: "Desarrollo",
   closing: "Cierre",
   title: "Título",
+  value: "Dato",
 };
 export const partName = (kind: DocumentKind, part: string): string =>
   kind === "ideas" && part === "body" ? "Texto" : (PART_NAMES[part] ?? "Texto");
@@ -61,7 +62,11 @@ export const partName = (kind: DocumentKind, part: string): string =>
 export const protectedText = ({ condition, quote }: Protection): string => condition ?? `«${quote}»`;
 
 /** How many times its words are, whole and in that order, in their part of the document. Marks do not count. */
-export function timesThere(kind: DocumentKind, content: RevisionContent, { part, quote }: Protection): number {
+export function timesThere(
+  kind: DocumentKind,
+  content: RevisionContent,
+  { part, quote }: Pick<Protection, "part" | "quote">,
+): number {
   return textFields(kind, content)
     .filter(({ id }) => partOf(id) === part)
     .reduce((count, { id, text }) => count + wordRanges(readingOf(syntaxOf(kind, id), text), quote).length, 0);

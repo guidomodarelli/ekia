@@ -139,6 +139,29 @@ describe("Nombre, estrella y notas de una versión", () => {
 });
 
 describe("Las versiones en números", () => {
+  it("conserva la lectura histórica al cambiar el ritmo de la versión actual", async () => {
+    const id = "20261229-390099";
+    const path = `scripts/${id}`;
+    const pace = "/api/preproduction/pace";
+    await save(id);
+    try {
+      expect((await reloop.json("PUT", pace, { json: { valor: 2.7 } }))[0]).toBe(200);
+      await read(id, { pace: 2.7, score: 7 });
+      const before = await figures(path, 1);
+      expect(before.reading?.score, `ERROR: la lectura histórica cambió de versión. ${guide}`).toBe(7);
+      expect((await reloop.json("PUT", pace, { json: { valor: 3.1 } }))[0]).toBe(200);
+      const after = await figures(path, 1);
+      expect(after.seconds, `ERROR: la lectura histórica cambió de versión. ${guide}`).toBeCloseTo(before.words / 3.1);
+      expect(
+        (await figures(path, "now")).reading,
+        `ERROR: la lectura histórica cambió de versión. ${guide}`,
+      ).toBeNull();
+      expect(after.reading, `ERROR: la lectura histórica cambió de versión. ${guide}`).toEqual(before.reading);
+    } finally {
+      await reloop.json("DELETE", pace);
+    }
+  });
+
   it("cuenta cada una sobre su texto, con el mismo ritmo", async () => {
     const id = "20261229-310000";
     await save(id);
@@ -213,4 +236,36 @@ describe("Dos evaluaciones", () => {
     const unknown = reading({ rubric: null });
     expect(compareScores(unknown, unknown)).toEqual({ comparable: false, reason: "rubric" });
   });
+});
+
+it("conserva la lectura de cada público cuando las dos versiones tienen idéntica locución", async () => {
+  const id = "20261229-143040";
+  const path = "scripts/" + id;
+  await save(id, { readingBasis: audience("a") });
+  await read(id, { fingerprint: "prueba-a", basis: audience("a"), rubric: "Reglas-A", score: 5 });
+  await save(id, { titulo: "Una repetición", readingBasis: audience("b") });
+  const pending = await figures(path, 2);
+  expect((await figures(path, "now")).reading).toBeNull();
+  await read(id, { fingerprint: "prueba-b", basis: audience("b"), rubric: "Reglas-B", score: 9 });
+  const first = await figures(path, 1);
+  const second = await figures(path, 2);
+  expect(pending.reading).toBeNull();
+  expect(first.reading).toMatchObject({ score: 5, rubric: "Reglas-A" });
+  expect(second.reading).toMatchObject({ score: 9, rubric: "Reglas-B" });
+  expect(compareScores(first.reading, second.reading)).toEqual({ comparable: false, reason: "rubric" });
+});
+
+it.each([false, true])("ubica una lectura tardía por público aunque haya otro cierre después (%s)", async (changed) => {
+  const id = changed ? "20261229-143043" : "20261229-143042";
+  const path = "scripts/" + id;
+  const saved = await save(id, { readingBasis: audience("a") });
+  const uri = pathOf(id) + "/verdicts";
+  const original = (await reloop.json<ScriptVerdicts>("GET", uri + "?draft=" + saved.draft!.id))[1];
+  const versions = original.versions.map(({ opening, id: version }) => ({ opening, id: version }));
+  await save(id, { titulo: "Otro título", readingBasis: audience("b") });
+  if (changed) await save(id, { cierre: "Uno diferente.", readingBasis: audience("b") });
+  await read(id, { fingerprint: "informe-tardio", basis: audience("a"), rubric: "Reglas-A", score: 5, versions });
+  expect((await figures(path, 2)).reading).toBeNull();
+  expect((await figures(path, "now")).reading).toBeNull();
+  expect((await figures(path, 1)).reading?.score).toBe(5);
 });

@@ -153,7 +153,8 @@ compruebe. Después elegí:
   caracteres).
 · Detalle (--body): en Markdown (la página lo muestra formateado). Abre con una línea sin título: **Para** quién es ·
   **decide** qué puede hacer al terminar · **se prueba con** qué se ve · y la palabra Desarrollar, Reformular o Guardar.
-  Si falta un dato, decí cuál en esa misma línea. En una línea, contá la situación, qué se descubre y cómo se prueba. Después va tu propuesta:
+  Si falta un dato, decí cuál en esa misma línea. En una línea, contá la situación, qué se descubre y cómo se prueba.
+  Después va tu propuesta, lista para leer sin contestar nada:
   ## 💡 La idea — qué vas a contar y un ejemplo posible, concreto, con el gancho de arranque y la prueba que se ve. Usá
     lo que dijo la persona, con sus matices, sus variantes y lo que descartó. Contá qué le frena hoy a quien mira («¿esto
     me sirve si…?»), si se sabe o se puede deducir. Si dejó dos caminos abiertos, recomendá uno, decí por qué y conservá
@@ -205,7 +206,7 @@ Antes de ordenarla, comparala con las ideas que ya tiene (abajo, «Las ideas que
 # format of ORGANIZE_GUIDE, printed right after it.
 REPLY_GUIDE = f"""\
 Cómo responder cada conversación (ideas.py reply <id> --answers <mensaje> --message "…" [--version <texto> --title "…" --body "…" --tag …]):
-La persona te escribe sobre una idea que ya ordenaste: responde tus «Preguntas para vos», te pide un cambio («que el vago
+La persona te escribe sobre una idea que ya ordenaste: contesta una pregunta, te pide un cambio («que el vago
 esté comiendo papas fritas») o te pide otra vuelta. Seguís siendo su director creativo.
 
 · Proponé sobre la idea lo que pidió, respetando el formato de la guía de abajo: pasá el detalle entero con --body (no
@@ -217,8 +218,8 @@ esté comiendo papas fritas») o te pide otra vuelta. Seguís siendo su director
 · Si te hizo una consulta o te pidió una crítica, contestá solo con --message.
 {document_chats.REPLACE_GUIDE}· --message es tu respuesta en la conversación: breve (una a tres oraciones), en castellano y en texto plano, diciendo
   qué le proponés cambiar.
-· Si falta algo para hacer bien el cambio, no lo inventes: preguntalo en el mensaje (una o dos preguntas) y proponé solo
-  lo que ya está claro.
+· Si falta algo que cambia la calidad o que habría que inventar, preguntalo en el mensaje (una o dos preguntas) y proponé
+  lo que ya está claro. Si lo podés decidir vos, decidilo y contalo.
 · Respondé todo lo que dice «espera respuesta», en un solo reply por idea. En --answers va el mensaje que
   figura arriba de cada conversación: si después escribió algo más, queda esperando otra respuesta.
 · Si te pide otra versión aparte (otro formato, otro público), guardala como idea propia con ideas.py add …
@@ -246,6 +247,7 @@ def pending_chats():
         print(f"La idea como está ahora (--body), --version {idea['version']}:")
         print(idea["body"] or "(sin texto)")
         document_chats.print_protections(protections_of(idea["id"]), "ideas")
+        document_chats.print_preferences(document_chats.preferences_of("ideas", idea["id"]))
         print(f"La conversación (contestala con --answers {idea['answers']}):")
         document_chats.print_conversation(idea["messages"], idea["waiting"], "ideas", idea["id"])
     print(f"\nEn Reloop: {link()}")
@@ -258,12 +260,13 @@ def pending_chats():
 
 
 def reply(idea_id, answers, message, title, body, tags, replace=None, version=None, keeps=None, breaks=None,
-          alternative=None):
+          alternative=None, resolve=None, leave=None, clarify=False):
     reloop.ensure_running()
     sent = {"answers": answers, "message": message, **{field: value for field, value in (("title", title), ("body", body), ("tags", tags),
                                                                                      ("version", version))
                                    if value is not None}, **document_chats.replacements(replace),
-            **document_chats.protection_claims(keeps, breaks), **document_chats.alternatives(alternative)}
+            **document_chats.protection_claims(keeps, breaks), **document_chats.alternatives(alternative),
+            **document_chats.comment_answers(resolve, leave), **document_chats.clarification(clarify)}
     idea = reloop.request("POST", f"{IDEAS_PATH}/{idea_id}/reply", sent)
     proposed = " y tu cambio espera que lo acepte" if idea["messages"][-1].get("proposal") else ""
     print(f"✔ Respondiste sobre «{idea['title']}»{proposed}")
@@ -375,6 +378,8 @@ def build_parser():
     document_chats.add_replace_option(command)
     document_chats.add_alternative_option(command)
     document_chats.add_protection_options(command)
+    document_chats.add_comment_options(command)
+    document_chats.add_clarify_option(command)
     command.add_argument("--version", help="el texto del que partiste (lo muestra pending-chats). Va con --title, --body, --tag o --alternative")
     command.add_argument("--title", help="el título nuevo (si cambia)")
     command.add_argument("--body", help="el detalle nuevo, entero (si cambia)")
@@ -405,7 +410,7 @@ def main(argv=None):
         pending_chats()
     elif args.command == "reply":
         reply(args.id, args.answers, args.message, args.title, args.body, args.tag, args.replace, args.version, args.keeps, args.breaks,
-              args.alternative)
+              args.alternative, args.resolve, args.leave, args.clarify)
     elif args.command == "show":
         show(args.id)
     elif args.command == "status":

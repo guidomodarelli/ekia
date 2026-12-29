@@ -1,5 +1,5 @@
 /**
- * The history of an idea or a script (`comun/revisions.ts`): the list of its confirmed revisions with the draft over
+ * The history of an idea, a script or the scenes of a video (`comun/revisions.ts`): the list of its confirmed revisions with the draft over
  * them, one revision with its text, and «Guardar versión», which confirms what is on the page.
  */
 import type { Context } from "hono";
@@ -19,6 +19,8 @@ import {
   type Revision,
   type RevisionContent,
 } from "../../comun/revisions.ts";
+import { locatedComments, type CommentDraft, type CommentEdit } from "../../comun/document-comments.ts";
+import { versionStamp } from "../../comun/document-selection.ts";
 import type { VersionMarkChange } from "../../comun/version-marks.ts";
 import type { Bindings, ReloopEnv } from "../env.ts";
 import { fail, isPlainObject, jsonBody, objectOrEmpty, sendJson } from "../http.ts";
@@ -32,11 +34,27 @@ import {
   pendingCandidates,
   readCandidate,
 } from "../storage/candidates.ts";
-import { changeIdeas, MISSING_IDEA, readIdeas, type Idea } from "../storage/ideas.ts";
+import {
+  addComment,
+  editComment,
+  readComments,
+  removeComment,
+  replyToComment,
+  settleComments,
+} from "../storage/document-comments.ts";
+import { changeIdeas, MISSING_IDEA, readIdeas } from "../storage/ideas.ts";
+import { isVideoId } from "../../comun/video-id.ts";
 import { isScriptId, type Script } from "../storage/preproduction.ts";
 import { partOf, timesThere, wordsLost, type Protection, type ProtectionDraft } from "../../comun/protections.ts";
 import { combineCandidates } from "../storage/proposal-options.ts";
-import { checkCombined, liveBase, propose, type LiveDocument, type ProposalBase } from "../storage/proposals.ts";
+import {
+  checkCombined,
+  liveBase,
+  propose,
+  type LiveDocument,
+  type LiveText,
+  type ProposalBase,
+} from "../storage/proposals.ts";
 import {
   confirmRevision,
   contentOf,
@@ -51,12 +69,15 @@ import {
 } from "../storage/revisions.ts";
 import { changeScript, savedAt, scriptKey } from "../storage/script-documents.ts";
 import { addProtection, readProtections, refuseLocked, removeProtection, unlock } from "../storage/protections.ts";
-import { readingsLost } from "../storage/script-verdicts.ts";
+import { observationOf, readingsLost } from "../storage/script-verdicts.ts";
+import { changeScenes, MISSING_SCENES, readScenes } from "../storage/scenes.ts";
 import { episodeExists } from "../storage/series.ts";
 import { figuresOf } from "../storage/version-figures.ts";
 import { changeMark, checkedMark, readMarks } from "../storage/version-marks.ts";
 
 const MISSING_SCRIPT = "Ese guion no existe (¿lo borraste?)";
+const ONLY_THE_PERSON_SETTLES =
+  "Los comentarios los edita, resuelve y borra la persona. Contestá con reply y proponé el cambio.";
 const MISSING_CANDIDATE = "Esa propuesta no está. Volvé a abrir el historial.";
 const BEING_APPLIED = "Otra pestaña está sumando esta propuesta. Esperá un momento y volvé a intentar.";
 const DECIDED = "Esa propuesta ya se resolvió. Pedí otra si todavía la necesitás.";
@@ -67,12 +88,16 @@ const LOCKED = "Este cambio toca algo que protegiste. Desbloquealo para que entr
 const MISSING_REVISION = "Esa versión no está en el historial. Volvé a abrir la lista de versiones.";
 
 /** The live document of the path and when it was saved. @throws a 404 when it is not there. */
-async function liveDocument(c: Context<ReloopEnv>): Promise<LiveDocument> {
+export async function liveDocument(c: Context<ReloopEnv>): Promise<LiveDocument> {
   const kind = DOCUMENT_KINDS.find((known) => known === c.req.param("kind"));
   const id = c.req.param("id") ?? "";
   if (kind === "ideas") {
     const idea = (await readIdeas(c.env)).find((known) => known.id === id);
     return idea ? { kind, document: idea, at: idea.updatedAt } : fail(404, MISSING_IDEA);
+  }
+  if (kind === "scenes") {
+    const board = isVideoId(id) ? await readScenes(c.env, id) : null;
+    return board ? { kind, document: board, at: board.updatedAt } : fail(404, MISSING_SCENES);
   }
   if (kind !== "scripts") return fail(404, "No encontrado");
   const stored = isScriptId(id) ? await c.env.VIDEOS.get(scriptKey(id)) : null;
@@ -103,6 +128,16 @@ function applyRequest(sent: Record<string, unknown>): ApplyRequest {
   return sent as unknown as ApplyRequest;
 }
 
+type Noted = { protections: DocumentHistory["protections"]; comments: DocumentHistory["comments"] };
+
+/** What was noted about the words of a document, with where they are now. */
+async function notedOn(env: Bindings, kind: DocumentKind, document: LiveText): Promise<Noted> {
+  const protections = await readProtections(env, kind, document.id);
+  const comments = await readComments(env, kind, document.id);
+  const content = contentOf(kind, document);
+  return { protections, comments: locatedComments(kind, content, versionStamp(kind, document), comments, protections) };
+}
+
 /** What a decision brings, read once: it never changes while the live document is written. */
 interface Incoming {
   content: RevisionContent;
@@ -131,7 +166,7 @@ async function incomingOf(
 /** What the document would have. @throws a 409 with the texts to compare when it is not the one that was on screen. */
 function bring(
   kind: DocumentKind,
-  document: Idea | Script,
+  document: LiveText,
   incoming: Incoming,
   request: ApplyRequest,
   alive: Alive,
@@ -196,15 +231,17 @@ async function applyTo(
   kind: DocumentKind,
   id: string,
   signature: Signature,
-  change: (document: Idea | Script, ideas?: ReadonlySet<string>) => RevisionContent,
-): Promise<Idea | Script> {
+  change: (document: LiveText, ideas?: ReadonlySet<string>) => RevisionContent,
+): Promise<LiveText> {
   const now = new Date().toISOString();
-  const changed = <Doc extends Idea | Script>(document: Doc, ideas?: ReadonlySet<string>): Doc =>
+  const changed = <Doc extends LiveText>(document: Doc, ideas?: ReadonlySet<string>): Doc =>
     document.draft?.id === signature.draftId
       ? document
       : documentWithContent(kind, document, change(document, ideas), now);
   if (kind === "scripts")
     return await changeScript(c.env, id, (script) => changed(script ?? fail(404, MISSING_SCRIPT)), signature);
+  if (kind === "scenes")
+    return await changeScenes(c.env, id, (board) => changed(board ?? fail(404, MISSING_SCENES)), signature);
   const { ideas } = await changeIdeas(
     c.env,
     (all) => {
@@ -242,7 +279,7 @@ export const historyRoutes = new Hono<ReloopEnv>()
         return mark ? { ...revision, mark } : revision;
       }),
       candidates: await pendingCandidates(c.env, kind, document.id),
-      protections: await readProtections(c.env, kind, document.id),
+      ...(await notedOn(c.env, kind, document)),
     };
     return sendJson(c, history);
   })
@@ -255,7 +292,7 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const { id } = document;
     const request = applyRequest(objectOrEmpty(c.req.valid("json")));
     if (request.unlock?.length && signatureOf(c.req).author === "claude") fail(403, ONLY_THE_PERSON);
-    const settle = async (revision: Revision, live: Idea | Script, lost: string[]) => {
+    const settle = async (revision: Revision, live: LiveText, lost: string[]) => {
       await unlock(c.env, kind, id, request.unlock ?? []);
       if ("candidate" in request.source)
         await decideCandidate(c.env, kind, id, request.source.candidate, {
@@ -263,7 +300,13 @@ export const historyRoutes = new Hono<ReloopEnv>()
           at: new Date().toISOString(),
           revision: revision.number,
         });
-      return sendJson(c, { revision, document: live, lost });
+      const { source } = request;
+      const comments = await settleComments(c.env, revision, {
+        addresses:
+          "candidate" in source ? (await readCandidate(c.env, kind, id, source.candidate))?.addresses : undefined,
+        restored: "revision" in source ? source.revision : null,
+      });
+      return sendJson(c, { revision, document: live, lost, comments });
     };
     if (!request.preview) {
       const repeated =
@@ -279,7 +322,7 @@ export const historyRoutes = new Hono<ReloopEnv>()
     // only the episode that is brought back is checked, not the one the open document already names
     const episode = (episodio: string) => episodio !== episodeId || episodeAlive;
     const protections = await readProtections(c.env, kind, id);
-    const checked = (live: Idea | Script, known: ReadonlySet<string>) =>
+    const checked = (live: LiveText, known: ReadonlySet<string>) =>
       protectedIn(
         kind,
         protections,
@@ -304,7 +347,7 @@ export const historyRoutes = new Hono<ReloopEnv>()
       const claimed = await claimCandidate(c.env, kind, id, incoming.candidate.id, request.request);
       if (claimed?.applying?.request !== request.request) fail(409, DECIDED);
     }
-    let saved: Idea | Script;
+    let saved: LiveText;
     try {
       saved = await applyTo(c, kind, id, signature, (live, known) => {
         const result = checked(live, known ?? ideas);
@@ -395,6 +438,37 @@ export const historyRoutes = new Hono<ReloopEnv>()
       protections: await removeProtection(c.env, kind, document.id, c.req.param("protection")),
     });
   })
+  // what is noted about some words, apart from the text and from the reading of the whole script
+  .post("/api/history/:kind/:id/comments", jsonBody<CommentDraft>(), async (c) => {
+    const { kind, document, at } = await liveDocument(c);
+    const talked = { kind, id: document.id, content: contentOf(kind, document), stamp: versionStamp(kind, document) };
+    const version = async () => (await confirmRevision(c.env, kind, document, at)).number;
+    const sent = objectOrEmpty(c.req.valid("json"));
+    const answered =
+      sent.observation === undefined
+        ? undefined
+        : await observationOf(c.env, "partes" in document ? document : null, sent.observation);
+    await addComment(c.env, talked, sent, signatureOf(c.req).author, answered, version);
+    return sendJson(c, await notedOn(c.env, kind, document));
+  })
+  .post("/api/history/:kind/:id/comments/:comment/replies", jsonBody<{ id: string; text: string }>(), async (c) => {
+    const { kind, document } = await liveDocument(c);
+    const sent = objectOrEmpty(c.req.valid("json"));
+    await replyToComment(c.env, kind, document.id, c.req.param("comment"), sent, signatureOf(c.req).author);
+    return sendJson(c, await notedOn(c.env, kind, document));
+  })
+  .put("/api/history/:kind/:id/comments/:comment", jsonBody<CommentEdit>(), async (c) => {
+    const { kind, document } = await liveDocument(c);
+    if (signatureOf(c.req).author === "claude") fail(403, ONLY_THE_PERSON_SETTLES);
+    await editComment(c.env, kind, document.id, c.req.param("comment"), objectOrEmpty(c.req.valid("json")));
+    return sendJson(c, await notedOn(c.env, kind, document));
+  })
+  .delete("/api/history/:kind/:id/comments/:comment", async (c) => {
+    const { kind, document } = await liveDocument(c);
+    if (signatureOf(c.req).author === "claude") fail(403, ONLY_THE_PERSON_SETTLES);
+    await removeComment(c.env, kind, document.id, c.req.param("comment"));
+    return sendJson(c, await notedOn(c.env, kind, document));
+  })
   // what the person writes about a version, never inside it
   .put("/api/history/:kind/:id/:number/mark", jsonBody<VersionMarkChange>(), async (c) => {
     const { kind, document } = await liveDocument(c);
@@ -406,8 +480,10 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const { kind, document } = await liveDocument(c);
     const { id } = document;
     const named = c.req.param("number");
-    const content = named === "now" ? contentOf(kind, document) : (await namedRevision(c.env, kind, id, named)).content;
-    return sendJson(c, await figuresOf(c.env, kind, id, content));
+    if (kind === "scenes") return fail(400, "Los indicadores de texto se consultan en Ideas y Guiones.");
+    const revision = named === "now" ? null : await namedRevision(c.env, kind, id, named);
+    const content = revision ? { ...revision.content, readingBasis: revision.readingBasis } : { ...document };
+    return sendJson(c, await figuresOf(c.env, kind, id, content, revision?.number));
   })
   .get("/api/history/:kind/:id/:number", async (c) => {
     const { kind, document } = await liveDocument(c);

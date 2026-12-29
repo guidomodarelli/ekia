@@ -18,6 +18,7 @@ afterAll(async () => {
 });
 
 const script = {
+  estado: "por grabar",
   titulo: "Encontrá el archivo",
   ritmo: 2.4,
   ganchos: [{ dice: "¿Perdiste el <em>archivo</em>?" }],

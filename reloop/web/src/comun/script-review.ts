@@ -5,15 +5,16 @@
 export const SCRIPT_STATE = { review: "en revisión", ready: "por grabar", recorded: "grabado" } as const;
 export type ScriptState = (typeof SCRIPT_STATE)[keyof typeof SCRIPT_STATE];
 
+/** What the owner thinks of a phrase. What they want changed is a comment (`document-comments.ts`). */
 export interface PhraseFeedback {
-  vote?: "up" | "down";
-  comment?: string;
+  vote: "up" | "down";
 }
 
-/** Omitted fields are preserved. A null vote or an empty comment clears only that field. */
-export type PhraseReviewEdit = { id: string } & ({ vote: "up" | "down" | null } | { comment: string });
-
-export const MAX_PHRASE_COMMENT_LENGTH = 2000;
+/** A null vote takes it back. */
+export interface PhraseReviewEdit {
+  id: string;
+  vote: "up" | "down" | null;
+}
 
 /** Shared rejection for attempts to record through the editor, the kit or the guide. */
 export const REVIEW_IN_PROGRESS = "El guion está en revisión. Marcá «Listo para grabar» en Guiones antes de avanzar.";

@@ -18,6 +18,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Keep white button labels on the brand violet. Small violet text needs a lighter shade against dark surfaces. */
+/* The words of a comment, for the moment the person looks for them (`document-chat/selection-place.ts`). */
+::highlight(commented-words) {
+  background-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
+}
+
 @utility text-primary {
   &:is(.dark, .dark *) {
     color: var(--info);
@@ -444,5 +449,18 @@
         0 0 0 5px color-mix(in oklab, var(--primary) 18%, transparent),
         0 0 14px color-mix(in oklab, var(--primary) 45%, transparent);
     }
+  }
+}
+
+/* «Escuchar»: the phrase the voice is saying (`listening/use-spoken-highlight.ts`), clear of the bars that stay on screen. */
+::highlight(listening) {
+  background-color: color-mix(in oklab, var(--primary) 24%, transparent);
+}
+[data-listening] {
+  scroll-margin-block: 12rem;
+}
+@supports not selector(::highlight(listening)) {
+  [data-listening] {
+    box-shadow: inset 2px 0 0 var(--primary);
   }
 }

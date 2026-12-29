@@ -331,7 +331,7 @@ describe("what happens to the files when the script changes", () => {
   it("a save that stops listing a file never deletes it: another writer can list it again and it is seen", async () => {
     const scriptId = "20261208-150100";
     const [, entry] = await upload(PNG("cruce"), "cruce.png", { scriptId });
-    const [, listed] = await saveScript({ recursos: { archivos: [{ id: entry.id }] } }, scriptId);
+    const [, listed] = await saveScript({ estado: "por grabar", recursos: { archivos: [{ id: entry.id }] } }, scriptId);
     // one writer removes it from the list; the other uploads the same content again and lists it
     await reloop.json("POST", `/api/preproduction/scripts/${scriptId}`, {
       json: { recursos: { archivos: [] }, editado_base: listed.editado },

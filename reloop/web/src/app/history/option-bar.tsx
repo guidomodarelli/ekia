@@ -12,6 +12,7 @@ import { useApi } from "../api/api-context.tsx";
 import { reasonForPerson } from "../components/api-error-notice.tsx";
 import { optionTitle } from "./history-model.ts";
 import { historyKeys, type HistoryTarget } from "./history-queries.ts";
+import { useShortcuts } from "../shortcuts/use-shortcuts.ts";
 import { FavoriteToggle } from "./version-marks.tsx";
 
 /** What the person takes from each option, by its id. */
@@ -113,6 +114,7 @@ export function OptionBar({
   const place = options.indexOf(option);
   const go = (step: number) => () => onShow(options[(place + step + options.length) % options.length]!.id);
   const title = optionTitle(option);
+  useShortcuts(several ? { next: go(1), previous: go(-1) } : {}, true);
   return (
     <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
       <div className="flex items-center gap-1">

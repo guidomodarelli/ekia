@@ -90,6 +90,8 @@ export function IdeasPage() {
   const [versionsId, setVersionsId] = useState<string | null>(null);
   /** The proposal the versions open on. */
   const [openProposal, setOpenProposal] = useState<string | null>(null);
+  /** The version they open on, when it is not the last one. */
+  const [openRevision, setOpenRevision] = useState<number | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [newIdea, setNewIdea] = useState("");
   const list = useQuery({
@@ -185,7 +187,8 @@ export function IdeasPage() {
       return false;
     }
     try {
-      const json = { id: newContentId(), text, provider: providerOf(response), ...source };
+      const mode = source ? ("explore" as const) : ("edit" as const);
+      const json = { id: newContentId(), text, mode, provider: providerOf(response), ...source };
       await talked(api.call(messagesRoute.$post({ param: { id: idea.id }, json })));
     } catch (sendError) {
       notify.error(`No se pudo mandar el mensaje: ${reasonForPerson(sendError)}`);
@@ -206,8 +209,9 @@ export function IdeasPage() {
     if (id === chatId) document.getElementById(CHAT_BOX_ID)?.focus();
   }
 
-  function openVersions(id: string, proposal: string | null = null): void {
+  function openVersions(id: string, proposal: string | null = null, revision: number | null = null): void {
     setOpenProposal(proposal);
+    setOpenRevision(revision);
     setVersionsId(id);
   }
 
@@ -381,6 +385,7 @@ export function IdeasPage() {
             open
             onOpenChange={(open) => setVersionsId(open ? versionsOf.id : null)}
             proposal={openProposal}
+            revision={openRevision}
             target={{ kind: "ideas", id: versionsOf.id }}
             documentName={ideaName(versionsOf)}
             approved={false}
@@ -408,6 +413,8 @@ export function IdeasPage() {
             proposals={{
               pending: pendingProposals(chatVersions),
               onOpen: (proposal) => openVersions(chatIdea.id, proposal),
+              onVersion: (revision) => openVersions(chatIdea.id, null, revision),
+              onVersions: () => openVersions(chatIdea.id),
             }}
             messages={chatIdea.messages}
             controlKey={!versionsOf}

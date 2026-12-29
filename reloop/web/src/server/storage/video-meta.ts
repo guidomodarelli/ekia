@@ -7,10 +7,12 @@ import type { Bindings } from "../env.ts";
 import { ApiFailure } from "../http.ts";
 import { deleteComparisons } from "./comparisons.ts";
 import { withinLimit } from "./document-text.ts";
+import { evaluationsKey } from "./evaluations.ts";
 import { forecastsKey } from "./forecasts.ts";
 import { deleteCaptures } from "./outcome-captures.ts";
 import { outcomesKey } from "./outcomes.ts";
 import { pausesKey } from "./pauses.ts";
+import { deleteScenes } from "./scenes.ts";
 
 /** A drawing on the video frame; coordinates relative (0-1) to the frame. */
 export type DrawShape =
@@ -133,6 +135,8 @@ export interface VideoMeta {
   trashedAt?: string;
   /** It was uploaded with its pauses (`pauses/<vid>.json`): the page asks for them only then. */
   hasPauses?: boolean;
+  /** It was uploaded with what each phrase shows (`scenes/<vid>.json`). */
+  hasScenes?: boolean;
 }
 
 /** One row of the library (`GET /api/videos`, `GET /api/trash`). */
@@ -352,6 +356,7 @@ export const TRASH_DAYS = 30;
 export async function deleteForever(env: Bindings, vids: readonly string[]): Promise<void> {
   await deleteComparisons(env, vids);
   await Promise.all(vids.map((vid) => deleteCaptures(env, vid)));
+  await Promise.all(vids.map((vid) => deleteScenes(env, vid)));
   await Promise.all(
     vids.map((vid) =>
       env.VIDEOS.delete([
@@ -363,6 +368,7 @@ export async function deleteForever(env: Bindings, vids: readonly string[]): Pro
         pausesKey(vid),
         outcomesKey(vid),
         forecastsKey(vid),
+        evaluationsKey(vid),
       ]),
     ),
   );

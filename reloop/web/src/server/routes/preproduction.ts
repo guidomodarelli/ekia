@@ -24,8 +24,6 @@ import { signatureOf, confirmRevision, deleteHistory } from "../storage/revision
 import { startIdeaForScript } from "../storage/ideas.ts";
 import { episodeExists } from "../storage/series.ts";
 import {
-  DEFAULT_PACE,
-  PACE_KEY,
   PRE_SCRIPTS,
   PRE_STYLES,
   PRE_TRASH,
@@ -66,6 +64,7 @@ import {
 } from "../storage/script-verdicts.ts";
 import type { KeptVerdict, VerdictRequest } from "../../comun/script-verdicts.ts";
 import type { SignalsRequest } from "../../comun/script-signals.ts";
+import { DEFAULT_PACE, PACE_KEY } from "../storage/speaking-pace.ts";
 import { checkedSignals, deleteSignals, saveSignals } from "../storage/script-signals.ts";
 
 /** Deleted scripts wait this long in the trash. */
@@ -234,7 +233,7 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     if (!script) fail(404, MISSING_SCRIPT);
     const sent = parsedOrThrow(c.req.valid("json"));
     const read = await readText(c.env, script, sent);
-    const verdict = checkedVerdict(sent, read.versions);
+    const verdict = checkedVerdict(sent, read.versions, read.lines);
     const revision = read.revision ?? (await confirmRevision(c.env, "scripts", script, savedAt(script)));
     const saved = await saveVerdict(c.env, id, verdict, revision.number, readAtOf(sent) ?? read.revision?.at ?? null);
     return sendJson(c, { ...saved, late: read.revision !== null } satisfies KeptVerdict);

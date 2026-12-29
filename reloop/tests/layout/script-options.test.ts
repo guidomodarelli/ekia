@@ -90,6 +90,18 @@ describe.each(Object.entries(BROWSERS))("Opciones en %s", (name, engine) => {
         await dialog.getByRole("button", { name: "Combinar opciones" }).press("Enter");
         const combine = dialog.getByRole("button", { name: "Ver la combinación" });
         expect(await combine.isDisabled(), `${issue}`).toBe(true);
+        const boxes = dialog.getByRole("checkbox");
+        await boxes.first().focus();
+        await page.keyboard.press("Tab");
+        const visible = () =>
+          boxes.nth(1).evaluate((box) => {
+            const rect = box.getBoundingClientRect();
+            return (
+              document.activeElement === box &&
+              box.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+            );
+          });
+        await expect.poll(visible, { timeout: 1800 }).toBe(true);
         await checkAll();
         await dialog.getByText("Cambios elegidos: 2 de la 2").waitFor();
         await next.press("Enter");
@@ -132,7 +144,7 @@ describe.each(Object.entries(BROWSERS))("Opciones en %s", (name, engine) => {
         await dialog.getByRole("button", { name: "Otra variante" }).press("Enter");
         await dialog.getByText("Le pediste otra variante a Faro.").waitFor();
         const { messages } = await (await page.request.get(`${app.url}${path}/chat`)).json();
-        expect(messages.at(-1).variantOf, `${issue}`).toBe(left.candidates[0]!.id);
+        expect(messages.at(-1), `${issue}`).toMatchObject({ mode: "explore", variantOf: left.candidates[0]!.id });
         await reply(messages.at(-1).id, [{ approach: "Más corto", partes: partes("La fecha.", LAST) }]);
         const after = await historyOf(page, id);
         expect([after.revisions.length, after.candidates.length, after.candidates[1]], `${issue}`).toEqual([
@@ -191,7 +203,7 @@ describe.each(Object.entries(BROWSERS))("Exploración en %s", (name, engine) => 
         const messages = idea
           ? (await get("/api/ideas")).ideas.find((one: { id: string }) => one.id === id).messages
           : (await get(live + "/chat")).messages;
-        expect(messages.at(-1)).toMatchObject({ exploreFrom: 1 });
+        expect(messages.at(-1)).toMatchObject({ mode: "explore", exploreFrom: 1 });
         const options = [
           ["Relato", "Hay un solo título.", "Elegí la más clara."],
           ["Ejemplo", "Veamos la portada.", "Buscá la diferencia."],

@@ -878,7 +878,7 @@ class ReloopPromisesTests(unittest.TestCase):
             self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/preproduction.")
 
         script = {"titulo": "Guion de la app", "ganchos": [{"dice": "Arranco fuerte"}], "partes": [{"texto": "Una línea"}],
-                  "cierre": "¿Y vos?", "segundos": 30}
+                  "cierre": "¿Y vos?", "segundos": 30, "estado": "por grabar"}
         status, created = self.server.request("PUT", f"/api/preproduction/scripts/{SCRIPT_ID}", script)
         self.assertEqual(status, 200, created)
         status, listed = self.server.request("GET", "/api/preproduction")
@@ -989,6 +989,8 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertIn("27 palabras ≈ 0:10 a tu ritmo", saved.stdout)
         self.assertNotIn("⚠", saved.stdout)
         _, stored = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
+        self.assertEqual(stored["estado"], "en revisión", "ERROR: el alta quedó habilitada para grabar. "
+                         "POR QUÉ: guardar sin estado no expresa una decisión. CÓMO: revisá save y scriptState.")
         self.assertEqual(([part["texto"] for part in stored["partes"]], stored["cierre"]),
                          ([explanation], "¿Qué harías vos?"), stored)
 
@@ -1016,7 +1018,7 @@ class ReloopPromisesTests(unittest.TestCase):
         update = {"editado_base": draft["editado"], "phraseReview": {"id": "body-1", "vote": "up"}}
         status, voted = self.server.request("POST", path, update)
         self.assertEqual(status, 200, issue)
-        update["phraseReview"] = {"id": "body-1", "comment": "Mostrá la tarjeta."}
+        update["phraseReview"] = {"id": "body-1", "vote": "down"}
         self.assertEqual(self.server.request("POST", path, update)[0], 409, issue)
         update["editado_base"] = voted["editado"]
         self.assertEqual(self.server.request("POST", path, update)[0], 200, issue)
@@ -1024,7 +1026,7 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(shown.returncode, 0, shown.stderr)
         self.assertIn("en revisión", shown.stdout.splitlines()[0], issue)
         document = json.loads(shown.stdout[shown.stdout.index("\n{"):])
-        self.assertEqual(document["phraseReviews"], {"body-1": {"vote": "up", "comment": "Mostrá la tarjeta."}}, issue)
+        self.assertEqual(document["phraseReviews"], {"body-1": {"vote": "down"}}, issue)
         self.assertNotIn("review", document, issue)
 
     def test_commands_follow_the_saved_duration_when_replacing_a_script(self):
@@ -1421,6 +1423,20 @@ class ReloopPromisesTests(unittest.TestCase):
         # with numbers it says what this video does not tell
         reference = json.loads(run_reloop(self, "reference", vid).stdout)
         self.assertEqual((reference["missing"][:3], reference["metrics"]), (["platform", "account", "distribution"], []), reason)
+        # what it teaches, and the test that comes out of it
+        report = json.loads(run_reloop(self, "evaluate", vid).stdout)
+        opening, = [one for one in report["evaluation"]["findings"] if one["topic"] == "opening"]
+        self.assertEqual(opening["result"], "unknown", reason)
+        # the analysis written with the numbers in sight is not what was foreseen
+        self.assertEqual(report["evaluation"]["prediction"]["hypothesis"], "Siguen hasta el orden.", reason)
+        chosen = run_reloop(self, "evaluate", vid, "--topic", "opening", "--variable", "Solo la primera frase.")
+        self.assertEqual(chosen.returncode, 0, chosen.stderr)
+        kept = json.loads(run_reloop(self, "evaluate", vid).stdout)["experiments"]
+        self.assertEqual([(one["variable"], one["control"]) for one in kept],
+                         [("Solo la primera frase.", opening["experiment"]["control"])], reason)
+        self.assertEqual(run_reloop(self, "evaluate", vid, "--topic", "development").returncode, 0, reason)
+        for wrong in (["--variable", "Sin conclusión"], ["--topic", "sales"]):
+            self.assertNotEqual(run_reloop(self, "evaluate", vid, *wrong).returncode, 0, reason)
 
     def test_a_series_claude_saves_reaches_the_page_and_its_episodes_link_to_their_scripts(self):
         """Series (`/series`, 08/12/2026): `series.py save` puts a series in Reloop with its episodes (ids, days from
@@ -2015,8 +2031,8 @@ class ReloopRawIdeasTests(unittest.TestCase):
             self.assertIn(raw["id"], unorganized.stdout)
             self.assertIn(said, unorganized.stdout, "ERROR: ideas.py list --unorganized no muestra lo que dijo la "
                           "persona. POR QUÉ: Claude ordena a partir de eso. CÓMO: idea_line en tools/ideas.py.")
-            for part in ("reformular", "se prueba con", "## 🎬 Cómo se vería", "## ❓ Preguntas para vos", "Markdown",
-                         "son propuestas"):
+            for part in ("reformular", "se prueba con", "un ejemplo posible", "solo si le agrega algo", "Markdown",
+                         "cambia la calidad de la idea", "evita inventar un dato", "son propuestas"):
                 self.assertIn(part, unorganized.stdout, "ERROR: ideas.py list --unorganized no trae la guía para "
                               "mejorar la idea. POR QUÉ: Claude atento la lee ahí para llevarla a algo grabable y "
                               "preguntar lo que falta. CÓMO: ORGANIZE_GUIDE en tools/ideas.py, impresa en list_ideas.")
@@ -2217,11 +2233,31 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.assertEqual(self.server.request("PUT", path, source)[0], 200)
         self.assertEqual(self.server.request("POST", history, {})[0], 200)
         self.assertEqual(self.server.request("POST", path, {"partes": ["Solo queda uno."]})[0], 200)
-        query = {"id": "a1b2c3d4e151", "text": "Suena a tutorial", "provider": "claude", "exploreFrom": 1}
+        query = {"id": "a1b2c3d4e151", "text": "Suena a tutorial", "provider": "claude", "mode": "explore", "exploreFrom": 1}
         self.assertEqual(self.server.request("POST", f"{path}/chat", query)[0], 200)
         shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
+        self.assertIn("Modo Explorar", shown)
         self.assertIn("Explorá desde V1", shown)
         self.assertIn("Compará dos títulos.", shown)
+
+    def test_a_mode_that_does_not_edit_refuses_the_change_and_takes_the_opinion(self):
+        """What the person chose reaches whoever answers, and a proposal it does not bring is refused."""
+        script_id, message = "20261229-130200", "a1b2c3d4e5f9"
+        path = f"/api/preproduction/scripts/{script_id}"
+        status, script = self.server.request("PUT", path, {"titulo": "La hora de la foto", "ganchos": [{"dice": "Mirá la hora."}],
+                                                           "partes": [{"texto": "Compará con tu comprobante."}]})
+        self.assertEqual(status, 200, script)
+        place = {"field": "body-1", "before": "Comparácon", "after": ".", "version": str(script["editado"]), "alone": True}
+        status, sent = self.server.request("POST", f"{path}/chat", {"id": message, "text": "¿Se entiende?", "provider": "claude",
+                                                                    "mode": "critique", "quote": "tu comprobante", "place": place})
+        self.assertEqual(status, 200, sent)
+        self.assertIn("Modo Criticar", run_kit_tool(self, "preproduction.py", "pending-chats").stdout,
+                      "ERROR: quien contesta no sabe el modo. CÓMO: print_conversation en tools/document_chats.py.")
+        answer = ("preproduction.py", "reply", script_id, "--answers", message, "--message", "Falta decir cuál.")
+        refused = run_kit_tool(self, *answer, "--replace", message, "el ticket")
+        self.assertNotEqual(refused.returncode, 0, "ERROR: Criticar trajo un cambio. CÓMO: checkModes en proposal-answers.ts.")
+        self.assertIn("La persona eligió Criticar", refused.stdout + refused.stderr)
+        self.assertEqual(run_kit_tool(self, *answer).returncode, 0, "ERROR: no entra la opinión sola.")
 
     def test_alternatives_are_numbered_and_another_take_joins_them(self):
         """`--alternative` keeps each option whole. Asking for another take shows Claude the option and adds one more."""
@@ -2305,6 +2341,139 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.assertEqual(impossible.returncode, 1, impossible.stdout)
         self.assertIn("No entra en 1,0 s sin tocar lo protegido", impossible.stderr)
         self.assertEqual(self.server.request("GET", path), before, "ERROR: el guion cambió sin que la persona lo acepte.")
+
+    def test_a_saved_preference_reaches_who_writes_only_in_its_project(self):
+        """The kit says whose a script is, and what the person saved for one project is not read in another."""
+        help_text = "ERROR: la preferencia no llega a quien escribe, o llega donde no vale. CÓMO: document_chats.print_preferences y remember_owner."
+        ids = {"ana/sur": "20261229-133000", "ana/norte": "20261229-133100"}
+        with tempfile.TemporaryDirectory() as folder:
+            for owner, script_id in ids.items():
+                path = Path(folder, "guion.json")
+                path.write_text(json.dumps({
+                    "titulo": "Dos fotos", "intencion": "educar", "forma": "tip", "pedido": {"tipo": "ninguno"},
+                    "gancho": "¿Cuál es la última?", "lineas": ["Compará la hora de cada foto."],
+                    "profile": owner, "audience": {"viewer": "Vecinos"}}), encoding="utf-8")
+                saved = run_kit_tool(self, "preproduction.py", "save", str(path), "--id", script_id)
+                self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
+                self.assertNotIn("No pude anotar", saved.stdout + saved.stderr, help_text)
+        south, north = (f"/api/preferences/scripts/{script_id}" for script_id in ids.values())
+        self.assertEqual(self.server.request("GET", south)[1]["owner"], "ana/sur", help_text)
+        script = json.dumps(self.server.request("GET", f"/api/preproduction/scripts/{ids['ana/sur']}")[1])
+        self.assertNotIn("ana/sur", script, "ERROR: el perfil quedó dentro del guion. CÓMO: PRIVATE_FIELDS en preproduction.save.")
+        rule = "Contalo en primera persona."
+        # the kit only reads: the harness speaks as the page
+        status, listed = self.server.request("POST", south, {"id": "f1b2c3d4e5f0", "text": rule, "scope": "project", "expectedOwner": "ana/sur"})
+        self.assertEqual(status, 200, listed)
+
+        def read(*arguments):
+            result = run_kit_tool(self, "preproduction.py", "preferences", *arguments, "--json")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return [preference["text"] for preference in json.loads(result.stdout)["preferences"]]
+
+        self.assertEqual([read(ids["ana/sur"]), read("--profile", "ana/sur")], [[rule], [rule]], help_text)
+        self.assertEqual([read(ids["ana/norte"]), read("--profile", "ana/norte"), read("--profile", "ana")], [[], [], []], help_text)
+        wrong = run_kit_tool(self, "preproduction.py", "preferences", "--profile", "../ana")
+        self.assertEqual(wrong.returncode, 2, wrong.stdout + wrong.stderr)
+
+        for number, script_id in enumerate(ids.values()):
+            self.server.request("POST", f"/api/preproduction/scripts/{script_id}/chat",
+                                {"id": f"f1b2c3d4e5a{number}", "text": "Mejoralo", "provider": "claude"})
+        shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
+        self.assertEqual(shown.count(f"{rule} (proyecto ana/sur)"), 1, f"{help_text}\n{shown}")
+        self.assertIn("Las guarda solo la persona", shown, help_text)
+
+        added = run_kit_tool(self, "ideas.py", "add", "Fotos repetidas", "--body", "Compará la hora.")
+        self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+        idea = next(each for each in self.server.request("GET", "/api/ideas")[1]["ideas"] if each["title"] == "Fotos repetidas")
+        self.server.request("POST", f"/api/preferences/ideas/{idea['id']}", {"id": "f1b2c3d4e5f1", "text": "Empezá por el error.", "scope": "document", "expectedOwner": None})
+        self.server.request("POST", f"/api/ideas/{idea['id']}/messages", {"id": "f1b2c3d4e5b0", "text": "Mejorala", "provider": "claude"})
+        self.assertIn("Empezá por el error. (solo este texto)", run_kit_tool(self, "ideas.py", "pending-chats").stdout, help_text)
+
+    def test_comments_are_resolved_one_by_one_from_the_kit(self):
+        """In a script and in an idea, Claude reads what was asked about which words, answers each comment and changes nothing."""
+        help_text = "ERROR: Faro no puede contestar un comentario. CÓMO: revisá los comentarios en tools/document_chats.py."
+        lines = ["Compará la hora de cada foto.", "Borrá la vieja.", "Avisale a tu equipo."]
+        script_id = "20261229-132000"
+        status, script = self.server.request("PUT", f"/api/preproduction/scripts/{script_id}", {
+            "titulo": "Dos fotos", "ganchos": [{"dice": "¿Cuál es la última?"}], "partes": [{"texto": line} for line in lines]})
+        self.assertEqual(status, 200, script)
+        added = run_kit_tool(self, "ideas.py", "add", "Dos fotos", "--body", "\n".join(lines))
+        self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+        idea = next(each for each in self.server.request("GET", "/api/ideas")[1]["ideas"] if each["title"] == "Dos fotos")
+        documents = (("scripts", script_id, "preproduction.py", f"/api/preproduction/scripts/{script_id}/chat",
+                      ("body-1", "body-2", "body-3")),
+                     ("ideas", idea["id"], "ideas.py", f"/api/ideas/{idea['id']}/messages", ("body",) * 3))
+        for kind, document_id, tool, chat, fields in documents:
+            with self.subTest(kind):
+                history = f"/api/history/{kind}/{document_id}"
+                ids = [f"e1b2c3d4e5f{number}" for number in range(3)]
+                stamp = self.server.request("GET", history)[1]["version"]
+                for comment, line, field, asked in zip(ids, lines, fields, ("Sumá el nombre", "Decí cuál", "¿Hace falta?")):
+                    beside = "".join(lines).replace(" ", "").split(line.replace(" ", ""))
+                    status, noted = self.server.request("POST", f"{history}/comments", {
+                        "id": comment, "text": asked, "quote": line,
+                        "place": {"field": field, "before": beside[0][-40:] if kind == "ideas" else "",
+                                  "after": beside[1][:40] if kind == "ideas" else "", "alone": True, "version": stamp}})
+                    self.assertEqual(status, 200, noted)
+                self.server.request("PUT", f"{history}/comments/{ids[2]}", {"text": "¿Hace falta avisar?"})
+                message = "e1b2c3d4e5fa"
+                status, sent = self.server.request("POST", chat, {"id": message, "text": "Resolvé estos comentarios",
+                                                                  "provider": "claude", "comments": ids})
+                self.assertEqual(status, 200, sent)
+                before = self.server.request("GET", history)[1]["version"]
+                shown = run_kit_tool(self, tool, "pending-chats").stdout
+                for expected in (f"{ids[0]} · ", "«Borrá la vieja.»: Decí cuál", "¿Hace falta avisar?", "--resolve", "--leave"):
+                    self.assertIn(expected, shown, help_text)
+
+                answer = ("reply", document_id, "--answers", message, "--message", "Dos listos y una pregunta.",
+                          "--resolve", ids[0], "Compará la hora y el nombre.", "--resolve", ids[1], "Borrá la de menos filas.")
+                partial = run_kit_tool(self, tool, *answer)
+                self.assertNotEqual(partial.returncode, 0, help_text)
+                self.assertIn(ids[2], partial.stdout + partial.stderr, help_text)
+                complete = run_kit_tool(self, tool, *answer, "--leave", ids[2], "¿Quiénes lo usan?")
+                self.assertEqual(complete.returncode, 0, complete.stdout + complete.stderr)
+                after = self.server.request("GET", history)[1]
+                self.assertEqual(after["version"], before, "ERROR: el texto cambió sin que la persona lo acepte.")
+                self.assertEqual([bool(comment.get("resolved")) for comment in after["comments"]], [False] * 3, help_text)
+                self.assertEqual(after["comments"][2]["replies"][-1]["text"], "¿Quiénes lo usan?", help_text)
+
+    def test_an_answer_and_a_critique_leave_a_reading_as_it_was(self):
+        """Faro sees what the person answered to a reading. Its opinion in the chat is not another reading."""
+        help_text = ("ERROR: la opinión del chat pasó por una lectura, o la respuesta de la persona no llegó con su motivo. "
+                     "POR QUÉ: un texto quedaría aprobado sin que nadie lo lea. CÓMO: print_comments en "
+                     "tools/document_chats.py y reloop/web/src/server/storage/script-verdicts.ts.")
+        script_id = "20261230-101500"
+        path = f"/api/preproduction/scripts/{script_id}"
+        status, saved = self.server.request("PUT", path, {
+            "titulo": "Dos planillas", "ganchos": [{"dice": "¿Cuál es la última?"}], "partes": [{"texto": "Compará la hora."}]})
+        self.assertEqual(status, 200, saved)
+        versions = self.server.request("GET", f"{path}/verdicts")[1]["versions"]
+        status, sent = self.server.request("POST", f"{path}/verdicts", {
+            "fingerprint": "huella", "decision": "blocked", "score": 6, "best": 1, "blind": True, "missing": [],
+            "impressions": {"1": {"understood": "Hay dos.", "expects": "Cuál es.", "leave": "Si tarda."}},
+            "observations": [{"at": "B1", "field": "text", "quote": "la hora", "kind": "error",
+                              "reason": "Las dos tienen la misma hora.", "fix": "Compará la fecha."}],
+            "versions": [{"opening": version["opening"], "id": version["id"]} for version in versions]})
+        self.assertEqual(status, 200, sent)
+        before = self.server.request("GET", f"{path}/verdicts")[1]
+        history = f"/api/history/scripts/{script_id}"
+        comment, message = "f1b2c3d4e5f0", "f1b2c3d4e5fa"
+        status, noted = self.server.request("POST", f"{history}/comments", {
+            "id": comment, "text": "En la toma se ve la fecha.", "quote": "la hora",
+            "observation": before["versions"][0]["verdict"]["observations"][0]["id"],
+            "place": {"field": "body-1", "before": "Compará", "after": ".", "alone": True,
+                      "version": self.server.request("GET", history)[1]["version"]}})
+        self.assertEqual(status, 200, noted)
+        status, asked = self.server.request("POST", f"{path}/chat", {
+            "id": message, "text": "Criticá esto", "provider": "claude", "comments": [comment]})
+        self.assertEqual(status, 200, asked)
+        shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
+        self.assertIn("Le contesta a una lectura que dijo: Las dos tienen la misma hora.", shown, help_text)
+        self.assertIn("no cuenta como lectura independiente", shown, help_text)
+        replied = run_kit_tool(self, "preproduction.py", "reply", script_id, "--answers", message, "--message",
+                               "Está listo para grabar.", "--leave", comment, "Lo decidís vos.")
+        self.assertEqual(replied.returncode, 0, replied.stdout + replied.stderr)
+        self.assertEqual(self.server.request("GET", f"{path}/verdicts")[1], before, help_text)
 
     def test_the_same_script_keeps_its_verdict_checked_alone_saved_or_in_a_batch(self):
         """An educational piece, a demo and one the reader rejected. The batch approves only what was approved on its own,

@@ -4,6 +4,7 @@
  * Those of an idea are inside the idea.
  */
 import { isAssistantProvider, type AssistantProvider } from "../../comun/assistant-provider.ts";
+import { isChatMode } from "../../comun/chat-modes.ts";
 import { isContentId, newContentId } from "../../comun/content-id.ts";
 import {
   cancelledMessages,
@@ -16,6 +17,7 @@ import {
   type ChatMessageDraft,
   type ChatPlace,
 } from "../../comun/document-chat.ts";
+import { MAX_COMMENTS_PER_REQUEST } from "../../comun/document-comments.ts";
 import { AROUND, findPlace, versionStamp, type SelectedPlace } from "../../comun/document-selection.ts";
 import type { DocumentKind, RevisionContent } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
@@ -32,6 +34,8 @@ const LONG_QUOTE = `El fragmento elegido puede tener hasta ${MAX_QUOTE_LENGTH} c
 const NOT_A_PLACE = "No se entiende qué fragmento elegiste. Volvé a seleccionarlo en el texto.";
 const LOST_PLACE = "Ese fragmento cambió o ya no está. Volvé a seleccionarlo en el texto y mandalo de nuevo.";
 const NOT_A_PROPOSAL = "No se entiende de qué opción querés otra. Volvé a abrir las versiones.";
+const NOT_COMMENTS = `Elegí de 1 a ${MAX_COMMENTS_PER_REQUEST} comentarios para resolver.`;
+const NOT_A_MODE = "No se entiende qué querés de Faro (mode). Volvé a elegir el modo y mandalo de nuevo.";
 const NO_ID = "Falta el identificador del mensaje (id).";
 const ANOTHER_TEXT = "Ya se mandó otro mensaje con este identificador. Volvé a mandarlo.";
 const NOTHING_WAITS = "No hay un mensaje esperando respuesta. Actualizá la conversación.";
@@ -67,7 +71,7 @@ const isSelectedPlace = (value: unknown): value is SelectedPlace =>
   [value.before, value.after].every((part) => (part as string).length <= AROUND);
 
 /** The place of the selected words in the text of now. @throws a 409 when they are not there, so nobody edits others. */
-function settledPlace({ kind, content, stamp }: TalkedDocument, quote: string, sent: unknown): ChatPlace {
+export function settledPlace({ kind, content, stamp }: TalkedDocument, quote: string, sent: unknown): ChatPlace {
   if (!isSelectedPlace(sent)) return fail(400, NOT_A_PLACE);
   const found = findPlace(kind, content, quote, sent, stamp) ?? fail(409, LOST_PLACE);
   const { before, after } = sent;
@@ -89,29 +93,49 @@ export function withPersonMessage(
   if (!isPlainObject(body)) return fail(400, NOT_A_MESSAGE);
   const text = cleanMessage(body.text, EMPTY_MESSAGE);
   const provider = sentProvider(body);
-  const { id } = body;
+  const { id, mode } = body;
   if (typeof id !== "string" || !isContentId(id)) return fail(400, NO_ID);
+  if (mode !== undefined && !isChatMode(mode)) return fail(400, NOT_A_MODE);
   const known = messages.find((message) => message.id === id);
-  if (known) return known.author === "person" && known.text === text ? messages : fail(409, ANOTHER_TEXT);
+  if (known)
+    return known.author === "person" && known.text === text && known.mode === mode ? messages : fail(409, ANOTHER_TEXT);
   const quote = typeof body.quote === "string" ? body.quote.trim() : "";
   if (quote.length > MAX_QUOTE_LENGTH) return fail(400, LONG_QUOTE);
   const place = quote && body.place !== undefined ? { place: settledPlace(document, quote, body.place) } : {};
   const { variantOf } = body;
   if (variantOf !== undefined && !(typeof variantOf === "string" && isContentId(variantOf)))
     return fail(400, NOT_A_PROPOSAL);
+  const comments = askedComments(body.comments);
   const { exploreFrom } = body;
   if (
     exploreFrom !== undefined &&
-    (typeof exploreFrom !== "number" || !Number.isSafeInteger(exploreFrom) || exploreFrom < 1 || variantOf || quote)
+    (typeof exploreFrom !== "number" ||
+      !Number.isSafeInteger(exploreFrom) ||
+      exploreFrom < 1 ||
+      variantOf ||
+      quote ||
+      comments.length ||
+      (mode && mode !== "explore"))
   )
     return fail(400, "Elegí una sola versión para explorar sin seleccionar un fragmento.");
   const about = {
+    ...(mode ? { mode } : {}),
     ...(exploreFrom ? { exploreFrom } : {}),
     ...(quote ? { quote } : {}),
     ...place,
     ...(variantOf ? { variantOf } : {}),
+    ...(comments.length ? { comments } : {}),
   };
   return [...messages, { id, author: "person", text, ...about, at, provider }];
+}
+
+/** The comments a message wants resolved, once each. @throws a 400 when they are not comments or are too many. */
+function askedComments(sent: unknown): string[] {
+  if (sent === undefined) return [];
+  if (!Array.isArray(sent) || !sent.length || !sent.every((id) => typeof id === "string" && isContentId(id)))
+    return fail(400, NOT_COMMENTS);
+  const ids = [...new Set(sent as string[])];
+  return ids.length > MAX_COMMENTS_PER_REQUEST ? fail(400, NOT_COMMENTS) : ids;
 }
 
 /** The person takes back what still waits. A late answer finds nothing to answer. @throws a 409 when nothing waits. */
@@ -147,10 +171,16 @@ export interface ChatReply {
   message: string;
   /** The last message it had read ({@link requestOf}). */
   answers: string;
+  /** It only asks what the person meant, so it brings nothing else. */
+  clarify?: boolean;
   /** Other words for the ones each of these messages selected. They become one proposal. */
   replace?: { message: string; text: string }[];
   /** Several takes on what was asked, each with its approach and either `replace` or the whole parts it changes. */
   alternatives?: Record<string, unknown>[];
+  /** The new words for what some comments are about. They become one proposal. */
+  resolve?: { comments: string[]; text: string }[];
+  /** The comments that stay open and what the person has to decide. */
+  leave?: { comment: string; reason: string }[];
   /** The text the alternatives start from, when they do not replace a selection. */
   version?: string;
 }
@@ -189,6 +219,7 @@ export function withReply(
     at,
     answers,
     ...(proposal ? { proposal } : {}),
+    ...(sent.clarify === true ? { clarify: true } : {}),
   };
   return [...messages, read.provider ? { ...answer, provider: read.provider } : answer];
 }
