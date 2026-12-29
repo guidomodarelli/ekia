@@ -1,0 +1,242 @@
+/**
+ * What changed between two versions of an idea or a script, whatever came in between: it compares the two texts, as
+ * `git diff` does, and not the steps. The fields are matched by name and the passages of each list by their words, so a
+ * phrase that only changed its place is told from one that was written again.
+ */
+import { piecesOf, type Piece, type PieceList } from "./document-pieces.ts";
+import type { DocumentKind, RevisionContent } from "./revisions.ts";
+
+export type WordKind = "same" | "added" | "removed";
+/** A run of words that share what happened to them. */
+export interface WordRun {
+  kind: WordKind;
+  text: string;
+}
+
+export type PassageKind = "same" | "added" | "removed" | "changed" | "moved";
+/** One passage of a list. Its positions are the ones it has in each version. */
+export interface PassageChange {
+  kind: PassageKind;
+  from: number | null;
+  to: number | null;
+  /** Its words, with what changed inside. */
+  words: WordRun[];
+  /** What else changed with it: `tomas`, `placa`, `como_decirlo`… */
+  extras: string[];
+}
+
+export interface FieldChange {
+  field: string;
+  from: unknown;
+  to: unknown;
+  /** Only when both are texts. */
+  words: WordRun[] | null;
+}
+
+export interface DocumentDiff {
+  equal: boolean;
+  fields: FieldChange[];
+  lists: { list: PieceList; changed: boolean; passages: PassageChange[] }[];
+}
+
+/** Below this share of words in common, two phrases are different phrases. */
+const REWRITTEN_FROM = 0.5;
+const segmenter = new Intl.Segmenter("es", { granularity: "word" });
+
+/** The same accent can be written in two ways, and both read the same. */
+const readable = (text: string) => text.normalize("NFC");
+const trimmed = (text: string) => readable(text).trim();
+/** Words, spaces and signs. An emoji of several characters is one. */
+const tokensOf = (text: string) => [...segmenter.segment(text)].map(({ segment }) => segment);
+
+/** The pairs of the longest common run of two sequences. */
+function commonPairs<Value>(first: readonly Value[], second: readonly Value[]): [number, number][] {
+  const pairs: [number, number][] = [];
+  let start = 0;
+  while (start < first.length && start < second.length && first[start] === second[start]) {
+    pairs.push([start, start]);
+    start++;
+  }
+  let firstEnd = first.length;
+  let secondEnd = second.length;
+  const ending: [number, number][] = [];
+  while (firstEnd > start && secondEnd > start && first[firstEnd - 1] === second[secondEnd - 1])
+    ending.unshift([--firstEnd, --secondEnd]);
+  const width = secondEnd - start + 1;
+  const lengths = new Uint16Array((firstEnd - start + 1) * width);
+  const at = (row: number, column: number) => (row - start) * width + (column - start);
+  for (let row = firstEnd - 1; row >= start; row--)
+    for (let column = secondEnd - 1; column >= start; column--)
+      lengths[at(row, column)] =
+        first[row] === second[column]
+          ? lengths[at(row + 1, column + 1)]! + 1
+          : Math.max(lengths[at(row + 1, column)]!, lengths[at(row, column + 1)]!);
+  let [row, column] = [start, start];
+  while (row < firstEnd && column < secondEnd) {
+    if (first[row] === second[column]) pairs.push([row++, column++]);
+    else if (lengths[at(row + 1, column)]! >= lengths[at(row, column + 1)]!) row++;
+    else column++;
+  }
+  return [...pairs, ...ending];
+}
+
+/** The words of both texts in reading order: what left goes before what came in its place. */
+export function wordChanges(before: string, after: string): WordRun[] {
+  const first = tokensOf(readable(before));
+  const second = tokensOf(readable(after));
+  const runs: WordRun[] = [];
+  const push = (kind: WordKind, words: string[]) => {
+    const text = words.join("");
+    if (!text) return;
+    const last = runs.at(-1);
+    if (last?.kind === kind) last.text += text;
+    else runs.push({ kind, text });
+  };
+  let [row, column] = [0, 0];
+  for (const [nextRow, nextColumn] of [...commonPairs(first, second), [first.length, second.length] as const]) {
+    push("removed", first.slice(row, nextRow));
+    push("added", second.slice(column, nextColumn));
+    if (nextRow < first.length) push("same", [first[nextRow]!]);
+    [row, column] = [nextRow + 1, nextColumn + 1];
+  }
+  return runs;
+}
+
+/** How many words two phrases share, from 0 to 1. Signs and capitals do not count. */
+function likeness(before: string, after: string): number {
+  const bag = (text: string): string[] =>
+    readable(text)
+      .toLocaleLowerCase("es")
+      .match(/[\p{L}\p{N}]+/gu) ?? [];
+  const first = bag(before);
+  const rest = bag(after);
+  const total = first.length + rest.length;
+  if (!total) return 0;
+  let shared = 0;
+  for (const word of first) {
+    const index = rest.indexOf(word);
+    if (index < 0) continue;
+    rest.splice(index, 1);
+    shared++;
+  }
+  return (2 * shared) / total;
+}
+
+/** The pairs that kept their order: the rest of them moved. */
+function inOrder(pairs: readonly (readonly [number, number])[]): Set<number> {
+  const best = pairs.map(() => ({ length: 1, previous: -1 }));
+  let last = -1;
+  pairs.forEach(([, to], index) => {
+    for (let earlier = 0; earlier < index; earlier++)
+      if (pairs[earlier]![1] < to && best[earlier]!.length + 1 > best[index]!.length)
+        best[index] = { length: best[earlier]!.length + 1, previous: earlier };
+    if (last < 0 || best[index]!.length > best[last]!.length) last = index;
+  });
+  const kept = new Set<number>();
+  for (let index = last; index >= 0; index = best[index]!.previous) kept.add(pairs[index]![0]);
+  return kept;
+}
+
+/** Which passage of the first version became which of the second one. */
+function matchPassages(before: readonly Piece[], after: readonly Piece[]): [number, number][] {
+  const first = before.map(({ text }) => trimmed(text));
+  const second = after.map(({ text }) => trimmed(text));
+  const pairs = commonPairs(first, second);
+  const freeFrom = new Set(first.keys());
+  const freeTo = new Set(second.keys());
+  const settle = (from: number, to: number) => {
+    freeFrom.delete(from);
+    freeTo.delete(to);
+  };
+  for (const [from, to] of pairs) settle(from, to);
+  const add = (from: number, to: number) => {
+    pairs.push([from, to]);
+    settle(from, to);
+  };
+  // the same words in another place come first: a repeated phrase keeps one partner for each time it is said
+  for (const from of [...freeFrom]) {
+    const to = [...freeTo].find((candidate) => second[candidate] === first[from]);
+    if (to !== undefined) add(from, to);
+  }
+  const rewritten = [...freeFrom]
+    .flatMap((from) => [...freeTo].map((to) => ({ from, to, score: likeness(first[from]!, second[to]!) })))
+    .filter(({ score }) => score >= REWRITTEN_FROM)
+    .sort((one, other) => other.score - one.score || Math.abs(one.from - one.to) - Math.abs(other.from - other.to));
+  for (const { from, to } of rewritten) if (freeFrom.has(from) && freeTo.has(to)) add(from, to);
+  return pairs.sort(([one], [other]) => one - other);
+}
+
+/** Same value, same text, whatever the order of its keys. */
+export function canonical(value: unknown): string {
+  return (
+    JSON.stringify(value, (_key, entry: unknown) =>
+      entry && typeof entry === "object" && !Array.isArray(entry)
+        ? Object.fromEntries(Object.entries(entry).sort(([first], [second]) => (first < second ? -1 : 1)))
+        : entry,
+    ) ?? ""
+  );
+}
+
+const differentKeys = (first: Record<string, unknown>, second: Record<string, unknown>) =>
+  [...new Set([...Object.keys(first), ...Object.keys(second)])].filter(
+    (key) => canonical(first[key]) !== canonical(second[key]),
+  );
+
+/** The passages in the order of the second version, each one that left next to the one it was after. */
+function comparePassages(before: readonly Piece[], after: readonly Piece[]): PassageChange[] {
+  const pairs = matchPassages(before, after);
+  const ordered = inOrder(pairs);
+  const partner = new Map(pairs.map(([from, to]) => [to, from]));
+  const matched = new Set(pairs.map(([from]) => from));
+  const removedAfter = new Map<number, number[]>();
+  let previous = -1;
+  before.forEach((_piece, from) => {
+    if (matched.has(from)) {
+      if (ordered.has(from)) previous = from;
+    } else removedAfter.set(previous, [...(removedAfter.get(previous) ?? []), from]);
+  });
+  const removed = (index: number): PassageChange[] =>
+    (removedAfter.get(index) ?? []).map((from) => ({
+      kind: "removed",
+      from,
+      to: null,
+      words: [{ kind: "removed", text: before[from]!.text }],
+      extras: [],
+    }));
+  return [
+    ...removed(-1),
+    ...after.flatMap((piece, to): PassageChange[] => {
+      const from = partner.get(to);
+      if (from === undefined)
+        return [{ kind: "added", from: null, to, words: [{ kind: "added", text: piece.text }], extras: [] }];
+      const origin = before[from]!;
+      const extras = differentKeys(origin.extra, piece.extra);
+      const reworded = trimmed(origin.text) !== trimmed(piece.text);
+      const change: PassageChange = {
+        kind: ordered.has(from) ? (reworded || extras.length ? "changed" : "same") : "moved",
+        from,
+        to,
+        words: reworded ? wordChanges(origin.text, piece.text) : [{ kind: "same", text: piece.text }],
+        extras,
+      };
+      return ordered.has(from) ? [change, ...removed(from)] : [change];
+    }),
+  ];
+}
+
+/** The net difference from `before` to `after`. Swapping them gives the way back. */
+export function compareContents(kind: DocumentKind, before: RevisionContent, after: RevisionContent): DocumentDiff {
+  const first = piecesOf(kind, before);
+  const second = piecesOf(kind, after);
+  const fields = differentKeys(first.fields, second.fields).map((field): FieldChange => {
+    const from = first.fields[field];
+    const to = second.fields[field];
+    const texts = typeof from === "string" && typeof to === "string";
+    return { field, from, to, words: texts ? wordChanges(from, to) : null };
+  });
+  const lists = (Object.keys(second.lists) as PieceList[]).map((list) => {
+    const passages = comparePassages(first.lists[list] ?? [], second.lists[list] ?? []);
+    return { list, passages, changed: passages.some((passage) => passage.kind !== "same") };
+  });
+  return { equal: !fields.length && lists.every((list) => !list.changed), fields, lists };
+}

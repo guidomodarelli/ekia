@@ -6,6 +6,7 @@
  * changes the live document, what it replaces is confirmed ({@link trackChange}): nobody's text is lost.
  */
 import { newContentId } from "../../comun/content-id.ts";
+import { canonical } from "../../comun/document-diff.ts";
 import {
   AUTHOR_HEADER,
   type DocumentKind,
@@ -48,15 +49,6 @@ export interface TrackedDocument {
 /** Who sends a request: the kit says so, the page does not need to. */
 export const authorOf = (request: { header(name: string): string | undefined }): RevisionAuthor =>
   request.header(AUTHOR_HEADER) === "claude" ? "claude" : "person";
-
-/** Same value, same text, whatever the order of its keys. */
-function canonical(value: unknown): string {
-  return JSON.stringify(value, (_key, entry: unknown) =>
-    entry && typeof entry === "object" && !Array.isArray(entry)
-      ? Object.fromEntries(Object.entries(entry).sort(([first], [second]) => (first < second ? -1 : 1)))
-      : entry,
-  );
-}
 
 /** Two texts are the same when nothing the person can read or record differs. */
 export const sameContent = (first: RevisionContent, second: RevisionContent) => canonical(first) === canonical(second);
