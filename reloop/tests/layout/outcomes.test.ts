@@ -268,6 +268,13 @@ describe.each(Object.entries(BROWSERS))("Resultados en %s", (name, engine) => {
         .waitFor();
       await dialog.getByRole("textbox", { name: "Referencia que lo prueba, sin datos personales" }).fill("PLANILLA");
       await dialog.getByRole("textbox", { name: "Cuántas consultas tienen ese origen" }).fill("3");
+      // correcting the total hides the origin for a moment, and it comes back as it was written
+      const total = dialog.getByRole("textbox", { name: "Consultas", exact: true });
+      const reference = dialog.getByRole("textbox", { name: "Referencia que lo prueba, sin datos personales" });
+      await total.fill("");
+      await reference.waitFor({ state: "hidden" });
+      await total.fill("5");
+      expect(await reference.inputValue(), `${originIssue}`).toBe("PLANILLA");
       const spare = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
       expect(spare, `${originIssue}`).toBeLessThanOrEqual(0);
       if (process.env.SHOT) await dialog.screenshot({ path: `${process.env.SHOT}/origin-form-${name}.png` });

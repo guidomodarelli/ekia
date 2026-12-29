@@ -84,6 +84,7 @@ def parse(arguments):
         mode.add_argument("--metrics", type=Path, metavar="JSON", help="archivo de retención de dos variantes comparables")
     elif command == FINISH:
         parser.add_argument("draft_file", metavar="BORRADOR", type=Path, help="ruta al draft.json editado")
+        parser.add_argument("--check", action="store_true", help="mostrá qué se ve en cada frase, sin exportar")
     else:
         parser.add_argument("sources", type=Path, metavar="VIDEO", nargs="+", help="grabaciones locales en el orden deseado")
         parser.add_argument("--draft", action="store_true", help="guardá el plan sin exportar. Continuá con auto_edit.py finish")
