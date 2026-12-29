@@ -267,3 +267,12 @@ def test_blank_rows_take_space_and_a_long_number_still_blocks_the_screen():
         screen(text="Hola\n00012345678900012345678900012345678900")
     with pytest.raises(ValueError, match="Acortalo"):
         screen(text="Hola" + "\n" * 40 + "{año}")
+
+
+@pytest.mark.parametrize("broken", ["$\n45.000", "16\nh", "45\nmil", "1\n250\n000"])
+def test_a_requested_break_cannot_split_a_figure(broken):
+    with pytest.raises(ValueError, match="Mové el salto"):
+        screen(text=broken)
+    case = {"values": {"importe": broken}}
+    with pytest.raises(ValueError, match="Mové el salto"):
+        resolve_screen("scenes[0]", "comment", {**SCREEN, "text": "{importe}"}, case, (), PICTURES)

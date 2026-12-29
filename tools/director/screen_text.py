@@ -81,42 +81,45 @@ def _thousands(texts):
     return follows
 
 
-def _words(pieces):
+def _rows(pieces):
     """Split by spaces keeping which letters belong to each value, and join a number with its symbol or unit."""
-    words, current = [], []
+    words, current, breaks = [], [], {}
     for text, name in pieces:
         for part in re.split(r"(\s+)", text):
             if part.isspace():
                 if current:
                     words.append(current)
                     current = []
+                count = part.replace("\r\n", "\n").replace("\r", "\n").count("\n")
+                if count:
+                    breaks[len(words)] = breaks.get(len(words), 0) + count
             elif part:
                 current.append((part, name))
     if current:
         words.append(current)
-    joined, thousands = [], _thousands([plain(word) for word in words])
+    rows, joined, thousands = [], [], _thousands([plain(word) for word in words])
     for index, word in enumerate(words):
         text, before = plain(word), plain(joined[-1]).split(" ")[-1] if joined else ""
         if (SYMBOL.fullmatch(before.lstrip("¿¡(«")) and NUMBER.match(text)) or (
                 NUMBER.fullmatch(before) and UNIT.fullmatch(text)) or index in thousands:
+            if index in breaks:
+                raise ValueError("Mové el salto de línea antes o después de la cifra completa, con su moneda y unidad.")
             space = joined[-1][-1][1] if joined[-1][-1][1] == word[0][1] else None
             joined[-1] = [*joined[-1], (" ", space), *word]
         else:
+            for _ in range(breaks.get(index, 0)):
+                rows.append(joined)
+                joined = []
             joined.append(word)
-    return joined
+    rows.append(joined)
+    rows.extend([] for _ in range(breaks.get(len(words), 0)))
+    return rows
 
 
 def _lines(pieces, weight, size, width):
     """Wrap each requested row without losing fields or blank lines."""
-    rows = [[]]
-    for text, name in pieces:
-        for index, part in enumerate(re.split(r"\r\n?|\n", text)):
-            if index:
-                rows.append([])
-            if part:
-                rows[-1].append((part, name))
     lines = []
-    for row in rows:
+    for row in _rows(pieces):
         wrapped = _wrap(row, weight, size, width)
         if wrapped is None:
             return None
@@ -124,11 +127,11 @@ def _lines(pieces, weight, size, width):
     return lines
 
 
-def _wrap(pieces, weight, size, width):
+def _wrap(words, weight, size, width):
     """Lines of (piece, field) that fit the width. A long word is split only when it has no figures."""
     lines, line, used = [], [], 0
     space = measure(" ", weight, size)
-    for word in _words(pieces):
+    for word in words:
         length = measure(plain(word), weight, size)
         if length > width:
             if any(character.isdigit() for character in plain(word)):
