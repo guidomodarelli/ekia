@@ -222,6 +222,14 @@ Convenciones:
     mensaje y otra vez al contestar. Si cambió o puede ser más de uno, pide elegirlo de nuevo: nunca cambia otra frase.
   - Faro contesta con `reply … --replace <mensaje> "<texto>"`. Eso crea una propuesta que cambia solo ese fragmento
     (`server/storage/proposals.ts`), y «Ver el cambio» la abre en «Versiones» para aceptarla o descartarla.
+  - «Más» también protege lo elegido (`comun/protections.ts`, `server/storage/protections.ts`). **Palabras** quedan
+    exactas y las comprueba Reloop, sin mirar marcas ni cuántos espacios hay y aunque cambien de renglón dentro de su parte. **La
+    idea** es una condición escrita. Reloop no la juzga: Faro dice cómo se cumple y la persona lo lee antes de guardar.
+  - Una propuesta, una combinación o una versión recuperada que pierde palabras protegidas no entra (423) hasta que la
+    persona las desbloquea en la vista previa (`history/protected-review.tsx`). Claude tampoco puede pisarlas al guardar
+    un documento entero, ni quitar una protección. Quien escribe a mano no tiene límites.
+  - Las protecciones son del documento y no de su texto: no crean versiones ni vuelven con una anterior. Si solo decir lo
+    protegido ya pasa el tiempo elegido, el chat lo avisa y no recorta nada.
 - **Ideas** (`routes/ideas/`): un solo cuadro (`new-idea-box.tsx`) para escribir o dictar (⌃ Control en la compu, el
   micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Faro con
   `tools/ideas.py organize`. Mientras haya una sin ordenar, la lista se vuelve a pedir cada 3 s y la fila dice

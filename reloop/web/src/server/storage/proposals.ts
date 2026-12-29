@@ -19,6 +19,7 @@ import { decideCandidate, saveCandidate } from "./candidates.ts";
 import { answeredBy, cleanMessage, withReply } from "./document-chat.ts";
 import { editedIdea, type Idea } from "./ideas.ts";
 import { newScript, type Script } from "./preproduction.ts";
+import { checkedClaims, readProtections } from "./protections.ts";
 import { confirmRevision, contentOf, sameContent } from "./revisions.ts";
 
 /** An open document, with when it was saved. */
@@ -58,7 +59,7 @@ export async function answerWithProposal<Answer>(
   const answer = withReply(messages, sent, at).at(-1)!;
   const answered = answeredBy(messages, answer);
   const candidate =
-    (await proposeReplacements(env, live, answered, sent.replace, author)) ??
+    (await proposeReplacements(env, live, answered, sent, author)) ??
     (answered.some(({ place }) => place) ? null : await proposeRewrite(env, live, sent, author));
   try {
     return await write(candidate?.id);
@@ -118,23 +119,47 @@ function isSavable(kind: DocumentKind, document: Idea | Script, content: Revisio
   }
 }
 
-/** Keeps a proposal over a revision. @throws a 400 when it leaves the text as it was. */
+/** The text a proposal starts from. */
+export interface ProposalBase {
+  content: RevisionContent;
+  /** Its revision, asked for last: a proposal that is refused leaves no version behind. */
+  number: () => Promise<number>;
+}
+
+/** The text of now, which becomes a version when a proposal starts from it. */
+export const liveBase = (env: Bindings, { kind, document, at }: LiveDocument): ProposalBase => ({
+  content: contentOf(kind, document),
+  number: async () => (await confirmRevision(env, kind, document, at)).number,
+});
+
+/**
+ * Keeps a proposal over a revision.
+ *
+ * @param sent the text it proposes and what it says about what is protected (`ProtectionClaims`).
+ * @param options `claiming` when it has to say what happens with each protected meaning.
+ * @throws a 400 when it leaves the text as it was, or what `checkedClaims` throws.
+ */
 export async function propose(
   env: Bindings,
   { kind, document }: LiveDocument,
-  base: { number: number; content: RevisionContent },
+  base: ProposalBase,
   sent: Record<string, unknown>,
-  { id = newContentId(), author }: { id?: string | undefined; author: RevisionAuthor },
+  options: { id?: string | undefined; author: RevisionAuthor; claiming?: boolean },
 ): Promise<Candidate> {
-  const content = proposedContent(kind, document, base.content, sent);
+  const { id = newContentId(), author, claiming = false } = options;
+  const { keeps, breaks, ...text } = sent;
+  const content = proposedContent(kind, document, base.content, text);
   if (sameContent(content, base.content)) fail(400, NOTHING_CHANGES);
+  const protections = await readProtections(env, kind, document.id);
+  const claims = checkedClaims(kind, protections, base.content, content, { keeps, breaks }, claiming);
   return await saveCandidate(env, {
     id,
     document: { kind, id: document.id },
-    base: base.number,
+    base: await base.number(),
     author,
     at: new Date().toISOString(),
     content,
+    ...claims,
   });
 }
 
@@ -150,17 +175,15 @@ async function proposeRewrite(
   sent: Record<string, unknown>,
   author: RevisionAuthor,
 ): Promise<Candidate | null> {
-  const { kind, document, at } = live;
+  const { kind, document } = live;
   const change = Object.fromEntries(
     ["title", "body", "tags"].flatMap((field) => (Object.hasOwn(sent, field) ? [[field, sent[field]]] : [])),
   );
   if (kind !== "ideas" || !Object.keys(change).length) return null;
   if (typeof sent.version !== "string") return fail(400, NO_VERSION);
   if (sent.version !== versionStamp(kind, document)) fail(409, CHANGED_WHILE_WRITING);
-  const content = contentOf(kind, document);
-  // a proposal that is refused leaves no version behind
-  if (sameContent(proposedContent(kind, document, content, change), content)) fail(400, NOTHING_CHANGES);
-  return await propose(env, live, await confirmRevision(env, kind, document, at), change, { author });
+  const { keeps, breaks } = sent;
+  return await propose(env, live, liveBase(env, live), { ...change, keeps, breaks }, { author, claiming: true });
 }
 
 /**
@@ -174,12 +197,13 @@ async function proposeReplacements(
   env: Bindings,
   live: LiveDocument,
   answered: readonly ChatMessage[],
-  replace: unknown,
+  sent: Record<string, unknown>,
   author: RevisionAuthor,
 ): Promise<Candidate | null> {
+  const { replace } = sent;
   if (replace === undefined) return null;
   if (!Array.isArray(replace) || !replace.length || !replace.every(isPlainObject)) return fail(400, NOT_REPLACEMENTS);
-  const { kind, document, at } = live;
+  const { kind, document } = live;
   const content = contentOf(kind, document);
   const changes = replace.map((change): { place: FoundPlace; text: string } => {
     const message = answered.find(({ id }) => id === change.message);
@@ -199,6 +223,6 @@ async function proposeReplacements(
     written.set(field.id, { text: replacedText(kind, { ...place, field }, text), from: place.from });
   }
   const changed = [...written].reduce((next, [field, { text }]) => withFieldText(kind, next, field, text), content);
-  const base = await confirmRevision(env, kind, document, at);
-  return await propose(env, live, base, changed, { author });
+  const { keeps, breaks } = sent;
+  return await propose(env, live, liveBase(env, live), { ...changed, keeps, breaks }, { author, claiming: true });
 }

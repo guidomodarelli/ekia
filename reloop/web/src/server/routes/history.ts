@@ -6,12 +6,15 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { isContentId } from "../../comun/content-id.ts";
 import { isPick, type Pick } from "../../comun/document-pieces.ts";
+import { textFields } from "../../comun/document-selection.ts";
 import {
   DOCUMENT_KINDS,
   type ApplyPreview,
+  type Candidate,
   type ApplyRequest,
   type DocumentHistory,
   type DocumentKind,
+  type ProtectedPreview,
   type Revision,
   type RevisionContent,
 } from "../../comun/revisions.ts";
@@ -28,7 +31,8 @@ import {
 } from "../storage/candidates.ts";
 import { changeIdeas, MISSING_IDEA, readIdeas, type Idea } from "../storage/ideas.ts";
 import { isScriptId, type Script } from "../storage/preproduction.ts";
-import { checkCombined, propose, type LiveDocument } from "../storage/proposals.ts";
+import { partOf, timesThere, wordsLost, type Protection, type ProtectionDraft } from "../../comun/protections.ts";
+import { checkCombined, liveBase, propose, type LiveDocument, type ProposalBase } from "../storage/proposals.ts";
 import {
   confirmRevision,
   contentOf,
@@ -42,6 +46,7 @@ import {
   type Signature,
 } from "../storage/revisions.ts";
 import { changeScript, savedAt, scriptKey } from "../storage/script-documents.ts";
+import { addProtection, readProtections, refuseLocked, removeProtection, unlock } from "../storage/protections.ts";
 import { episodeExists } from "../storage/series.ts";
 
 const MISSING_SCRIPT = "Ese guion no existe (¿lo borraste?)";
@@ -50,6 +55,8 @@ const BEING_APPLIED = "Otra pestaña está sumando esta propuesta. Esperá un mo
 const DECIDED = "Esa propuesta ya se resolvió. Pedí otra si todavía la necesitás.";
 const CHANGED_MEANWHILE = "El documento cambió mientras elegías. Mirá la versión de ahora y confirmá de nuevo.";
 const LATE_PROPOSAL = "Esta propuesta salió de una versión anterior. Elegí qué partes sumás a lo que hay ahora.";
+const ONLY_THE_PERSON = "Solo la persona quita una protección, desde Reloop.";
+const LOCKED = "Este cambio toca algo que protegiste. Desbloquealo para que entre:";
 const MISSING_REVISION = "Esa versión no está en el historial. Volvé a abrir la lista de versiones.";
 
 /** The live document of the path and when it was saved. @throws a 404 when it is not there. */
@@ -77,6 +84,8 @@ function applyRequest(sent: Record<string, unknown>): ApplyRequest {
   if (!Number.isInteger(source.revision) && typeof source.candidate !== "string")
     fail(400, "Elegí una versión o una propuesta.");
   if (sent.picks !== undefined && !isPicks(sent.picks)) fail(400, "Elegí al menos un cambio para recuperar.");
+  if (sent.unlock !== undefined && !(Array.isArray(sent.unlock) && sent.unlock.every((id) => typeof id === "string")))
+    fail(400, "Elegí qué protecciones desbloqueás.");
   return sent as unknown as ApplyRequest;
 }
 
@@ -85,7 +94,7 @@ interface Incoming {
   content: RevisionContent;
   /** The text the proposal was written from. Null for an older revision, which is brought back on purpose. */
   original: RevisionContent | null;
-  candidate: string | null;
+  candidate: Candidate | null;
 }
 
 async function incomingOf(
@@ -102,7 +111,7 @@ async function incomingOf(
   if (!candidate) return fail(404, MISSING_CANDIDATE);
   if (candidate.decision) return fail(409, DECIDED);
   const base = await readRevision(c.env, kind, id, candidate.base);
-  return { content: candidate.content, original: base?.content ?? {}, candidate: candidate.id };
+  return { content: candidate.content, original: base?.content ?? {}, candidate };
 }
 
 /** What the document would have. @throws a 409 with the texts to compare when it is not the one that was on screen. */
@@ -121,6 +130,50 @@ function bring(
   const merged = mergeContent(kind, current, content, request.picks);
   if (original && request.picks) checkCombined(kind, document, current, merged);
   return settleReferences(kind, document.id, merged, alive);
+}
+
+/**
+ * Whether what goes in is what breaks a protected meaning, as the proposal says. It is not when that part stays as it
+ * was, nor when the proposal rewrote its phrase and the phrase was left out.
+ */
+function reachesMeaning(
+  kind: DocumentKind,
+  protection: Protection,
+  current: RevisionContent,
+  accepted: RevisionContent,
+  proposed: RevisionContent,
+): boolean {
+  const partIn = (content: RevisionContent) =>
+    JSON.stringify(textFields(kind, content).filter(({ id }) => partOf(id) === protection.part));
+  if (partIn(current) === partIn(accepted)) return false;
+  const now = timesThere(kind, current, protection);
+  return timesThere(kind, proposed, protection) >= now || timesThere(kind, accepted, protection) < now;
+}
+
+/** What a change does to what the person protected. Whoever proposed it may say that it breaks a meaning too. */
+function protectedIn(
+  kind: DocumentKind,
+  protections: readonly Protection[],
+  current: RevisionContent,
+  { content, lost }: ApplyPreview,
+  candidate: Candidate | null,
+): ProtectedPreview {
+  if (sameContent(current, content)) return { content, lost, broken: [], meanings: [] };
+  const words = wordsLost(kind, protections, current, content);
+  const broken = protections.filter(
+    (protection) =>
+      words.includes(protection) ||
+      (protection.mode === "meaning" &&
+        !!candidate?.breaks?.includes(protection.id) &&
+        reachesMeaning(kind, protection, current, content, candidate.content)),
+  );
+  const meanings = protections
+    .filter((protection) => protection.mode === "meaning" && !broken.includes(protection))
+    .map((protection) => {
+      const kept = candidate?.keeps?.[protection.id];
+      return { protection, ...(kept ? { kept } : {}) };
+    });
+  return { content, lost, broken, meanings };
 }
 
 /** Writes the document with what the decision brings. A repeated request leaves it as it is. */
@@ -171,6 +224,7 @@ export const historyRoutes = new Hono<ReloopEnv>()
             },
       revisions: await listRevisions(c.env, kind, document.id),
       candidates: await pendingCandidates(c.env, kind, document.id),
+      protections: await readProtections(c.env, kind, document.id),
     };
     return sendJson(c, history);
   })
@@ -182,7 +236,9 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const { kind, document, at } = await liveDocument(c);
     const { id } = document;
     const request = applyRequest(objectOrEmpty(c.req.valid("json")));
+    if (request.unlock?.length && signatureOf(c.req).author === "claude") fail(403, ONLY_THE_PERSON);
     const settle = async (revision: Revision, live: Idea | Script, lost: string[]) => {
+      await unlock(c.env, kind, id, request.unlock ?? []);
       if ("candidate" in request.source)
         await decideCandidate(c.env, kind, id, request.source.candidate, {
           result: "accepted",
@@ -204,7 +260,16 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const ideas = new Set((await readIdeas(c.env)).map((idea) => idea.id));
     // only the episode that is brought back is checked, not the one the open document already names
     const episode = (episodio: string) => episodio !== episodeId || episodeAlive;
-    if (request.preview) return sendJson(c, bring(kind, document, incoming, request, { ideas, episode }));
+    const protections = await readProtections(c.env, kind, id);
+    const checked = (live: Idea | Script, known: ReadonlySet<string>) =>
+      protectedIn(
+        kind,
+        protections,
+        contentOf(kind, live),
+        bring(kind, live, incoming, request, { ideas: known, episode }),
+        incoming.candidate,
+      );
+    if (request.preview) return sendJson(c, checked(document, ideas));
     let lost: string[] = [];
     const signature: Signature = {
       ...signatureOf(c.req),
@@ -214,18 +279,19 @@ export const historyRoutes = new Hono<ReloopEnv>()
     };
     // discarding and writing are two objects: the claim keeps a discarded proposal out of the document
     if (incoming.candidate) {
-      const claimed = await claimCandidate(c.env, kind, id, incoming.candidate, request.request);
+      const claimed = await claimCandidate(c.env, kind, id, incoming.candidate.id, request.request);
       if (claimed?.applying?.request !== request.request) fail(409, DECIDED);
     }
     let saved: Idea | Script;
     try {
       saved = await applyTo(c, kind, id, signature, (live, known) => {
-        const result = bring(kind, live, incoming, request, { ideas: known ?? ideas, episode });
+        const result = checked(live, known ?? ideas);
+        refuseLocked(result.broken, request.unlock ?? [], LOCKED);
         lost = result.lost;
         return result.content;
       });
     } catch (caughtError) {
-      if (incoming.candidate) await releaseCandidate(c.env, kind, id, incoming.candidate, request.request);
+      if (incoming.candidate) await releaseCandidate(c.env, kind, id, incoming.candidate.id, request.request);
       throw caughtError;
     }
     const when = "updatedAt" in saved ? saved.updatedAt : savedAt(saved);
@@ -233,13 +299,14 @@ export const historyRoutes = new Hono<ReloopEnv>()
   })
   .post("/api/history/:kind/:id/candidates", jsonBody<Record<string, unknown>>(), async (c) => {
     const live = await liveDocument(c);
-    const { kind, document, at } = live;
+    const { kind, document } = live;
     const { id: sentId, base: sentBase, ...sent } = objectOrEmpty(c.req.valid("json"));
-    const base =
-      sentBase === undefined
-        ? await confirmRevision(c.env, kind, document, at)
-        : (Number.isInteger(sentBase) && (await readRevision(c.env, kind, document.id, Number(sentBase)))) ||
-          fail(404, MISSING_REVISION);
+    let base: ProposalBase = liveBase(c.env, live);
+    if (sentBase !== undefined) {
+      const number = Number.isInteger(sentBase) ? Number(sentBase) : 0;
+      const revision = (await readRevision(c.env, kind, document.id, number)) ?? fail(404, MISSING_REVISION);
+      base = { content: revision.content, number: () => Promise.resolve(number) };
+    }
     const id = typeof sentId === "string" && isContentId(sentId) ? sentId : undefined;
     const candidate = await propose(c.env, live, base, sent, { id, author: signatureOf(c.req).author });
     return sendJson(c, candidate);
@@ -274,6 +341,21 @@ export const historyRoutes = new Hono<ReloopEnv>()
     if (discarded?.decision?.result === "accepted") fail(409, DECIDED);
     if (discarded && !discarded.decision) fail(409, BEING_APPLIED);
     return sendJson(c, discarded ?? fail(404, MISSING_CANDIDATE));
+  })
+  // what the person does not want to lose
+  .post("/api/history/:kind/:id/protections", jsonBody<ProtectionDraft>(), async (c) => {
+    const { kind, document } = await liveDocument(c);
+    const sent = objectOrEmpty(c.req.valid("json"));
+    return sendJson(c, {
+      protections: await addProtection(c.env, kind, document.id, contentOf(kind, document), sent),
+    });
+  })
+  .delete("/api/history/:kind/:id/protections/:protection", async (c) => {
+    const { kind, document } = await liveDocument(c);
+    if (signatureOf(c.req).author === "claude") fail(403, ONLY_THE_PERSON);
+    return sendJson(c, {
+      protections: await removeProtection(c.env, kind, document.id, c.req.param("protection")),
+    });
   })
   .get("/api/history/:kind/:id/:number", async (c) => {
     const { kind, document } = await liveDocument(c);
