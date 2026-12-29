@@ -79,6 +79,17 @@ export function contentOf(kind: DocumentKind, document: object): RevisionContent
   );
 }
 
+/** A document with the whole text of another moment. What it did not have then is not there either. */
+export const withContent = <Document extends object>(
+  kind: DocumentKind,
+  document: Document,
+  content: RevisionContent,
+): Document =>
+  ({
+    ...Object.fromEntries(Object.entries(document).filter(([field]) => OUTSIDE_THE_TEXT[kind].has(field))),
+    ...content,
+  }) as Document;
+
 const folderOf = (kind: DocumentKind, id: string) => `${REVISIONS}${kind}/${id}/`;
 const revisionKey = (kind: DocumentKind, id: string, number: number) =>
   `${folderOf(kind, id)}${String(number).padStart(NUMBER_DIGITS, "0")}.json`;

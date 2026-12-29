@@ -1,0 +1,83 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/outcome-origins",
+    "commit": "2e2a8b9f8287148977435fbd727133974433ccc1",
+    "fingerprint": "sha256:25b2220934c402929ea671185c5d6b9681308c4812113da1749f684b59a6994a",
+    "uncommittedFiles": [],
+    "fileCount": 180,
+    "inputCount": 191
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T13:07:58.775Z",
+      "source": "attested",
+      "summary": "Lo escrito en un número o en su origen se conserva al ocultarlo, y no se guarda mientras está oculto."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/outcome-capture.test.tsx",
+      "durationMs": 8749,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "947a6e8f7ca10d279e20315966b6b4917be6d78ee7b98658e7a0e9e643033f67",
+      "recordedAt": "2026-12-29T13:08:07.594Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T13:08:07.656Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [
+    "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
+  ],
+  "recordedAt": "2026-12-29T13:08:07.775Z",
+  "result": "partial",
+  "runId": "20261229T130758Z-61c7d7",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "previous run was partial and there is no verified coverage: only a full analysis can accredit the unit"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-form.tsx#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis",
+      "whole unit video.outcomes"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Lo escrito en un número o en su origen se conserva al ocultarlo, y no se guarda mientras está oculto.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T13:07:58.703Z",
+  "unitId": "video.outcomes"
+}

@@ -272,10 +272,11 @@ def new_id():
     return time.strftime("%Y%m%d-%H%M%S")
 
 
-def free_id():
+def free_id(reserved_ids=()):
     """A new id no other script uses: with the time down to the second, two saves in the same second overwrote each other (28/11/2026)."""
     base = new_id()
     used = {g.get("id") for g in reloop.request("GET", "/api/preproduction").get("guiones") or []}
+    used.update(reserved_ids)
     gid, n = base, 2
     while gid in used:
         gid, n = f"{base}-{n}", n + 1
@@ -1177,7 +1178,8 @@ def print_signals(signals):
         print(f"    {line}")
 
 
-def save(path, gid=None, open_browser=False, *, review_path=None, check_only=False):
+def save(path, gid=None, open_browser=False, *, review_path=None, check_only=False, on_id=None, reserved_ids=()):
+    """Check a script and save it. `on_id` gets its id before anything is written, so a cut save can be repeated on it."""
     if gid and not ID_PATTERN.fullmatch(gid):
         sys.exit("El id tiene que ser como 20261108-153000")
     document = read_json(path)
@@ -1223,10 +1225,12 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     if positions:
         g["reviewTerms"] = positions
     g["ritmo"] = round(pace, 2)
-    basis = reading_basis(candidate, review, PRIVATE_FIELDS)
+    basis = reading_basis(audience, review)
     if basis:
         g["readingBasis"] = basis
-    gid = gid or free_id()
+    gid = gid or free_id(reserved_ids)
+    if on_id:
+        on_id(gid)
     if isinstance(g.get("recursos"), dict) and isinstance(g["recursos"].get("archivos"), list):
         upload_resource_files(gid, g, files)
     saved = reloop.request("PUT", f"/api/preproduction/scripts/{gid}", g)
@@ -1398,7 +1402,7 @@ def add_hook(gid, says, card, angle, *, review_path=None, check_only=False):
         return with_signals(report, candidate, pace, review_path)
     review, verdict = report
     signals = spare_passages(candidate, pace, review)
-    basis = reading_basis(candidate, review, PRIVATE_FIELDS)
+    basis = reading_basis(audience, review)
     saved = post_script_edit(gid, script, {"variantes": variants, **({"readingBasis": basis} if basis else {})}, "hook")
     remember_script(gid, saved, candidate, review)
     remember_verdict(gid, saved, verdict, pace, basis)
@@ -1508,16 +1512,49 @@ def pending_chats():
         print(CHAT_GUIDE, end="")
 
 
+def inside_words(read, places):
+    """The places of a text without spaces that fall inside a word or a figure («15.000»). `places` says where each
+    character was, so «no va» is not «nova»."""
+    def together(start, end):
+        return 0 <= start and end < len(read) and places[end] - places[start] == end - start
+
+    return {place for place in range(1, len(read))
+            if together(place - 1, place) and read[place - 1].isalnum() and read[place].isalnum()
+            or any(together(start, start + 2) and re.fullmatch(r"[0-9][.,][0-9]", read[start:start + 3])
+                   for start in (place - 1, place - 2))}
+
+
 def protected_seconds(script, protections, pace):
     """How long the longest version takes with nothing but its protected words: one opening, the body and the closing."""
     def in_text(part, text):
         spoken = visible_text(text or "")
-        own = {visible_text(protection["quote"]) for protection in protections
-               if protection["mode"] == "words" and protection["part"] == part}
-        said = [quote for quote in own if "".join(quote.split()) in "".join(spoken.split())]
-        # a phrase inside another protected one is said once
-        return sum(word_count(quote) for quote in said
-                   if not any(quote != other and "".join(quote.split()) in "".join(other.split()) for other in said))
+        places = [index for index, character in enumerate(spoken) if not character.isspace()]
+        read = "".join(spoken[index] for index in places)
+        glued = inside_words(read, places)
+        ranges = []
+        for protection in protections:
+            if protection["mode"] != "words" or protection["part"] != part:
+                continue
+            shown = visible_text(protection["quote"])
+            quoted = [index for index, character in enumerate(shown) if not character.isspace()]
+            quote = "".join(shown[index] for index in quoted)
+            inside = inside_words(quote, quoted)
+            start = read.find(quote) if quote else -1
+            while start >= 0:
+                end = start + len(quote)
+                whole = (start not in glued and end not in glued
+                         and {place - start for place in glued if start < place < end} == inside)
+                if whole:
+                    ranges.append((start, end))
+                start = read.find(quote, end if whole else start + 1)
+        # words that two protections share are said once
+        said = []
+        for start, end in sorted(ranges):
+            if said and start < said[-1][1]:
+                said[-1] = (said[-1][0], max(said[-1][1], end))
+            else:
+                said.append((start, end))
+        return sum(word_count(spoken[places[start]:places[end - 1] + 1]) for start, end in said)
     words = (max((in_text("hook", hook.get("dice")) for hook in recording_hooks(script)), default=0)
              + sum(in_text("body", part.get("texto")) for part in script["partes"]) + in_text("closing", script.get("cierre")))
     return round_ratio(10 * words * PACE_SCALE, round(pace * PACE_SCALE)) / 10
