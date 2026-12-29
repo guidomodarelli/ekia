@@ -203,6 +203,92 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       await talk(one);
       await chatOf(page).getByRole("button", { name: "Conversación (1)" }).waitFor();
       expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Borrador de la uno");
+
+      // the list keeps its place, reloading or coming back from another page
+      const listAt = (top: number) => expect.poll(() => scrollTop(page), { message: mixed, timeout: 10_000 }).toBe(top);
+      await page.evaluate(() => window.scrollTo(0, 300));
+      await listAt(300);
+      await page.waitForTimeout(100);
+      await page.reload();
+      await listAt(300);
+      const menu = page.getByRole("button", { name: /menú/i }).first();
+      await menu.click();
+      await page.getByRole("link", { name: "Guiones" }).first().click();
+      await page.waitForURL(/preproduction/);
+      await page.getByRole("button", { name: /menú/i }).first().click();
+      await page.getByRole("link", { name: "Ideas" }).first().click();
+      await chatOf(page).getByText(one, { exact: true }).waitFor();
+      await listAt(300);
+    } finally {
+      await browser.close();
+    }
+  }, 90_000);
+
+  it.each([
+    ["375 px", PHONE],
+    ["320 px", NARROW],
+  ])(
+    "en %s, con el teclado abierto se ve el renglón que se edita de una idea larga",
+    async (_size, viewport) => {
+      const browser = await engine.launch();
+      try {
+        const page = await browser.newPage({ viewport });
+        const title = `Idea larga ${name} ${viewport.width}`;
+        const other = `Con el chat ${name} ${viewport.width}`;
+        await addIdea(page, title);
+        await addIdea(page, other);
+        await simulateKeyboard(page);
+        await page.goto(`${app.url}/ideas`);
+        await page.getByRole("button", { name: `Editar «${other}» con Faro` }).click();
+        await page.getByRole("button", { name: `Editar «${title}»`, exact: true }).click();
+        const field = page.getByRole("textbox", { name: "Texto de la idea" });
+        await field.focus();
+        await openKeyboard(page);
+        for (const [key, marker] of [
+          ["Control+Home", "PRIMERO"],
+          ["Control+End", "ULTIMO"],
+        ] as const) {
+          await page.keyboard.press(key);
+          await page.keyboard.type(marker);
+          const shown = async () => {
+            const chatTop = (await chatOf(page).boundingBox())!.y;
+            const box = (await field.boundingBox())!;
+            const end = box.y + box.height;
+            // the first line starts with the field and the last one ends with it
+            return marker === "PRIMERO" ? box.y >= 0 && box.y + 30 <= chatTop : end - 30 >= 0 && end <= chatTop;
+          };
+          await expect.poll(shown, { message: covered, timeout: 5000 }).toBe(true);
+        }
+      } finally {
+        await browser.close();
+      }
+    },
+    90_000,
+  );
+
+  it("escribir en el chat no mueve lo que se estaba leyendo", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: COMPUTER });
+      const id = `20261229-21${tag}900`;
+      await addScript(page, id, "con lectura");
+      await addIdea(page, `Idea con lectura ${name}`);
+      const typing = async () => {
+        await page.evaluate(() => window.scrollTo(0, 300));
+        await boxOf(page).click();
+        const tops: number[] = [];
+        for (const key of ["h", "o", "l", "a", "Tab", "Shift+Tab"]) {
+          await page.keyboard.press(key);
+          tops.push(await scrollTop(page));
+        }
+        expect(new Set(tops), `${covered}`).toEqual(new Set([300]));
+      };
+      await page.goto(`${app.url}/preproduction#/g/${id}`);
+      await boxOf(page).waitFor();
+      await typing();
+      await page.goto(`${app.url}/ideas`);
+      await page.getByRole("button", { name: `Editar «Idea con lectura ${name}» con Faro` }).click();
+      await typing();
     } finally {
       await browser.close();
     }

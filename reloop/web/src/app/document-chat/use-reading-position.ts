@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { readPosition, savePosition, type ChatDocument } from "./chat-draft.ts";
 
-/** @param id the script on screen, or null while there is none. */
+/** @param id the script on screen, or null while there is none. Ideas are one page, so the whole list has one position. */
 export function useReadingPosition(kind: ChatDocument["kind"], id: string | null): void {
   const top = useRef(0);
   useLayoutEffect(() => {

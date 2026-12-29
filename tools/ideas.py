@@ -211,7 +211,7 @@ esté comiendo papas fritas») o te pide otra vuelta. Seguís siendo su director
   qué cambiaste.
 · Si falta algo para hacer bien el cambio, no lo inventes: preguntalo en el mensaje (una o dos preguntas) y aplicá solo
   lo que ya está claro.
-· Respondé todo lo que escribió desde tu última respuesta, en un solo reply por idea. En --answers va el mensaje que
+· Respondé todo lo que dice «espera respuesta», en un solo reply por idea. En --answers va el mensaje que
   figura arriba de cada conversación: si después escribió algo más, queda esperando otra respuesta.
 · Si te pide otra versión aparte (otro formato, otro público), guardala como idea propia con ideas.py add …
   --variant-of <id> (y --link para relacionarla con otras) y contale en el mensaje cuál creaste.
@@ -231,8 +231,8 @@ def pending_chats():
         print(f"Etiquetas: {', '.join(idea['tags']) if idea['tags'] else '(ninguna)'}")
         print("La idea como está ahora (--body):")
         print(idea["body"] or "(sin texto)")
-        print(f"La conversación (contestala con --answers {document_chats.last_message(idea['messages'])}):")
-        document_chats.print_conversation(idea["messages"])
+        print(f"La conversación (contestala con --answers {idea['answers']}):")
+        document_chats.print_conversation(idea["messages"], idea["waiting"])
     print(f"\nEn Reloop: {link()}")
     if waiting:
         print()

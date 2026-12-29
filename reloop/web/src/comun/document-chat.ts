@@ -2,7 +2,7 @@
  * The conversation with Faro about one document, the same for an idea and for a script. Each message of the person is
  * for the assistant that was chosen when it was sent: another one never gets it unless the person asks again.
  */
-import { providerOf, type AssistantProvider } from "./assistant-provider.ts";
+import type { AssistantProvider } from "./assistant-provider.ts";
 
 export interface ChatMessage {
   id: string;
@@ -17,8 +17,10 @@ export interface ChatMessage {
   provider?: AssistantProvider;
   /** The person took it back before it was answered. It stays in the conversation and can be asked again. */
   cancelled?: true;
-  /** In an answer, the last message Faro had read. What came after it still waits. */
-  answers?: string;
+  /** New each time the person asks again, so an answer to the previous request finds nothing to answer. */
+  request?: string;
+  /** In an answer, the messages it settles. One without this list settles everything before it. */
+  answers?: string[];
 }
 
 /** What the page sends. Its id makes a retry after a lost answer the same message. */
@@ -32,26 +34,24 @@ export interface ChatMessageDraft {
 /** How much of a selection goes with a message. */
 export const MAX_QUOTE_LENGTH = 600;
 
-/** Messages the last answer did not see, oldest first, also the cancelled ones. */
-function sinceLastAnswer(messages: readonly ChatMessage[]): ChatMessage[] {
-  const reply = messages.map(({ author }) => author).lastIndexOf("claude");
-  const read = messages.findIndex(({ id }) => id === messages[reply]?.answers);
-  return messages.slice((read < 0 ? reply : read) + 1).filter(({ author }) => author === "person");
+/** Messages no answer settled, oldest first, also the cancelled ones. */
+export function unanswered(messages: readonly ChatMessage[]): ChatMessage[] {
+  const settled = new Set(messages.flatMap(({ answers }) => answers ?? []));
+  const settledBefore = messages.map(({ author, answers }) => author === "claude" && !answers).lastIndexOf(true);
+  return messages.filter(({ id, author }, index) => author === "person" && index > settledBefore && !settled.has(id));
 }
 
-/** What Faro still has to answer. */
+/** What Faro still has to answer, whichever assistant it was sent to. */
 export const waitingMessages = (messages: readonly ChatMessage[]) =>
-  sinceLastAnswer(messages).filter(({ cancelled }) => !cancelled);
+  unanswered(messages).filter(({ cancelled }) => !cancelled);
+
+/** What waits for one assistant. A message stays with the one it was sent to, also when a newer one goes to another. */
+export const waitingFor = (messages: readonly ChatMessage[], provider: AssistantProvider) =>
+  waitingMessages(messages).filter((message) => (message.provider ?? provider) === provider);
 
 /** What the person took back and can ask again: only while nothing came after it. */
 export const cancelledMessages = (messages: readonly ChatMessage[]) =>
-  waitingMessages(messages).length ? [] : sinceLastAnswer(messages);
+  waitingMessages(messages).length ? [] : unanswered(messages);
 
-/** Who has to answer: the assistant of the newest message that waits, or null when none does. */
-export function awaitedProvider(
-  messages: readonly ChatMessage[],
-  current: AssistantProvider = providerOf(),
-): AssistantProvider | null {
-  const last = waitingMessages(messages).at(-1);
-  return last ? (last.provider ?? current) : null;
-}
+/** What an answer names to say up to where it read. */
+export const requestOf = ({ id, request }: ChatMessage) => request ?? id;

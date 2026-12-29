@@ -30,6 +30,7 @@ import { historyLabel } from "../../history/history-model.ts";
 import { historyKeys, historyQuery } from "../../history/history-queries.ts";
 import { readActiveIdea, saveActiveIdea } from "../../document-chat/chat-draft.ts";
 import { CHAT_TEXTS, DocumentChat } from "../../document-chat/document-chat.tsx";
+import { useReadingPosition } from "../../document-chat/use-reading-position.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { ideaKeys, ideaListQuery, type Idea, type IdeaChanges, type IdeaDraft } from "../../api/queries/ideas.ts";
 import { scriptListQuery } from "../../api/queries/scripts.ts";
@@ -105,6 +106,8 @@ export function IdeasPage() {
 
   const selectedId = useLocation({ select: (location) => location.hash.replace(/^#?idea-/, "") });
   const requested = list.data?.find((idea) => idea.id === selectedId)?.id;
+  // a link to an idea decides where the page is
+  useReadingPosition("ideas", list.data && !selectedId ? "list" : null);
   useEffect(() => {
     if (!requested) return;
     setFilter("all");

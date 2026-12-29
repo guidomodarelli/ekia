@@ -15,8 +15,8 @@ import { describeNextAssistant, type AttentiveResponse } from "../../comun/atten
 import { newContentId } from "../../comun/content-id.ts";
 import {
   MAX_QUOTE_LENGTH,
-  awaitedProvider,
   cancelledMessages,
+  waitingMessages,
   type ChatMessage,
   type ChatMessageDraft,
 } from "../../comun/document-chat.ts";
@@ -236,17 +236,19 @@ export function DocumentChat({
     }
   }
 
-  const waitsFor = messages && provider ? awaitedProvider(messages, provider) : null;
+  const waiting = messages && provider ? waitingMessages(messages) : [];
+  // a message stays with the assistant it was sent to until the person asks the new one
+  const elsewhere = waiting.filter((message) => (message.provider ?? provider) !== provider).at(-1)?.provider;
+  const here = waiting.some((message) => (message.provider ?? provider) === provider);
   const cancelled = messages ? cancelledMessages(messages).length > 0 : false;
   const lastAnswer = messages?.filter(({ author }) => author === "claude").at(-1);
-  const other = waitsFor && provider && waitsFor !== provider;
-  const status = other
-    ? `Se lo mandaste a ${ASSISTANT_PROVIDERS[waitsFor]} y ahora Faro usa ${ASSISTANT_PROVIDERS[provider]}.`
-    : waitsFor
-      ? chatWaitText(response)
-      : cancelled
-        ? CHAT_TEXTS.cancelled
-        : "";
+  const moved =
+    elsewhere && provider
+      ? `${here ? "Un mensaje anterior espera a" : "Se lo mandaste a"} ${ASSISTANT_PROVIDERS[elsewhere]} y ahora Faro usa ${ASSISTANT_PROVIDERS[provider]}.`
+      : "";
+  const status = [here ? chatWaitText(response) : "", moved, cancelled ? CHAT_TEXTS.cancelled : ""]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <>
@@ -324,9 +326,9 @@ export function DocumentChat({
             </Button>
           </div>
         ) : null}
-        {waitsFor || cancelled ? (
+        {waiting.length || cancelled ? (
           <div className="mb-2 flex flex-wrap gap-2">
-            {waitsFor ? (
+            {waiting.length ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -336,7 +338,7 @@ export function DocumentChat({
                 {pending === "cancel" ? "Cancelando…" : "Cancelar"}
               </Button>
             ) : null}
-            {provider && (other || cancelled) ? (
+            {provider && (elsewhere || cancelled) ? (
               <Button
                 variant="outline"
                 size="sm"

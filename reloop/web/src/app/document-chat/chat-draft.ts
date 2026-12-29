@@ -17,8 +17,8 @@ export interface ChatDraft {
 }
 
 const EMPTY_DRAFT: ChatDraft = { text: "", quote: "", unfolded: false };
-const keyOf = ({ kind, id }: ChatDocument, what: string) => `reloop-chat:${kind}:${id}:${what}`;
-const ACTIVE_IDEA = "reloop-chat:active-idea";
+const keyOf = ({ kind, id }: ChatDocument, what: string) => `document-chat:${kind}:${id}:${what}`;
+const ACTIVE_IDEA = "document-chat:active-idea";
 
 function read(key: string): string | null {
   try {

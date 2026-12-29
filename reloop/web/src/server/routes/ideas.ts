@@ -45,8 +45,8 @@ import {
 import { signatureOf, confirmRevision, deleteHistory, versionOf } from "../storage/revisions.ts";
 import { NOT_LINKED, linksTo, withoutLinksTo, type IdeaMergeDraft } from "../storage/idea-links.ts";
 import type { AssistantProvider } from "../../comun/assistant-provider.ts";
-import { awaitedProvider, type ChatMessage, type ChatMessageDraft } from "../../comun/document-chat.ts";
-import { NOT_A_MESSAGE, askedAgain, withPersonMessage, withoutWaiting } from "../storage/document-chat.ts";
+import { waitingFor, type ChatMessage, type ChatMessageDraft } from "../../comun/document-chat.ts";
+import { NOT_A_MESSAGE, askedAgain, chatFor, withPersonMessage, withoutWaiting } from "../storage/document-chat.ts";
 import { currentProvider, notifyWatch } from "../storage/watch-state.ts";
 
 const NOT_JSON = 'Mandá la idea como un objeto JSON: {"title": "…"}.';
@@ -116,7 +116,7 @@ async function converse(c: Context<ReloopEnv>, change: (messages: ChatMessage[],
   const idea = await replaceIdea(c, (current) => withConversation(current, (messages) => change(messages, at), at));
   // with the switch off nothing is recorded: turning it on hands the conversations still waiting
   const provider = await currentProvider(c.env);
-  if (awaitedProvider(idea.messages, provider) === provider)
+  if (waitingFor(idea.messages, provider).length)
     await notifyWatch(c.env, null, { kind: "chat", n: 1, title: idea.title });
   return sendJson(c, idea);
 }
@@ -188,7 +188,12 @@ export const ideasRoutes = new Hono<ReloopEnv>()
   .get("/api/ideas/pending-chats", async (c) => {
     const provider = await currentProvider(c.env);
     const ideas = await readIdeas(c.env);
-    return sendJson(c, { ideas: ideas.filter(({ messages }) => awaitedProvider(messages, provider) === provider) });
+    return sendJson(c, {
+      ideas: ideas.flatMap((idea) => {
+        const chat = chatFor(idea.messages, provider);
+        return chat ? [{ ...idea, ...chat }] : [];
+      }),
+    });
   })
   .post("/api/ideas/:id/messages", jsonBody<ChatMessageDraft>(), (c) => {
     const sent = receivedBody(c.req.valid("json"), NOT_A_MESSAGE);

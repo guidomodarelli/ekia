@@ -8,12 +8,7 @@ import {
   savePosition,
   withoutSent,
 } from "../../web/src/app/document-chat/chat-draft.ts";
-import {
-  awaitedProvider,
-  cancelledMessages,
-  waitingMessages,
-  type ChatMessage,
-} from "../../web/src/comun/document-chat.ts";
+import { cancelledMessages, waitingFor, waitingMessages, type ChatMessage } from "../../web/src/comun/document-chat.ts";
 
 const at = "2026-12-29T12:00:00.000Z";
 const person = (id: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({
@@ -24,7 +19,7 @@ const person = (id: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({
   provider: "claude",
   ...extra,
 });
-const faro = (id: string, answers?: string): ChatMessage => ({
+const faro = (id: string, answers?: string[]): ChatMessage => ({
   id,
   author: "claude",
   text: id,
@@ -36,8 +31,8 @@ const ids = (messages: ChatMessage[]) => messages.map(({ id }) => id);
 describe("what waits for an answer", () => {
   it("is what came after what Faro read", () => {
     expect(ids(waitingMessages([]))).toEqual([]);
-    expect(ids(waitingMessages([person("a"), person("b"), faro("c", "a")]))).toEqual(["b"]);
-    expect(ids(waitingMessages([person("a"), faro("c", "a"), person("b")]))).toEqual(["b"]);
+    expect(ids(waitingMessages([person("a"), person("b"), faro("c", ["a"])]))).toEqual(["b"]);
+    expect(ids(waitingMessages([person("a"), faro("c", ["a"]), person("b")]))).toEqual(["b"]);
     // an answer from before the messages said what they had read
     expect(ids(waitingMessages([person("a"), faro("c")]))).toEqual([]);
   });
@@ -49,9 +44,11 @@ describe("what waits for an answer", () => {
     expect(cancelledMessages([taken, person("b")])).toEqual([]);
   });
 
-  it("waits for the assistant of the newest message", () => {
-    expect(awaitedProvider([person("a"), person("b", { provider: "codex" })])).toBe("codex");
-    expect(awaitedProvider([person("a"), faro("b", "a")])).toBeNull();
+  it("keeps each message with the assistant it was sent to", () => {
+    const messages = [person("a"), person("b", { provider: "codex" })];
+    expect([ids(waitingFor(messages, "claude")), ids(waitingFor(messages, "codex"))]).toEqual([["a"], ["b"]]);
+    // the answer to the newest one does not settle the other
+    expect(ids(waitingFor([...messages, faro("c", ["b"])], "claude"))).toEqual(["a"]);
   });
 });
 

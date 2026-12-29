@@ -6,9 +6,11 @@
 import { isAssistantProvider, type AssistantProvider } from "../../comun/assistant-provider.ts";
 import { isContentId, newContentId } from "../../comun/content-id.ts";
 import {
-  awaitedProvider,
   cancelledMessages,
   MAX_QUOTE_LENGTH,
+  requestOf,
+  unanswered,
+  waitingFor,
   waitingMessages,
   type ChatMessage,
   type ChatMessageDraft,
@@ -71,23 +73,25 @@ export function withoutWaiting(messages: ChatMessage[]): ChatMessage[] {
 }
 
 /**
- * The person asks again: what was cancelled, or what waits for an assistant that is no longer the chosen one.
+ * The person asks again: what was cancelled, or what waits for an assistant that is no longer the chosen one. It is a
+ * new request, so an answer already on its way to the previous one is refused.
  *
  * @throws a 409 when there is nothing to ask again.
  */
 export function askedAgain(messages: ChatMessage[], body: unknown): ChatMessage[] {
   const provider = sentProvider(isPlainObject(body) ? body : {});
-  const again = new Set([...waitingMessages(messages), ...cancelledMessages(messages)].map(({ id }) => id));
+  const elsewhere = waitingMessages(messages).filter((message) => (message.provider ?? provider) !== provider);
+  const again = new Set([...elsewhere, ...cancelledMessages(messages)].map(({ id }) => id));
   if (!again.size) return fail(409, NOTHING_CANCELLED);
   return messages.map((message) => {
     if (!again.has(message.id)) return message;
     const { cancelled: _cancelled, ...asked } = message;
-    return { ...asked, provider };
+    return { ...asked, provider, request: newContentId() };
   });
 }
 
 /**
- * Faro answers up to the last message it read. A newer one keeps waiting.
+ * Faro answers up to the last message it read. A newer one keeps waiting, and so does one for another assistant.
  *
  * @throws a 409 when that message was already answered or taken back, 400 for an incomplete answer.
  */
@@ -95,11 +99,39 @@ export function withReply(messages: ChatMessage[], sent: Record<string, unknown>
   const waiting = waitingMessages(messages);
   if (!waiting.length) return fail(409, ALREADY_ANSWERED);
   if (typeof sent.answers !== "string" || !sent.answers) return fail(400, NO_ANSWERS);
-  const read = waiting.find(({ id }) => id === sent.answers);
+  const read = waiting.find((message) => requestOf(message) === sent.answers);
   if (!read) return fail(409, ALREADY_ANSWERED);
   const text = cleanMessage(sent.message, EMPTY_REPLY);
-  const answer: ChatMessage = { id: newContentId(), author: "claude", text, at, answers: read.id };
+  const settled = messages
+    .slice(0, messages.indexOf(read) + 1)
+    .filter((message) => message.cancelled || (message.provider ?? read.provider) === read.provider);
+  const answers = unanswered(messages)
+    .filter((message) => settled.includes(message))
+    .map(({ id }) => id);
+  const answer: ChatMessage = { id: newContentId(), author: "claude", text, at, answers };
   return [...messages, read.provider ? { ...answer, provider: read.provider } : answer];
+}
+
+/** What an assistant gets to answer. What was sent to another one is not there. */
+export interface WaitingChat {
+  messages: ChatMessage[];
+  /** The ids of the messages to answer. */
+  waiting: string[];
+  /** What the answer has to name. */
+  answers: string;
+}
+
+/** The conversation for this assistant, or null when nothing waits for it. */
+export function chatFor(messages: readonly ChatMessage[], provider: AssistantProvider): WaitingChat | null {
+  const waiting = waitingFor(messages, provider);
+  const last = waiting.at(-1);
+  if (!last) return null;
+  const elsewhere = unanswered(messages).filter((message) => (message.provider ?? provider) !== provider);
+  return {
+    messages: messages.filter((message) => !elsewhere.includes(message)),
+    waiting: waiting.map(({ id }) => id),
+    answers: requestOf(last),
+  };
 }
 
 const SCRIPT_CHATS = "preproduction/chats/";
@@ -139,17 +171,16 @@ export const deleteScriptChat = (env: Bindings, script: string) => env.VIDEOS.de
 export async function scriptChatsWaiting(
   env: Bindings,
   provider: AssistantProvider,
-): Promise<{ id: string; messages: ChatMessage[] }[]> {
-  const waiting: { id: string; messages: ChatMessage[] }[] = [];
+): Promise<({ id: string } & WaitingChat)[]> {
+  const waiting: ({ id: string } & WaitingChat)[] = [];
   let cursor: string | undefined;
   do {
     const page = await env.VIDEOS.list({ prefix: SCRIPT_CHATS, ...(cursor ? { cursor } : {}) });
     for (const { key } of page.objects) {
       const id = key.slice(SCRIPT_CHATS.length, -".json".length);
-      const messages = await readScriptChat(env, id);
+      const chat = chatFor(await readScriptChat(env, id), provider);
       // the conversation of a script in the trash stays, and waits for it to come back
-      if (awaitedProvider(messages, provider) === provider && (await env.VIDEOS.head(`${PRE_SCRIPTS}${id}.json`)))
-        waiting.push({ id, messages });
+      if (chat && (await env.VIDEOS.head(`${PRE_SCRIPTS}${id}.json`))) waiting.push({ id, ...chat });
     }
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);

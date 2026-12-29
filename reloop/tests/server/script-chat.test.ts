@@ -83,7 +83,7 @@ describe("the conversation about a script", () => {
   it("answers what Faro read, and what came in the middle keeps waiting", async () => {
     await say(FIRST, "aaaaaaaaaaab", "¿Y el cierre?");
     const [, answered] = await post(FIRST, "/reply", { answers: "aaaaaaaaaaaa", message: "Sí, se entiende." });
-    expect(answered.messages.at(-1)).toMatchObject({ author: "claude", provider: "claude", answers: "aaaaaaaaaaaa" });
+    expect(answered.messages.at(-1)).toMatchObject({ author: "claude", provider: "claude", answers: ["aaaaaaaaaaaa"] });
     expect(await pending()).toContain(FIRST);
     expect(await post(FIRST, "/reply", { answers: "aaaaaaaaaaaa", message: "De nuevo" })).toEqual(ALREADY_ANSWERED);
     await post(FIRST, "/reply", { answers: "aaaaaaaaaaab", message: "El cierre pregunta." });
@@ -111,6 +111,49 @@ describe("the conversation about a script", () => {
     await choose("claude");
     expect(await pending()).toEqual([]);
     await post(SECOND, "/retry", { provider: "claude" });
+  });
+
+  it("shows an assistant only what was sent to it, and its answer leaves the rest waiting", async () => {
+    const id = "20261229-115000";
+    await reloop.json("PUT", `/api/preproduction/scripts/${id}`, {
+      json: { titulo: "Dos asistentes", ganchos: [{ dice: "Mirá la hora." }], partes: [{ texto: "Compará." }] },
+      headers: { "x-reloop-author": "claude" },
+    });
+    interface Waiting {
+      id: string;
+      messages: ChatMessage[];
+      waiting: string[];
+      answers: string;
+    }
+    const chat = async () =>
+      (await reloop.json<{ scripts: Waiting[] }>("GET", "/api/preproduction/chats"))[1].scripts.find(
+        (found) => found.id === id,
+      );
+    await say(id, "f00000000001", "Solo para Claude");
+    await choose("codex");
+    expect(await chat()).toBeUndefined();
+    await say(id, "f00000000002", "Para ChatGPT", "codex");
+    const seen = await chat();
+    expect(seen).toMatchObject({ waiting: ["f00000000002"], answers: "f00000000002" });
+    expect(texts(seen!.messages)).toEqual([["person", "Para ChatGPT"]]);
+    await post(id, "/reply", { answers: seen!.answers, message: "Listo." });
+    expect(await chat()).toBeUndefined();
+    await choose("claude");
+    // it comes before what was already answered
+    expect(await chat()).toMatchObject({ waiting: ["f00000000001"], answers: "f00000000001" });
+
+    // asking the other one is a new request: the answer on its way to the first is refused
+    await choose("codex");
+    await post(id, "/retry", { provider: "codex" });
+    expect(await post(id, "/reply", { answers: "f00000000001", message: "De Claude" })).toEqual(ALREADY_ANSWERED);
+    const moved = await chat();
+    expect(moved!.waiting).toEqual(["f00000000001"]);
+    // what already waits for the chosen one is not asked twice
+    expect((await post(id, "/retry", { provider: "codex" }))[0]).toBe(409);
+    const [, answered] = await post(id, "/reply", { answers: moved!.answers, message: "De ChatGPT" });
+    expect(answered.messages.at(-1)).toMatchObject({ provider: "codex", answers: ["f00000000001"] });
+    expect(await chat()).toBeUndefined();
+    await choose("claude");
   });
 
   it("waits while the script is in the trash", async () => {

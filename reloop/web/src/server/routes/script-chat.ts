@@ -6,7 +6,7 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { AssistantProvider } from "../../comun/assistant-provider.ts";
-import { awaitedProvider, type ChatMessage, type ChatMessageDraft } from "../../comun/document-chat.ts";
+import { waitingFor, type ChatMessage, type ChatMessageDraft } from "../../comun/document-chat.ts";
 import type { ReloopEnv } from "../env.ts";
 import { fail, jsonBody, objectOrEmpty, sendJson } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
@@ -36,8 +36,7 @@ async function converse(c: Context<ReloopEnv>, change: (messages: ChatMessage[])
   const id = await chatScript(c);
   const messages = await changeScriptChat(c.env, id, change);
   const provider = await currentProvider(c.env);
-  if (awaitedProvider(messages, provider) === provider)
-    await notifyWatch(c.env, null, { kind: "scriptChat", n: 1, title: "" });
+  if (waitingFor(messages, provider).length) await notifyWatch(c.env, null, { kind: "scriptChat", n: 1, title: "" });
   return sendJson(c, { messages });
 }
 

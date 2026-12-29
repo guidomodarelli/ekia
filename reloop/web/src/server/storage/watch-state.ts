@@ -19,7 +19,7 @@
  */
 import type { ExecutionContext } from "@cloudflare/workers-types/index.ts";
 import { providerOf, type AssistantProvider } from "../../comun/assistant-provider.ts";
-import { awaitedProvider } from "../../comun/document-chat.ts";
+import { waitingFor } from "../../comun/document-chat.ts";
 import type { Bindings } from "../env.ts";
 import { ApiFailure } from "../http.ts";
 import { scriptChatsWaiting } from "./document-chat.ts";
@@ -283,7 +283,7 @@ export type PendingTexts = Partial<Record<ChangeKind, { n: number; title: string
 export async function pendingTexts(env: Bindings, provider: AssistantProvider): Promise<PendingTexts> {
   const [ideas, scripts] = await Promise.all([readIdeas(env), scriptChatsWaiting(env, provider)]);
   const raw = ideas.filter(isRawIdea);
-  const talking = ideas.filter(({ messages }) => awaitedProvider(messages, provider) === provider);
+  const talking = ideas.filter(({ messages }) => waitingFor(messages, provider).length > 0);
   return {
     ...(raw[0] ? { idea: { n: raw.length, title: raw[0].raw } } : {}),
     ...(talking[0] ? { chat: { n: talking.length, title: talking[0].title } } : {}),
