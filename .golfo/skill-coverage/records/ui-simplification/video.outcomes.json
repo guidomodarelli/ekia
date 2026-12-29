@@ -3,7 +3,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/publication-forecasts",
-      "commit": "de59258218ef0ddc841865b802385d698e53d39a",
+      "commit": "01884447f6810ae16e3ddf6d31befc1cc2104335",
       "files": {
         "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "6ecc63a113318245",
         "reloop/web/src/ui/dialog.tsx": "48ac5dbdf879d1de",
@@ -19,7 +19,7 @@
         "reloop/web/src/app/lib/device.ts": "b44779ab34a019e9",
         "reloop/web/src/app/routes/production/job-panel.tsx": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx": "f3cfedf4944d55fb",
-        "reloop/web/src/app/components/outcomes/forecast-section.tsx": "13998366d57421c9",
+        "reloop/web/src/app/components/outcomes/forecast-section.tsx": "6e88a33852497327",
         "reloop/web/src/app/components/outcomes/outcome-form.tsx": "846e04f02affded3",
         "reloop/web/src/app/components/outcomes/outcome-view.tsx": "234a442325b5ca16",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
@@ -42,7 +42,7 @@
         "reloop/web/src/app/lib/share.ts": "5bbe1b67e101521e",
         "reloop/web/src/app/routes/production/data.ts": "9c694b66d04527ba",
         "reloop/web/src/ui/file-drop-zone.tsx": "04a3a6c42af3cedc",
-        "reloop/web/src/comun/forecasts.ts": "896d79eac629df67",
+        "reloop/web/src/comun/forecasts.ts": "b65237ce3be17f92",
         "reloop/web/src/app/api/queries/scripts.ts": "8edb70bebc7204ae",
         "reloop/web/src/app/routes/preproduction/script-text.ts": "81d0fdda1ffffb22",
         "reloop/web/src/app/routes/preproduction/script-view.ts": "6b744e48d99e70d4",
@@ -59,7 +59,7 @@
         "reloop/web/src/server/routes/history.ts": "4d84363618bdaf04",
         "reloop/web/src/server/routes/ideas.ts": "54acfa996d5ae238",
         "reloop/web/src/server/routes/library.ts": "4c6ea4ec288329c3",
-        "reloop/web/src/server/routes/forecasts.ts": "0620cbf9a88a8ac7",
+        "reloop/web/src/server/routes/forecasts.ts": "f6013d808c427318",
         "reloop/web/src/server/routes/outcomes.ts": "11b23039d1f3d31d",
         "reloop/web/src/server/routes/pages.ts": "1500a495a9008e06",
         "reloop/web/src/server/routes/pauses.ts": "6cb9bf2b63440e75",
@@ -123,7 +123,7 @@
         "reloop/web/src/server/storage/document-chat.ts": "71c2256ba018c560",
         "reloop/web/src/server/storage/watch-state.ts": "5df2ef4da89ad9c1",
         "reloop/web/src/server/storage/folders.ts": "fe1c0a6bb35b320b",
-        "reloop/web/src/server/storage/forecasts.ts": "320d70b3d6628549",
+        "reloop/web/src/server/storage/forecasts.ts": "46addd62e6f839bd",
         "reloop/web/src/server/production/job-store.ts": "16f9e377e751f6bc",
         "reloop/web/src/server/production/workspace.ts": "b37fae6edfae5680",
         "reloop/web/src/server/storage/outcomes.ts": "eb3c9ac60b0cf695",
@@ -183,7 +183,7 @@
         "reloop/web/src/ui/reui/popover.tsx": "205c41ae87e25cc8",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:35d0f5092aa9c9d914da171838d78305b31a6bfd387d2ce000db5c63cbc16bd4",
+      "fingerprint": "sha256:415b11d6abf25ce6feef0d6902a8ca86f63e9a8feb397fda98fa095286b8ba23",
       "inputs": {
         "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "6ecc63a113318245",
         "pkg:lucide-react": "c9f8c585b62b74c0",
@@ -205,7 +205,7 @@
         "reloop/web/src/app/lib/device.ts#*": "b44779ab34a019e9",
         "reloop/web/src/app/routes/production/job-panel.tsx#*": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx#*": "f3cfedf4944d55fb",
-        "reloop/web/src/app/components/outcomes/forecast-section.tsx#*": "13998366d57421c9",
+        "reloop/web/src/app/components/outcomes/forecast-section.tsx#*": "6e88a33852497327",
         "reloop/web/src/app/components/outcomes/outcome-form.tsx#*": "846e04f02affded3",
         "reloop/web/src/app/components/outcomes/outcome-view.tsx#*": "234a442325b5ca16",
         "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
@@ -231,7 +231,7 @@
         "reloop/web/src/app/lib/share.ts#*": "5bbe1b67e101521e",
         "reloop/web/src/app/routes/production/data.ts#*": "9c694b66d04527ba",
         "reloop/web/src/ui/file-drop-zone.tsx#*": "04a3a6c42af3cedc",
-        "reloop/web/src/comun/forecasts.ts#*": "896d79eac629df67",
+        "reloop/web/src/comun/forecasts.ts#*": "b65237ce3be17f92",
         "reloop/web/src/app/api/queries/scripts.ts#*": "8edb70bebc7204ae",
         "reloop/web/src/app/routes/preproduction/script-text.ts#*": "81d0fdda1ffffb22",
         "reloop/web/src/app/routes/preproduction/script-view.ts#*": "6b744e48d99e70d4",
@@ -249,7 +249,7 @@
         "reloop/web/src/server/routes/history.ts#*": "4d84363618bdaf04",
         "reloop/web/src/server/routes/ideas.ts#*": "54acfa996d5ae238",
         "reloop/web/src/server/routes/library.ts#*": "4c6ea4ec288329c3",
-        "reloop/web/src/server/routes/forecasts.ts#*": "0620cbf9a88a8ac7",
+        "reloop/web/src/server/routes/forecasts.ts#*": "f6013d808c427318",
         "reloop/web/src/server/routes/outcomes.ts#*": "11b23039d1f3d31d",
         "reloop/web/src/server/routes/pages.ts#*": "1500a495a9008e06",
         "reloop/web/src/server/routes/pauses.ts#*": "6cb9bf2b63440e75",
@@ -314,7 +314,7 @@
         "reloop/web/src/server/storage/document-chat.ts#*": "71c2256ba018c560",
         "reloop/web/src/server/storage/watch-state.ts#*": "5df2ef4da89ad9c1",
         "reloop/web/src/server/storage/folders.ts#*": "fe1c0a6bb35b320b",
-        "reloop/web/src/server/storage/forecasts.ts#*": "320d70b3d6628549",
+        "reloop/web/src/server/storage/forecasts.ts#*": "46addd62e6f839bd",
         "reloop/web/src/server/production/job-store.ts#*": "16f9e377e751f6bc",
         "reloop/web/src/server/production/workspace.ts#*": "b37fae6edfae5680",
         "reloop/web/src/server/storage/outcomes.ts#*": "eb3c9ac60b0cf695",
@@ -380,25 +380,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T12:10:14.748Z",
+        "recordedAt": "2026-12-29T12:18:51.518Z",
         "source": "attested",
-        "summary": "Apertura elegida de nuevo si el guion la movió, y cortes comparados con el último texto guardado; carga, error, reintento y conflicto revisados."
+        "summary": "Previsión que vuelve a una apertura anterior, pregunta por los números siempre a la vista, borrador que sobrevive a una recarga fallida y foco al cerrar."
       },
       {
         "command": "cd reloop && node_modules/.bin/vitest run tests/app/forecast-section.test.tsx tests/server/forecasts.test.ts",
-        "durationMs": 2707,
+        "durationMs": 6510,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "a75c4ce48b555a7d5f9b31c4f4fa61f0ea8c3831e2daa9b300832172d4ef2469",
-        "recordedAt": "2026-12-29T12:10:17.520Z",
+        "outputSha256": "420f60aa0c65347b9ccc5bf77cd0de86cc5370974fb45245d2390c2bf8b8c732",
+        "recordedAt": "2026-12-29T12:18:58.128Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T12:10:17.583Z",
+        "recordedAt": "2026-12-29T12:18:58.267Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -409,9 +409,9 @@
     "pendingChecks": [
       "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
     ],
-    "recordedAt": "2026-12-29T12:10:17.695Z",
+    "recordedAt": "2026-12-29T12:18:58.545Z",
     "result": "partial",
-    "runId": "20261229T121014Z-050424",
+    "runId": "20261229T121851Z-884987",
     "scope": {
       "decision": "full",
       "reasons": [
@@ -420,53 +420,23 @@
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/api/queries/scripts.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
           "key": "reloop/web/src/app/components/outcomes/forecast-section.tsx#*",
           "reason": "code modified"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/comun/document-chat.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/comun/document-selection.ts#*",
-          "reason": "code added"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/history.ts#*",
+          "key": "reloop/web/src/comun/forecasts.ts#*",
           "reason": "code modified"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/server/routes/ideas.ts#*",
+          "key": "reloop/web/src/server/routes/forecasts.ts#*",
           "reason": "code modified"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/server/routes/script-chat.ts#*",
+          "key": "reloop/web/src/server/storage/forecasts.ts#*",
           "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/document-chat.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/ideas.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/storage/proposals.ts#*",
-          "reason": "code added"
         }
       ],
       "suggestedScope": [
@@ -489,8 +459,8 @@
       "name": "ui-simplification",
       "version": "2.0.0"
     },
-    "summary": "Apertura elegida de nuevo si el guion la movió, y cortes comparados con el último texto guardado; carga, error, reintento y conflicto revisados.",
-    "report": "runs/20261229T121014Z-050424.json"
+    "summary": "Previsión que vuelve a una apertura anterior, pregunta por los números siempre a la vista, borrador que sobrevive a una recarga fallida y foco al cerrar.",
+    "report": "runs/20261229T121851Z-884987.json"
   },
   "schemaVersion": 1,
   "skill": "ui-simplification",
