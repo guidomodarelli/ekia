@@ -1,0 +1,448 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/cierre-paralelo-plegables",
+    "commit": "abaf4603d51f8597af2b42ca2c527b5baa38a151",
+    "fingerprint": "sha256:f41ba7b02b81b0ed4bfb1fc7782e7ec814594e382ab82e9ef4db00738c03cb6f",
+    "uncommittedFiles": [
+      "reloop/web/src/app/history/creative-paths.tsx",
+      "reloop/web/src/app/history/document-history-dialog.tsx",
+      "reloop/web/src/app/history/option-bar.tsx",
+      "reloop/web/src/app/history/proposal-picks.ts",
+      "reloop/web/src/app/history/proposal-review.tsx",
+      "reloop/web/src/app/history/version-comparison.tsx",
+      "reloop/web/src/app/history/version-marks.tsx",
+      "reloop/web/src/app/routes/preproduction/preproduction-constants.ts",
+      "reloop/web/src/app/routes/preproduction/version-verdict.tsx",
+      "reloop/web/src/ui/collapsible.tsx",
+      "reloop/web/src/ui/dialog.tsx",
+      "reloop/web/src/ui/reui/timeline.tsx",
+      "reloop/web/src/ui/timeline.tsx"
+    ],
+    "fileCount": 204,
+    "inputCount": 215
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T22:56:05.143Z",
+      "source": "attested",
+      "summary": "El historial permite comparar un par y recuperar una frase con teclado. Las propuestas anteriores distinguen la frase ausente."
+    },
+    {
+      "command": "cd reloop && bun run test tests/app/version-notes.test.tsx",
+      "durationMs": 1768,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "a8ab2ff756b288b55800cbbb06de0c906eac45c3763c4e2eef56f279915d8cdc",
+      "recordedAt": "2026-12-29T22:56:06.981Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T22:56:07.051Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T22:56:07.188Z",
+  "result": "verified",
+  "runId": "20261229T225605Z-411252",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "60 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "pkg:jpeg-js",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/api/queries/opening-notes.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/api-error-notice.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/creative-paths.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/document-history-dialog.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/history-model.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/option-bar.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/proposal-picks.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/proposal-review.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/history/scene-impact.tsx#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/history/script-preview.tsx#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/version-comparison.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/version-figures.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/history/version-listening.tsx#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/version-marks.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/listening/listening-comparison.tsx#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/listening/listening-player.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/listening/listening-side.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/listening/listening-status.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/listening/listening-voice.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/listening/opening-notes.tsx#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/listening/phrases.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/listening/use-listening.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/listening/voice-engine.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/listening/voice-options.tsx#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/preproduction/camera/body-measures.json#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/preproduction/camera/body.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/preproduction/camera/shot-plan.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/preproduction/camera/shot-words.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/preproduction/camera/vector.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/preproduction-constants.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/preproduction/reading/reading-audio.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/preproduction/reading/reading-match.ts#*",
+        "reason": "code no longer reached by the unit: check that no state lost its feedback"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-text.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-chat.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-pieces.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/evaluations.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/forecasts.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/outcomes.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/revisions.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/scenes.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/routes/chat-thread.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/history.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/ideas.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/preproduction.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/recording.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/scenes.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/script-chat.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/apply-content.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/document-chat.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/evaluations.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/forecasts.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/preproduction.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/scenes.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-documents.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/collapsible.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/dialog.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/timeline.tsx#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/timeline.tsx#*",
+        "reason": "new visible or interactive code"
+      }
+    ],
+    "suggestedScope": [
+      "package jpeg-js — components and hooks used from this package: states, feedback and accessibility after the upgrade",
+      "reloop/web/src/app/api/queries/opening-notes.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/api-error-notice.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/creative-paths.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/document-history-dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/history-model.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/option-bar.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/proposal-picks.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/proposal-review.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/scene-impact.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/script-preview.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/version-comparison.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/version-figures.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/version-listening.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/version-marks.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/listening/listening-comparison.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/listening/listening-player.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/listening/listening-side.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/listening/listening-status.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/listening/listening-voice.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/listening/opening-notes.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/listening/phrases.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/listening/use-listening.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/listening/voice-engine.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/listening/voice-options.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/camera/body-measures.json (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/camera/body.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/camera/shot-plan.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/camera/shot-words.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/camera/vector.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/preproduction-constants.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/reading/reading-audio.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/reading/reading-match.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-text.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/document-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/document-pieces.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/evaluations.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/forecasts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/outcomes.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/revisions.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/scenes.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/chat-thread.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/history.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/ideas.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/preproduction.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/recording.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/scenes.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/script-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/apply-content.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/document-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/evaluations.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/forecasts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/preproduction.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/scenes.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/script-documents.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/ui/collapsible.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/ui/dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/ui/reui/timeline.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/ui/timeline.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "El historial permite comparar un par y recuperar una frase con teclado. Las propuestas anteriores distinguen la frase ausente.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T22:56:05.068Z",
+  "unitId": "documents.versions"
+}

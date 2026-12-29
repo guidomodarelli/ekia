@@ -46,10 +46,11 @@ falla si uno vuelve a la paleta vieja.
 | `tabs.tsx`               | `Tabs`, `TabsList` (la variante `line` de ReUI), `TabsTrigger`, `TabsContent` y `SegmentedControl` (una opción entre pocas: el toggle group `outline` de ReUI).                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `sidebar.tsx`            | El marco de la barra lateral: columna en la compu, panel en el celu (`SidebarFrame`, `SidebarItem` con `current` → la fila activa de ReUI y `compact` → su `sm`…).                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `feedback.tsx`           | `ProgressBar`, `Spinner`, `Kbd`, `Separator`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `toggle.tsx`             | `Toggle` y `IconToggle` (el toggle de ReUI: un botón que queda apretado, `aria-pressed`; `IconToggle` con `label` como nombre y tooltip): una herramienta de dibujo, «✓ Bien», «Entrada (Q)», la voz del lector.                                                                                                                                                                                                                                                                                                                                                                      |
+| `toggle.tsx`             | `Toggle` y `IconToggle` (el toggle de ReUI: un botón que queda apretado, `aria-pressed`; `IconToggle` con `label` como nombre y tooltip): una herramienta de dibujo, «✓ Bien», «Entrada (Q)», los sonidos del lector.                                                                                                                                                                                                                                                                                                                                                                 |
 | `choice-group.tsx`       | `ChoiceGroup`: una opción entre pocas, cada una con título y explicación (sobre el radio group de shadcn).                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `choice-menu.tsx`        | `ChoiceMenu`: una opción entre muchas (más de las que entran en un `SegmentedControl`), como un botón que dice la pregunta y la respuesta y abre un menú de ReUI con las opciones en grupos (las sugeridas primero), una pista corta bajo cada nombre y una primera opción «sin respuesta». Queda dentro de la pantalla y su cuerpo hace scroll si no entra: «¿Para qué es?» y «Formato» de Guiones.                                                                                                                                                                                  |
 | `file-drop-zone.tsx`     | `FileDropZone`: soltar o elegir archivos (los crudos de un proyecto, las capturas del Estudio).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `timeline.tsx`           | `Timeline` y `TimelineEntry` muestran las versiones en orden, con un marcador para la selección actual y controles independientes para los favoritos.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `collapsible.tsx`        | `Collapsible`, el de shadcn (`radix-nova`, en `ui/reui/collapsible.tsx`; ReUI no tiene uno propio): algo que no siempre hace falta, plegado detrás de un botón que dice qué hay adentro. Con `keepMounted` el contenido queda en la página (`hidden`) al cerrarlo: los ganchos de un guion, que se leen del DOM.                                                                                                                                                                                                                                                                      |
 | `editable-text-list.tsx` | `TextListField`: una lista de textos cortos, uno por fila (qué preparar, en qué orden grabar): Enter abre la fila siguiente, Backspace en una vacía la quita, tope de filas (no corta las largas); avisa cuándo vale guardar (`onCommit`).                                                                                                                                                                                                                                                                                                                                            |
 | `markdown.tsx`           | `Markdown`: un texto que Claude escribe en Markdown (el detalle de una idea), sobre `react-markdown` con `remark-gfm` (ReUI no trae uno). Títulos (el de más arriba pasa a `<h3>`, chicos y en la letra del texto), listas anidadas, negrita, itálica, código, citas con una línea, separadores, tablas GFM con scroll horizontal propio y links. Seguro: el HTML se ve como texto, un link es link solo con `http`, `https` o `mailto` (en otra pestaña, `noopener noreferrer`) y una imagen muestra su texto alternativo. Lo que dictó una persona va como texto plano, no por acá. |
@@ -147,7 +148,7 @@ Convenciones:
   (`script-view.ts`): un guion (`#/g/<id>`) o todos, con el compositor (`#/all`). Sin ninguna de las dos abre sola el
   último guion que se miró en ese navegador o, si ya no está, el primero por grabar. La vista del guion
   (`script-editor.tsx`) deja a la vista las acciones y las frases, con los otros ganchos y cierres plegados.
-  «Resumen» reúne los tiempos y las decisiones sobre la idea. «Descripción» guarda el texto de la publicación.
+  «Resumen» reúne las decisiones sobre la idea. «Descripción» guarda el texto de la publicación.
   «Para compartir» aparece solo si hay un recurso o el video promete algo. El guion sigue visible al cambiar
   de pestaña y los campos se guardan al perder el foco. «Lo relacionado» aparece si hay otra pieza disponible
   en el mismo proyecto. Lo que se le pide a Faro (un guion nuevo desde el
@@ -289,23 +290,13 @@ Convenciones:
     explícitas de cantidad entre apertura y desarrollo, por ejemplo dos títulos frente a uno solo. Verificá la prueba
     en la toma y las conexiones con el cierre. Guardar crea otra versión. La lectura del texto anterior queda con él.
     «Deshacer» recupera el contenido como una versión nueva, con su historial.
-- **Escuchar un guion** (`listening/`): los primeros 3 segundos, el gancho, el guion entero o lo que la persona elige.
-  Escuchar nunca cambia el guion ni crea una versión.
-  - La voz es la del dispositivo y el texto no sale de ahí. `voice-engine.ts` es el único que habla con el navegador, y
-    descarta las voces que lo mandan a internet. Prefiere la argentina, y si no está lo dice (`listening-voice.ts`).
-  - El tiempo cuenta desde el primer sonido, y las pausas entre frases son parte de él. Una apertura más corta termina
-    cuando termina la voz. Si el dispositivo marca las palabras, la escucha se retoma en la palabra del corte.
-    Con voces que solo marcan oraciones o que no informan posiciones, al llegar a los 3 segundos se avisa que el
-    punto para seguir es aproximado. Se estima con la velocidad de la voz y el tiempo dentro de esa frase.
-    Una pausa manual sin posiciones vuelve al inicio de la frase (`listening-player.ts`).
-  - La velocidad sale del ritmo medido de la persona. Las pausas se eligen a mano: el kit no las mide aparte. Reloop
-    aprende cuán rápida es cada voz al escucharla y lo aplica la próxima vez que se abre la página, así dos aperturas
-    seguidas suenan igual.
-  - Se leen las palabras que están en la página (`data-chat-field`). Lo que va entre corchetes es para la cámara y no se
-    lee. Si cambia un texto que se está escuchando, la voz se detiene.
-  - «Comparar aperturas» y «Escuchar y comparar» en «Versiones» usan `listening-comparison.tsx`, con la misma voz para
-    las dos. Lo que se entiende con la voz y lo que suma la primera imagen se anotan por separado
-    (`server/storage/opening-notes.ts`) y valen para esas palabras exactas.
+- **Comparar aperturas** (`routes/preproduction/compare-openings.tsx`): desde el guion con variantes, elegí dos
+  ganchos para ver su texto y la primera imagen. Las notas sobre lo que se entiende al decirlo y lo que suma la
+  imagen se guardan por separado para las palabras exactas de cada gancho (`server/storage/opening-notes.ts`).
+  Comparar y tomar notas no modifica el guion ni crea versiones.
+- **Leer por frases** (`routes/preproduction/reading/`): leé cada frase en pantalla. Si el navegador admite reconocimiento
+  de voz y aceptás usar el micrófono, se marcan las palabras que decís. También podés avanzar con las flechas.
+  Los avisos sonoros son opcionales.
 - **Lecturas de un guion** (`comun/script-verdicts.ts`, `server/storage/script-verdicts.ts`): cada dictamen vale para
   una apertura con su desarrollo y su cierre, tal como se leyeron.
   - Si cambia el texto, para qué es, el público, las fuentes o el ritmo, la versión vuelve a borrador. La página dice qué
@@ -390,7 +381,8 @@ Convenciones:
 
 Solo la persona puede pasar un guion a «Por grabar». Si el asistente cambia las palabras que se van a grabar, el guion vuelve a revisión. Un cambio de título conserva el estado. El servidor verifica el autor declarado en cada intento de escritura y rechaza el pase automático incluso al crear el guion.
 
-En Guiones, el resumen del guion abierto reúne estado, tiempos por gancho, intención, formato e idea a la derecha.
+En Guiones, el resumen del guion abierto reúne estado, intención, formato e idea a la derecha.
+Con varios ganchos, los tiempos por versión se ven en «Comparar aperturas».
 Con poco ancho, «Detalles del guion» permite consultarlos sin achicar las frases.
 
 En el historial, cada versión numerada muestra la lectura de esa revisión. Si se repite la locución con otro público, se espera su lectura antes de comparar. La estrella solo sirve para encontrarla.

@@ -71,10 +71,7 @@ export function ScriptDurations({
   return (
     <>
       {range ? <span>Rango del video {range.label}</span> : null}
-      <table
-        aria-label="Duración por versión"
-        className="w-full max-w-xs text-right text-sm leading-snug tabular-nums sm:ml-auto"
-      >
+      <table aria-label="Duración por versión" className="w-full text-right text-sm leading-snug tabular-nums">
         <thead className="text-xs [&_th]:font-normal">
           <tr>
             <th scope="col" className="text-left">

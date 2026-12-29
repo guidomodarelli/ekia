@@ -16,7 +16,7 @@
 import { useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { cn } from "cn";
 import { X } from "lucide-react";
-import { Button, IconButton } from "./button.tsx";
+import { IconButton } from "./button.tsx";
 import { TooltipProvider } from "./tooltip.tsx";
 import {
   Dialog as ReuiDialog,
@@ -155,7 +155,7 @@ export function Dialog({
         <DialogHeader
           className={cn(
             "pr-8",
-            size === "large" && "min-w-0 border-b border-border pb-3 pr-24 sm:pb-4",
+            size === "large" && "min-w-0 border-b border-border pb-3 pr-12 sm:pb-4",
             hideTitle && "sr-only",
           )}
         >
@@ -169,17 +169,19 @@ export function Dialog({
         </DialogHeader>
         {children}
         {footer ? <DialogFooter>{footer}</DialogFooter> : null}
-        {hideCloseButton ? null : size === "large" ? (
-          <DialogClose asChild>
-            <Button variant="outline" size="sm" className="absolute top-3 right-3 h-10 sm:top-6 sm:right-6 sm:h-8">
-              {CLOSE_LABEL}
-              <X aria-hidden />
-            </Button>
-          </DialogClose>
-        ) : (
+        {hideCloseButton ? null : (
           <TooltipProvider>
             <DialogClose asChild>
-              <IconButton label={CLOSE_LABEL} icon={<X />} size="icon-sm" className="absolute top-2 right-2" />
+              <IconButton
+                label={CLOSE_LABEL}
+                icon={<X />}
+                size="icon-sm"
+                className={
+                  size === "large"
+                    ? "absolute top-3 right-3 size-10 sm:top-6 sm:right-6 sm:size-8"
+                    : "absolute top-2 right-2"
+                }
+              />
             </DialogClose>
           </TooltipProvider>
         )}

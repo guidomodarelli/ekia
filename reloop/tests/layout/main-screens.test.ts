@@ -668,7 +668,12 @@ it("muestra las acciones de cada frase al señalarla o enfocarla", async ({ onTe
     data: {
       titulo: "Una frase",
       estado: "en revisión",
-      ganchos: [{ dice: "El resultado." }],
+      ganchos: [
+        {
+          dice: "Esta pregunta ocupa más de una línea para comprobar dónde quedan las acciones del gancho.",
+          tomas: [{ plano: "medio" }],
+        },
+      ],
       partes: [{ texto: "Una explicación." }],
       cierre: "El cierre.",
     },
@@ -678,12 +683,24 @@ it("muestra las acciones de cada frase al señalarla o enfocarla", async ({ onTe
   const open = page.getByRole("button", { name: "Comentar la línea 1", exact: true });
   await open.waitFor();
   await page.evaluate(() => document.fonts.ready);
+  const line = page.getByRole("textbox", { name: "Línea 1", exact: true });
+  const before = (await line.boundingBox())!;
+  const camera = (await page.getByRole("button", { name: /Ver cómo grabar el gancho:/ }).boundingBox())!;
+  const comment = (await page.getByRole("button", { name: "Comentar el gancho", exact: true }).boundingBox())!;
+  expect(Math.abs(camera.y + camera.height / 2 - comment.y - comment.height / 2), `${visibilityIssue}`).toBeLessThan(1);
   const visible = () => open.evaluate((node) => node.checkVisibility({ opacityProperty: true }));
   await page.mouse.move(0, 0);
   expect(await visible(), `${visibilityIssue}`).toBe(false);
   await page.getByRole("textbox", { name: "Línea 1", exact: true }).hover();
   expect(await visible(), `${visibilityIssue}`).toBe(true);
   await page.mouse.move(0, 0);
+  await open.focus();
+  expect(await line.boundingBox(), `${visibilityIssue}`).toEqual(before);
+  const action = (await open.boundingBox())!;
+  expect(action.x, `${visibilityIssue}`).toBeGreaterThanOrEqual(before.x + before.width);
+  expect(Math.abs(action.y - before.y), `${visibilityIssue}`).toBeLessThan(5);
+  await page.getByRole("button", { name: "Comentar el gancho", exact: true }).focus();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/actions.png" });
   await open.focus();
   expect(await visible(), `${visibilityIssue}`).toBe(true);
 });
@@ -706,7 +723,10 @@ it("reordena ganchos y cierres desde el texto, permite deshacer y conserva el or
       variantes: [{ dice: "Segunda apertura" }, { dice: "Tercera apertura", tomas: [{ plano: "medio" }] }],
       partes: [{ texto: "Contenido fijo" }],
       cierre: "Primera despedida",
-      cierres_extra: ["Segunda despedida", "Tercera despedida"],
+      cierres_extra: [
+        "Segunda despedida para probar cómo se distribuyen las acciones cuando el texto ocupa más de un renglón.",
+        "Tercera despedida",
+      ],
     },
   });
   expect(created.status(), `${issue}`).toBe(200);
@@ -716,8 +736,20 @@ it("reordena ganchos y cierres desde el texto, permite deshacer y conserva el or
   const closings = page.getByRole("button", { name: "Otros 2 cierres" });
   const second = page.getByRole("textbox", { name: "Gancho 2", exact: true });
   const third = page.getByRole("textbox", { name: "Gancho 3", exact: true });
+  expect(await page.getByText("Tiempos de esta versión").count(), `${issue}`).toBe(0);
   await hooks.click();
   await closings.click();
+  const extra = page.getByText(/^Segunda despedida/);
+  await extra.hover();
+  const label = (await page.getByRole("button", { name: "Ordenar cierre 2" }).boundingBox())!;
+  const phrase = (await extra.boundingBox())!;
+  const comment = (await page.getByRole("button", { name: "Comentar el cierre 2" }).boundingBox())!;
+  const thumbs = (await page.getByRole("button", { name: "Me gusta el cierre 2", exact: true }).boundingBox())!;
+  const overlap =
+    "ERROR: el título se superpone con el cierre o se apilan los controles. POR QUÉ: impide leer el texto. CÓMO: separá el título de la fila de acciones de ScriptEditor.";
+  expect(phrase.y, `${overlap}`).toBeGreaterThanOrEqual(label.y + label.height - 1);
+  expect(thumbs.y, `${overlap}`).toBe(comment.y);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/closings.png" });
   await third.dragTo(page.getByText("Contenido fijo"));
   expect(await first.innerText(), `${issue}`).toBe("Primera apertura");
   let finishMove!: () => void;
@@ -767,7 +799,10 @@ it("reordena ganchos y cierres desde el texto, permite deshacer y conserva el or
   await page.keyboard.press("Enter");
   await expect
     .poll(async () => (await (await page.request.get(url)).json()).cierres_extra, { message: issue })
-    .toStrictEqual(["Segunda despedida", "Primera despedida"]);
+    .toStrictEqual([
+      "Segunda despedida para probar cómo se distribuyen las acciones cuando el texto ocupa más de un renglón.",
+      "Primera despedida",
+    ]);
   await page.reload();
   await first.waitFor();
   expect(await first.innerText(), `${issue}`).toBe("Otra apertura");
@@ -821,7 +856,8 @@ describe("Resumen del guion", () => {
     }
     expect((await summary.boundingBox())!.height, `${issue}`).toBeLessThan(172);
     await expand.click();
-    expect(await times.isVisible(), `${issue}`).toBe(true);
+    expect(await times.isVisible(), `${issue}`).toBe(false);
+    expect(await summary.getByRole("button", { name: "Comparar aperturas" }).isVisible(), `${issue}`).toBe(true);
     expect(await summary.getByText("Mostrar el ejercicio.").filter({ visible: true }).count(), `${issue}`).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `${issue}`).toBeLessThanOrEqual(width);
     await expand.click();
@@ -852,7 +888,8 @@ describe("Resumen del guion", () => {
     const { page, hook, summary, times, expand } = await openSummary(1280, onTestFinished);
 
     expect(await expand.isVisible(), `${issue}`).toBe(false);
-    expect(await times.isVisible(), `${issue}`).toBe(true);
+    expect(await times.isVisible(), `${issue}`).toBe(false);
+    expect(await summary.getByRole("button", { name: "Comparar aperturas" }).isVisible(), `${issue}`).toBe(true);
     const line = (await hook.boundingBox())!;
     const position = (await summary.boundingBox())!;
     expect(position.x, `${issue}`).toBeGreaterThanOrEqual(line.x + line.width);

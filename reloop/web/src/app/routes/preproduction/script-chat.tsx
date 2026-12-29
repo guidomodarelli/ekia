@@ -14,7 +14,6 @@ import type { ProposalRequest } from "../../history/creative-paths.tsx";
 import { historyKeys } from "../../history/history-queries.ts";
 import { activeThread, readDraft } from "../../document-chat/chat-draft.ts";
 import { CHAT_TEXTS, DocumentChat, type ChatProposals } from "../../document-chat/document-chat.tsx";
-import type { Selected } from "../../document-chat/selection-place.ts";
 import type { TimeLimit } from "../../document-chat/protected-texts.tsx";
 import { SCRIPT_SECTION_ID } from "./script-editor.tsx";
 
@@ -64,7 +63,6 @@ export function ScriptChat({
   limit,
   proposals,
   settledRef,
-  onListen,
 }: {
   id: string;
   title: string;
@@ -75,7 +73,6 @@ export function ScriptChat({
   proposals: ChatProposals;
   /** Waits for what the person has just written in the script. */
   settledRef: RefObject<(() => Promise<unknown>) | null>;
-  onListen?: ((selected: Selected) => void) | undefined;
 }) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -121,7 +118,6 @@ export function ScriptChat({
       messages={conversation.data}
       loadError={conversation.error}
       controlKey
-      onListen={onListen}
       boxId="script-chat-message"
       actions={{
         send: async (json) => {

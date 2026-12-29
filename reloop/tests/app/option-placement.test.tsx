@@ -38,8 +38,5 @@ it("permite ubicar una apertura aunque se elijan todos los cambios al combinar",
       />
     </TooltipProvider>,
   );
-  expect(screen.getByRole("option", { name: "Antes de «Abrí la planilla vieja.»" })).toHaveProperty(
-    "value",
-    "before:0",
-  );
+  expect(screen.getByRole("button", { name: "Antes de «Abrí la planilla vieja.»" })).toBeTruthy();
 });

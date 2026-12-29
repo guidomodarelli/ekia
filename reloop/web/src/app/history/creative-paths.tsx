@@ -5,6 +5,7 @@ import { Sparkles } from "lucide-react";
 import { newContentId } from "../../comun/content-id.ts";
 import type { Candidate } from "../../comun/revisions.ts";
 import type { DocumentPieces, Pick } from "../../comun/document-pieces.ts";
+import { Collapsible } from "../../ui/collapsible.tsx";
 import { Button } from "../../ui/button.tsx";
 import { Notice } from "../../ui/notice.tsx";
 import { useApi } from "../api/api-context.tsx";
@@ -37,6 +38,7 @@ export function ExploreVersion({
   number: number;
   ask: (text: string, source: ProposalRequest) => Promise<boolean>;
 }) {
+  const [open, setOpen] = useState(false);
   const ids = useRef(new Map<string, string>());
   const send = useMutation({
     mutationFn: async (text: string) => {
@@ -51,11 +53,14 @@ export function ExploreVersion({
     },
   });
   return (
-    <details className="my-3 text-sm [overflow-wrap:anywhere]">
-      <summary className="cursor-pointer text-[13px] font-medium text-muted-foreground hover:text-foreground">
-        Explorar otra dirección
-      </summary>
-      <p className="my-2 text-muted-foreground">
+    <Collapsible
+      indented
+      label="Explorar otra dirección"
+      open={open}
+      onOpenChange={setOpen}
+      className="text-sm wrap-anywhere"
+    >
+      <p className="mb-2 text-muted-foreground">
         Faro parte de V{number}. El original se conserva hasta que aceptes un cambio.
       </p>
       <div className="flex flex-wrap gap-2">
@@ -72,7 +77,7 @@ export function ExploreVersion({
           </Button>
         ))}
       </div>
-      <p role="status" className="my-1">
+      <p role="status" className="mt-2 empty:hidden">
         {send.isPending
           ? "Enviando…"
           : send.data
@@ -81,7 +86,7 @@ export function ExploreVersion({
               ? "No se confirmó el envío. Volvé a probar."
               : null}
       </p>
-    </details>
+    </Collapsible>
   );
 }
 
@@ -93,14 +98,18 @@ function sourcePart(pick: Pick): string {
 
 /** These labels describe the proposed combination, not what the person eventually accepts. */
 export function Origins({ origins }: { origins: Candidate["origins"] }) {
+  const [open, setOpen] = useState(false);
   if (!origins) return null;
   return (
-    <details className="my-2 text-sm [overflow-wrap:anywhere]">
-      <summary className="cursor-pointer text-[13px] font-medium text-muted-foreground hover:text-foreground">
-        Origen de los cambios
-      </summary>
+    <Collapsible
+      indented
+      label="Origen de los cambios"
+      open={open}
+      onOpenChange={setOpen}
+      className="text-sm wrap-anywhere"
+    >
       <OriginList origins={origins} />
-    </details>
+    </Collapsible>
   );
 }
 
@@ -110,15 +119,20 @@ export function AcceptedOrigin({ target, id }: { target: HistoryTarget; id: stri
   const api = useApi();
   const proposal = useQuery({ ...candidateQuery(api, target, id), enabled: open });
   return (
-    <details className="my-2 text-sm [overflow-wrap:anywhere]" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer text-[13px] font-medium text-muted-foreground hover:text-foreground">
-        Origen de la propuesta
-      </summary>
+    <Collapsible
+      indented
+      label="Origen de la propuesta"
+      open={open}
+      onOpenChange={setOpen}
+      className="text-sm wrap-anywhere"
+    >
       {proposal.data ? (
         <>
           <p>
-            Partió de V{proposal.data.base}. {proposal.data.option?.approach} La comparación muestra qué aceptaste.
+            Partió de V{proposal.data.base}
+            {proposal.data.option?.approach ? ` · ${proposal.data.option.approach}` : ""}
           </p>
+          <p className="my-1 text-muted-foreground">La comparación muestra qué aceptaste.</p>
           {proposal.data.origins ? <OriginList origins={proposal.data.origins} /> : null}
         </>
       ) : proposal.error ? (
@@ -130,13 +144,13 @@ export function AcceptedOrigin({ target, id }: { target: HistoryTarget; id: stri
       ) : (
         <p role="status">Buscando el origen…</p>
       )}
-    </details>
+    </Collapsible>
   );
 }
 
 function OriginList({ origins }: { origins: NonNullable<Candidate["origins"]> }) {
   return (
-    <ul className="my-2 pl-5">
+    <ul className="grid gap-1">
       {origins.map(({ candidate, number, approach, picks }) => (
         <li key={candidate}>
           <strong>

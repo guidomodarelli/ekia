@@ -64,6 +64,51 @@ const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
+  it("muestra contexto y signos sin separar el cambio con dos líneas", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: COMPUTER });
+      page.setDefaultTimeout(6000);
+      const id = name === "webkit" ? "20261229-500001" : "20261229-500002";
+      const lines = Array.from({ length: 10 }, (_, i) => `Paso ${i + 1} del recorrido.`);
+      for (const phrase of ["Llegó una llamada.", "Anotá cuántos presupuestos enviaste."]) {
+        const response = await page.request.put(app.url + "/api/preproduction/scripts/" + id, {
+          data: script([...lines.slice(0, 6), phrase, ...lines.slice(6)]),
+          headers: asClaude,
+        });
+        expect(response.status(), `${issue}`).toBe(200);
+      }
+      await page.goto(app.url + "/preproduction#/g/" + id);
+      await page.getByRole("button", { name: /^Versiones, V2/ }).click();
+      const dialog = dialogOf(page);
+      await dialog.locator("del").first().waitFor();
+      const why =
+        "ERROR: falta contexto o se duplicaron separadores. POR QUÉ: se tiene que leer el cambio sin abrir las frases vecinas. CÓMO: revisá SameRows y Row en version-comparison.tsx.";
+      for (const line of lines.slice(3))
+        expect(await dialog.getByText(line, { exact: true }).isVisible(), `${why}`).toBe(true);
+      for (const sign of ["−", "+"])
+        expect(await dialog.getByText(sign, { exact: true }).isVisible(), `${why}`).toBe(true);
+      expect(
+        await dialog
+          .locator("[data-change]")
+          .evaluateAll((rows) => rows.map((row) => getComputedStyle(row).borderBottomWidth)),
+        `${why}`,
+      ).toEqual(["0px", "0px"]);
+      const recover = dialog.getByRole("button", { name: "Recuperar de V1", exact: true });
+      const button = (await recover.boundingBox())!;
+      const removed = (await dialog.locator("del").first().boundingBox())!;
+      expect(button.x + button.width, `${why}`).toBeLessThan(removed.x);
+      expect(Math.abs(button.y - removed.y), `${why}`).toBeLessThan(8);
+      await recover.focus();
+      expect(await dialog.locator("del").first().boundingBox(), `${why}`).toEqual(removed);
+      if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/diff-" + name + ".png" });
+      await dialog.getByRole("button", { name: "Ver 3 partes sin cambios" }).press("Enter");
+      expect(await dialog.getByText(lines[0]!, { exact: true }).isVisible(), `${why}`).toBe(true);
+    } finally {
+      await browser.close();
+    }
+  }, 30000);
+
   it("protege el pedido escrito mientras llega una idea y permite decidir después de recargar", async () => {
     const browser = await engine.launch();
     try {
@@ -231,11 +276,15 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
           "ERROR: Versiones perdió su marco o su salida. POR QUÉ: parece una página y no se entiende cómo volver. CÓMO: revisá el tamaño y la cabecera en ui/dialog.tsx.";
         expect(modal.x, `${framed}`).toBeGreaterThan(0);
         expect(modal.y, `${framed}`).toBeGreaterThan(0);
-        expect(await exit.innerText(), `${framed}`).toContain("Cerrar");
+        expect(await exit.innerText(), `${framed}`).toBe("");
+        expect(await exit.locator("svg").isVisible(), `${framed}`).toBe(true);
         const exitPosition = await exit.boundingBox();
 
         await comparePair(page, "4", "6");
         await dialog.getByText("el último cambio").first().waitFor();
+        const stats = dialog.getByRole("table", { name: "Las dos versiones en números" });
+        await stats.waitFor();
+        expect(await stats.getByRole("columnheader").allTextContents(), `${issue}`).toEqual(["V4", "V6", "Diferencia"]);
         const ratios = await dialog.locator("ins,del").evaluateAll((marks) => {
           // El resaltado es translúcido. Componerlo sobre el fondo real antes de medir el contraste.
           const canvas = document.createElement("canvas");
@@ -303,7 +352,13 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
         await dialog.getByText("Elegí dónde va esta frase").waitFor();
         // without a place there is nothing to save: that preview was of the whole version
         expect(await dialog.getByRole("button", { name: /^Guardar como V/ }).count(), `${issue}`).toBe(0);
-        await dialog.getByLabel("¿Dónde va?").selectOption({ label: "En lugar de «Mirá quién la tocó.»" });
+        const destination = dialog.getByRole("button", { name: "En lugar de «Mirá quién la tocó.»" });
+        const handle = dialog.getByText("Arrastrá desde acá o elegí un lugar", { exact: true });
+        if (process.env.SHOT)
+          await page.screenshot({ path: process.env.SHOT + "/place-" + name + "-" + screen + ".png" });
+        if (screen === "celular") await destination.press("Enter");
+        else await handle.dragTo(destination);
+        expect(await destination.getAttribute("aria-pressed"), `${issue}`).toBe("true");
         await dialog.getByText("Todavía no se guardó nada.").waitFor();
         await dialog.getByRole("button", { name: "Guardar como V10" }).press("Enter");
         await dialog.getByText("Guardaste V10.").waitFor();
@@ -474,6 +529,44 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
     90_000,
   );
 
+  it("omite la acción de quitar una frase ausente en una propuesta anterior", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: COMPUTER });
+      page.setDefaultTimeout(5000);
+      const id = name === "webkit" ? "20261229-951111" : "20261229-951112";
+      const path = app.url + "/api/preproduction/scripts/" + id;
+      const save = async (text: string) =>
+        page.request.put(path, { data: script([FIRST, text, LAST]), headers: asClaude });
+      expect((await save("Acá guardabas los libros.")).status(), `${issue}`).toBe(200);
+      const candidate = await page.request.post(app.url + "/api/history/scripts/" + id + "/candidates", {
+        data: { partes: script([FIRST, "¿Cuántos llamados recibiste?", LAST]).partes },
+        headers: asClaude,
+      });
+      expect(candidate.status(), `${issue}`).toBe(200);
+      expect((await save("Separá las compras por mes.")).status(), `${issue}`).toBe(200);
+      await page.goto(app.url + "/preproduction#/g/" + id);
+      await page.getByRole("button", { name: /^Versiones, V2/ }).press("Enter");
+      const dialog = dialogOf(page);
+      await dialog.getByRole("button", { name: /^Propuesta sobre V1/ }).press("Enter");
+      await dialog.getByText(/No hace falta quitarla/).waitFor();
+      expect(await dialog.getByRole("checkbox").count(), `${issue}`).toBe(1);
+      expect(await dialog.getByRole("checkbox", { name: /Incluir esta frase/ }).isVisible(), `${issue}`).toBe(true);
+      await dialog.getByRole("checkbox", { name: /Incluir esta frase/ }).click();
+      const end = dialog.getByRole("button", { name: "Al final", exact: true });
+      await dialog.getByText("Arrastrá desde acá o elegí un lugar", { exact: true }).dragTo(end);
+      expect(await end.getAttribute("aria-pressed"), `${issue}`).toBe("true");
+      if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/absent-" + name + ".png" });
+      await dialog.getByRole("button", { name: "Ver cómo queda" }).press("Enter");
+      await dialog.getByText("Todavía no se guardó nada.").waitFor();
+      expect((await (await page.request.get(path)).json()).partes[1].texto, `${issue}`).toBe(
+        "Separá las compras por mes.",
+      );
+    } finally {
+      await browser.close();
+    }
+  }, 30000);
+
   it("resuelve por partes una propuesta tardía sin pisar lo escrito a mano ni en otra pestaña", async () => {
     const browser = await engine.launch();
     try {
@@ -509,12 +602,12 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
       await again.focus();
       await page.unroute(base);
       await page.keyboard.press("Enter");
-      await dialog.getByText("Cambiaste el texto después de esta propuesta.").waitFor();
+      await dialog.getByText("La propuesta parte de una versión anterior.").waitFor();
       expect(
         invalidRequests,
         "ERROR: se consultó V0. POR QUÉ: el borrador no tiene número. CÓMO: reintentá solo las versiones guardadas en useVersionContent.",
       ).toEqual([]);
-      const mine = dialog.getByRole("listitem").filter({ hasText: "Ahora dice:" });
+      const mine = dialog.getByRole("listitem").filter({ hasText: "Texto actual:" });
       await mine.getByText("Mirá la hora de cada archivo.").waitFor();
       expect(await mine.getByRole("checkbox").isChecked(), `${issue}`).toBe(false);
       await dialog.getByText("1 de 2 cambios elegidos").waitFor();
@@ -561,7 +654,7 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
       await dialog.getByRole("button", { name: "Ver cómo queda" }).press("Enter");
       await dialog.getByRole("button", { name: /^Guardar como V/ }).press("Enter");
       await dialog.getByText(/^Guardaste V/).waitFor();
-      expect(await dialog.getByText("Propuestas sin resolver").count()).toBe(0);
+      expect(await dialog.getByText("Propuestas pendientes").count()).toBe(0);
       const saved = await (await page.request.get(path)).json();
       expect([saved.partes.map(({ texto }: { texto: string }) => texto), saved.cierre], `${issue}`).toEqual([
         ["Abrí las dos a la vez.", "Mirá la hora de cada archivo.", LAST],

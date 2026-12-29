@@ -82,7 +82,7 @@ describe.each(Object.entries(BROWSERS))("Opciones en %s", (name, engine) => {
         await next.press("Enter");
         await heading("Opción 2 · Desde el error");
         expect(await next.evaluate((button) => button === button.ownerDocument.activeElement), `${issue}`).toBe(true);
-        await dialog.getByText("2 de 4").waitFor();
+        await dialog.getByText("Pendientes · 2 de 4").waitFor();
         await dialog.getByRole("button", { name: "Marcar la opción 2 como favorita" }).press("Enter");
         await dialog.getByRole("button", { name: "Sacar la opción 2 de favoritas" }).waitFor();
 
@@ -231,7 +231,7 @@ describe.each(Object.entries(BROWSERS))("Exploración en %s", (name, engine) => 
         await dialog.getByText(/^Cambios elegidos: \d+ de la 1, \d+ de la 2$/).waitFor();
         await press("Ver la combinación");
         await dialog.getByText("Origen de los cambios").press("Enter");
-        const origins = dialog.locator("details").filter({ hasText: "Origen de los cambios" });
+        const origins = dialog.getByRole("region", { name: "Comparación" });
         await origins.getByText(/Opción 1 · Relato/).waitFor();
         await origins.getByText(/Opción 2 · Ejemplo/).waitFor();
         await press("Ver cómo queda");
@@ -269,11 +269,37 @@ describe.each(Object.entries(BROWSERS))("Exploración en %s", (name, engine) => 
         await dialog.getByLabel("Hasta", { exact: true }).selectOption("2");
         await dialog.getByText("Origen de la propuesta", { exact: true }).press("Enter");
 
-        const evidence = dialog.locator("details").filter({ hasText: "Origen de la propuesta" });
+        const evidence = dialog.getByRole("complementary", { name: "Detalles de las versiones" });
         await evidence.getByText(/Opción 1 · Relato/).waitFor();
         await evidence.getByText(/Opción 2 · Ejemplo/).waitFor();
         expect(await evidence.textContent()).toContain("Relato");
         expect(await evidence.textContent()).toContain("Ejemplo");
+        const spacing =
+          "ERROR: los detalles de Versiones se mezclan con sus títulos. POR QUÉ: deben mostrar qué controla cada botón. CÓMO: revisá la sangría y la separación de Collapsible en history.";
+        const notes = evidence.getByRole("button", { name: "Nombre y notas de la V2" });
+        await notes.press("Enter");
+        await evidence.getByText("Explorar otra dirección", { exact: true }).press("Enter");
+        await evidence.getByText(/Faro parte de V2/).waitFor();
+        expect(await evidence.getByRole("button", { name: /^Nombre y notas/ }).count(), `${spacing}`).toBe(1);
+        const headers = evidence.getByRole("button", { expanded: true });
+        const items = [
+          evidence.getByText("Nombre", { exact: true }),
+          evidence.getByText(/Partió de V/),
+          evidence.getByText(/Faro parte de V2/),
+        ];
+        await evidence.scrollIntoViewIfNeeded();
+        if (process.env.SHOT)
+          await page.screenshot({ path: process.env.SHOT + "/sections-" + kind + "-" + name + ".png" });
+        expect(await headers.count(), `${spacing}`).toBe(3);
+        for (const [index, item] of items.entries()) {
+          const head = (await headers.nth(index).boundingBox())!;
+          const body = (await item.boundingBox())!;
+          expect(body.x - head.x, `${spacing}`).toBeGreaterThanOrEqual(20);
+          expect(body.y - head.y - head.height, `${spacing}`).toBeGreaterThanOrEqual(6);
+        }
+        expect(await dialog.evaluate((node) => node.scrollWidth - node.clientWidth), `${spacing}`).toBeLessThanOrEqual(
+          0,
+        );
       } finally {
         await browser.close();
       }

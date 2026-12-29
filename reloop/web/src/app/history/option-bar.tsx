@@ -125,7 +125,7 @@ export function OptionBar({
           </Button>
         ) : null}
         <p role="status" aria-label={title} className={option.of > 1 ? "m-0 text-sm tabular-nums" : "sr-only"}>
-          {option.of > 1 ? `${option.number} de ${option.of}` : "Una opción"}
+          {option.of > 1 ? `Pendientes · ${place + 1} de ${options.length}` : "Una opción"}
         </p>
         {several ? (
           <Button variant="ghost" size="icon-sm" aria-label="Opción siguiente" onClick={go(1)}>

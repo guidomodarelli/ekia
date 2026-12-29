@@ -68,15 +68,19 @@ export function ProposalReview({
   const { choices, places } = decided;
 
   const changes = incomingChanges(diff, original, proposal, current);
-  const incoming = new Map(changes.map((one) => [one.key, one]));
+  const actionable = changes.filter((change) => !change.absent || change.picks === null);
+  const incoming = new Map(actionable.map((one) => [one.key, one]));
   // over the text it was written from, a proposal goes in as it is unless the person leaves something out
   const chosen = (key: string) => choices[key] ?? (!combination && (!late || incoming.get(key)?.safe === true));
   const chosenKeys = [...incoming.keys()].filter(chosen);
   const whole = !combination && !late && chosenKeys.length === incoming.size;
   const units = late ? [] : addressed.flatMap(({ unit }) => (unit ? [unit] : []));
-  const picks = chosenPicks(changes, chosen, places, units);
+  const picks = chosenPicks(actionable, chosen, places, units);
   const missingPlace = !whole && picks === null;
-  const split = splitChanges(linkedChanges(diff), chosen);
+  const split = splitChanges(
+    linkedChanges(diff).filter(({ keys }) => keys.every((key) => incoming.has(key))),
+    chosen,
+  );
   // the chosen opening or closing only leaves when another one takes its place
   const needed = new Map(
     changes.flatMap(({ key, needs }) => (needs && chosen(key) && !chosen(needs) ? [[key, needs] as const] : [])),
@@ -106,7 +110,14 @@ export function ProposalReview({
     index?: number | null,
     action = "Usar esta versión",
   ) => {
-    const now = incoming.get(key)?.now ?? null;
+    const change = incoming.get(key);
+    if (!change)
+      return (
+        <p className="m-0 text-sm text-muted-foreground">
+          Esta frase ya no está en la versión actual. No hace falta quitarla.
+        </p>
+      );
+    const now = change.now;
     const partners = missingPartners(key);
     const answers = commentsAbout(addressed, list ?? key, before, proposed, index);
     return (
@@ -117,9 +128,14 @@ export function ProposalReview({
             {answers.map((text) => `«${text}»`).join(" y ")}
           </p>
         ) : null}
+        {change.absent ? (
+          <p className="m-0 text-sm text-muted-foreground">
+            La frase original ya no está. Elegí dónde insertar la propuesta.
+          </p>
+        ) : null}
         {now === null ? null : (
           <p className="m-0 border-l-2 border-warning pl-3 text-sm [overflow-wrap:anywhere]">
-            <span className="font-medium">Ahora dice:</span> {now}
+            <span className="font-medium">Texto actual:</span> {now}
           </p>
         )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -188,8 +204,8 @@ export function ProposalReview({
   return (
     <>
       {late ? (
-        <Notice tone="warning" title="Cambiaste el texto después de esta propuesta.">
-          Lo tuyo sigue como está. Elegí qué partes sumar.
+        <Notice tone="warning" title="La propuesta parte de una versión anterior.">
+          Comparás el texto original con la propuesta. Elegí qué cambios sumar a la versión actual.
         </Notice>
       ) : null}
       <VersionComparison
@@ -251,7 +267,13 @@ export function ProposalReview({
                 ? "Falta elegir dónde va una frase."
                 : needed.size
                   ? "Un cambio no puede entrar sin el que va con él."
-                  : `${chosenKeys.length} de ${incoming.size} cambios elegidos`}
+                  : incoming.size === 0
+                    ? "No quedan cambios para aplicar."
+                    : incoming.size === 1
+                      ? chosenKeys.length
+                        ? "1 cambio elegido"
+                        : "1 cambio disponible"
+                      : `${chosenKeys.length} de ${incoming.size} cambios elegidos`}
             </p>
           </>
         )}

@@ -1,5 +1,5 @@
 /**
- * The engine of «Leer mientras grabo», without React: it says each sentence (the computer's voice), listens to the
+ * The engine of «Leer mientras grabo», without React: it listens to the
  * person (Chrome's speech recognition), lights up the words already said, and moves on when the sentence is complete
  * or asks for it again when a part is missing. It keeps everything the reader shows in one {@link ReadingView} that
  * changes as a whole (the component reads it with `useSyncExternalStore`), and its timers and the recognition in its
@@ -9,31 +9,21 @@
  */
 import { savePreference } from "../../../lib/preferences.ts";
 import { PREPRODUCTION_STORAGE_KEYS } from "../preproduction-constants.ts";
-import { countWords } from "../script-text.ts";
 import {
   playSound,
   speechRecognition,
-  stopVoice,
-  utteranceFor,
   wakeAudio,
   type ReadingSound,
   type SpeechErrorEvent,
   type SpeechRecognitionLike,
   type SpeechResultEvent,
 } from "./reading-audio.ts";
-import {
-  alignWords,
-  normalizeWord,
-  sentenceWords,
-  speakableText,
-  type Alignment,
-  type ReadingSentence,
-} from "./reading-match.ts";
+import { alignWords, normalizeWord, sentenceWords, type Alignment, type ReadingSentence } from "./reading-match.ts";
 
 /** How it works, one step at a time. */
 export const TUTORIAL_STEPS = [
   "Poné la compu al costado de la cámara, con el volumen bajo, y arrancá a grabar con el teléfono.",
-  "Reloop te dice una frase y vos la repetís mirando a cámara. Mientras hablás, se iluminan las palabras que ya dijiste.",
+  "Leé cada frase en pantalla y decila mirando a cámara. Mientras hablás, se iluminan las palabras que ya dijiste.",
   "Si la dijiste completa, en un segundo suena una campanita y pasa a la que sigue. Si faltó una parte, suena un aviso y la volvés a decir.",
 ];
 /** What the browser keeps once the steps were seen. */
@@ -44,12 +34,6 @@ const SILENCE_BEFORE_CHIME_MS = 1000;
 const PAUSE_BEFORE_INCOMPLETE_MS = 1900;
 const NEXT_SENTENCE_MS = 1000;
 const LISTEN_AGAIN_AFTER_MISS_MS = 1300;
-const READ_AGAIN_IF_SILENT_MS = 4000;
-const AFTER_VOICE_MS = 250;
-const VOICE_START_DELAY_MS = 60;
-/** In case Chrome does not say the voice finished: a fixed part and a part per word. */
-const VOICE_TIMEOUT_BASE_MS = 3000;
-const VOICE_TIMEOUT_PER_WORD_MS = 650;
 const RESTART_LISTENING_MS = 120;
 const RESTART_AFTER_NETWORK_ERROR_MS = 2000;
 const NETWORK_ERROR_WINDOW_MS = 3000;
@@ -57,16 +41,14 @@ const NETWORK_ERROR_WINDOW_MS = 3000;
 const HEARD_TAIL_CHARACTERS = 140;
 const MISSING_PART = "Faltó una parte: decila de nuevo, completa";
 
-type Phase = "" | "lee" | "oye" | "bien" | "mal" | "fin";
-/** The footer's status: reading out loud, listening, good, a part missing (or nothing). */
-export type ReadingStatusKind = "" | "lee" | "oye" | "bien" | "mal";
+type Phase = "" | "oye" | "bien" | "mal" | "fin";
+/** The footer's status: listening, good, a part missing (or nothing). */
+export type ReadingStatusKind = "" | "oye" | "bien" | "mal";
 
 /** The person's choices, as the browser kept them. */
 export interface ReadingPreferences {
   tutorialStep: number;
-  voiceOn: boolean;
   soundsOn: boolean;
-  voiceName: string;
 }
 
 /** Everything the reader shows. */
@@ -112,10 +94,7 @@ export interface ReadingEngine {
   /** «Repetir la frase» (from the end, it starts again). */
   repeat: () => void;
   startAgain: () => void;
-  toggleVoice: () => void;
   toggleSounds: () => void;
-  chooseVoice: (name: string) => void;
-  testVoice: () => void;
   /** Whether the script is recorded now (the page may change it while the reader is open). */
   setRecorded: (recorded: boolean) => void;
   /**
@@ -164,10 +143,8 @@ export function createReadingEngine(options: ReadingEngineOptions): ReadingEngin
   let expected: string[] = [];
   let attempt = 0;
   let recognition: SpeechRecognitionLike | null = null;
-  let utterance: SpeechSynthesisUtterance | null = null;
   let accumulated = "";
   let session = "";
-  let spoke = false;
   let statusWasMiss = false;
   let networkErrorAt = 0;
   let done = new Set<number>();
@@ -195,59 +172,26 @@ export function createReadingEngine(options: ReadingEngineOptions): ReadingEngin
     recognition = null;
     current?.abort();
   }
-  function stopSpeaking(): void {
-    utterance = null;
-    stopVoice();
-  }
-
   function goToSentence(target: number): void {
     if (target >= sentences.length && phase === "fin") return;
     clearTimers();
     stopListening();
-    stopSpeaking();
     if (target >= sentences.length) return finishReading();
     index = Math.max(0, target);
     phase = "";
     expected = sentenceWords(sentences[index]!.html).expected;
     update({ current: index, heard: "" });
-    readSentence();
-  }
-
-  function readSentence(): void {
-    clearTimers();
-    stopListening();
-    stopSpeaking();
-    if (!on || phase === "fin") return;
-    const sentence = sentences[index];
-    if (!sentence) return;
-    update({ alignment: null, missing: null, sentenceOk: false });
-    if (!view.voiceOn || !("speechSynthesis" in window)) return listen();
-    phase = "lee";
-    showStatus("lee", "Escuchá…");
-    const spoken = utteranceFor(speakableText(sentence.html), view.voiceName);
-    utterance = spoken;
-    const onSpoken = () => {
-      if (utterance !== spoken || phase !== "lee") return;
-      phase = "";
-      setTimer("after-voice", listen, AFTER_VOICE_MS);
-    };
-    spoken.addEventListener("end", onSpoken);
-    spoken.addEventListener("error", onSpoken);
-    setTimer("voice-timeout", onSpoken, VOICE_TIMEOUT_BASE_MS + countWords(sentence.html) * VOICE_TIMEOUT_PER_WORD_MS);
-    setTimeout(() => {
-      if (utterance === spoken && phase === "lee") speechSynthesis.speak(spoken);
-    }, VOICE_START_DELAY_MS);
+    listen();
   }
 
   function listen(): void {
-    if (!on) return;
+    if (!on || phase === "fin") return;
     clearTimers();
     stopListening();
     phase = "oye";
     accumulated = "";
     session = "";
-    spoke = false;
-    update({ alignment: null, missing: null, heard: "" });
+    update({ alignment: null, missing: null, heard: "", sentenceOk: false });
     if (!hasRecognition) return showStatus("oye", "Decila y pasá con →");
     showStatus("oye", "Tu turno");
     startListening();
@@ -323,7 +267,6 @@ export function createReadingEngine(options: ReadingEngineOptions): ReadingEngin
     if (phase !== "oye") return;
     const heard = text.split(/\s+/).map(normalizeWord).filter(Boolean);
     if (!heard.length) return;
-    spoke = true;
     const result = alignWords(expected, heard);
     update({
       alignment: result,
@@ -335,7 +278,6 @@ export function createReadingEngine(options: ReadingEngineOptions): ReadingEngin
     }
     clearTimer("good");
     clearTimer("miss");
-    clearTimer("read-again");
     if (result.complete) setTimer("good", onCorrect, SILENCE_BEFORE_CHIME_MS);
     else setTimer("miss", () => onIncomplete(result), PAUSE_BEFORE_INCOMPLETE_MS);
   }
@@ -369,14 +311,6 @@ export function createReadingEngine(options: ReadingEngineOptions): ReadingEngin
         listen();
         showStatus("mal", MISSING_PART);
         statusWasMiss = true;
-        // if the person does not start, it says the sentence again
-        setTimer(
-          "read-again",
-          () => {
-            if (phase === "oye" && !spoke && view.voiceOn) readSentence();
-          },
-          READ_AGAIN_IF_SILENT_MS,
-        );
       },
       LISTEN_AGAIN_AFTER_MISS_MS,
     );
@@ -385,7 +319,6 @@ export function createReadingEngine(options: ReadingEngineOptions): ReadingEngin
   function finishReading(): void {
     clearTimers();
     stopListening();
-    stopSpeaking();
     phase = "fin";
     index = sentences.length;
     sound("fin");
@@ -416,7 +349,6 @@ export function createReadingEngine(options: ReadingEngineOptions): ReadingEngin
     phase = "";
     clearTimers();
     stopListening();
-    stopSpeaking();
     void wakeLock?.release().catch((releaseError: unknown) => console.warn("reading-engine:wakeLock", releaseError));
     wakeLock = null;
   }
@@ -457,35 +389,17 @@ export function createReadingEngine(options: ReadingEngineOptions): ReadingEngin
     goToTutorialStep,
     previousSentence: () => goToSentence(Math.max(0, index - 1)),
     nextSentence: () => goToSentence(index + 1),
-    repeat: () => (phase === "fin" ? goToSentence(0) : readSentence()),
+    repeat: () => (phase === "fin" ? goToSentence(0) : listen()),
     startAgain: () => {
       done = new Set();
       update({ doneCount: 0, finished: false });
       phase = "";
       goToSentence(0);
     },
-    toggleVoice: () => {
-      const voiceOn = !view.voiceOn;
-      update({ voiceOn });
-      savePreference(PREPRODUCTION_STORAGE_KEYS.readingVoice, voiceOn ? "si" : "no");
-      if (!voiceOn && phase === "lee") {
-        stopSpeaking();
-        listen();
-      }
-    },
     toggleSounds: () => {
       const soundsOn = !view.soundsOn;
       update({ soundsOn });
       savePreference(PREPRODUCTION_STORAGE_KEYS.readingSounds, soundsOn ? "si" : "no");
-    },
-    chooseVoice: (name) => {
-      update({ voiceName: name });
-      savePreference(PREPRODUCTION_STORAGE_KEYS.readingVoiceName, name);
-    },
-    testVoice: () => {
-      if (!("speechSynthesis" in window)) return;
-      stopSpeaking();
-      speechSynthesis.speak(utteranceFor("Hola. Así te voy a decir cada frase.", view.voiceName));
     },
     setRecorded: (now) => {
       recorded = now;
@@ -511,7 +425,7 @@ export function createReadingEngine(options: ReadingEngineOptions): ReadingEngin
         return true;
       }
       if (event.key === " ") {
-        if (phase !== "fin") readSentence();
+        if (phase !== "fin") listen();
       } else if (event.key === "ArrowRight") goToSentence(index + 1);
       else if (event.key === "ArrowLeft") goToSentence(Math.max(0, index - 1));
       else return false;

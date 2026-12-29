@@ -83,17 +83,11 @@ export function selectedIn(regionId: string, open: OpenText): Selected | null {
 const fieldElement = (regionId: string, field: string): HTMLElement | null =>
   document.getElementById(regionId)?.querySelector<HTMLElement>(`[${CHAT_FIELD_ATTRIBUTE}="${field}"]`) ?? null;
 
-/** Says that the person wants to comment on a whole text of the document. The chat selects it and opens the box. */
+/** Says that the person wants to comment on a whole text of the document. The chat opens the box without moving the selection. */
 export const COMMENT_EVENT = "reloop:comment-field";
 export const askToComment = (field: string): void => {
   window.dispatchEvent(new CustomEvent(COMMENT_EVENT, { detail: field }));
 };
-
-/** Selects a whole text of the document, as the person would. */
-export function selectField(regionId: string, field: string): void {
-  const element = fieldElement(regionId, field);
-  if (element) window.getSelection()?.selectAllChildren(element);
-}
 
 /** The range of those letters of an element, counted as {@link readWords} reads them. */
 function lettersRange(element: HTMLElement, from: number, length: number): Range | null {

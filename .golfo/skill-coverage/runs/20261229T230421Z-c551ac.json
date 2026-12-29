@@ -1,0 +1,91 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/cierre-paralelo-plegables",
+    "commit": "6c9625122ce1250f248cb9f0cf9c3ea2b758c3a5",
+    "fingerprint": "sha256:40b700f53143afc61938dd7659e7f54e788ea85f6730c1c4fca31157ab6c77b4",
+    "uncommittedFiles": [
+      "reloop/web/src/app/document-chat/selection-place.ts",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx"
+    ],
+    "fileCount": 290,
+    "inputCount": 306
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T23:04:21.840Z",
+      "source": "attested",
+      "summary": "Los cierres largos conservan el título separado y los controles alineados."
+    },
+    {
+      "command": "cd reloop && bun run test tests/app/preproduction-page.test.tsx -t \"votes|vote|compares the chosen\"",
+      "durationMs": 2488,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "ed91ec6450ed449bd31005d8d9f936c0ca89440b51997f20e8e694605d12850e",
+      "recordedAt": "2026-12-29T23:04:24.396Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T23:04:24.459Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [
+    "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
+  ],
+  "recordedAt": "2026-12-29T23:04:24.585Z",
+  "result": "partial",
+  "runId": "20261229T230421Z-c551ac",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "previous run was partial and there is no verified coverage: only a full analysis can accredit the unit"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/selection-place.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis",
+      "whole unit scripts.review"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Los cierres largos conservan el título separado y los controles alineados.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T23:04:21.773Z",
+  "unitId": "scripts.review"
+}

@@ -15,15 +15,7 @@
  * person types. A folded hook stays in the page for the same reason. What is unfolded lives in the page, so a new version
  * does not close it.
  */
-import {
-  useEffect,
-  useEffectEvent,
-  useImperativeHandle,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "cn";
 import { useNavigate } from "@tanstack/react-router";
@@ -54,6 +46,7 @@ import { CameraViewer } from "./camera/camera-viewer.tsx";
 import { AUTOSAVE_DELAY_MS, FREE_DURATION, MAX_EXTRA_HOOKS } from "./preproduction-constants.ts";
 import { SparklesIcon } from "./preproduction-icons.tsx";
 import { ReadingMode, type ReadingScript } from "./reading/reading-mode.tsx";
+import { CompareOpenings } from "./compare-openings.tsx";
 import { hasLocalWorkspace } from "../../lib/device.ts";
 import { RelatedPieces } from "../production/related-pieces.tsx";
 import { ScriptActions, ScriptVersions } from "./script-actions.tsx";
@@ -96,6 +89,9 @@ import {
   scriptTextToCopy,
   storedTextOf,
 } from "./script-text.ts";
+
+const PHRASE_BODY =
+  "min-w-0 @min-[34rem]/script:grid @min-[34rem]/script:grid-cols-[minmax(0,1fr)_auto] @min-[34rem]/script:items-start";
 
 export const SCRIPT_SECTION_ID = "guion-abierto";
 const CONFLICT_TOAST_MS = 9000;
@@ -219,7 +215,6 @@ export function ScriptEditor({
   versionsLabel,
   unfolded,
   onUnfold,
-  listen,
 }: {
   script: Script;
   wordsPerSecond: number;
@@ -228,8 +223,6 @@ export function ScriptEditor({
   /** Which version it is («V6»), on the button that opens them. */
   versionsLabel: string;
   unfolded: ScriptUnfolded;
-  /** «Escuchar», among the actions. */
-  listen?: ReactNode;
 } & ScriptEditorEvents) {
   const projectDialogs = useProjectDialogs();
   const navigate = useNavigate();
@@ -994,7 +987,17 @@ export function ScriptEditor({
       <ScriptAside
         versions={
           <>
-            {!shortText ? listen : null}
+            {!shortText && variants.length ? (
+              <CompareOpenings
+                scriptId={script.id}
+                durations={<ScriptDurations versions={versions} requestedSeconds={requestedSeconds} />}
+                pace={script.ritmo || wordsPerSecond}
+                openings={[
+                  { ...chosenHook, dice: lineTexts.hook },
+                  ...variants.map((row, index) => ({ ...row.saved, dice: variantTexts[index] ?? "" })),
+                ]}
+              />
+            ) : null}
             <ScriptVersions
               label={versionsLabel}
               disabled={!online || changingStatus || moving || afterSave?.action === "versions"}
@@ -1058,14 +1061,16 @@ export function ScriptEditor({
             ),
           }}
         >
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-            {shortText ? (
-              <ReadingTime phrases={[lineTexts.hook, ...lineTexts.parts, lineTexts.closing]} />
-            ) : (
-              <ScriptDurations versions={versions} requestedSeconds={requestedSeconds} />
-            )}
-          </div>
-          <div className="mt-4 border-t border-border pt-4 text-foreground">
+          {shortText || versions.length === 1 ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+              {shortText ? (
+                <ReadingTime phrases={[lineTexts.hook, ...lineTexts.parts, lineTexts.closing]} />
+              ) : (
+                <ScriptDurations versions={versions} requestedSeconds={requestedSeconds} />
+              )}
+            </div>
+          ) : null}
+          <div className="not-first:mt-4 not-first:border-t border-border not-first:pt-4 text-foreground">
             <ScriptDecisions decisions={decisions} online={online} onChange={changeDecisions} />
             <ScriptCuts scriptId={script.id} editado={reviewed.editado} />
             {script.idea ? (
@@ -1104,7 +1109,12 @@ export function ScriptEditor({
             <DeliveryToggle shown={deliveryShown} onChange={setDeliveryShown} />
           </div>
         ) : null}
-        <ol className="m-0 mt-4 grid list-none gap-3.5 p-0" aria-label="Tu guion" inert={moving} aria-busy={moving}>
+        <ol
+          className="@container/script m-0 mt-4 grid list-none gap-3.5 p-0"
+          aria-label="Tu guion"
+          inert={moving}
+          aria-busy={moving}
+        >
           <OptionBlock
             key={`hook-${opening.key}`}
             order={hookOrder}
@@ -1114,7 +1124,7 @@ export function ScriptEditor({
             <LineTime start={startOf(0)} labeled />
             <div className="min-w-0">
               {versions.length > 1 ? (
-                <OptionLabel order={hookOrder} index={0} name="G1 · Trial Reel" detail="Tiempos de esta versión" />
+                <OptionLabel order={hookOrder} index={0} name="G1 · Trial Reel" />
               ) : (
                 <PhraseLabel name="Gancho" />
               )}
@@ -1125,23 +1135,32 @@ export function ScriptEditor({
                 onShow={showPassage}
                 onVersion={showVersion}
               />
-              <PhraseWithCamera
-                phraseName="el gancho"
-                shotCount={hookShots.length}
-                onOpenCamera={() => openCamera("hook")}
-              >
-                <EditableLine
-                  label="Gancho"
-                  field="hook-1"
-                  html={hookHtml}
-                  className="font-semibold"
-                  lineRef={(element) => {
-                    lines.current.hook = element;
-                  }}
-                  onInput={onLineInput}
-                  onLeave={() => void saveTexts()}
+              <div className={PHRASE_BODY}>
+                <PhraseWithCamera
+                  phraseName="el gancho"
+                  shotCount={hookShots.length}
+                  onOpenCamera={() => openCamera("hook")}
+                >
+                  <EditableLine
+                    label="Gancho"
+                    field="hook-1"
+                    html={hookHtml}
+                    className="font-semibold"
+                    lineRef={(element) => {
+                      lines.current.hook = element;
+                    }}
+                    onInput={onLineInput}
+                    onLeave={() => void saveTexts()}
+                  />
+                </PhraseWithCamera>
+                <PhraseReview
+                  tools={reviewTools}
+                  id="hook-1"
+                  name="el gancho"
+                  text={lineTexts.hook}
+                  savedText={reviewed.ganchos[0]?.dice ?? ""}
                 />
-              </PhraseWithCamera>
+              </div>
               <PassageNotes
                 script={reviewed}
                 at="G"
@@ -1150,13 +1169,6 @@ export function ScriptEditor({
                 jump={passageJump}
               />
               <DeliveryNote note={chosenHook?.como_decirlo} shown={deliveryShown} />
-              <PhraseReview
-                tools={reviewTools}
-                id="hook-1"
-                name="el gancho"
-                text={lineTexts.hook}
-                savedText={reviewed.ganchos[0]?.dice ?? ""}
-              />
             </div>
           </OptionBlock>
           <li className={cn("-mt-2", UNDER_FIRST_COLUMN)}>
@@ -1199,25 +1211,36 @@ export function ScriptEditor({
                             }
                           />
                         ) : null}
-                        <PhraseWithCamera
-                          phraseName={`el gancho ${label}`}
-                          shotCount={row.saved.tomas?.length ?? 0}
-                          onOpenCamera={() => openCamera(`variant-${row.key}`)}
-                        >
-                          <EditableLine
-                            label={`Gancho ${label}`}
-                            field={`hook-${number}`}
-                            html={row.initial}
-                            placeholder="Escribí otra forma de arrancar el video…"
-                            className="font-medium"
-                            lineRef={(element) => {
-                              if (element) lines.current.variants.set(row.key, element);
-                              else lines.current.variants.delete(row.key);
-                            }}
-                            onInput={onVariantInput}
-                            onLeave={() => void saveVariants()}
-                          />
-                        </PhraseWithCamera>
+                        <div className={PHRASE_BODY}>
+                          <PhraseWithCamera
+                            phraseName={`el gancho ${label}`}
+                            shotCount={row.saved.tomas?.length ?? 0}
+                            onOpenCamera={() => openCamera(`variant-${row.key}`)}
+                          >
+                            <EditableLine
+                              label={`Gancho ${label}`}
+                              field={`hook-${number}`}
+                              html={row.initial}
+                              placeholder="Escribí otra forma de arrancar el video…"
+                              className="font-medium"
+                              lineRef={(element) => {
+                                if (element) lines.current.variants.set(row.key, element);
+                                else lines.current.variants.delete(row.key);
+                              }}
+                              onInput={onVariantInput}
+                              onLeave={() => void saveVariants()}
+                            />
+                          </PhraseWithCamera>
+                          {!empty ? (
+                            <PhraseReview
+                              tools={reviewTools}
+                              id={`hook-${number}`}
+                              name={`el gancho ${number}`}
+                              text={variantTexts[index] ?? ""}
+                              savedText={reviewed.variantes?.[number - 2]?.dice ?? ""}
+                            />
+                          ) : null}
+                        </div>
                         <PassageNotes
                           jump={passageJump}
                           script={reviewed}
@@ -1229,15 +1252,6 @@ export function ScriptEditor({
                           }
                         />
                         <DeliveryNote note={row.saved.como_decirlo} shown={deliveryShown} />
-                        {!empty ? (
-                          <PhraseReview
-                            tools={reviewTools}
-                            id={`hook-${number}`}
-                            name={`el gancho ${number}`}
-                            text={variantTexts[index] ?? ""}
-                            savedText={reviewed.variantes?.[number - 2]?.dice ?? ""}
-                          />
-                        ) : null}
                       </div>
                       <IconButton
                         label={`Quitar el gancho ${label}`}
@@ -1271,31 +1285,33 @@ export function ScriptEditor({
             <li key={index} className={cn(LINE_GRID, "group/phrase")}>
               <LineTime start={startOf(index + 1)} />
               <div className="min-w-0">
-                <PhraseWithCamera
-                  phraseName={`la línea ${index + 1}`}
-                  shotCount={script.partes[index]?.tomas?.length ?? 0}
-                  onOpenCamera={() => openCamera(`line-${index}`)}
-                >
-                  <EditableLine
-                    label={`Línea ${index + 1}`}
-                    field={`body-${index + 1}`}
-                    html={html}
-                    lineRef={(element) => {
-                      lines.current.parts[index] = element;
-                    }}
-                    onInput={onLineInput}
-                    onLeave={() => void saveTexts()}
+                <div className={PHRASE_BODY}>
+                  <PhraseWithCamera
+                    phraseName={`la línea ${index + 1}`}
+                    shotCount={script.partes[index]?.tomas?.length ?? 0}
+                    onOpenCamera={() => openCamera(`line-${index}`)}
+                  >
+                    <EditableLine
+                      label={`Línea ${index + 1}`}
+                      field={`body-${index + 1}`}
+                      html={html}
+                      lineRef={(element) => {
+                        lines.current.parts[index] = element;
+                      }}
+                      onInput={onLineInput}
+                      onLeave={() => void saveTexts()}
+                    />
+                  </PhraseWithCamera>
+                  <PhraseReview
+                    tools={reviewTools}
+                    id={`body-${index + 1}`}
+                    name={`la línea ${index + 1}`}
+                    text={lineTexts.parts[index] ?? ""}
+                    savedText={reviewed.partes[index]?.texto ?? ""}
                   />
-                </PhraseWithCamera>
+                </div>
                 <PassageNotes script={reviewed} at={`B${index + 1}`} unsaved={readingUnsaved} jump={passageJump} />
                 <DeliveryNote note={script.partes[index]?.como_decirlo} shown={deliveryShown} />
-                <PhraseReview
-                  tools={reviewTools}
-                  id={`body-${index + 1}`}
-                  name={`la línea ${index + 1}`}
-                  text={lineTexts.parts[index] ?? ""}
-                  savedText={reviewed.partes[index]?.texto ?? ""}
-                />
               </div>
             </li>
           ))}
@@ -1309,33 +1325,35 @@ export function ScriptEditor({
               <LineTime start={startOf(partHtml.length + 1)} labeled />
               <div className="min-w-0">
                 <OptionLabel order={closingOrder} index={0} name={closing.name} />
-                <PhraseWithCamera
-                  phraseName={closing.phrase}
-                  shotCount={closingShots.length}
-                  onOpenCamera={() => openCamera("closing")}
-                >
-                  <EditableLine
-                    label={closing.name}
-                    field={closingReviewId(1)}
-                    html={closings.chosen}
-                    placeholder={closing.placeholder}
-                    className="font-semibold"
-                    lineRef={(element) => {
-                      lines.current.closing = element;
-                    }}
-                    onInput={onLineInput}
-                    onLeave={() => void saveTexts()}
+                <div className={PHRASE_BODY}>
+                  <PhraseWithCamera
+                    phraseName={closing.phrase}
+                    shotCount={closingShots.length}
+                    onOpenCamera={() => openCamera("closing")}
+                  >
+                    <EditableLine
+                      label={closing.name}
+                      field={closingReviewId(1)}
+                      html={closings.chosen}
+                      placeholder={closing.placeholder}
+                      className="font-semibold"
+                      lineRef={(element) => {
+                        lines.current.closing = element;
+                      }}
+                      onInput={onLineInput}
+                      onLeave={() => void saveTexts()}
+                    />
+                  </PhraseWithCamera>
+                  <PhraseReview
+                    tools={reviewTools}
+                    id="closing"
+                    name="el cierre"
+                    text={lineTexts.closing}
+                    savedText={reviewed.cierre ?? ""}
                   />
-                </PhraseWithCamera>
+                </div>
                 <PassageNotes script={reviewed} at="C" unsaved={readingUnsaved} jump={passageJump} />
                 <DeliveryNote note={script.cierre_como_decirlo} shown={deliveryShown} />
-                <PhraseReview
-                  tools={reviewTools}
-                  id="closing"
-                  name="el cierre"
-                  text={lineTexts.closing}
-                  savedText={reviewed.cierre ?? ""}
-                />
               </div>
             </OptionBlock>
           )}
@@ -1359,18 +1377,20 @@ export function ScriptEditor({
                         {closingOrder ? (
                           <OptionLabel order={closingOrder} index={index + 1} name={`Cierre ${index + 2}`} />
                         ) : null}
-                        <p
-                          className={cn("m-0 text-muted-foreground", PHRASE_TEXT, KEY_WORDS)}
-                          {...{ [CHAT_FIELD_ATTRIBUTE]: closingReviewId(index + 2) }}
-                          dangerouslySetInnerHTML={{ __html: scriptHtml(other) }}
-                        />
-                        <PhraseReview
-                          tools={reviewTools}
-                          id={closingReviewId(index + 2)}
-                          name={`el cierre ${index + 2}`}
-                          text={other}
-                          savedText={reviewed.cierres_extra?.[index] ?? ""}
-                        />
+                        <div className={PHRASE_BODY}>
+                          <p
+                            className={cn("m-0 text-muted-foreground", PHRASE_TEXT, KEY_WORDS)}
+                            {...{ [CHAT_FIELD_ATTRIBUTE]: closingReviewId(index + 2) }}
+                            dangerouslySetInnerHTML={{ __html: scriptHtml(other) }}
+                          />
+                          <PhraseReview
+                            tools={reviewTools}
+                            id={closingReviewId(index + 2)}
+                            name={`el cierre ${index + 2}`}
+                            text={other}
+                            savedText={reviewed.cierres_extra?.[index] ?? ""}
+                          />
+                        </div>
                       </div>
                       <Button variant="outline" size="sm" onClick={() => chooseClosing(index)}>
                         <Check aria-hidden="true" />

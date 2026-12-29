@@ -127,15 +127,15 @@ export function VersionNotes({
   }
   const saveName = () => void save("name", name);
   return (
-    <Collapsible label={`Nombre y notas de la V${number}`} open={open} onOpenChange={setOpen} className="mt-2">
-      <div className="grid max-w-md gap-3 pt-1 pb-2">
+    <Collapsible indented label={`Nombre y notas de la V${number}`} open={open} onOpenChange={setOpen}>
+      <div className="grid max-w-md gap-3">
         <label className="grid gap-1.5 text-sm">
           Nombre
           <TextInput
             value={name ?? mark?.name ?? ""}
             data-version-mark=""
             maxLength={MAX_VERSION_NAME}
-            placeholder="Por ejemplo, «La del ejemplo corto»"
+            placeholder="Ej. «Con ejemplo»"
             onChange={(event) => setName(event.target.value)}
             onBlur={saveName}
             onKeyDown={(event) => {

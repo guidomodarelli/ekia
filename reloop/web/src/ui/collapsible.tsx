@@ -28,6 +28,7 @@ export function Collapsible({
   open,
   onOpenChange,
   keepMounted = false,
+  indented = false,
   className,
   triggerClassName,
   tooltip,
@@ -38,13 +39,15 @@ export function Collapsible({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   keepMounted?: boolean;
+  /** Align the body with the label after the chevron in a stack of sections. */
+  indented?: boolean;
   className?: string;
   triggerClassName?: string;
   children: ReactNode;
 }) {
   const trigger = (
     <CollapsibleTrigger asChild>
-      <Button variant="ghost" size="sm" className={cn("-ml-2 text-muted-foreground", triggerClassName)}>
+      <Button variant="ghost" size="sm" className={cn("text-muted-foreground", !indented && "-ml-2", triggerClassName)}>
         <ChevronRight aria-hidden="true" className={cn("transition-transform", open && "rotate-90")} />
         {label}
       </Button>
@@ -53,7 +56,12 @@ export function Collapsible({
   return (
     <ReuiCollapsible open={open} onOpenChange={onOpenChange} className={className}>
       {tooltip ? <Tooltip label={tooltip}>{trigger}</Tooltip> : trigger}
-      <CollapsibleContent {...(keepMounted ? { forceMount: true, hidden: !open } : {})}>{children}</CollapsibleContent>
+      <CollapsibleContent
+        className={indented ? "pl-7 pt-2 pb-1" : ""}
+        {...(keepMounted ? { forceMount: true, hidden: !open } : {})}
+      >
+        {children}
+      </CollapsibleContent>
     </ReuiCollapsible>
   );
 }
