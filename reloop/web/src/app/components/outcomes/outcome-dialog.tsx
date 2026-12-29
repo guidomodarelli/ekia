@@ -22,6 +22,7 @@ import { hasLocalWorkspace } from "../../lib/device.ts";
 import { JobPanel } from "../../routes/production/job-panel.tsx";
 import { CaptureDrop, CapturePreview, useCaptureReading } from "./outcome-capture.tsx";
 import { ForecastSection } from "./forecast-section.tsx";
+import { AttentionMap } from "./attention-map.tsx";
 import { OutcomeForm } from "./outcome-form.tsx";
 import { OutcomeView } from "./outcome-view.tsx";
 import { ReferenceSection } from "./reference-section.tsx";
@@ -197,6 +198,7 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
       {query.data && !reading.loading ? (
         draft || !current ? (
           <div className="grid gap-4">
+            {current ? null : <AttentionMap vid={vid} />}
             {current || draft?.job ? null : gathering}
             <OutcomeForm
               key={draft?.job ?? "manual"}
@@ -233,7 +235,7 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
               {draft && conflict ? (
                 <div className="space-y-2">
                   <p>Otra persona guardó estos resultados. Tus cambios siguen en el formulario.</p>
-                  <OutcomeView results={query.data} current={current} />
+                  <OutcomeView vid={vid} results={query.data} current={current} />
                   <Button
                     variant="outline"
                     onClick={() => {
@@ -249,7 +251,7 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
           </div>
         ) : (
           <>
-            <OutcomeView results={query.data} current={current} />
+            <OutcomeView vid={vid} results={query.data} current={current} />
             <ReferenceSection vid={vid} revision={current.revision} values={current.values} />
             {gathering}
             <div className="flex flex-wrap gap-2">

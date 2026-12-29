@@ -34,11 +34,13 @@ export interface ForecastVersion {
   intent: string;
   format: string;
   request: string;
-  /** How long it was meant to last, in seconds. */
+  /** How long it was meant to last, in seconds. 0 when nobody asked for a length. */
   planned: number;
 }
 
 export interface Forecast extends ForecastVersion {
+  /** The words per second its phrases were timed with. Measuring the voice again does not move what was estimated. */
+  pace: number;
   id: string;
   at: string;
   retrospective: boolean;

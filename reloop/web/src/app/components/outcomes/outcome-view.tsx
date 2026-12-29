@@ -1,3 +1,4 @@
+import { AttentionMap } from "./attention-map.tsx";
 import { outcomeDecimal } from "./outcome-number.ts";
 import { RetentionCurve } from "./retention-curve.tsx";
 import { useState } from "react";
@@ -220,7 +221,7 @@ function Measurements({ values, peer }: { values: Outcome; peer: Results["compar
 }
 
 /** Only the latest revision can be paired with the current results of other videos. */
-export function OutcomeView({ results, current }: { results: Results; current: Revision }) {
+export function OutcomeView({ vid, results, current }: { vid: string; results: Results; current: Revision }) {
   const [selected, setSelected] = useState("");
   const [revision, setRevision] = useState("");
   const entry = results.history.find((item) => String(item.revision) === revision) ?? current;
@@ -264,6 +265,7 @@ export function OutcomeView({ results, current }: { results: Results; current: R
         </p>
       ) : null}
       <Measurements values={entry.values} peer={latest ? peer : undefined} />
+      <AttentionMap vid={vid} curve={entry.values.retentionBySecond} origin={contextOf(entry.values)} />
     </div>
   );
 }

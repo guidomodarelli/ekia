@@ -4,13 +4,14 @@ import type { ForecastRequest } from "../../comun/forecasts.ts";
 import type { Bindings, ReloopEnv } from "../env.ts";
 import { fail, jsonBody, objectOrNull, sendJson } from "../http.ts";
 import { requireOwner, videoIdParam } from "../middleware.ts";
-import { readForecasts, saveForecast } from "../storage/forecasts.ts";
+import { readForecasts, readMoments, saveForecast } from "../storage/forecasts.ts";
 import { isScriptId, type Script } from "../storage/preproduction.ts";
 import { confirmRevision } from "../storage/revisions.ts";
 import { savedAt, scriptKey } from "../storage/script-documents.ts";
 import { ofLibraryVideo } from "./outcomes.ts";
 
 const path = "/api/forecasts/:vid";
+const momentsPath = `${path}/moments` as const;
 const MISSING_SCRIPT = "Ese guion no existe (¿lo borraste?)";
 
 async function scriptOf(env: Bindings, id: unknown): Promise<Script> {
@@ -20,7 +21,9 @@ async function scriptOf(env: Bindings, id: unknown): Promise<Script> {
 
 export const forecastRoutes = new Hono<ReloopEnv>()
   .use(path, requireOwner, ofLibraryVideo)
+  .use(momentsPath, requireOwner, ofLibraryVideo)
   .get(path, async (c) => sendJson(c, await readForecasts(c.env, videoIdParam(c))))
+  .get(momentsPath, async (c) => sendJson(c, await readMoments(c.env, videoIdParam(c))))
   .post(path, jsonBody<ForecastRequest>(), async (c) => {
     const sent = objectOrNull(c.req.valid("json"));
     if (!sent) return fail(400, "Falta la previsión.");

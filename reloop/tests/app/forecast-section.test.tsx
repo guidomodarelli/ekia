@@ -44,6 +44,7 @@ const forecast = {
   format: "",
   request: "",
   planned: 30,
+  pace: 2.7,
   reading: null,
   file: { etag: "e", bytes: 9 },
   heard: 2,

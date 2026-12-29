@@ -55,12 +55,11 @@ import { cutsOf } from "../storage/forecasts.ts";
 import { checkedVerdict, deleteVerdicts, saveVerdict, verdictsOf, versionsOf } from "../storage/script-verdicts.ts";
 import type { VerdictRequest } from "../../comun/script-verdicts.ts";
 import type { SignalsRequest } from "../../comun/script-signals.ts";
+import { DEFAULT_PACE, PACE_KEY } from "../storage/speaking-pace.ts";
 import { checkedSignals, deleteSignals, saveSignals } from "../storage/script-signals.ts";
 
-const PACE_KEY = "preproduction/pace.json";
 /** Deleted scripts wait this long in the trash. */
 const TRASH_SECONDS = 7 * 86400;
-const DEFAULT_PACE = 2.7;
 const MISSING_SCRIPT = "Ese guion no existe (¿lo borraste?)";
 
 const readDocument = async <T>(env: Bindings, key: string): Promise<T | null> => {
