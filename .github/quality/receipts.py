@@ -51,7 +51,7 @@ def comments(read, endpoint, issue):
     return items
 
 
-def record(items, marker, trusted, cutoff, reopened):
+def record(items, marker, trusted, cutoff, reopened, *, delivery=False):
     """A newer broken attestation supersedes an older positive one. Never use an edited approval."""
     candidates = [item for item in items if item['body'].startswith(marker) and item['user']['id'] in trusted]
     if not candidates:
@@ -69,11 +69,35 @@ def record(items, marker, trusted, cutoff, reopened):
     value = decode_document(body[len(prefix):-4])
     if not isinstance(value, dict):
         return None
-    if marker == DELIVERY:
+    if marker == DELIVERY or delivery:
         document = unpack(value)
         # A damaged inventory cannot authorize closure, but its links still belong to this attempt.
         return Receipt(latest_item['id'], document if document is not None else value, date, document is None)
     return Receipt(latest_item['id'], value, date)
+
+
+ACCEPTED = '<!-- quality:accepted -->'
+
+
+def reassessment(items, trusted, event, closed, cutoff):
+    """The new evidence is distinct from the historical receipt, even for the same commit."""
+    marker = f'<!-- quality:reassessment:{event} -->'
+    return record(items, marker, trusted, cutoff, closed, delivery=True)
+
+
+def acceptance(items, trusted, event, closed, cutoff):
+    """Only the latest unchanged pair can attest a new review of this exact close."""
+    receipt = reassessment(items, trusted, event, closed, cutoff)
+    decision = record(items, ACCEPTED, trusted, cutoff, closed)
+    if not receipt or receipt.invalid_files or not decision:
+        return None
+    data = decision.data
+    if (type(data.get('event')) is not int or type(data.get('receipt')) is not int
+            or data != {'event': event, 'receipt': receipt.identifier, 'document': snapshot(receipt.data)}
+            or receipt.identifier >= decision.identifier
+            or datetime.fromisoformat(receipt.date) >= datetime.fromisoformat(decision.date)):
+        return None
+    return receipt, decision.date
 
 
 def cancellation(items, trusted, cutoff, reopened):

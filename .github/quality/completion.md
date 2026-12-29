@@ -97,3 +97,14 @@ Usá el [entorno de pruebas](README.md). El caso sintético del primer comando e
   make -s -C .github/quality verify-definition-of-done
 python3 -m unittest discover -s .github/quality/tests -v
 ```
+
+## Nueva aceptación para integraciones futuras
+
+Una dependencia completada sin comprobante histórico conserva su cierre observado. No la reabras ni cambies la fecha. Con autorización del responsable, seguí este recorrido en orden de dependencias. El informe del cierre original debe seguir indicando la falta de evidencia.
+
+1. Confirmá el número del evento de cierre vigente en GitHub y el contrato completo de la tarea. Una referencia inválida o una casilla pendiente bloquean la integración. Conservá la versión integrada, los archivos y sus huellas.
+2. Ejecutá nuevamente las pruebas sobre esa versión. Quien revisa repite las pruebas y los controles adversos con fechas actuales, firma su dictamen independiente y verifica la huella. Cada dependencia tiene que estar aceptada antes de la prueba de integración. En `inputs` conservá el evento de cierre original, la versión y la huella de la nueva evaluación.
+3. Usá `prepare-delivery-receipt` como en el recorrido habitual. Para esta presentación reemplazá solo la primera línea del comentario por `<!-- quality:reassessment:EVENTO -->`, con el ID decimal del cierre en lugar de EVENTO. Publicá el bloque JSON completo sin editarlo. Comprobá el límite de GitHub incluyendo el marcador.
+4. Si la política exige firma, ejecutá la revisión sobre ese comentario y publicá el informe firmado. Esperá a que termine satisfactoriamente. Ante un error corregí la causa y repetí la revisión afectada.
+5. Después de la revisión, una cuenta autorizada deja un comentario nuevo encabezado por `<!-- quality:accepted -->` y debajo un único bloque JSON. Incluí solo `event` (ID de cierre), `receipt` (ID del comentario de reevaluación), ambos enteros, y `document` (huella de la entrega completa antes de compactar los archivos, calculada con `artifacts.snapshot`). La aceptación debe ser estrictamente posterior al comprobante. Nunca edites esos dos comentarios.
+6. Repetí la integración consumidora después de la aceptación. Verificá el conjunto con `verify-epic-completion` y contrastá la revisión original por separado. Una nueva presentación, un cambio de evidencia o un cierre diferente invalidan el uso anterior. Si la política local no puede verificar la firma de un repositorio externo, comprobá el conjunto desde el repositorio con esa política.
