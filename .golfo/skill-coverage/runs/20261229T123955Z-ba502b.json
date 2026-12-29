@@ -1,0 +1,88 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/comparable-references",
+    "commit": "57167b433a53885e07f7c25ce5356bab7437ba6e",
+    "fingerprint": "sha256:685d5e6cb55997df6aa6d2e886c99a24a4791b599d58cce56d11a7d3175ae2fd",
+    "uncommittedFiles": [],
+    "fileCount": 180,
+    "inputCount": 191
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T12:39:55.982Z",
+      "source": "attested",
+      "summary": "La comparación con otros videos se ve solo con la última medición elegida."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/outcome-capture.test.tsx tests/app/reference-section.test.tsx tests/layout/outcomes.test.ts",
+      "durationMs": 15947,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "b523b6f05a6512e765c5cec698ca23bd901f7797d8cc559eb2c2e0a2c43f95de",
+      "recordedAt": "2026-12-29T12:40:12.026Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T12:40:12.157Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [
+    "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
+  ],
+  "recordedAt": "2026-12-29T12:40:12.434Z",
+  "result": "partial",
+  "runId": "20261229T123955Z-ba502b",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "previous run was partial and there is no verified coverage: only a full analysis can accredit the unit"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-view.tsx#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis",
+      "whole unit video.outcomes"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "La comparación con otros videos se ve solo con la última medición elegida.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T12:39:55.873Z",
+  "unitId": "video.outcomes"
+}

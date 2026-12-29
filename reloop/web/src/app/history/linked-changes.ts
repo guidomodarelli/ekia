@@ -1,9 +1,9 @@
 /**
- * The changes of a proposal that were written together. Bringing only one of them says something twice, loses it or
- * leaves the script asking for a word nobody hears, so the person is told before it is saved. It only warns: which part
+ * The changes of a proposal that were written together. Bringing only one of them says something twice, loses it, leaves
+ * two values for the same thing or the script asking for a word nobody hears, so the person is told before it is saved. It only warns: which part
  * goes in is still their decision.
  */
-import type { DocumentDiff, PassageChange } from "../../comun/document-diff.ts";
+import type { DocumentDiff, PassageChange, WordRun } from "../../comun/document-diff.ts";
 import { excerpt, fieldName, passageKey } from "./history-model.ts";
 
 /** A change with what it takes from the text and what it puts in it. */
@@ -115,6 +115,50 @@ function keywordLinks({ fields, lists }: DocumentDiff): LinkedChanges[] {
   );
 }
 
+/** These change with the word next to them: on their own they do not say that two phrases tell the same thing. */
+const CONNECTORS = new Set(
+  "a al ante con de del desde el ella en entre es esa ese esta este esto hasta la las le les lo los me mi mis ni no o para pero por que se si sin son su sus te tu tus un una unas unos y ya".split(
+    " ",
+  ),
+);
+
+/** The words of a text without accents or capitals. A figure keeps its signs: «45.000» is one. */
+const plain = (text: string) =>
+  text
+    .normalize("NFD")
+    .replaceAll(/\p{M}/gu, "")
+    .toLowerCase()
+    .match(/[\p{L}\p{N}]+(?:[.,:/]\p{N}+)*/gu) ?? [];
+
+/** What took the place of something else inside a phrase, as «before → after». */
+function valuesChanged(words: readonly WordRun[]): string[] {
+  return words.flatMap((run, index) => {
+    const next = words[index + 1];
+    if (run.kind !== "removed" || next?.kind !== "added") return [];
+    const [before, after] = [plain(run.text), plain(next.text)];
+    const meaningful = [...before, ...after].some((word) => !CONNECTORS.has(word));
+    return meaningful ? [`${before.join(" ")} → ${after.join(" ")}`] : [];
+  });
+}
+
+/** The changes that put the same value in place of the same one: with only one of them the text says both. */
+function valueLinks({ fields, lists }: DocumentDiff): LinkedChanges[] {
+  const changes = [
+    ...fields.map(({ field, words }) => ({ key: `field:${field}`, name: `«${fieldName(field)}»`, words: words ?? [] })),
+    ...lists.flatMap(({ list, passages }) =>
+      passages
+        .filter(({ kind }) => kind === "changed")
+        .map((change) => ({ key: passageKey(list, change), name: nameOf(change), words: change.words })),
+    ),
+  ].map(({ words, ...change }) => ({ ...change, values: valuesChanged(words) }));
+  return changes.flatMap((first, index) =>
+    changes
+      .slice(index + 1)
+      .filter(({ values }) => values.some((value) => first.values.includes(value)))
+      .map((second): LinkedChanges => ({ keys: [first.key, second.key], names: [first.name, second.name] })),
+  );
+}
+
 /** Every pair of changes of a proposal that goes together, in the order they are read. */
 export function linkedChanges(diff: DocumentDiff): LinkedChanges[] {
   const changes = reviewed(diff);
@@ -127,7 +171,9 @@ export function linkedChanges(diff: DocumentDiff): LinkedChanges[] {
       )
       .map((second): LinkedChanges => ({ keys: [first.key, second.key], names: [first.name, second.name] })),
   );
-  return [...pairs, ...keywordLinks(diff)];
+  const links = [...pairs, ...valueLinks(diff), ...keywordLinks(diff)];
+  // two changes can go together for more than one reason, and they are told once
+  return [...new Map(links.map((link) => [link.keys.join(" "), link])).values()];
 }
 
 /** The pairs of which only one goes in. */

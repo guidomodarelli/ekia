@@ -301,6 +301,7 @@ En la revisión de escritorio elegí **Más opciones → Resultados**. En el cel
 Cada medición conserva qué significa:
 
 - **Publicación.** Red, cuenta, enlace o identificador y día en que se publicó. Pasan solos a la medición siguiente. Si la nueva es de otra red, otra cuenta u otro enlace, lo que era de la publicación anterior no pasa.
+- **Distribución.** Orgánica, con publicidad o las dos sin separar (`organic`, `paid`, `mixed`). Los números orgánicos y los de un anuncio de la misma publicación son dos mediciones.
 - **Ventana.** Sin período, los números van desde la publicación hasta el día en que se leyeron (`capturedAt`). Con `from` y `to`, solo cubren esos días. **Cargar otra medición** empieza sin los números anteriores. **Corregir la última** los trae.
 - **Unidad y denominador.** La retención inicial y la finalización son porcentajes de las reproducciones. En CTR y conversión se elige sobre qué se calculan (`bases`). Un porcentaje sobre cero se rechaza.
 - **Procedencia.** `source` dice si se anotó a mano (`typed`), salió de una captura (`capture`) o de un archivo (`export`).
@@ -315,6 +316,15 @@ curl "http://127.0.0.1:8795/api/outcomes/$VID"
 ```
 
 La respuesta trae `history` de más reciente a más antigua y `comparable` con la última medición de hasta 20 videos de la biblioteca, primero los medidos hace menos. Si hay más, llega `truncated: true`. El orden no es un ranking: fijate cuánto llevaba publicado cada video al medirlo.
+
+### Contra tus propios videos
+
+Debajo de la última medición aparece la **mediana** de los videos que se pueden comparar. `GET /api/outcomes/$VID/reference` y `reloop.py reference <id>` dan lo mismo. Las reglas están en `comun/references.ts`:
+
+- Tienen que coincidir la red, la cuenta, la distribución, para qué es y el formato. Lo que es del guion sale de la previsión del video. Una audiencia distinta también lo deja afuera.
+- Se elige la medición de cada video más cercana en días publicados. Vale una diferencia de un día o de hasta el 25 % del tiempo mayor. Los números de un período que empezó después de publicar no cuentan.
+- Hacen falta 5 videos, y 5 que tengan cada número. El tiempo medio y la finalización piden además una duración parecida. CTR y conversión, la misma base. El costo, la misma moneda.
+- Con menos no hay mediana. La respuesta dice qué le falta a este video (`missing`), cuántos quedaron afuera y por qué (`leftOut`) y en qué se diferencian los comparados (`differences`). La diferencia con la mediana no explica la causa ni pone una nota.
 
 Para registrar una medición, enviá `PUT` a la misma URL con la revisión leída de `history[0].revision`, o 0 para el primer registro. Los campos y sus límites están en `comun/outcomes.ts`; todos son opcionales, pero tiene que haber al menos un número o el motivo por el que falta. `retentionBySecond` arranca en el segundo 1, con `null` donde falte un dato, y `costPerCustomer` va con `currency`.
 

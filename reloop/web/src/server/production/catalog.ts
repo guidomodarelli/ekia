@@ -7,7 +7,7 @@ import { SERIES_PREFIX } from "../storage/series.ts";
 import { STORIES_PREFIX } from "../storage/stories.ts";
 import { listObjects } from "../storage/video-meta.ts";
 import { ideasOf, readAsset } from "./asset-readers.ts";
-import { PUBLICATIONS, publicationKey } from "./publications.ts";
+import { PUBLICATIONS, publicationKey } from "./publication-state.ts";
 import { isResource } from "./workspace.ts";
 
 const INDEX = "index/production-v1.json";

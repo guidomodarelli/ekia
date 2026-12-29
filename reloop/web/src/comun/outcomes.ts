@@ -36,6 +36,7 @@ export const contextFields = {
   source: "De dónde salen",
   from: "Desde",
   to: "Hasta",
+  distribution: "Distribución",
   campaign: "Campaña",
   audience: "Audiencia",
 } as const;
@@ -48,6 +49,12 @@ export const platforms = {
   youtube: "YouTube",
   facebook: "Facebook",
   other: "Otra red",
+} as const;
+/** Whether somebody paid for people to see it: an ad reaches who would never have found it. */
+export const distributions = {
+  organic: "Orgánica",
+  paid: "Con publicidad",
+  mixed: "Orgánica y con publicidad, sin separar",
 } as const;
 export const sources = { typed: "Anotado a mano", capture: "Captura", export: "Archivo exportado" } as const;
 /** Why a number is missing. A field left empty is one nobody looked at; zero is a number. */
@@ -71,14 +78,15 @@ export const metricNames = Object.keys(metrics) as Metric[];
 /** The ones every network shows first: an empty form asks for these, the rest stay folded. */
 export const mainMetrics: readonly Metric[] = ["views", "likes", "comments", "saves", "shares"];
 const decimals: readonly Metric[] = ["averageSeconds", "costPerCustomer"];
-const percentages: readonly Metric[] = ["initialRetention", "completion", "ctr", "conversion"];
+export const percentages: readonly Metric[] = ["initialRetention", "completion", "ctr", "conversion"];
 /** The percentages whose base has to be told. Retention and completion are always over the views. */
 export const basedMetrics = ["ctr", "conversion"] as const satisfies readonly Metric[];
 export type BasedMetric = (typeof basedMetrics)[number];
-export type Outcome = Partial<Record<Exclude<ContextField, "platform" | "source">, string>> &
+export type Outcome = Partial<Record<Exclude<ContextField, "platform" | "source" | "distribution">, string>> &
   Partial<Record<Metric, number>> & {
     platform?: keyof typeof platforms;
     source?: keyof typeof sources;
+    distribution?: keyof typeof distributions;
     bases?: Partial<Record<BasedMetric, Base>>;
     unavailable?: Partial<Record<Metric, MissingReason>>;
     currency?: string;
@@ -165,9 +173,10 @@ export function validateOutcome(value: unknown): string | null {
   }
   if (
     (data.platform !== undefined && !isIn(platforms, data.platform)) ||
-    (data.source !== undefined && !isIn(sources, data.source))
+    (data.source !== undefined && !isIn(sources, data.source)) ||
+    (data.distribution !== undefined && !isIn(distributions, data.distribution))
   )
-    return "Elegí la red y de dónde salen los números entre las opciones.";
+    return "Elegí la red, la distribución y de dónde salen los números entre las opciones.";
   for (const key of dayNames)
     if (data[key] && !validDay(data[key])) return "Revisá la fecha de «" + contextFields[key] + "».";
   const { from, to, publishedAt, capturedAt } = data;
@@ -205,7 +214,16 @@ export function validateOutcome(value: unknown): string | null {
   return null;
 }
 
-const windowNames = ["platform", "account", "publication", "publishedAt", "from", "to", "capturedAt"] as const;
+const windowNames = [
+  "platform",
+  "account",
+  "publication",
+  "publishedAt",
+  "from",
+  "to",
+  "capturedAt",
+  "distribution",
+] as const;
 
 /** What a link carries to tell who shared it, not what it points to. */
 const sharingNotes = /^(utm_.*|igsh|igshid|fbclid|si|_r|_t|is_from_webapp|sender_device|feature)$/;
@@ -218,7 +236,8 @@ function plain(key: ContextField, text: string | undefined) {
   const kept = [...searchParams].filter(([name]) => !sharingNotes.test(name)).map((pair) => pair.join("="));
   return hostname.replace(/^(www|m)\./, "") + pathname.replace(/\/+$/, "") + "?" + kept.join("&");
 }
-const sameContext = (key: ContextField, first: Outcome, second: Outcome) =>
+/** Whether both say the same there, however it was written. */
+export const sameContext = (key: ContextField, first: Outcome, second: Outcome) =>
   plain(key, first[key]) === plain(key, second[key]);
 
 /** True when both read the same publication over the same days: one can only repeat or correct the other. */
@@ -254,7 +273,7 @@ export function daysLive({ publishedAt, capturedAt }: Outcome) {
 }
 
 /** The publication and what goes with it, from what tells the most apart to what depends on it. */
-export const publicationContext = [...publicationNames, "campaign", "audience"] as const;
+export const publicationContext = [...publicationNames, "distribution", "campaign", "audience"] as const;
 
 /**
  * What goes from one measurement to the next: the publication, never its numbers nor its dates of reading. When `read`

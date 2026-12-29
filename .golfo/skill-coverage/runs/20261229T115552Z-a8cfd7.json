@@ -1,0 +1,71 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/publication-forecasts",
+    "commit": "4782212f3cd4275ef2c1243c8e1511aa7ac54244",
+    "fingerprint": "sha256:624db42426fd046245fea715b84c7aa2ab2ca762c75e7a0171edbc2e7d206fb9",
+    "uncommittedFiles": [],
+    "fileCount": 175,
+    "inputCount": 186
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T11:55:52.330Z",
+      "source": "attested",
+      "summary": "Previsión en Resultados y cortes del guion, integrada con main: carga, error con reintento, conflicto y análisis retrospectivo revisados."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/forecast-section.test.tsx tests/server/forecasts.test.ts",
+      "durationMs": 2826,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "2663ad10519966e72616b8ca1688417fc893e1f0091040281cf472afc200f113",
+      "recordedAt": "2026-12-29T11:55:55.223Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T11:55:55.283Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T11:55:55.395Z",
+  "result": "verified",
+  "runId": "20261229T115552Z-a8cfd7",
+  "scope": {
+    "decision": "skip",
+    "reasons": [
+      "verified coverage is current"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": []
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Previsión en Resultados y cortes del guion, integrada con main: carga, error con reintento, conflicto y análisis retrospectivo revisados.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T11:55:52.250Z",
+  "unitId": "video.outcomes"
+}

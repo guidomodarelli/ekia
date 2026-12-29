@@ -6,6 +6,7 @@ import { fail, jsonBody, objectOrNull, sendJson } from "../http.ts";
 import { requireOwner, videoIdParam } from "../middleware.ts";
 import { findJob } from "../production/job-store.ts";
 import { isProductionId } from "../production/workspace.ts";
+import { readReference } from "../storage/references.ts";
 import { appendResult, measuredVideos, readResults } from "../storage/outcomes.ts";
 import { readCapture, storeCapture } from "../storage/outcome-captures.ts";
 import { getMeta } from "../storage/video-meta.ts";
@@ -13,7 +14,7 @@ import { getMeta } from "../storage/video-meta.ts";
 const comparisonLimit = 20;
 const path = "/api/outcomes/:vid";
 const captures = "/api/outcomes/:vid/captures";
-const ofLibraryVideo = createMiddleware<ReloopEnv>(async (c, next) => {
+export const ofLibraryVideo = createMiddleware<ReloopEnv>(async (c, next) => {
   const video = await getMeta(c.env, videoIdParam(c));
   if (!video || video.trashedAt) fail(404, "El video no está disponible en la biblioteca.");
   await next();
@@ -33,6 +34,7 @@ export const outcomeRoutes = new Hono<ReloopEnv>()
       "cache-control": "private, max-age=300",
     });
   })
+  .get("/api/outcomes/:vid/reference", async (c) => sendJson(c, await readReference(c.env, videoIdParam(c))))
   .get(path, async (c) => {
     const vid = videoIdParam(c);
     const history = await readResults(c.env, vid);
