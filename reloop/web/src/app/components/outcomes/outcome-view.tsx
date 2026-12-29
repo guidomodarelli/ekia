@@ -10,7 +10,7 @@ import {
   metricNames,
   missingReasons,
   platforms,
-  sameWindow,
+  replaces,
   sources,
   type Metric,
   type Outcome,
@@ -76,9 +76,9 @@ function Origin({ values }: { values: Outcome }) {
   );
 }
 
-/** A measurement in the list. One that was saved again over the same days is an earlier version of it. */
+/** A measurement in the list, and whether a later save tells the same one again. */
 function entryLabel(item: Revision, history: Revision[]) {
-  const corrected = history.some((other) => other.revision > item.revision && sameWindow(other.values, item.values));
+  const corrected = history.some((other) => replaces(other, item));
   const covers = windowOf(item.values) || "sin fechas";
   return [
     covers[0]!.toUpperCase() + covers.slice(1),

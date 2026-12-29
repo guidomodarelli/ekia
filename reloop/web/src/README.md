@@ -284,13 +284,13 @@ En la revisión de escritorio elegí **Más opciones → Resultados**. En el cel
 
 Cada medición conserva qué significa:
 
-- **Publicación.** Red, cuenta, enlace o identificador y día en que se publicó. Pasan solos a la medición siguiente.
+- **Publicación.** Red, cuenta, enlace o identificador y día en que se publicó. Pasan solos a la medición siguiente. Si la nueva es de otra red, otra cuenta u otro enlace, lo que era de la publicación anterior no pasa.
 - **Ventana.** Sin período, los números van desde la publicación hasta el día en que se leyeron (`capturedAt`). Con `from` y `to`, solo cubren esos días. **Cargar otra medición** empieza sin los números anteriores. **Corregir la última** los trae.
 - **Unidad y denominador.** La retención inicial y la finalización son porcentajes de las reproducciones. En CTR y conversión se elige sobre qué se calculan (`bases`). Un porcentaje sobre cero se rechaza.
 - **Procedencia.** `source` dice si se anotó a mano (`typed`), salió de una captura (`capture`) o de un archivo (`export`).
 - **Número que falta.** Cero es un número. Un campo vacío es un dato que nadie miró. `unavailable` guarda el motivo: sin permiso (`noAccess`), no corresponde (`notApplicable`) o muy pocos datos (`smallSample`).
 
-La misma lectura guardada dos veces responde la medición que ya estaba. Una corrección o una ventana distinta se agregan sin pisar nada. Se puede comparar con cualquier otro video medido. La aplicación no consulta ni publica en redes.
+La misma lectura guardada dos veces responde la medición que ya estaba. Una corrección o una ventana distinta se agregan sin pisar nada. Una captura tiene los números de un solo día: si volvés a mandarla otro día, corrige la medición que salió de ella (`corrects`) y el historial marca la anterior como «corregida después». Una captura vieja propone el día en que la mandaste, así que revisá la fecha. Se puede comparar con cualquier otro video medido. La aplicación no consulta ni publica en redes.
 
 La API requiere la sesión del propietario.
 
@@ -319,6 +319,6 @@ Para registrar una medición, enviá `PUT` a la misma URL con la revisión leíd
 }
 ```
 
-Las capturas se suben con `POST /api/outcomes/:vid/captures` (PNG, JPG, WEBP o CSV de hasta 20 MB), que devuelve su `id`, y se leen en `/api/outcomes/:vid/captures/:id`. El pedido las lista en `captures`, el asistente informa los números en `metrics` y el `PUT` que los confirma lleva el id del pedido en `job`. Se borran con el video al vaciar la papelera.
+Las capturas se suben con `POST /api/outcomes/:vid/captures` (PNG, JPG, WEBP o CSV de hasta 20 MB), que devuelve su `id`, y se leen en `/api/outcomes/:vid/captures/:id`. El pedido las lista en `captures`, el asistente informa los números en `metrics` y el `PUT` que los confirma lleva el id del pedido en `job`. La medición guarda esas capturas en `captures`. Para corregir una medición, también si cambia su fecha, mandá su revisión en `corrects`. Se borran con el video al vaciar la papelera.
 
 Si la revisión cambió, llega 409 y hay que volver a leer antes de guardar.

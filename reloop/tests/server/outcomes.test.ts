@@ -1,6 +1,14 @@
 // @vitest-environment node
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { withReading, type Outcome, type Results } from "../../web/src/comun/outcomes.ts";
+import {
+  publicationOf,
+  readBefore,
+  replaces,
+  sameWindow,
+  withReading,
+  type Outcome,
+  type Results,
+} from "../../web/src/comun/outcomes.ts";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
 
 const guide =
@@ -215,4 +223,51 @@ it("a reading of the same days completes what was known, and one of other days s
     capturedAt: "2026-12-08",
     reach: 800,
   });
+});
+
+it("a reading of another publication does not take what was known of the last one", () => {
+  const known: Outcome = { ...publication, source: "typed", campaign: "Invierno" } as Outcome;
+  const lost = `ERROR: una medición quedó con datos de otra publicación. ${guide}`;
+  expect(withReading(known, { platform: "tiktok", views: 50 }), `${lost}`).toEqual({ platform: "tiktok", views: 50 });
+  expect(withReading(known, { account: "otra cuenta", views: 50 }), `${lost}`).toEqual({
+    platform: "instagram",
+    account: "otra cuenta",
+    views: 50,
+  });
+  expect(publicationOf(known, { publication: "https://example.com/reel/2" }), `${lost}`).toEqual({
+    platform: "instagram",
+    account: "cuenta de ejemplo",
+  });
+  // the same one, written as each device shares it
+  const shared = { account: "@Cuenta de ejemplo", publication: "https://www.example.com/reel/1/?igsh=abc" };
+  expect(publicationOf(known, shared), `${lost}`).toMatchObject({ publishedAt: "2026-12-01", campaign: "Invierno" });
+  expect(sameWindow(known, { ...known, ...shared })).toBe(true);
+  for (const other of [
+    { platform: "tiktok" as const },
+    { account: "otra cuenta" },
+    { publication: "https://example.com/watch?v=2" },
+  ])
+    expect(sameWindow(known, { ...known, ...other }), `${lost}`).toBe(false);
+});
+
+it("a correction may change the day, and the measurement it corrects is not another one", async () => {
+  const vid = await addVideo(server);
+  const put = (json: object) => server.json("PUT", "/api/outcomes/" + vid, { json });
+  const values = { ...publication, capturedAt: "2026-12-08", views: 900 };
+  expect((await put({ revision: 0, values }))[0]).toBe(200);
+  for (const corrects of [7, "1", 1.5, null])
+    expect((await put({ revision: 1, values: { ...values, views: 901 }, corrects }))[0], `${corrects}`).toBe(400);
+  const moved = { ...values, capturedAt: "2026-12-04" };
+  expect((await put({ revision: 1, values: moved, corrects: 1 }))[0]).toBe(200);
+  const { history } = (await server.json<Results>("GET", "/api/outcomes/" + vid))[1];
+  expect(history.map(({ corrects }) => corrects)).toEqual([1, undefined]);
+  expect(replaces(history[0]!, history[1]!), `ERROR: cambiar el día inventó otra medición. ${guide}`).toBe(true);
+  expect(replaces(history[1]!, history[0]!)).toBe(false);
+});
+
+it("finds the measurement read in the same files, and only in all of them", () => {
+  const entry = { revision: 1, savedAt: "2026-12-04T11:00:00.000Z", values: { views: 1 }, captures: ["a", "b"] };
+  expect(readBefore([entry], ["b"])).toBe(entry);
+  for (const captures of [["a", "c"], [], undefined]) expect(readBefore([entry], captures)).toBeUndefined();
+  expect(readBefore([{ revision: 1, savedAt: entry.savedAt, values: entry.values }], ["a"])).toBeUndefined();
 });

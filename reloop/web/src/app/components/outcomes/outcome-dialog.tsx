@@ -1,7 +1,14 @@
 import { CheckCheck, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { publicationOf, withReading, type Outcome, type Results, type Revision } from "../../../comun/outcomes.ts";
+import {
+  publicationOf,
+  readBefore,
+  withReading,
+  type Outcome,
+  type Results,
+  type Revision,
+} from "../../../comun/outcomes.ts";
 import { localDay } from "../../lib/local-day.ts";
 import { Button } from "../../../ui/button.tsx";
 import { ResponsivePanel } from "../../../ui/dialog.tsx";
@@ -10,15 +17,24 @@ import { useLeaveGuard } from "../../lib/use-leave-guard.ts";
 import { ApiError } from "../../api/api-client.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { ApiErrorNotice, reasonForPerson } from "../api-error-notice.tsx";
-import { canResume } from "../../../comun/production/jobs.ts";
+import { canResume, type Job } from "../../../comun/production/jobs.ts";
 import { hasLocalWorkspace } from "../../lib/device.ts";
 import { JobPanel } from "../../routes/production/job-panel.tsx";
 import { CaptureDrop, CapturePreview, useCaptureReading } from "./outcome-capture.tsx";
 import { OutcomeForm } from "./outcome-form.tsx";
 import { OutcomeView } from "./outcome-view.tsx";
 
-/** What is being edited. `base` is the revision it starts from; `job`, the reading the person is confirming. */
-type Draft = { base: Revision | undefined; initial: Outcome | undefined; job?: string };
+/**
+ * What is being edited. `base` is the revision it starts from; `job`, the reading the person is confirming; `corrects`,
+ * the measurement it tells again. `inherited` is the publication that another measurement starts from.
+ */
+type Draft = {
+  base: Revision | undefined;
+  initial: Outcome | undefined;
+  job?: string;
+  corrects?: Revision;
+  inherited?: Outcome;
+};
 
 /** An empty form for numbers read today, of the publication that is already known. */
 const freshReading = (known: Outcome | undefined): Outcome => ({
@@ -26,6 +42,21 @@ const freshReading = (known: Outcome | undefined): Outcome => ({
   capturedAt: localDay(),
   source: "typed",
 });
+
+/** What Claude read, over what was known. A file already confirmed keeps the days it was saved with. */
+function confirming(job: Job, read: Outcome, history: Revision[]): Draft {
+  const before = readBefore(history, job.captures);
+  const { from, to, capturedAt = localDay(job.createdAt) } = before?.values ?? {};
+  const days: Outcome = { ...(from ? { from } : {}), ...(to ? { to } : {}), capturedAt };
+  const known = (before ?? history[0])?.values;
+  return {
+    base: history[0],
+    initial: withReading(known, { source: "capture", ...days, ...read }),
+    job: job.id,
+    ...(before ? { corrects: before } : {}),
+    inherited: publicationOf(known, read),
+  };
+}
 
 /** Mount on demand. Editing pins a revision so a refresh cannot silently overwrite another save. */
 export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }) {
@@ -51,29 +82,32 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
   const job = settled ? undefined : reading.job;
   // What Claude read opens as a form to confirm. On the same days, the numbers the
   // screenshot does not show stay as they were; read another day, or when nobody said which one, they are another measurement.
-  const proposal: Draft | null =
+  const proposal =
     query.data && !edit && job?.state === "completed" && job.metrics
-      ? {
-          base: current,
-          initial: withReading(current?.values, {
-            source: "capture",
-            capturedAt: localDay(job.createdAt),
-            ...job.metrics,
-          }),
-          job: job.id,
-        }
+      ? confirming(job, job.metrics, query.data.history)
       : null;
   // Pin it on sight: accepting the numbers untouched must also notice a measurement saved meanwhile.
   if (proposal) setEdit(proposal);
   const draft = edit ?? proposal;
-  const startCorrecting = () => setEdit({ base: current, initial: current?.values });
-  const startMeasuring = () => setEdit({ base: current, initial: freshReading(current?.values) });
+  const startCorrecting = () =>
+    setEdit({ base: current, initial: current?.values, ...(current ? { corrects: current } : {}) });
+  const startMeasuring = () =>
+    setEdit({
+      base: current,
+      initial: freshReading(current?.values),
+      ...(current ? { inherited: current.values } : {}),
+    });
   const save = useMutation({
     mutationFn: (values: Outcome) =>
       api.call(
         endpoint.$put({
           param: { vid },
-          json: { revision: draft?.base?.revision ?? 0, values, ...(draft?.job ? { job: draft.job } : {}) },
+          json: {
+            revision: draft?.base?.revision ?? 0,
+            values,
+            ...(draft?.job ? { job: draft.job } : {}),
+            ...(draft?.corrects ? { corrects: draft.corrects.revision } : {}),
+          },
         }),
       ),
     onSuccess: (entry) => {
@@ -161,6 +195,7 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
             <OutcomeForm
               key={draft?.job ?? "manual"}
               initial={draft?.initial ?? freshReading(undefined)}
+              inherited={draft?.inherited}
               pending={save.isPending}
               conflict={Boolean(conflict)}
               onEdit={() => {
@@ -176,7 +211,11 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
             >
               {job?.captures && draft?.job === job.id ? (
                 <>
-                  <p className="text-sm">Esto leyó Claude. Comparalo con la captura antes de guardar.</p>
+                  <p className="text-sm">
+                    {draft.corrects
+                      ? "Ya habías cargado esta captura: al guardar corregís esa medición, no sumás otra."
+                      : "Esto leyó Claude. Comparalo con la captura y revisá qué día la sacaste antes de guardar."}
+                  </p>
                   <CapturePreview vid={vid} captures={job.captures} />
                 </>
               ) : null}

@@ -32,7 +32,7 @@ export async function storeCapture(env: Bindings, vid: string, bytes: Uint8Array
   if (bytes.length > MAX_CAPTURE_BYTES) fail(413, `La captura puede pesar hasta ${MAX_CAPTURE_BYTES / MEGABYTE} MB.`);
   const type = sniffFileType(bytes) ?? (isTable(bytes) ? "text/csv" : null);
   if (!type || !CAPTURE_TYPES.includes(type))
-    fail(400, "Subí una imagen PNG, JPG o WEBP, o el archivo CSV que exporta la red.");
+    fail(400, "Subí una imagen PNG, JPG o WEBP, o el archivo CSV que exporta la red, guardado en UTF-8.");
   const id = await fileIdOf(bytes);
   await env.VIDEOS.put(captureKey(vid, id), bytes, { httpMetadata: { contentType: type } });
   return { id };

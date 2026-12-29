@@ -94,7 +94,8 @@ TASKS = {
                 "permiso, notApplicable no corresponde, smallSample muy pocos datos. En bases decí sobre qué se calcula ctr o conversion, "
                 "solo si se lee: views, reach, impressions, clicks o inquiries. Si se leen, sumá platform (instagram, tiktok, youtube, "
                 "facebook u other), account, publication con el enlace o identificador, publishedAt, y from y to si los números son de un "
-                "período, con fechas AAAA-MM-DD. source es capture para una imagen y export para un CSV. No guardes el resultado: lo confirma la persona. Si no se lee "
+                "período, con fechas AAAA-MM-DD. Si la imagen muestra el día en que se sacó o el archivo dice cuándo se exportó, ponelo en "
+                "capturedAt; si no, omitilo. source es capture para una imagen y export para un CSV. No guardes el resultado: lo confirma la persona. Si no se lee "
                 "ningún número, usá fail y explicá qué captura hace falta."),
     "variants": "Generá las piezas pedidas con el mismo material. Verificá y vinculá cada entrega por separado.",
 }

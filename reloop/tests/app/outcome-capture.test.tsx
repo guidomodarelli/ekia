@@ -257,3 +257,93 @@ it("offers another capture when the reading failed or was cancelled", async () =
   expect(await dialog.findByText("La captura no se lee.")).toBeTruthy();
   expect(dialog.getByLabelText(/Subí una captura/), `ERROR: no hay cómo seguir. ${guide}`).toBeTruthy();
 });
+
+const PUBLICATION = {
+  platform: "instagram",
+  account: "cuenta de ejemplo",
+  publication: "https://example.com/reel/1",
+  publishedAt: "2026-12-01",
+};
+const measured = (values: object, extra: object = {}) => ({
+  revision: 1,
+  savedAt: "2026-12-04T11:00:00.000Z",
+  values: { ...PUBLICATION, capturedAt: "2026-12-04", source: "capture", views: 900, ...values },
+  ...extra,
+});
+const sentResult = () =>
+  server.requests.find(({ method, path: sent }) => method === "PUT" && sent === path)!.json as {
+    values: Record<string, unknown>;
+    corrects?: number;
+  };
+
+it("another network does not take the link nor the dates of the last one, and going back brings them again", async () => {
+  routes["GET " + path] = ok({ history: [measured({})], comparable: [] });
+  routes["PUT " + path] = (request) =>
+    ok({ ...(request.json as object), revision: 2, savedAt: "2026-12-29T11:00:00.000Z" });
+  const dialog = await openResults();
+  await userEvent.click(await dialog.findByRole("button", { name: "Cargar otra medición" }));
+  const field = (label: string) => dialog.getByLabelText(label) as HTMLInputElement;
+  const publication = () => ["Cuenta", "Enlace o identificador", "Publicado el"].map((label) => field(label).value);
+  const known = [PUBLICATION.account, PUBLICATION.publication, PUBLICATION.publishedAt];
+  const network = await dialog.findByLabelText("Red");
+  await userEvent.selectOptions(network, "TikTok");
+  expect(publication(), `ERROR: quedaron datos de otra publicación. ${guide}`).toEqual(["", "", ""]);
+  expect(dialog.getByText(/Es otra publicación/)).toBeTruthy();
+  await userEvent.selectOptions(network, "Instagram");
+  expect(publication(), `ERROR: se perdió la publicación al volver. ${guide}`).toEqual(known);
+  expect(dialog.queryByText(/Es otra publicación/)).toBeNull();
+
+  await userEvent.selectOptions(network, "TikTok");
+  // the same name in the other network, written by the person, stays
+  await userEvent.type(field("Cuenta"), PUBLICATION.account);
+  await userEvent.type(field("Reproducciones"), "50");
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await dialog.findByText(/Resultados guardados/);
+  expect(sentResult().values, `ERROR: se guardó con la publicación de otra red. ${guide}`).toEqual({
+    platform: "tiktok",
+    account: PUBLICATION.account,
+    capturedAt: expect.any(String),
+    source: "typed",
+    views: 50,
+  });
+}, 15_000);
+
+it("correcting the account keeps the link and the dates, and says which measurement it corrects", async () => {
+  routes["GET " + path] = ok({ history: [measured({})], comparable: [] });
+  routes["PUT " + path] = (request) =>
+    ok({ ...(request.json as object), revision: 2, savedAt: "2026-12-29T11:00:00.000Z" });
+  const dialog = await openResults();
+  await userEvent.click(await dialog.findByRole("button", { name: "Corregir la última" }));
+  await userEvent.type(await dialog.findByLabelText("Cuenta"), " bis");
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await dialog.findByText(/Resultados guardados/);
+  expect(sentResult(), `ERROR: corregir la cuenta perdió la publicación. ${guide}`).toMatchObject({
+    corrects: 1,
+    values: { ...PUBLICATION, account: PUBLICATION.account + " bis", capturedAt: "2026-12-04" },
+  });
+}, 15_000);
+
+it("a capture already confirmed keeps its day when it is sent again", async () => {
+  reading("completed", { metrics: { views: 900 } });
+  routes["GET " + path] = ok({ history: [measured({}, { captures: [CAPTURE] })], comparable: [] });
+  routes["PUT " + path] = (request) => ok({ ...measured({}), ...(request.json as object), revision: 1 });
+  const dialog = await openResults();
+  expect(await dialog.findByText(/Ya habías cargado esta captura/)).toBeTruthy();
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await dialog.findByText(/Resultados guardados/);
+  expect(sentResult(), `ERROR: la misma captura quedó con otra fecha. ${guide}`).toMatchObject({
+    corrects: 1,
+    values: { capturedAt: "2026-12-04", views: 900 },
+  });
+});
+
+it("tells a corrected measurement and a percentage without its base", async () => {
+  const later = { ...measured({ capturedAt: "2026-12-03", ctr: 2 }), revision: 2, corrects: 1 };
+  routes["GET " + path] = ok({ history: [later, measured({})], comparable: [] });
+  const dialog = await openResults();
+  const labels = within(await dialog.findByLabelText("Historial"))
+    .getAllByRole("option")
+    .map((option) => option.textContent!.includes("corregida después"));
+  expect(labels, `ERROR: una corrección parece otra medición. ${guide}`).toEqual([false, true]);
+  expect(dialog.getByText("2 sin base indicada")).toBeTruthy();
+});

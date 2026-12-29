@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { replaces, type Results } from "../../web/src/comun/outcomes.ts";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
 
 const guide =
@@ -35,6 +36,7 @@ it("keeps an image of the video, answers it back and refuses anything else", asy
   expect((await upload(vid))[1].id, `ERROR: la misma captura quedó dos veces. ${guide}`).toBe(id);
   const response = await server.request("GET", `/api/outcomes/${vid}/captures/${id}`);
   expect([response.status, response.headers.get("content-type")]).toEqual([200, "image/png"]);
+  expect(response.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
   expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG);
   expect((await upload(vid, new TextEncoder().encode("<svg onload=alert(1)>")))[0]).toBe(400);
   expect((await upload(vid, new Uint8Array()))[0]).toBe(400);
@@ -104,4 +106,40 @@ it("hands the captures to Claude and brings the numbers back without saving them
   const sent = { revision: 0, values: { views: 1200, likes: 90 }, job };
   expect((await server.json("PUT", "/api/outcomes/" + vid, { json: { ...sent, job: "../x" } }))[0]).toBe(400);
   expect((await server.json("PUT", "/api/outcomes/" + vid, { json: sent }))[1]).toMatchObject({ job });
+});
+
+it("the same capture sent another day corrects its measurement, and never adds a day nobody measured", async () => {
+  const vid = await addVideo(server);
+  const { id } = (await upload(vid))[1];
+  const other = (await upload(vid, new Uint8Array([...PNG, 5])))[1].id;
+  const order = async (index: number, captures: string[]) => {
+    expect((await server.json("PUT", jobUrl(index), { json: requestFor(vid, captures) }))[0]).toBe(200);
+    return jobUrl(index).split("/").at(-1);
+  };
+  const confirm = (revision: number, job: string | undefined, values: object) =>
+    server.json("PUT", "/api/outcomes/" + vid, { json: { revision, values: { source: "capture", ...values }, job } });
+  const history = async () => (await server.json<Results>("GET", "/api/outcomes/" + vid))[1].history;
+  const days = { capturedAt: "2026-12-04", views: 900 };
+  expect((await confirm(0, await order(11, [id]), days))[1]).toMatchObject({ revision: 1, captures: [id] });
+
+  // the same numbers of the same day: nothing new
+  expect((await confirm(1, await order(12, [id]), days))[1]).toMatchObject({ revision: 1, captures: [id] });
+  expect(await history(), `ERROR: la misma captura quedó dos veces. ${guide}`).toHaveLength(1);
+
+  // with another day it tells the same measurement again
+  const again = await confirm(1, await order(13, [id]), { capturedAt: "2026-12-08", views: 900 });
+  expect(again[1], `ERROR: una captura vieja pasó por otro momento. ${guide}`).toMatchObject({ corrects: 1 });
+  const [last, first] = await history();
+  expect(replaces(last!, first!)).toBe(true);
+
+  // another capture is another measurement, and a request of another video does not lend its files
+  const next = await confirm(2, await order(14, [other]), { capturedAt: "2026-12-09", views: 1000 });
+  expect(next[1]).toMatchObject({ revision: 3, captures: [other] });
+  expect(next[1]).not.toHaveProperty("corrects");
+  const stranger = await addVideo(server);
+  const [status, saved] = await server.json("PUT", "/api/outcomes/" + stranger, {
+    json: { revision: 0, values: days, job: jobUrl(11).split("/").at(-1) },
+  });
+  expect(status).toBe(200);
+  expect(saved).not.toHaveProperty("captures");
 });

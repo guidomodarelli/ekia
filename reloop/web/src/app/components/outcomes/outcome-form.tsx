@@ -1,6 +1,6 @@
 import { outcomeDecimal } from "./outcome-number.ts";
 import { Save, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AutoGrowTextarea, SelectField, TextInput } from "../../../ui/fields.tsx";
 import { Button } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
@@ -15,6 +15,8 @@ import {
   metricNames,
   missingReasons,
   platforms,
+  publicationContext,
+  publicationOf,
   sources,
   validateOutcome,
   type Base,
@@ -173,9 +175,40 @@ function ExtraFields({ initial }: { initial: Outcome | undefined }) {
   );
 }
 
+/**
+ * What came from the last measurement stays only while the form is about that same publication. Naming another one
+ * empties it; going back brings it again. What the person wrote is never touched.
+ */
+function usePublicationInForm(inherited: Outcome | undefined) {
+  const emptied = useRef(new Set<ContextField>());
+  const [other, setOther] = useState(false);
+  function follow(form: HTMLFormElement) {
+    if (!inherited) return;
+    const fields = publicationContext.flatMap((key) => {
+      const field = form.elements.namedItem(key);
+      return field instanceof HTMLInputElement || field instanceof HTMLSelectElement ? [{ key, field }] : [];
+    });
+    for (const { key, field } of fields) {
+      // read again for each one: emptying the account changes what the link depends on
+      const written = Object.fromEntries(fields.map((item) => [item.key, item.field.value.trim()])) as Outcome;
+      const belongs = publicationOf(inherited, written)[key] !== undefined;
+      if (!belongs && inherited[key] && field.value === inherited[key] && !emptied.current.has(key)) {
+        field.value = "";
+        emptied.current.add(key);
+      } else if (belongs && emptied.current.has(key)) {
+        if (!field.value) field.value = inherited[key] ?? "";
+        emptied.current.delete(key);
+      }
+    }
+    setOther(emptied.current.size > 0);
+  }
+  return { other, follow };
+}
+
 /** Keep the user's original decimal spelling until the server accepts the revision. */
 export function OutcomeForm({
   initial,
+  inherited,
   pending,
   conflict,
   onEdit,
@@ -184,6 +217,8 @@ export function OutcomeForm({
   children,
 }: {
   initial: Outcome | undefined;
+  /** The publication it started from, when this is another measurement and not a correction. */
+  inherited?: Outcome | undefined;
   pending: boolean;
   conflict: boolean;
   onEdit: () => void;
@@ -195,6 +230,7 @@ export function OutcomeForm({
   const [error, setError] = useState("");
   const [more, setMore] = useState(false);
   const [missing, setMissing] = useState<Missing>(initial?.unavailable ?? {});
+  const publication = usePublicationInForm(inherited);
   function changeMissing(metric: Metric, reason: MissingReason | undefined) {
     const next = { ...missing };
     if (reason) next[metric] = reason;
@@ -214,7 +250,8 @@ export function OutcomeForm({
   const folded = metricNames.filter((key) => !shown.includes(key));
   return (
     <form
-      onInput={() => {
+      onInput={(event) => {
+        publication.follow(event.currentTarget);
         setError("");
         onEdit();
       }}
@@ -231,6 +268,11 @@ export function OutcomeForm({
     >
       <fieldset disabled={pending} className="grid min-w-0 gap-4 text-sm">
         <ContextInputs names={mainContext} initial={initial} />
+        {publication.other ? (
+          <p role="status" className="text-muted-foreground">
+            Es otra publicación: vacié el enlace y las fechas de la anterior.
+          </p>
+        ) : null}
         <MetricFields names={shown} initial={initial} missing={missing} onMissing={changeMissing} />
         <Collapsible label="Más campos" open={more} onOpenChange={setMore} keepMounted>
           <div className="grid gap-4 pt-3">

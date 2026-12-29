@@ -84,8 +84,18 @@ export type Outcome = Partial<Record<Exclude<ContextField, "platform" | "source"
     currency?: string;
     retentionBySecond?: (number | null)[];
   };
-/** `job` is the request whose reading of a screenshot the person confirmed. */
-export type Revision = { revision: number; savedAt: string; values: Outcome; job?: string };
+/**
+ * `job` is the request whose reading of a screenshot the person confirmed, and `captures` the files the numbers were
+ * read in. `corrects` is the revision this one replaces: the same measurement, with other numbers or another day.
+ */
+export type Revision = {
+  revision: number;
+  savedAt: string;
+  values: Outcome;
+  job?: string;
+  captures?: string[];
+  corrects?: number;
+};
 export type Results = {
   truncated?: boolean;
   history: Revision[];
@@ -197,8 +207,32 @@ export function validateOutcome(value: unknown): string | null {
 
 const windowNames = ["platform", "account", "publication", "publishedAt", "from", "to", "capturedAt"] as const;
 
+/** What a link carries to tell who shared it, not what it points to. */
+const sharingNotes = /^(utm_.*|igsh|igshid|fbclid|si|_r|_t|is_from_webapp|sender_device|feature)$/;
+
+/** An account with or without its @, and a link shared from the phone or copied from the computer, are the same. */
+function plain(key: ContextField, text: string | undefined) {
+  if (key === "account") return text?.replace(/^@/, "").toLowerCase();
+  if (key !== "publication" || !text || !URL.canParse(text)) return text;
+  const { hostname, pathname, searchParams } = new URL(text);
+  const kept = [...searchParams].filter(([name]) => !sharingNotes.test(name)).map((pair) => pair.join("="));
+  return hostname.replace(/^(www|m)\./, "") + pathname.replace(/\/+$/, "") + "?" + kept.join("&");
+}
+const sameContext = (key: ContextField, first: Outcome, second: Outcome) =>
+  plain(key, first[key]) === plain(key, second[key]);
+
 /** True when both read the same publication over the same days: one can only repeat or correct the other. */
-export const sameWindow = (first: Outcome, second: Outcome) => windowNames.every((key) => first[key] === second[key]);
+export const sameWindow = (first: Outcome, second: Outcome) =>
+  windowNames.every((key) => sameContext(key, first, second));
+
+/** True when a later save tells the same measurement again: the earlier one is not another moment of the video. */
+export const replaces = (later: Revision, earlier: Revision) =>
+  later.revision > earlier.revision &&
+  (later.corrects === earlier.revision || sameWindow(later.values, earlier.values));
+
+/** The last measurement that was read in these same files, if somebody already confirmed one. */
+export const readBefore = (history: readonly Revision[], captures: readonly string[] | undefined) =>
+  captures?.length ? history.find((entry) => captures.every((id) => entry.captures?.includes(id))) : undefined;
 
 /** The same text for the same content, whatever the order it was written in. */
 function canonical(value: unknown): string {
@@ -219,9 +253,18 @@ export function daysLive({ publishedAt, capturedAt }: Outcome) {
   return publishedAt && capturedAt ? Math.round((Date.parse(capturedAt) - Date.parse(publishedAt)) / DAY) : undefined;
 }
 
-/** What goes from one measurement to the next: the publication, never its numbers nor its dates of reading. */
-export function publicationOf(values: Outcome | undefined): Outcome {
-  const kept = [...publicationNames, "campaign", "audience"] as const;
+/** The publication and what goes with it, from what tells the most apart to what depends on it. */
+export const publicationContext = [...publicationNames, "campaign", "audience"] as const;
+
+/**
+ * What goes from one measurement to the next: the publication, never its numbers nor its dates of reading. When `read`
+ * names another network, account or link, what comes after it belongs to the other publication and does not go.
+ */
+export function publicationOf(values: Outcome | undefined, read: Outcome = {}): Outcome {
+  const other = (["platform", "account", "publication"] as const).find(
+    (key) => values?.[key] && read[key] && !sameContext(key, values, read),
+  );
+  const kept = other ? publicationContext.slice(0, publicationContext.indexOf(other)) : publicationContext;
   return Object.fromEntries(kept.flatMap((key) => (values?.[key] === undefined ? [] : [[key, values[key]]])));
 }
 
@@ -231,7 +274,7 @@ export function publicationOf(values: Outcome | undefined): Outcome {
  * publication stays, so no number passes for one read today.
  */
 export function withReading(known: Outcome | undefined, read: Outcome): Outcome {
-  const started: Outcome = { ...publicationOf(known), ...read };
+  const started: Outcome = { ...publicationOf(known, read), ...read };
   if (!known || !sameWindow(known, started)) return started;
   const joined: Outcome = { ...known, ...read };
   const unavailable = { ...known.unavailable, ...read.unavailable };
