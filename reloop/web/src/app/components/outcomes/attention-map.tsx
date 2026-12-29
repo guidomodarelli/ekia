@@ -25,6 +25,7 @@ const seconds = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 });
 const percent = (value: number) => `${outcomeDecimal(Math.round(value * 10) / 10, "display")} %`;
 const riskName = (by: Moment["risks"][number]["by"]) => (by === "forecast" ? "Previsión" : KIND_LABELS[by].title);
 
+const TRANSCRIBING_POLL_MS = 4000;
 /** Up to here people decide from what they see and hear first, not from the script. */
 const OPENING_SECONDS = 3;
 
@@ -320,6 +321,7 @@ export function AttentionMap({
     queryFn: (): Promise<VideoMoments> => api.call(api.rpc.api.forecasts[":vid"].moments.$get({ param: { vid } })),
     enabled: open,
     gcTime: 0,
+    refetchInterval: (current) => (current.state.data?.transcript === "working" ? TRANSCRIBING_POLL_MS : false),
   });
   const { data } = query;
   return (

@@ -21,6 +21,7 @@ import { isOut, publicationKey } from "../production/publication-state.ts";
 import { readResults } from "./outcomes.ts";
 import { hasCaptures } from "./outcome-captures.ts";
 import type { Script } from "./preproduction.ts";
+import { visibleText } from "./document-text.ts";
 import { paceOf } from "./speaking-pace.ts";
 import { contentId, listVerdicts, verdictsOf, versionsOf } from "./script-verdicts.ts";
 import { getMeta, listObjects, type Transcription } from "./video-meta.ts";
@@ -185,6 +186,14 @@ function cutSince(history: readonly Forecast[]): string | null {
   return other < 0 ? null : history[other - 1]!.at;
 }
 
+/** The texts of a forecast as somebody says them: a script keeps its `&` written with its name. */
+const asRead = (forecast: Forecast): Forecast => ({
+  ...forecast,
+  hook: visibleText(forecast.hook),
+  lines: forecast.lines.map(visibleText),
+  closing: visibleText(forecast.closing),
+});
+
 /**
  * Where each phrase of the last forecast is heard in the file as it is now. It has no numbers: those belong to the
  * publication of this video, and another cut of the same script has its own.
@@ -204,7 +213,7 @@ export async function readMoments(env: Bindings, vid: string): Promise<VideoMome
   const { id, at, retrospective, hypothesis, script, opening } = last;
   return {
     forecast: { id, at, retrospective, hypothesis, script, opening },
-    moments: momentsOf(last, await foundBefore(env, last), stretches),
+    moments: momentsOf(asRead(last), await foundBefore(env, last), stretches),
     transcript,
     replaced: file?.etag !== last.file.etag,
     cutSince: cutSince(history),

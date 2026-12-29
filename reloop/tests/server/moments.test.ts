@@ -306,6 +306,18 @@ it("reads the moments of each cut from its own voice and with what was known tha
   expect(kept.history, `ERROR: la previsión quedó repetida. ${guide}`).toHaveLength(1);
 });
 
+it("reads the signs a script keeps written with their name", async () => {
+  const signs = "/api/preproduction/scripts/20261229-140100";
+  const [, script] = await server.json<Script>("PUT", signs, { json: body("Compará A & B."), headers: author });
+  const vid = await addCut([said(HOOK, 0, 2), said("Compará A B", 5, 7)]);
+  expect((await expected(vid, script))[0]).toBe(200);
+  const { moments } = await momentsAt(vid);
+  expect(find(moments, "Compará"), `ERROR: se ve o se busca el código de un signo. ${guide}`).toMatchObject({
+    text: "Compará A & B.",
+    heard: { start: 5, whole: true },
+  });
+});
+
 it("says that the forecast came afterwards when its numbers had been read before", async () => {
   const [, script] = await server.json<Script>("GET", scriptPath);
   const vid = await addCut([said(HOOK, 0, 2)]);

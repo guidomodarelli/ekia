@@ -181,3 +181,15 @@ it("says that a forecast was written after the numbers, and what is missing", as
   await userEvent.click(screen.getByRole("button", { name: "Probar de nuevo" }));
   await screen.findByRole("button", { name: "Compará la hora." });
 });
+
+it("finds the phrases by itself when the transcript is done", async () => {
+  routes[path] = { status: 200, body: { ...data, transcript: "working", moments: [data.moments[2]] } };
+  await open();
+  await screen.findByText(/El video se está transcribiendo/);
+  routes[path] = { status: 200, body: data };
+  expect(
+    await screen.findByRole("button", { name: "Compará la hora." }, { timeout: 8000 }),
+    `ERROR: el mapa sigue esperando una transcripción que ya está. ${guide}`,
+  ).toBeTruthy();
+  expect(screen.queryByRole("status")).toBeNull();
+}, 12_000);
