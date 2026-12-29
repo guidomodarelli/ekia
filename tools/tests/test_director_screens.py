@@ -14,6 +14,7 @@ from director.scenes import materialize
 from director.screen_records import RECORDS
 from director.screen_text import BODY_SIZES, MAX_HEIGHT, NOTE_SIZE, PADDING, WIDTH, measure
 from director.screens import COMPONENTS, HIGHLIGHT, MARK, STATES, compose, draw, frames, resolve_screen
+from editorial.b_roll import MATTE
 from editorial.geometry import FPS
 from test_auto_edit_draft import planned  # noqa: F401 (the same draft, prepared by the real planner)
 from test_director_concepts import CASE, SCENE, spoken_draft, words  # noqa: F401
@@ -150,6 +151,16 @@ def test_each_value_lights_up_when_the_voice_names_it():
     after = [lit[min(count - 1, round((moment + HIGHLIGHT - scene["start"]) * FPS) + 1)] for moment in moments]
     assert before[0] == 0 and all(then > earlier for earlier, then in zip(before, after)), diagnostic(
         "Un dato no se resalta cuando se lo nombra.", "La mirada iría a otro lado.", FIX)
+
+
+def test_the_screen_enters_whole():
+    scene, = resolved_scene()
+    still = np.asarray(draw(scene["screen"], {}))
+    paper = (still != MATTE).any(axis=2).sum()
+    for index, picture in enumerate(frames(scene["screen"], [], {}, 0, 0, FPS, FPS)):
+        seen = (np.asarray(picture) != MATTE).any(axis=2).sum()
+        assert seen == paper, diagnostic(
+            f"En el cuadro {index} de la entrada faltan partes de la pantalla.", "Un borde cortado se ve como un error.", FIX)
 
 
 def test_the_screen_becomes_a_clip_of_its_exact_length(tmp_path):
