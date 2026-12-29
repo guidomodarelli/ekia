@@ -11,8 +11,8 @@ from director.concepts import resolve, scene_notices, screen_catalog, with_scene
 from director.delivery import prepare_job
 from director.drafts import read_draft
 from director.scenes import materialize
-from director.screens import (BODY_SIZES, COMPONENTS, HIGHLIGHT, MARK, MAX_HEIGHT, NOTE_SIZE, PADDING, STATES, WIDTH, compose, draw,
-                              frames, measure, resolve_screen)
+from director.screen_text import BODY_SIZES, MAX_HEIGHT, NOTE_SIZE, PADDING, WIDTH, measure
+from director.screens import COMPONENTS, HIGHLIGHT, MARK, STATES, compose, draw, frames, resolve_screen
 from editorial.geometry import FPS
 from test_auto_edit_draft import planned  # noqa: F401 (the same draft, prepared by the real planner)
 from test_director_concepts import CASE, SCENE, spoken_draft, words  # noqa: F401
@@ -65,13 +65,11 @@ def test_a_long_name_and_text_never_cover_each_other_or_leave_the_screen(compone
             assert apart, diagnostic(f"«{text}» tapa «{other}».", "La pregunta no se leería.", FIX)
 
 
-@pytest.mark.parametrize("text, together", [
-    ("Para ese auto y con esa cobertura te sale {precio}. ¿Seguimos?", "$ 1.250.000"),
-    ("Te espero en el local mañana mismo a las {hora}, ¿dale?", "16 h"), ("Con descuento del 20 % queda en US$ 45.000 final", "US$ 45.000"),
-    ("Pagándolo hoy te hacemos una rebaja de 20 % del total", "20 %")])
-def test_a_figure_stays_on_one_line_with_its_symbol(text, together):
-    for filler in range(12):   # pushes the figure through every position of the line
-        sheet = compose(screen(text="a" * filler + " " + text if filler else text))
+@pytest.mark.parametrize("figure, together", [
+    ("{precio} de contado", "$ 1.250.000"), ("{hora}, ¿dale?", "16 h"), ("US$ 45.000 final", "US$ 45.000"), ("20 % menos", "20 %")])
+def test_a_figure_stays_on_one_line_with_its_symbol(figure, together):
+    for filler in range(1, 24):   # pushes the figure through every position of the line
+        sheet = compose(screen(text=f"{'a' * filler} {figure}"))
         rows = {}
         for piece, _, middle, *_ in sheet.letters:
             rows[middle] = rows.get(middle, "") + piece

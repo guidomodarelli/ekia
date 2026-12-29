@@ -3,15 +3,11 @@
 Everything on the screen is text the draft wrote, so another channel, name or value is another draft and never another
 picture. What does not fit is refused with what to shorten: nothing is cut, covered or left out.
 """
-from dataclasses import dataclass, field as attribute
-from functools import lru_cache
-import re
-import unicodedata
+from PIL import Image, ImageDraw, ImageOps
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
-
-import ff
 from editorial.b_roll import MATTE
+from .screen_text import (BODY_SIZES, GAP, MAX_HEIGHT, NAME_SIZE, NOTE_SIZE, PADDING, SHARPNESS, SOFT, WIDTH, Sheet, TooBig,
+                          drawable, filled, font, plain)
 
 SCREEN = "screen"
 CHANNELS = {"instagram": ("Instagram", "#C2185B"), "whatsapp": ("WhatsApp", "#0B7A55"), "tiktok": ("TikTok", "#111820"),
@@ -25,42 +21,10 @@ COMPONENTS = {"comment": ("published", "pending", "answered"), "reply": ("publis
 OWN_MESSAGE = {"pending", "sent", "delivered", "read"}
 FIELDS = {"name", "avatar", "channel", "text", "state", "quoted", "image"}
 
-# A screen this wide is shown at about its own size between the hook and the captions of a vertical video.
-WIDTH, MAX_HEIGHT, PADDING = 700, 860, 36
-# On a phone, 40 px of a 1080 px frame are the smallest letters read at a glance.
-BODY_SIZES, NAME_SIZE, NOTE_SIZE = (56, 52, 48, 44, 40), 42, 34
-AVATAR, GAP, LEADING = 88, 22, 1.3
-SHARPNESS = 2   # drawn at twice its size, so the camera can come closer
-INK, SOFT, PAPER, BUBBLE, OWN_BUBBLE, MARK = "#111820", "#4B5563", "#FFFFFF", "#EEF1F5", "#DDF5E8", "#FFD54A"
+AVATAR = 88
+PAPER, BUBBLE, OWN_BUBBLE, MARK = "#FFFFFF", "#EEF1F5", "#DDF5E8", "#FFD54A"
 AVATARS = ("#5B4BDB", "#A23B00", "#0B6E8A", "#8A1C5B", "#2F6B1F")
 ENTER, HIGHLIGHT, RISE = 0.24, 0.16, 28
-
-PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
-# «$ 45.000», «16 h» or «20 %» are read as one thing: a line never ends in the middle.
-SYMBOL, NUMBER = re.compile(r"[$€£]|[A-Z]{2,3}\$?"), re.compile(r"[+\-]?[\d.,:/]*\d[\d.,:/]*")
-UNIT = re.compile(r"(?:%|hs?|km|m|cm|kg|g|min|s|°|º|x)[.,;:!?)»]*", re.I)
-
-
-def _filled(template, case, label):
-    """The text as (piece, field) pairs, with each {field} replaced by the value of the case."""
-    if not isinstance(template, str) or not template.strip():
-        raise ValueError(f"{label} necesita un texto.")
-    pieces, last = [], 0
-    template = unicodedata.normalize("NFC", template)
-    for match in PLACEHOLDER.finditer(template):
-        name = match[1].strip()
-        if name not in case["values"]:
-            raise ValueError(f"{label} pide el dato «{name}», que no está en el caso. Sumalo en values.")
-        pieces += [(template[last:match.start()], None), (unicodedata.normalize("NFC", case["values"][name]), name)]
-        last = match.end()
-    pieces.append((template[last:], None))
-    if any(set(text) & set("{}") for text, name in pieces if name is None):
-        raise ValueError(f"{label} tiene una llave suelta. Escribí cada dato como {{dato}}.")
-    return [(text, name) for text, name in pieces if text]
-
-
-def plain(pieces):
-    return "".join(text for text, _ in pieces)
 
 
 def _option(value, allowed, label):
@@ -84,8 +48,8 @@ def resolve_screen(label, component, screen, case, shows, catalog):
     if case is None:
         raise ValueError(f"{label} necesita en case de quién es lo que se lee en la pantalla.")
     states = COMPONENTS[component]
-    resolved = {"component": component, "name": _filled(screen.get("name"), case, f"{label}, name"),
-                "text": _filled(screen.get("text"), case, f"{label}, text"),
+    resolved = {"component": component, "name": filled(screen.get("name"), case, f"{label}, name"),
+                "text": filled(screen.get("text"), case, f"{label}, text"),
                 "channel": _option(screen.get("channel"), CHANNELS, f"{label}, channel"),
                 "state": _option(screen.get("state", states[0]), states, f"{label}, state de {component}"),
                 "avatar": _picture(screen.get("avatar"), catalog, f"{label}, avatar"),
@@ -96,7 +60,7 @@ def resolve_screen(label, component, screen, case, shows, catalog):
     if component == "reply" or quoted is not None:
         if component not in ("reply", "message") or not isinstance(quoted, dict) or set(quoted) != {"name", "text"}:
             raise ValueError(f"{label} necesita en quoted el name y el text de lo que se responde. Es de reply y message.")
-        resolved["quoted"] = {key: _filled(quoted[key], case, f"{label}, quoted.{key}") for key in ("name", "text")}
+        resolved["quoted"] = {key: filled(quoted[key], case, f"{label}, quoted.{key}") for key in ("name", "text")}
     written = {name for _, name in _texts(resolved)}
     unseen = [name for name in shows if name not in written]
     if unseen:
@@ -116,115 +80,6 @@ def _texts(screen):
 def describe(screen):
     """One line for the catalog of the draft and the report."""
     return f"{CHANNELS[screen['channel']][0]}, {STATES[screen['state']].lower()} · {plain(screen['name'])}: {plain(screen['text'])}"
-
-
-@lru_cache(maxsize=None)
-def _font(weight, size):
-    return ImageFont.truetype(ff.font(f"Poppins-{weight}"), size * SHARPNESS)
-
-
-@lru_cache(maxsize=None)
-def _drawable(character):
-    font = _font("Medium", NOTE_SIZE)
-    unknown = font.getmask("\U0010ffff")
-    glyph = font.getmask(character)
-    return character.isspace() or (glyph.size, bytes(glyph)) != (unknown.size, bytes(unknown))
-
-
-def measure(text, weight, size):
-    return _font(weight, size).getlength(text) / SHARPNESS
-
-
-def _words(pieces):
-    """Split by spaces keeping which letters belong to each value, and join a number with its symbol or unit."""
-    words, current = [], []
-    for text, name in pieces:
-        for part in re.split(r"(\s+)", text):
-            if part.isspace():
-                if current:
-                    words.append(current)
-                    current = []
-            elif part:
-                current.append((part, name))
-    if current:
-        words.append(current)
-    joined = []
-    for word in words:
-        text, before = plain(word), plain(joined[-1]).split(" ")[-1] if joined else ""
-        if (SYMBOL.fullmatch(before.lstrip("¿¡(«")) and NUMBER.match(text)) or (NUMBER.fullmatch(before) and UNIT.fullmatch(text)):
-            space = joined[-1][-1][1] if joined[-1][-1][1] == word[0][1] else None
-            joined[-1] = [*joined[-1], (" ", space), *word]
-        else:
-            joined.append(word)
-    return joined
-
-
-def _lines(pieces, weight, size, width):
-    """Lines of (piece, field) that fit the width. A long word is split only when it has no figures."""
-    lines, line, used = [], [], 0
-    space = measure(" ", weight, size)
-    for word in _words(pieces):
-        length = measure(plain(word), weight, size)
-        if length > width:
-            if any(character.isdigit() for character in plain(word)):
-                return None
-            letters = [(letter, name) for text, name in word for letter in text]
-            if line:
-                lines.append(line)
-                line, used = [], 0
-            for letter in letters:
-                if line and measure(plain([*line, letter]), weight, size) > width:
-                    lines.append(line)
-                    line = []
-                line.append(letter)
-            used = measure(plain(line), weight, size)
-            continue
-        if line and used + space + length > width:
-            lines.append(line)
-            line, used = [], 0
-        if line:
-            line.append((" ", line[-1][1] if line[-1][1] == word[0][1] else None))
-            used += space
-        line, used = [*line, *word], used + length
-    return [*lines, line] if line else lines
-
-
-@dataclass
-class Sheet:
-    """What goes on the screen, from top to bottom. Each block starts where the one before ended, so none covers another."""
-    height: float = PADDING
-    shapes: list = attribute(default_factory=list)
-    letters: list = attribute(default_factory=list)
-    marks: list = attribute(default_factory=list)   # (field, box) of each value, to light it when the voice names it
-
-    def write(self, pieces, *, x=PADDING, width=WIDTH - 2 * PADDING, size, weight="Medium", color=INK):
-        lines = _lines(pieces, weight, size, width)
-        if lines is None:
-            raise _TooBig
-        step = round(size * LEADING)
-        for line in lines:
-            left = x
-            for text, name in _merged(line):
-                length = measure(text, weight, size)
-                if name is not None:
-                    self.marks.append((name, (left - 5, self.height + size * .06, left + length + 5, self.height + step - size * .04)))
-                self.letters.append((text, left, self.height + step / 2, weight, size, color))
-                left += length
-            self.height += step
-
-
-class _TooBig(Exception):
-    """The text needs smaller letters."""
-
-
-def _merged(line):
-    merged = []
-    for text, name in line:
-        if merged and merged[-1][1] == name:
-            merged[-1] = (merged[-1][0] + text, name)
-        else:
-            merged.append((text, name))
-    return merged
 
 
 def _header(sheet, screen, x, width):
@@ -285,13 +140,13 @@ def _layout(screen, size):
 
 def compose(screen):
     """The biggest letters that fit whole. @raises ValueError when not even the smallest ones do."""
-    strange = sorted({letter for text, _ in _texts(screen) for letter in text if not _drawable(letter)})
+    strange = sorted({letter for text, _ in _texts(screen) for letter in text if not drawable(letter)})
     if strange:
         raise ValueError(f"la tipografía no tiene {' '.join(strange)}. Sacalo o escribilo con palabras.")
     for size in BODY_SIZES:
         try:
             sheet = _layout(screen, size)
-        except _TooBig:
+        except TooBig:
             continue
         if sheet.height <= MAX_HEIGHT:
             return sheet
@@ -328,7 +183,7 @@ def draw(screen, files, lit=None):
         else:
             pen.ellipse(_scaled(box), fill=style[0])
             center = [(first + last) / 2 * SHARPNESS for first, last in (box[::2], box[1::2])]
-            pen.text(center, style[1], font=_font("SemiBold", NAME_SIZE), fill=PAPER, anchor="mm")
+            pen.text(center, style[1], font=font("SemiBold", NAME_SIZE), fill=PAPER, anchor="mm")
     for name, box in sheet.marks:
         level = (lit or {}).get(name, 0)
         if level > 0:
@@ -336,7 +191,7 @@ def draw(screen, files, lit=None):
             ImageDraw.Draw(layer).rounded_rectangle(_scaled(box), 8 * SHARPNESS, fill=round(255 * level))
             image.paste(MARK, mask=layer)
     for text, x, middle, weight, size, color in sheet.letters:
-        pen.text((x * SHARPNESS, middle * SHARPNESS), text, font=_font(weight, size), fill=color, anchor="lm")
+        pen.text((x * SHARPNESS, middle * SHARPNESS), text, font=font(weight, size), fill=color, anchor="lm")
     return image
 
 
