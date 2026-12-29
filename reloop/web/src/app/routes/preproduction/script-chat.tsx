@@ -2,10 +2,12 @@
 import { useEffect, type RefObject } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ChatMessage } from "../../../comun/document-chat.ts";
+import type { RevisionContent } from "../../../comun/revisions.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { scriptChatKey, scriptChatQuery } from "../../api/queries/document-chat.ts";
 import { historyKeys } from "../../history/history-queries.ts";
 import { DocumentChat, type ChatProposals } from "../../document-chat/document-chat.tsx";
+import type { TimeLimit } from "../../document-chat/protected-texts.tsx";
 import { SCRIPT_SECTION_ID } from "./script-editor.tsx";
 
 export function ScriptChat({
@@ -13,6 +15,8 @@ export function ScriptChat({
   title,
   version,
   stamp,
+  content,
+  limit,
   proposals,
   settledRef,
 }: {
@@ -20,6 +24,8 @@ export function ScriptChat({
   title: string;
   version: string;
   stamp: string;
+  content: RevisionContent;
+  limit: TimeLimit | undefined;
   proposals: ChatProposals;
   /** Waits for what the person has just written in the script. */
   settledRef: RefObject<(() => Promise<unknown>) | null>;
@@ -56,6 +62,8 @@ export function ScriptChat({
       version={version}
       regionId={SCRIPT_SECTION_ID}
       openText={{ stamp }}
+      content={content}
+      limit={limit}
       proposals={proposals}
       messages={conversation.data}
       loadError={conversation.error}
@@ -66,6 +74,7 @@ export function ScriptChat({
           await saved();
           await changed(api.call(route.$post({ param, json })));
         },
+        settled: saved,
         cancel: () => changed(api.call(route.cancel.$post({ param }))),
         askAgain: (provider) => changed(api.call(route.retry.$post({ param, json: { provider } }))),
         refresh: () => void conversation.refetch(),

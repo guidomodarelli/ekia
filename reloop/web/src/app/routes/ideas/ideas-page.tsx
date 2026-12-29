@@ -398,6 +398,7 @@ export function IdeasPage() {
             version={historyLabel(chatVersions.data)}
             regionId={ideaRowId(chatIdea.id)}
             openText={{ stamp: ideaVersion(chatIdea), stored: { title: chatIdea.title, body: chatIdea.body } }}
+            content={{ title: chatIdea.title, body: chatIdea.body }}
             proposals={{
               pending: pendingProposals(chatVersions),
               onOpen: (proposal) => openVersions(chatIdea.id, proposal),

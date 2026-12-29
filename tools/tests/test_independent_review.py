@@ -74,7 +74,7 @@ class ReviewerContractTests(unittest.TestCase):
             with (self.subTest(module=module.__name__), redirect_stdout(io.StringIO()) as output,
                   patch.object(reloop, "ensure_running"), patch.object(ideas, "all_ideas", return_value=[]),
                   patch.object(ideas, "link", return_value="local"), patch.object(preproduction, "show"),
-                  patch.object(reloop, "request", return_value={"ideas": [item], "scripts": [item]}),
+                  patch.object(reloop, "request", return_value={"ideas": [item], "scripts": [item], "protections": []}),
                   patch.object(document_chats, "print_conversation", side_effect=lambda *_: print("Opinión previa"))):
                 module.pending_chats()
                 shown = output.getvalue()
