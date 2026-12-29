@@ -25,7 +25,7 @@ El control lee la rama predeterminada y el ID del propietario de cada repositori
 
 ## Recuperación
 
-Si se reabre una tarea o cambia una versión, comprobá el nuevo registro, volvé a revisar la entrega y repetí cada integración que la use. Actualizá las huellas e identificadores de cierre a medida que recuperás las ramas. Los componentes que sigan vigentes conservan su progreso. Un número de versión repetido por sí solo no acredita un cierre nuevo. Si falta acceso, recuperalo en el entorno autorizado y repetí el comando. El informe evita imprimir nombres de repositorios, datos de la tarea o enlaces recibidos.
+Un cambio posterior en el repositorio no obliga a reabrir las tareas ya cerradas. Si la persona responsable pide reabrir una, comprobá su nuevo registro y repetí la integración de las tareas abiertas que la usen. Actualizá las huellas e identificadores de cierre a medida que recuperás las ramas. Los componentes que sigan vigentes conservan su progreso. Un número de versión repetido por sí solo no acredita un cierre nuevo. Si falta acceso, recuperalo en el entorno autorizado y repetí el comando. El informe evita imprimir nombres de repositorios, datos de la tarea o enlaces recibidos.
 
 Para ensayar una dependencia compartida por dos ramas, la reapertura y los fallos de integración con datos sintéticos, ejecutá desde la raíz del repositorio.
 
