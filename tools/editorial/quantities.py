@@ -60,6 +60,8 @@ AMOUNT = re.compile(
 SINGLE = re.compile(r"(?:un|una|uno)\b")
 COUNTED = {"cliente", "venta", "reserva", "turno", "pedido"}
 LASTS = re.compile(r"(?:\ben|\bde|\bhace|\bdurante|\bmenos|\b(?:ahorr|gan|tard|dur|llev|perd|recuper)\w*)\s+$")
+# «Recupera una venta por día» measures a result. «Una venta se cae» tells what happens.
+RESULT = re.compile(r"\b(?:recuper|gan|ahorr|sum|consegu|consig)\w*\s+$")
 AT_HOUR = re.compile(r"\blas?\s+$")
 BARE = re.compile(rf"{_NOT_INSIDE}{DIGITS}")
 BARE_WORD = re.compile(rf"\b{SPELLED}")
@@ -149,7 +151,8 @@ def amounts(text):
         unit = next((name for index, name in enumerate(UNITS) if match[f"u{index}"]), "")
         before = folded[:match.start()]
         if unit and SINGLE.fullmatch(match["low"]) and not match["high"] and (
-                unit in COUNTED or unit == "día" and not LASTS.search(before)):
+                unit == "día" and not LASTS.search(before)
+                or unit in COUNTED and not (RESULT.search(before) or MEASURED_AFTER.match(folded, match.end()))):
             continue
         if unit == "hora" and AT_HOUR.search(before):
             continue
@@ -201,12 +204,12 @@ def _moment(match, name):
 
 
 def hours_between(text):
-    """The spans of the day a text states, in minutes. «De nueve a cinco» ends in the afternoon."""
+    """The spans of the day a text states, in minutes. «De nueve a cinco» ends in the afternoon and «de 22 a 6» the next day."""
     spans = []
     for match in HOURS_BETWEEN.finditer(_fold(text)):
         (first, _), (last, exact) = _moment(match, "first"), _moment(match, "last")
-        if last <= first and last < 12 * 60 and not exact:
-            last += 12 * 60
+        if last <= first:
+            last += 12 * 60 if last < 12 * 60 and not exact and last + 12 * 60 > first else MINUTES_A_DAY
         spans.append((first, last))
     return spans
 
