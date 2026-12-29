@@ -18,10 +18,12 @@
  * Turning the switch off drops the «requested» ones. Finished ones show for a day; at most 100.
  */
 import type { ExecutionContext } from "@cloudflare/workers-types/index.ts";
-import type { AssistantProvider } from "../../comun/assistant-provider.ts";
+import { providerOf, type AssistantProvider } from "../../comun/assistant-provider.ts";
+import { awaitedProvider } from "../../comun/document-chat.ts";
 import type { Bindings } from "../env.ts";
 import { ApiFailure } from "../http.ts";
-import { awaitsClaude, isRawIdea, readIdeas, type Idea } from "./ideas.ts";
+import { scriptChatsWaiting } from "./document-chat.ts";
+import { isRawIdea, readIdeas } from "./ideas.ts";
 import { SCALE_QUEUES, needsClaude, scaleHelperAlive, type RenderQueue } from "./render-queue.ts";
 import { getMeta } from "./video-meta.ts";
 
@@ -40,6 +42,7 @@ export const CHANGE_LABELS = {
   project: "Proyecto nuevo",
   idea: "Ordenar ideas",
   chat: "Editar ideas",
+  scriptChat: "Conversar guiones",
 } as const;
 export type ChangeKind = keyof typeof CHANGE_LABELS;
 /** A video status → the change kind for the listener. */
@@ -267,48 +270,50 @@ export function notifyWatch(
   return saving;
 }
 
-/** The idea jobs, each with the ideas it has to do and the name of the first one (its title on the listener's line). */
-const IDEA_JOBS: readonly { kind: ChangeKind; pending: (idea: Idea) => boolean; name: (idea: Idea) => string }[] = [
-  { kind: "idea", pending: isRawIdea, name: (idea) => idea.raw },
-  { kind: "chat", pending: awaitsClaude, name: (idea) => idea.title },
-];
-const IDEA_KINDS: readonly ChangeKind[] = IDEA_JOBS.map((job) => job.kind);
+/** The assistant Faro uses now. */
+export const currentProvider = async (env: Bindings) => providerOf((await readWatchState(env)).state);
+
+/** What waits for Faro on the pages where the person writes, by kind of change: how many and the name of the first one. */
+export type PendingTexts = Partial<Record<ChangeKind, { n: number; title: string }>>;
 
 /**
- * The changes for the listener with the idea jobs («Ordenar ideas» and «Editar ideas») as they are now: each kind as
- * one change with how many ideas still need it, or none when a run of Claude already did them (ideas saved or messages
- * sent in a burst while it worked would otherwise open another run that finds nothing to do).
+ * The raw ideas and the conversations about ideas and scripts that wait for this assistant. A message sent to the other
+ * one is not here: it waits until the person chooses.
+ */
+export async function pendingTexts(env: Bindings, provider: AssistantProvider): Promise<PendingTexts> {
+  const [ideas, scripts] = await Promise.all([readIdeas(env), scriptChatsWaiting(env, provider)]);
+  const raw = ideas.filter(isRawIdea);
+  const talking = ideas.filter(({ messages }) => awaitedProvider(messages, provider) === provider);
+  return {
+    ...(raw[0] ? { idea: { n: raw.length, title: raw[0].raw } } : {}),
+    ...(talking[0] ? { chat: { n: talking.length, title: talking[0].title } } : {}),
+    ...(scripts.length ? { scriptChat: { n: scripts.length, title: "" } } : {}),
+  };
+}
+const TEXT_KINDS: readonly ChangeKind[] = ["idea", "chat", "scriptChat"];
+export const isTextKind = (kind: ChangeKind) => TEXT_KINDS.includes(kind);
+
+/**
+ * The changes for the listener with those jobs as they are now: each kind as one change with how many still need it, or
+ * none when a run of Claude already did them (ideas saved or messages sent in a burst while it worked would otherwise
+ * open another run that finds nothing to do).
  *
  * @param changes the new changes, oldest first.
- * @param ideas every idea, read when the listener asks.
- * @returns the changes, oldest first, with at most one change of each idea kind (at the instant of its last one).
+ * @returns the changes, oldest first, with at most one change of each of those kinds (at the instant of its last one).
  */
-export function withIdeaJobsStillPending(changes: WatchChange[], ideas: Idea[]): WatchChange[] {
-  const result = changes.filter((change) => !IDEA_KINDS.includes(change.kind));
-  for (const job of IDEA_JOBS) {
-    const ofKind = changes.filter((change) => change.kind === job.kind);
-    const lastChange = ofKind[ofKind.length - 1];
-    const pending = ideas.filter(job.pending);
-    if (lastChange && pending.length)
-      result.push({
-        ...lastChange,
-        n: pending.length,
-        title: job.name(pending[0]!).replace(/\s+/g, " ").slice(0, 120),
-      });
+export function withTextJobsStillPending(changes: WatchChange[], pending: PendingTexts): WatchChange[] {
+  const result = changes.filter(({ kind }) => !isTextKind(kind));
+  for (const kind of TEXT_KINDS) {
+    const last = changes.filter((change) => change.kind === kind).at(-1);
+    const job = pending[kind];
+    if (last && job) result.push({ ...last, n: job.n, title: job.title.replace(/\s+/g, " ").slice(0, 120) });
   }
   return result.sort((first, second) => first.ms - second.ms);
 }
 
-/**
- * The idea jobs waiting now, one notice per kind (for when the switch is turned on).
- *
- * @param ideas every idea.
- */
-export const pendingIdeaJobs = (ideas: Idea[]): WatchNotice[] =>
-  IDEA_JOBS.flatMap((job) => {
-    const pending = ideas.filter(job.pending);
-    return pending.length ? [{ kind: job.kind, n: pending.length, title: job.name(pending[0]!) }] : [];
-  });
+/** One notice per kind, for when the switch is turned on or another assistant is chosen. */
+export const noticesOf = (pending: PendingTexts): WatchNotice[] =>
+  TEXT_KINDS.flatMap((kind) => (pending[kind] ? [{ kind, ...pending[kind] }] : []));
 
 /**
  * What was already waiting for Claude when the switch is turned on: «Espera a Claude» in each board's queue, the
@@ -316,7 +321,7 @@ export const pendingIdeaJobs = (ideas: Idea[]): WatchNotice[] =>
  * `ideas.py list --unorganized` and `ideas.py pending-chats`).
  */
 export async function watchPendingJobs(env: Bindings): Promise<WatchNotice[]> {
-  const pending: WatchNotice[] = pendingIdeaJobs(await readIdeas(env));
+  const pending: WatchNotice[] = noticesOf(await pendingTexts(env, await currentProvider(env)));
   const forClaude = needsClaude(await scaleHelperAlive(env));
   let cursor: string | undefined;
   do {

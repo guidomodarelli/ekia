@@ -1,5 +1,5 @@
 /** Share the existing recorder and text input with Ideas, including phone dictation. */
-import { DictatedBox } from "../ideas/dictated-box.tsx";
+import { DictatedBox } from "../../components/dictated-box.tsx";
 import type { Intent } from "./intent.ts";
 
 export function intentLabel(intent: Intent) {

@@ -43,7 +43,7 @@ it("Faro deja libre el guion apenas desaparece el campo de ideas del celular", a
     },
   });
   const message =
-    "ERROR: Faro quedó sobre las frases del guion. POR QUÉ: La caja de ideas ya no está y la esquina está libre. CÓMO: Recalculá la posición al cambiar de página, sin esperar la siguiente actualización periódica.";
+    "ERROR: Faro quedó sobre las frases del guion. POR QUÉ: La caja de ideas ya no está y el chat del guion le guarda su lugar. CÓMO: Recalculá la posición al cambiar de página, sin esperar la siguiente actualización periódica.";
   expect(response.ok(), `${message}`).toBe(true);
   await page.clock.install({ time: new Date("2026-12-26T14:20:04Z") });
   await page.goto(app.url + "/preproduction#/all");
@@ -63,7 +63,9 @@ it("Faro deja libre el guion apenas desaparece el campo de ideas del celular", a
   expect(await hook.isVisible(), `${message}`).toBe(true);
   await page.clock.runFor(48);
   const after = await dock.boundingBox();
-  expect(after!.y, `${message}`).toBeGreaterThan(660);
+  const chat = await page.getByRole("region", { name: "Chat con Faro" }).boundingBox();
+  expect(after!.y, `${message}`).toBeGreaterThanOrEqual(chat!.y);
+  expect(after!.y + after!.height, `${message}`).toBeLessThanOrEqual(chat!.y + chat!.height);
 });
 
 it("elegir el asistente con teclado conserva la posición, el contraste y el foco, sin carteles de éxito", async ({

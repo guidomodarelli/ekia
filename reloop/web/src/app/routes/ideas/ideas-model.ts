@@ -3,6 +3,7 @@
  * the person said them, waiting for Claude atento to organize them) and the conversation with Claude about an idea.
  */
 import { describeNextAssistant, type AttentiveResponse, type AttentiveState } from "../../../comun/attentive-status.ts";
+import { waitingMessages } from "../../../comun/document-chat.ts";
 import type { Idea, IdeaStatus } from "../../api/queries/ideas.ts";
 import { formatScriptDate } from "../preproduction/script-text.ts";
 
@@ -142,15 +143,12 @@ const ATTENTIVE_STATES_THAT_WORK: readonly AttentiveState[] = ["vivo", "trab", "
 /** True while the idea waits for Claude atento to organize it (the server's `isRawIdea`). */
 export const isRawIdea = (idea: Idea): boolean => idea.organizedAt === null;
 
-/** True while the last message of the idea's conversation is the person's (the server's `awaitsClaude`). */
-export const awaitsClaude = (idea: Idea): boolean => idea.messages[idea.messages.length - 1]?.author === "person";
-
 /**
  * True when some idea still waits for Claude: raw, or with a message of the person not answered yet (the page asks
  * Reloop again until none does).
  */
 export const hasIdeasWaitingForClaude = (ideas: readonly Idea[]): boolean =>
-  ideas.some((idea) => isRawIdea(idea) || awaitsClaude(idea));
+  ideas.some((idea) => isRawIdea(idea) || waitingMessages(idea.messages).length > 0);
 
 /** True while Claude atento is on and can work (listening, working or starting). */
 const attentiveCanWork = (response: AttentiveResponse | null): boolean =>
@@ -174,20 +172,6 @@ export function ideaName(idea: Idea): string {
  */
 export const rawIdeaMark = (response: AttentiveResponse | null): string =>
   attentiveCanWork(response) ? RAW_IDEA_MARKS.organizing : RAW_IDEA_MARKS.waiting;
-
-/** What the conversation says while a message of the person waits for Claude. */
-export const CHAT_WAIT_TEXTS = {
-  editing: "Faro está editando…",
-  off: "Faro está apagado: prendelo para que te responda.",
-} as const;
-
-/** Una sesión vencida se recupera desde el asistente, aunque el interruptor ya esté encendido. */
-export function chatWaitText(response: AttentiveResponse | null): string {
-  const { estado, detalle } = describeNextAssistant(response);
-  if (estado === "off") return CHAT_WAIT_TEXTS.off;
-  if (estado === "arranca" && response?.provider === "codex") return detalle;
-  return ATTENTIVE_STATES_THAT_WORK.includes(estado) ? CHAT_WAIT_TEXTS.editing : detalle;
-}
 
 /** The tags as the box shows them («público, pymes»). */
 export const tagsText = (tags: readonly string[]): string => tags.join(", ");

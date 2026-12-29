@@ -5,8 +5,8 @@
  * atento organizes it (`tools/ideas.py organize`) and, while some idea is raw, the page asks Reloop again every few
  * seconds, so it shows up organized by itself. Ideas Claude saves show up when the person comes back to the tab.
  *
- * Each organized idea can also be edited with Claude («Editar con Claude», `IdeaChatSheet`): the person writes or
- * dictates what to change and Claude atento edits it and answers (`ideas.py reply`); while a message waits, the list is
+ * Each organized idea has its conversation with Faro (✨, `DocumentChat`) at the bottom of the page: the person writes or
+ * dictates what to change and Faro edits the idea and answers (`ideas.py reply`); while a message waits, the list is
  * asked again the same way.
  *
  * The status and deleting change the list at once and go back if Reloop refuses; a new idea, an edit and a message wait
@@ -16,6 +16,9 @@ import { useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lightbulb } from "lucide-react";
+import { cn } from "cn";
+import { providerOf } from "../../../comun/assistant-provider.ts";
+import { newContentId } from "../../../comun/content-id.ts";
 import { useConfirm } from "../../../ui/confirm-dialog.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
 import { Skeleton } from "../../../ui/skeleton.tsx";
@@ -23,13 +26,17 @@ import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import { DocumentHistoryDialog } from "../../history/document-history-dialog.tsx";
+import { historyLabel } from "../../history/history-model.ts";
+import { historyKeys, historyQuery } from "../../history/history-queries.ts";
+import { readActiveIdea, saveActiveIdea } from "../../document-chat/chat-draft.ts";
+import { CHAT_TEXTS, DocumentChat } from "../../document-chat/document-chat.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ideaKeys, ideaListQuery, type Idea, type IdeaChanges, type IdeaDraft } from "../../api/queries/ideas.ts";
 import { scriptListQuery } from "../../api/queries/scripts.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
-import { IdeaRow, ideaRowId, ideaVersionsId } from "./idea-row.tsx";
+import { IdeaRow, ideaChatId, ideaRowId, ideaVersionsId } from "./idea-row.tsx";
 import {
   IDEA_FILTERS,
   countInFilter,
@@ -42,10 +49,10 @@ import {
   rawIdeaMark,
   type IdeaFilter,
 } from "./ideas-model.ts";
-import { IdeaChatSheet } from "./idea-chat-sheet.tsx";
 import { NewIdeaBox } from "./new-idea-box.tsx";
 
 const PAGE_TITLE = "Ideas | Reloop";
+const CHAT_BOX_ID = "idea-chat-message";
 /** How often the list is asked again while some idea waits for Claude atento (raw, or a message not answered). */
 const WAITING_IDEAS_POLL_MS = 3000;
 /** How long a row stays highlighted after a relation took the person to it. */
@@ -75,7 +82,9 @@ export function IdeasPage() {
   const confirm = useConfirm();
   const [filter, setFilter] = useState<IdeaFilter>("active");
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [chatId, setChatId] = useState<string | null>(null);
+  const [chatId, setChatId] = useState(readActiveIdea);
+  /** The person has just asked to write, so the box takes the keyboard. */
+  const [writing, setWriting] = useState(false);
   const [versionsId, setVersionsId] = useState<string | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [newIdea, setNewIdea] = useState("");
@@ -83,7 +92,8 @@ export function IdeasPage() {
     ...ideaListQuery(api),
     refetchInterval: (query) => (hasIdeasWaitingForClaude(query.state.data ?? []) ? WAITING_IDEAS_POLL_MS : false),
   });
-  const rawMark = rawIdeaMark(useAttentiveResponse());
+  const response = useAttentiveResponse();
+  const rawMark = rawIdeaMark(response);
   // the scripts made from each idea («Guion: …»): until they arrive nothing says an idea has none nor offers «Crear
   // guion» (null), and the ideas show anyway
   const scriptList = useQuery(scriptListQuery(api));
@@ -154,21 +164,46 @@ export function IdeasPage() {
     onSettled: refreshList,
   });
 
-  const sendMessage = useMutation({
-    mutationKey: ["ideas", "message"],
-    mutationFn: ({ id, text }: { id: string; text: string }) =>
-      api.call(api.rpc.api.ideas[":id"].messages.$post({ param: { id }, json: { text } })),
-    onSuccess: replaceIdea,
-  });
+  const messagesRoute = api.rpc.api.ideas[":id"].messages;
+  /** What Reloop answers is newer than any list already on its way. */
+  async function talked(answer: Promise<Idea>): Promise<void> {
+    const saved = await answer;
+    await queryClient.cancelQueries({ queryKey: ideaKeys.list });
+    replaceIdea(saved);
+  }
 
-  async function sendToClaude(idea: Idea, text: string): Promise<boolean> {
+  /** «Pedir otra» from the versions of an idea: the conversation opens with what was asked. */
+  async function askFromVersions(idea: Idea, text: string): Promise<boolean> {
+    if (!response) {
+      notify.error(CHAT_TEXTS.unknown);
+      return false;
+    }
     try {
-      await sendMessage.mutateAsync({ id: idea.id, text });
+      const json = { id: newContentId(), text, provider: providerOf(response) };
+      await talked(api.call(messagesRoute.$post({ param: { id: idea.id }, json })));
     } catch (sendError) {
       notify.error(`No se pudo mandar el mensaje: ${reasonForPerson(sendError)}`);
       return false;
     }
+    setChat(idea.id);
     return true;
+  }
+
+  function setChat(id: string | null): void {
+    setChatId(id);
+    saveActiveIdea(id);
+  }
+
+  function openChat(id: string): void {
+    setWriting(true);
+    setChat(id);
+    if (id === chatId) document.getElementById(CHAT_BOX_ID)?.focus();
+  }
+
+  /** Back to the button that opened it. */
+  function closeChat(id: string): void {
+    setChat(null);
+    document.getElementById(ideaChatId(id))?.focus();
   }
 
   const unlink = useMutation({
@@ -227,15 +262,23 @@ export function IdeasPage() {
 
   const ideas = list.data ?? [];
   const shown = ideasInFilter(ideas, filter);
-  const chatIdea = ideas.find((idea) => idea.id === chatId) ?? null;
+  const chatIdea = ideas.find((idea) => idea.id === chatId && !isRawIdea(idea)) ?? null;
   const versionsOf = ideas.find((idea) => idea.id === versionsId);
+  const chatVersions = useQuery({
+    ...historyQuery(api, { kind: "ideas", id: chatIdea?.id ?? "" }),
+    enabled: !!chatIdea,
+  });
+  const chatText = chatIdea?.updatedAt;
+  useEffect(() => {
+    if (chatText) void queryClient.invalidateQueries({ queryKey: historyKeys.list({ kind: "ideas", id: chatId! }) });
+  }, [queryClient, chatId, chatText]);
 
   return (
     <SidebarLayout
       sidebar={{ active: "ideas" }}
       header={<span className="text-xs font-medium text-muted-foreground">Ideas</span>}
     >
-      <main className="mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-[30px] pb-16 sm:px-6 sm:pt-11">
+      <main className="mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-[30px] sm:px-6 sm:pt-11">
         <h1 className="mt-1 display-title text-[40px] leading-none sm:text-5xl">Tus ideas</h1>
 
         <NewIdeaBox
@@ -246,7 +289,7 @@ export function IdeasPage() {
           controlKey={!chatIdea && !versionsOf}
         />
 
-        <section aria-label="Tus ideas" className="mt-10">
+        <section aria-label="Tus ideas" className={cn("mt-10", chatIdea ? "pb-6" : "pb-16")}>
           {/* a failed refetch keeps the last list on screen, under the notice */}
           {list.isError ? (
             <div className="mb-6">
@@ -307,7 +350,7 @@ export function IdeasPage() {
                       onGoTo={goTo}
                       onUnlink={(other) => unlink.mutate({ id: idea.id, other: other.id })}
                       onEdit={() => setEditingId(idea.id)}
-                      onChat={() => setChatId(idea.id)}
+                      onChat={() => openChat(idea.id)}
                       onVersions={() => setVersionsId(idea.id)}
                       onCancelEdit={() => setEditingId(null)}
                       onSave={(draft, version) => saveEdit(idea.id, draft, version)}
@@ -333,10 +376,30 @@ export function IdeasPage() {
             onChanged={async () => {
               await list.refetch();
             }}
-            {...(isRawIdea(versionsOf) ? {} : { onAsk: (request: string) => sendToClaude(versionsOf, request) })}
+            {...(isRawIdea(versionsOf) ? {} : { onAsk: (request: string) => askFromVersions(versionsOf, request) })}
           />
         ) : null}
-        <IdeaChatSheet idea={chatIdea} onClose={() => setChatId(null)} onSend={sendToClaude} />
+        {chatIdea ? (
+          <DocumentChat
+            key={chatIdea.id}
+            document={{ kind: "ideas", id: chatIdea.id }}
+            title={chatIdea.title}
+            version={historyLabel(chatVersions.data)}
+            regionId={ideaRowId(chatIdea.id)}
+            messages={chatIdea.messages}
+            controlKey={!versionsOf}
+            autoFocus={writing}
+            boxId={CHAT_BOX_ID}
+            onClose={() => closeChat(chatIdea.id)}
+            actions={{
+              send: (json) => talked(api.call(messagesRoute.$post({ param: { id: chatIdea.id }, json }))),
+              cancel: () => talked(api.call(messagesRoute.cancel.$post({ param: { id: chatIdea.id } }))),
+              askAgain: (provider) =>
+                talked(api.call(messagesRoute.retry.$post({ param: { id: chatIdea.id }, json: { provider } }))),
+              refresh: refreshList,
+            }}
+          />
+        ) : null}
       </main>
     </SidebarLayout>
   );

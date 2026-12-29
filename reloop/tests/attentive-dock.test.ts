@@ -792,6 +792,22 @@ describe("el botón en una página que se desplaza (el celu)", () => {
     expect(document.body.style.paddingBottom).toBe("");
   });
 
+  it("se sienta en el lugar que le guarda el chat del documento, sin sumar espacio a la página", () => {
+    document.body.innerHTML = `<div data-attentive-room><span data-attentive-seat></span></div>`;
+    const unmount = mountDockOnPage(window, store);
+    const page = layOutPage({ pageHeight: 1557 });
+    page.place(bar(), [12, 764, 92, 36]);
+    const seat = document.querySelector<HTMLElement>("[data-attentive-seat]")!;
+    page.place(seat, [200, 700, 92, 44]);
+    window.dispatchEvent(new Event("resize"));
+    const { right, bottom } = document.getElementById(DOCK_ROOT_ID)!.style;
+    expect(
+      { right, bottom, width: seat.style.width, room: reservedRoom() },
+      `ERROR: Faro no quedó en su lugar del chat. POR QUÉ: en otro lado tapa las frases, y un espacio debajo despega el chat del borde. CÓMO: en install.ts, sit ubica a Faro sobre [data-attentive-seat] y reserveRoomBelow no reserva nada.`,
+    ).toEqual({ right: `${375 - 292}px`, bottom: `${812 - 744}px`, width: "92px", room: 0 });
+    unmount();
+  });
+
   it("deja el lugar dentro de la columna del contenido, no en el body (la barra lateral sticky no se corta)", () => {
     const column = document.createElement("div");
     column.setAttribute("data-attentive-room", "");
