@@ -20,6 +20,7 @@ const DESCRIPTION_LABEL = "Descripción de la publicación";
 const scriptOf = (fields: object) =>
   newScript(
     {
+      estado: "por grabar",
       titulo: "Dos frases",
       ganchos: [{ dice: "Tu precio no es caro." }],
       partes: [{ texto: "Falta un ejemplo." }],

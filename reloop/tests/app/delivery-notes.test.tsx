@@ -29,6 +29,7 @@ const scriptWith = (notes: boolean) => {
   const note = (text: string) => (notes ? { como_decirlo: text } : {});
   return newScript(
     {
+      estado: "por grabar",
       titulo: "Con notas",
       ganchos: [{ dice: "Mirá esto.", ...note(HOOK_NOTE) }],
       variantes: [{ dice: "Otra apertura.", ...note(EXTRA_NOTE) }],
