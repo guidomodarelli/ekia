@@ -7,17 +7,17 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/document-chat",
-      "commit": "72d4c0583d64fb3fb98b3911f85f8d77d90bb825",
+      "commit": "a8b9a3885d61bf8c7a2bd6ad83d0f2c71611388d",
       "files": {
-        "reloop/web/src/app/document-chat/document-chat.tsx": "fdce61863e9cefe7",
+        "reloop/web/src/app/document-chat/document-chat.tsx": "8150ad75aae6c97c",
         "reloop/web/src/app/routes/preproduction/script-chat.tsx": "19c6e22974246a23",
-        "reloop/web/src/server/routes/script-chat.ts": "e43367c54913be08",
-        "reloop/web/src/server/storage/document-chat.ts": "6ba7cbb3e263d78c",
+        "reloop/web/src/server/routes/script-chat.ts": "3ffa09b131bb62f2",
+        "reloop/web/src/server/storage/document-chat.ts": "1c6e937124cf13ab",
         "reloop/web/src/attentive-dock/install.ts": "04bbb87ba7ae11df",
         "reloop/web/src/comun/assistant-provider.ts": "ee493b0519f8b9db",
         "reloop/web/src/comun/attentive-status.ts": "f75ca41dabe76e58",
         "reloop/web/src/comun/content-id.ts": "319e08e184940aae",
-        "reloop/web/src/comun/document-chat.ts": "0df450eb2f325c45",
+        "reloop/web/src/comun/document-chat.ts": "1573e97c49694ea1",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/toaster.tsx": "6de52d001b4544f5",
         "reloop/web/src/app/components/api-error-notice.tsx": "1e2aacccae6de381",
@@ -25,8 +25,8 @@
         "reloop/web/src/app/components/dictated-box.tsx": "dfee64f2819264f3",
         "reloop/web/src/app/lib/device.ts": "b44779ab34a019e9",
         "reloop/web/src/app/routes/preproduction/script-text.ts": "81d0fdda1ffffb22",
-        "reloop/web/src/app/document-chat/chat-draft.ts": "2a9db85c20db38e6",
-        "reloop/web/src/app/document-chat/use-chat-dock.ts": "bef21f839def8dd2",
+        "reloop/web/src/app/document-chat/chat-draft.ts": "8c22b1470a6c767e",
+        "reloop/web/src/app/document-chat/use-chat-dock.ts": "f3a65d2d57ebcb9c",
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/document-chat.ts": "3bfb9e4b4af78c0c",
         "reloop/web/src/app/routes/preproduction/script-editor.tsx": "a6d862e01ce256b3",
@@ -34,7 +34,7 @@
         "reloop/web/src/server/http.ts": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/middleware.ts": "bf9659c877aadf8f",
         "reloop/web/src/server/storage/preproduction.ts": "6cbdc5adbda7c4b5",
-        "reloop/web/src/server/storage/watch-state.ts": "2bf9dfe716f62248",
+        "reloop/web/src/server/storage/watch-state.ts": "5df2ef4da89ad9c1",
         "reloop/web/src/attentive-dock/store.ts": "f61c8c85032b421f",
         "reloop/web/src/attentive-dock/styles.ts": "fb0e6f616ed48b52",
         "reloop/web/src/attentive-dock/view.ts": "87fd29f3c89d8990",
@@ -174,7 +174,7 @@
         "reloop/web/src/server/routes/compare.ts": "325b3a16b7370586",
         "reloop/web/src/server/routes/files.ts": "30fab9e3081d3608",
         "reloop/web/src/server/routes/history.ts": "b50f8deaabc5d764",
-        "reloop/web/src/server/routes/ideas.ts": "b779111dc2c7ad81",
+        "reloop/web/src/server/routes/ideas.ts": "5b2b2b939585fa19",
         "reloop/web/src/server/routes/library.ts": "4c6ea4ec288329c3",
         "reloop/web/src/server/routes/outcomes.ts": "811bf53b2713db93",
         "reloop/web/src/server/routes/pages.ts": "1500a495a9008e06",
@@ -264,22 +264,22 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:113d201a9046ca3f1296881e4908541ba3d963a7237faef9b791817a33cf3c3f",
+      "fingerprint": "sha256:d9adabb36cf241cfc6d46ad0ec2c147c77d3f9506334fb4720dccc87200297c6",
       "inputs": {
-        "reloop/web/src/app/document-chat/document-chat.tsx#*": "fdce61863e9cefe7",
+        "reloop/web/src/app/document-chat/document-chat.tsx#*": "8150ad75aae6c97c",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:lucide-react": "c9f8c585b62b74c0",
         "pkg:cn": "e575d68641da9c15",
         "reloop/web/src/app/routes/preproduction/script-chat.tsx#*": "19c6e22974246a23",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
-        "reloop/web/src/server/routes/script-chat.ts#*": "e43367c54913be08",
+        "reloop/web/src/server/routes/script-chat.ts#*": "3ffa09b131bb62f2",
         "pkg:hono": "74d5dd0c7aebb9b3",
-        "reloop/web/src/server/storage/document-chat.ts#*": "6ba7cbb3e263d78c",
+        "reloop/web/src/server/storage/document-chat.ts#*": "1c6e937124cf13ab",
         "reloop/web/src/attentive-dock/install.ts#*": "04bbb87ba7ae11df",
         "reloop/web/src/comun/assistant-provider.ts#*": "ee493b0519f8b9db",
         "reloop/web/src/comun/attentive-status.ts#*": "f75ca41dabe76e58",
         "reloop/web/src/comun/content-id.ts#*": "319e08e184940aae",
-        "reloop/web/src/comun/document-chat.ts#*": "0df450eb2f325c45",
+        "reloop/web/src/comun/document-chat.ts#*": "1573e97c49694ea1",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/toaster.tsx#*": "6de52d001b4544f5",
         "pkg:sonner": "62a2790e4d3999a8",
@@ -288,8 +288,8 @@
         "reloop/web/src/app/components/dictated-box.tsx#*": "dfee64f2819264f3",
         "reloop/web/src/app/lib/device.ts#*": "b44779ab34a019e9",
         "reloop/web/src/app/routes/preproduction/script-text.ts#*": "81d0fdda1ffffb22",
-        "reloop/web/src/app/document-chat/chat-draft.ts#*": "2a9db85c20db38e6",
-        "reloop/web/src/app/document-chat/use-chat-dock.ts#*": "bef21f839def8dd2",
+        "reloop/web/src/app/document-chat/chat-draft.ts#*": "8c22b1470a6c767e",
+        "reloop/web/src/app/document-chat/use-chat-dock.ts#*": "f3a65d2d57ebcb9c",
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/document-chat.ts#*": "3bfb9e4b4af78c0c",
         "reloop/web/src/app/routes/preproduction/script-editor.tsx#*": "a6d862e01ce256b3",
@@ -300,7 +300,7 @@
         "reloop/web/src/server/http.ts#*": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/middleware.ts#*": "bf9659c877aadf8f",
         "reloop/web/src/server/storage/preproduction.ts#*": "6cbdc5adbda7c4b5",
-        "reloop/web/src/server/storage/watch-state.ts#*": "2bf9dfe716f62248",
+        "reloop/web/src/server/storage/watch-state.ts#*": "5df2ef4da89ad9c1",
         "reloop/web/src/attentive-dock/store.ts#*": "f61c8c85032b421f",
         "reloop/web/src/attentive-dock/styles.ts#*": "fb0e6f616ed48b52",
         "reloop/web/src/attentive-dock/view.ts#*": "87fd29f3c89d8990",
@@ -445,7 +445,7 @@
         "reloop/web/src/server/routes/compare.ts#*": "325b3a16b7370586",
         "reloop/web/src/server/routes/files.ts#*": "30fab9e3081d3608",
         "reloop/web/src/server/routes/history.ts#*": "b50f8deaabc5d764",
-        "reloop/web/src/server/routes/ideas.ts#*": "b779111dc2c7ad81",
+        "reloop/web/src/server/routes/ideas.ts#*": "5b2b2b939585fa19",
         "reloop/web/src/server/routes/library.ts#*": "4c6ea4ec288329c3",
         "reloop/web/src/server/routes/outcomes.ts#*": "811bf53b2713db93",
         "reloop/web/src/server/routes/pages.ts#*": "1500a495a9008e06",
@@ -542,46 +542,92 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T07:58:11.874Z",
+        "recordedAt": "2026-12-29T08:23:20.037Z",
         "source": "attested",
-        "summary": "Conversar pasa de abrir una hoja a escribir en la caja siempre visible. Se quitó la hoja y no hay dos caminos. El detalle se despliega a pedido."
+        "summary": "Mensajes pendientes por asistente, respuesta tardía rechazada, posición de Ideas y renglón visible con teclado."
       },
       {
-        "command": "cd reloop && node_modules/.bin/vitest run tests/server/script-chat.test.ts tests/app/document-chat.test.ts",
-        "durationMs": 2806,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/app/document-chat.test.ts tests/server/script-chat.test.ts tests/layout/document-chat.test.ts",
+        "durationMs": 25103,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "3755711ab0dd4444c5640e5ba8b46062c34c0579ff010d51f59087be07cdc207",
-        "recordedAt": "2026-12-29T07:58:14.742Z",
+        "outputSha256": "1224fbe63709884e8f6433d494cc08802303d3ab1f2cfa9216c7163ce5005e1b",
+        "recordedAt": "2026-12-29T08:23:45.199Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T07:58:14.801Z",
+        "recordedAt": "2026-12-29T08:23:45.259Z",
         "source": "attested",
-        "summary": "Celular, 320 px y computadora con teclado, sin red, recarga y reinicio, en Chromium y WebKit.",
-        "tool": "playwright"
+        "summary": "Recorrido con teclado a 375 y 1280 px.",
+        "tool": "Playwright con Chromium y WebKit"
       }
     ],
-    "limitations": [
-      "Sin lector de pantalla ni iPhone físico."
-    ],
-    "mode": "full",
+    "limitations": [],
+    "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T07:58:14.915Z",
+    "recordedAt": "2026-12-29T08:23:45.374Z",
     "result": "verified",
-    "runId": "20261229T075811Z-aa04a6",
+    "runId": "20261229T082319Z-9411c1",
     "scope": {
-      "decision": "full",
+      "decision": "incremental",
       "reasons": [
-        "no previous coverage: the whole unit is analyzed"
+        "8 relevant change(s) since the verified run"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/document-chat/chat-draft.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/document-chat/use-chat-dock.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/comun/document-chat.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/routes/ideas.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/routes/script-chat.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/storage/document-chat.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/storage/watch-state.ts#*",
+          "reason": "code modified"
+        }
+      ],
       "suggestedScope": [
-        "whole unit documents.chat"
+        "reloop/web/src/app/document-chat/chat-draft.ts (whole file)",
+        "reloop/web/src/app/document-chat/document-chat.tsx (whole file)",
+        "reloop/web/src/app/document-chat/use-chat-dock.ts (whole file)",
+        "reloop/web/src/comun/document-chat.ts (whole file)",
+        "reloop/web/src/server/routes/ideas.ts (whole file)",
+        "reloop/web/src/server/routes/script-chat.ts (whole file)",
+        "reloop/web/src/server/storage/document-chat.ts (whole file)",
+        "reloop/web/src/server/storage/watch-state.ts (whole file)"
       ]
     },
     "skill": {
@@ -599,7 +645,7 @@
       "name": "ui-simplification",
       "version": "2.0.0"
     },
-    "summary": "Conversar pasa de abrir una hoja a escribir en la caja siempre visible. Se quitó la hoja y no hay dos caminos. El detalle se despliega a pedido.",
-    "report": "runs/20261229T075811Z-aa04a6.json"
+    "summary": "Mensajes pendientes por asistente, respuesta tardía rechazada, posición de Ideas y renglón visible con teclado.",
+    "report": "runs/20261229T082319Z-9411c1.json"
   }
 }
