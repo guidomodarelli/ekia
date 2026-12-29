@@ -6,12 +6,12 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/comparable-references",
-      "commit": "ad6b18670c9706a532ef1f670e5571ab21a4b73b",
+      "branch": "feature/outcome-origins",
+      "commit": "d9fba9f07804d419bfb19268080ebf1c60c8015b",
       "files": {
         "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "f41c0ffb610cc906",
         "reloop/web/src/ui/dialog.tsx": "48ac5dbdf879d1de",
-        "reloop/web/src/comun/outcomes.ts": "702c435a46296913",
+        "reloop/web/src/comun/outcomes.ts": "b856a5da0cdaa37d",
         "reloop/web/src/app/lib/local-day.ts": "47e8c0f3a4ed9060",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/confirm-dialog.tsx": "ce278ecdef9e40a6",
@@ -24,9 +24,9 @@
         "reloop/web/src/app/routes/production/job-panel.tsx": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx": "f3cfedf4944d55fb",
         "reloop/web/src/app/components/outcomes/forecast-section.tsx": "b84c625c3e6fb81b",
-        "reloop/web/src/app/components/outcomes/outcome-form.tsx": "5e3aeab5820f722d",
-        "reloop/web/src/app/components/outcomes/outcome-view.tsx": "abba5f02adf6c746",
-        "reloop/web/src/app/components/outcomes/reference-section.tsx": "0d78bf5dee867acd",
+        "reloop/web/src/app/components/outcomes/outcome-form.tsx": "ce14ee887bd53a65",
+        "reloop/web/src/app/components/outcomes/outcome-view.tsx": "00eece4ef7a6caa0",
+        "reloop/web/src/app/components/outcomes/reference-section.tsx": "fad082e0f46699bf",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
         "reloop/web/src/ui/reui/dialog.tsx": "bdfaca997185d511",
         "reloop/web/src/ui/reui/sheet.tsx": "97bd68048ba82605",
@@ -54,7 +54,7 @@
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx": "6ea65eaf9d2751e7",
         "reloop/web/src/app/components/outcomes/outcome-number.ts": "71b286257b5cb49b",
         "reloop/web/src/app/components/outcomes/retention-curve.tsx": "3d628fc6daf2d0ce",
-        "reloop/web/src/comun/references.ts": "84b553e82e403683",
+        "reloop/web/src/comun/references.ts": "183030538e12cc61",
         "reloop/web/src/app/routes/preproduction/script-intent-model.ts": "0bd6da31cc3c0d38",
         "reloop/web/src/ui/reui/tooltip.tsx": "7a416adccffab621",
         "reloop/web/src/ui/reui/use-mobile.ts": "89b24e277848f222",
@@ -188,7 +188,7 @@
         "reloop/web/src/attentive-dock/view.ts": "87fd29f3c89d8990",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:b5f93a62a7257c584528c70ce7a1212e2000ed44d983a053c8e76a1d140872e8",
+      "fingerprint": "sha256:fa7d514a152a38727a8739abf31ed8d10cad7d6fe7d8874835ff43341c0c136c",
       "inputs": {
         "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "f41c0ffb610cc906",
         "pkg:lucide-react": "c9f8c585b62b74c0",
@@ -196,7 +196,7 @@
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "reloop/web/src/ui/dialog.tsx#*": "48ac5dbdf879d1de",
         "pkg:cn": "e575d68641da9c15",
-        "reloop/web/src/comun/outcomes.ts#*": "702c435a46296913",
+        "reloop/web/src/comun/outcomes.ts#*": "b856a5da0cdaa37d",
         "reloop/web/src/app/lib/local-day.ts#*": "47e8c0f3a4ed9060",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/confirm-dialog.tsx#*": "ce278ecdef9e40a6",
@@ -211,9 +211,9 @@
         "reloop/web/src/app/routes/production/job-panel.tsx#*": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx#*": "f3cfedf4944d55fb",
         "reloop/web/src/app/components/outcomes/forecast-section.tsx#*": "b84c625c3e6fb81b",
-        "reloop/web/src/app/components/outcomes/outcome-form.tsx#*": "5e3aeab5820f722d",
-        "reloop/web/src/app/components/outcomes/outcome-view.tsx#*": "abba5f02adf6c746",
-        "reloop/web/src/app/components/outcomes/reference-section.tsx#*": "0d78bf5dee867acd",
+        "reloop/web/src/app/components/outcomes/outcome-form.tsx#*": "ce14ee887bd53a65",
+        "reloop/web/src/app/components/outcomes/outcome-view.tsx#*": "00eece4ef7a6caa0",
+        "reloop/web/src/app/components/outcomes/reference-section.tsx#*": "fad082e0f46699bf",
         "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
         "reloop/web/src/ui/reui/dialog.tsx#*": "bdfaca997185d511",
         "pkg:radix-ui": "899de3bc74ad445f",
@@ -244,7 +244,7 @@
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*": "6ea65eaf9d2751e7",
         "reloop/web/src/app/components/outcomes/outcome-number.ts#*": "71b286257b5cb49b",
         "reloop/web/src/app/components/outcomes/retention-curve.tsx#*": "3d628fc6daf2d0ce",
-        "reloop/web/src/comun/references.ts#*": "84b553e82e403683",
+        "reloop/web/src/comun/references.ts#*": "183030538e12cc61",
         "reloop/web/src/app/routes/preproduction/script-intent-model.ts#*": "0bd6da31cc3c0d38",
         "reloop/web/src/ui/reui/tooltip.tsx#*": "7a416adccffab621",
         "reloop/web/src/ui/reui/use-mobile.ts#*": "89b24e277848f222",
@@ -387,25 +387,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T10:26:03.933Z",
+        "recordedAt": "2026-12-29T10:39:45.740Z",
         "source": "attested",
-        "summary": "Referencia propia: carga, error con reintento, datos faltantes, sin suficientes comparables, tabla con mediana; teclado y móvil en Chromium y WebKit"
+        "summary": "Origen de consultas y conversiones: sin atribución, con prueba, validación junto al formulario y tabla por grupos; teclado y móvil en Chromium y WebKit"
       },
       {
-        "command": "cd reloop && node_modules/.bin/vitest run tests/app/reference-section.test.tsx tests/server/references.test.ts",
-        "durationMs": 2707,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/app/reference-section.test.tsx tests/server/outcomes.test.ts",
+        "durationMs": 2929,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "9435aff2f75c9041585f9cc8f4a9b6d5c67727e3cae38c65806bd3910938b752",
-        "recordedAt": "2026-12-29T10:26:06.701Z",
+        "outputSha256": "5579315c5fec479e3cb95e46f01a87ccbe145cbbe692959573d0822d882c7692",
+        "recordedAt": "2026-12-29T10:39:48.728Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T10:26:06.759Z",
+        "recordedAt": "2026-12-29T10:39:48.784Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -414,25 +414,15 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T10:26:06.866Z",
+    "recordedAt": "2026-12-29T10:39:48.891Z",
     "result": "verified",
-    "runId": "20261229T102603Z-fe304e",
+    "runId": "20261229T103945Z-08c92c",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "9 relevant change(s) since the verified run"
+        "5 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/forecast-section.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
         {
           "change": "modified",
           "key": "reloop/web/src/app/components/outcomes/outcome-form.tsx#*",
@@ -444,7 +434,7 @@
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         },
         {
-          "change": "added",
+          "change": "modified",
           "key": "reloop/web/src/app/components/outcomes/reference-section.tsx#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         },
@@ -454,31 +444,17 @@
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         },
         {
-          "change": "added",
-          "key": "reloop/web/src/comun/references.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
           "change": "modified",
-          "key": "reloop/web/src/server/routes/outcomes.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/storage/references.ts#*",
+          "key": "reloop/web/src/comun/references.ts#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/app/components/outcomes/forecast-section.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
         "reloop/web/src/app/components/outcomes/outcome-form.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
         "reloop/web/src/app/components/outcomes/outcome-view.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
         "reloop/web/src/app/components/outcomes/reference-section.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
         "reloop/web/src/comun/outcomes.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/references.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/server/routes/outcomes.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/references.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections"
+        "reloop/web/src/comun/references.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
       ]
     },
     "skill": {
@@ -494,7 +470,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Referencia propia: carga, error con reintento, datos faltantes, sin suficientes comparables, tabla con mediana; teclado y móvil en Chromium y WebKit",
-    "report": "runs/20261229T102603Z-fe304e.json"
+    "summary": "Origen de consultas y conversiones: sin atribución, con prueba, validación junto al formulario y tabla por grupos; teclado y móvil en Chromium y WebKit",
+    "report": "runs/20261229T103945Z-08c92c.json"
   }
 }
