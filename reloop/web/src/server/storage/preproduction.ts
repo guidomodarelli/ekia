@@ -23,6 +23,7 @@ import {
   type RecordingProgress,
   type RecordingSummary,
 } from "./recording-session.ts";
+import type { ReadingBasis } from "../../comun/script-verdicts.ts";
 import { reviewTermsOf, type ReviewTerm } from "./recording-review.ts";
 import { resourcesOf, type ResourcesEdit, type ShareResources } from "./script-resources.ts";
 import { SCRIPT_INTENTS, SCRIPT_REQUEST_TYPES, SCRIPT_SHAPES } from "./script-intent.ts";
@@ -105,6 +106,8 @@ export interface Script {
   recording?: RecordingProgress;
   /** Locations of words the kit flagged for this audience, without the dictionary or profile. */
   reviewTerms?: ReviewTerm[];
+  /** Who the kit wrote it for and with which sources, as hashes: neither of them is in the script. */
+  readingBasis?: ReadingBasis;
   titulo: string;
   ganchos: [Hook];
   partes: ScriptPart[];
@@ -182,10 +185,29 @@ export interface ScriptEdit {
   pedido?: Partial<ScriptRequest>;
   recursos?: ResourcesEdit;
   descripcion?: string;
+  /** The kit sends it with an opening it adds. */
+  readingBasis?: ReadingBasis;
   /** The `editado` the page had: if the script changed after it, the answer is a 409 with the current one. */
   editado_base?: number | undefined;
 }
 
+const MAX_READ_OPENINGS = 50;
+const BASIS = /^[0-9a-f]{16,64}$/;
+const isHash = (value: unknown): value is string => typeof value === "string" && BASIS.test(value);
+/** The basis of a reading as it was sent, or undefined when it is not one. */
+export function readingBasisOf(sent: unknown): ReadingBasis | undefined {
+  const { audience, references } = isPlainObject(sent) ? sent : {};
+  return isHash(audience) &&
+    Array.isArray(references) &&
+    references.length <= MAX_READ_OPENINGS &&
+    references.every(isHash)
+    ? { audience, references }
+    : undefined;
+}
+
+export const PACE_KEY = "preproduction/pace.json";
+/** Words per second while nobody measured a voice. */
+export const DEFAULT_PACE = 2.7;
 /** The speaking pace (`preproduction/pace.json`): words per second, where it was measured and when. */
 export interface PaceRecord {
   valor: number;
@@ -489,9 +511,11 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
   );
   const style = isPlainObject(sent.estilo) ? sent.estilo : {};
   const reviewTerms = reviewTermsOf(sent.reviewTerms);
+  const readingBasis = readingBasisOf(sent.readingBasis);
   const script: Script = {
     id,
     ...(reviewTerms.length ? { reviewTerms } : {}),
+    ...(readingBasis ? { readingBasis } : {}),
     titulo: readableWithin(sent.titulo, MAX_SCRIPT_TITLE_LENGTH, "El título") || "Guion nuevo",
     ganchos: [hook],
     partes: parts,
@@ -576,6 +600,8 @@ export function editScript(previous: Script, edit: Record<string, unknown>): Scr
     });
   }
   if (Array.isArray(edit.variantes)) script.variantes = extraHooks(edit.variantes);
+  const readingBasis = readingBasisOf(edit.readingBasis);
+  if (readingBasis) script.readingBasis = readingBasis;
   if (edit.segundos !== undefined) script.segundos = targetSeconds(edit.segundos, script.segundos);
   script.intencion = choiceOf(edit.intencion, "intencion", SCRIPT_INTENTS, script.intencion ?? "");
   script.forma = choiceOf(edit.forma, "forma", SCRIPT_SHAPES, script.forma ?? "");

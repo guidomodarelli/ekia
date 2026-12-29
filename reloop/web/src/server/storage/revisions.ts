@@ -35,6 +35,7 @@ const OUTSIDE_THE_TEXT: Record<DocumentKind, ReadonlySet<string>> = {
     "estado",
     "recording",
     "reviewTerms",
+    "readingBasis",
     "phraseReviews",
     "creado",
     "editado",

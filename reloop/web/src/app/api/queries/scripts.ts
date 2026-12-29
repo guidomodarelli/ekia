@@ -48,6 +48,7 @@ export const scriptKeys = {
   all: ["scripts"] as const,
   list: ["scripts", "list"] as const,
   one: (id: string) => ["scripts", "one", id] as const,
+  verdictsOf: (id: string) => ["scripts", "verdicts", id] as const,
   verdicts: (id: string, editado: number) => ["scripts", "verdicts", id, editado] as const,
   scaleProjects: ["scripts", "scale-projects"] as const,
 };

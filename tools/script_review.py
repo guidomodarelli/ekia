@@ -86,6 +86,22 @@ def reading_verdict(report, review):
             **reading_notes(reading)}
 
 
+def _hash(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def reading_basis(script, review, private_fields):
+    """Tell apart another audience or other sources without saying which. None when there is no review to compare."""
+    if not isinstance(review, dict):
+        return None
+    openings = review.get("openings") if isinstance(review.get("openings"), list) else []
+    shared, *own = [[owner.get(key) for key in ("proofs", "claims")]
+                    for owner in [review, *(opening for opening in openings if isinstance(opening, dict))]]
+    return {"audience": _hash([script.get(key) for key in private_fields]
+                              + [review.get(key) for key in ("viewer", "scope", "subniche")]),
+            "references": [_hash([shared, sources]) for sources in own]}
+
+
 def verify_script(work_folder, script, openings, pace, notices, review_path, check_only):
     """Check in memory, never reload the script from disk or append the review to the request body.
 

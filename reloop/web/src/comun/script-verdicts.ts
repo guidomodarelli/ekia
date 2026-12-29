@@ -4,6 +4,7 @@
  * A **version** is one opening with the body and the closing that follow it: what a person records. Its id comes from
  * those words and shots, so another opening, body or closing is another version and nobody has read it yet.
  */
+import type { Protection } from "./protections.ts";
 import type { ScriptSignal } from "./script-signals.ts";
 
 export const VERDICT_DECISIONS = ["pending", "blocked", "replan", "rewrite", "candidate", "priority"] as const;
@@ -58,6 +59,45 @@ export interface ScriptVersion {
   parts: { opening: string; body: string; closing: string; brief: string };
 }
 
+/**
+ * What a reading took for granted and stays in the work folder: hashes of who it was for and of the sources it was
+ * checked against. They only say whether each one is still the same.
+ */
+export interface ReadingBasis {
+  audience: string;
+  /** One per opening, in their order: its own sources with the shared ones. */
+  references: string[];
+}
+
+/** What can be different since a reading. */
+export const READING_CHANGES = ["opening", "body", "closing", "brief", "audience", "references", "pace"] as const;
+export type ReadingChange = (typeof READING_CHANGES)[number];
+
+/** What has to be looked at again. */
+export const READING_CHECKS = ["opening", "body", "closing", "claims", "times"] as const;
+export type ReadingCheck = (typeof READING_CHECKS)[number];
+
+/** An opening and its body answer to each other: with another one, the text that did not change is read again too. */
+const CHECKS_AFTER: Record<ReadingChange, readonly ReadingCheck[]> = {
+  opening: ["opening", "body", "closing", "times"],
+  body: ["opening", "body", "closing", "claims", "times"],
+  closing: ["closing", "times"],
+  brief: ["opening", "body", "closing"],
+  audience: ["opening", "body", "closing"],
+  references: ["claims"],
+  pace: ["times"],
+};
+export const checksAfter = (changed: readonly ReadingChange[]): ReadingCheck[] =>
+  READING_CHECKS.filter((check) => changed.some((change) => CHECKS_AFTER[change].includes(check)));
+
+/** The last reading of an opening that is no longer about what is there. It never approves the version of now. */
+export interface StaleReading extends Pick<
+  ScriptVerdict,
+  "at" | "revision" | "decision" | "score" | "missing" | "pace"
+> {
+  changed: ReadingChange[];
+}
+
 export interface ScriptVerdict extends ReadingNotes {
   id: string;
   at: string;
@@ -69,6 +109,8 @@ export interface ScriptVerdict extends ReadingNotes {
   evidence: string | null;
   /** Words per second the times were estimated with. */
   pace: number | null;
+  /** What it took for granted, when the kit said it. */
+  basis?: ReadingBasis;
   decision: VerdictDecision;
   /** Out of ten, or null when a criterion could not be judged (`missing`). */
   score: number | null;
@@ -78,8 +120,12 @@ export interface ScriptVerdict extends ReadingNotes {
 }
 
 export interface ScriptVersionStatus extends ScriptVersion {
-  /** The last verdict over this exact version, or null when nobody read it as it is now. */
+  /** The last verdict over this exact version, its audience, sources and pace, or null when nobody read it like that. */
   verdict: (Omit<ScriptVerdict, "versions" | "impressions"> & { impression: FirstImpression | null }) | null;
+  /** Without a verdict, the last reading of this opening and what changed since. */
+  stale: StaleReading | null;
+  /** Protected ideas the last reading did not have in front: written later, or over a part that changed. */
+  unchecked: Protection[];
   /** Passages of this exact version that may add nothing. */
   signals: ScriptSignal[];
 }
@@ -92,12 +138,18 @@ export interface ScriptVerdicts {
   verdicts: ScriptVerdict[];
 }
 
-/** What the kit sends after saving a script that was read. */
+/** The verdict that was kept. */
+export interface KeptVerdict extends ScriptVerdict {
+  /** It arrived when the script already had another text: it stays with the one it read. */
+  late: boolean;
+}
+
+/** What the kit sends after saving a script that was read. The ids say which text it read. */
 export interface VerdictRequest extends ReadingNotes {
-  editado_base: number;
   fingerprint: string;
   evidence?: string | null;
   pace?: number | null;
+  basis?: ReadingBasis;
   decision: VerdictDecision;
   score: number | null;
   best: number | null;

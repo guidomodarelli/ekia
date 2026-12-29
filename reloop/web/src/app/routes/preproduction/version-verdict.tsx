@@ -7,12 +7,17 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CornerDownRight } from "lucide-react";
 import { cn } from "cn";
-import { isApproved, type ScriptVersionStatus, type VerdictDecision } from "../../../comun/script-verdicts.ts";
+import {
+  isApproved,
+  type ScriptVerdict,
+  type ScriptVersionStatus,
+  type VerdictDecision,
+} from "../../../comun/script-verdicts.ts";
 import { Button } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { scriptVerdictsQuery, type Script } from "../../api/queries/scripts.ts";
-import { missingText, passagesOf, type PassagePlace } from "./reading-notes.ts";
+import { changedText, checksText, missingText, passagesOf, uncheckedText, type PassagePlace } from "./reading-notes.ts";
 
 const DECISION_LABELS: Record<VerdictDecision, string> = {
   pending: "lectura incompleta",
@@ -25,16 +30,19 @@ const DECISION_LABELS: Record<VerdictDecision, string> = {
 const score = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
 
 const LINE = "m-0 text-xs leading-5 text-muted-foreground";
+const TRIGGER = "ml-0 h-auto min-h-5 justify-start gap-1 p-0 text-left text-xs leading-5 font-normal whitespace-normal";
 const UNREAD = "Borrador · nadie leyó esta versión";
 
-function verdictText({ verdict }: ScriptVersionStatus): string {
-  if (!verdict) return UNREAD;
-  const state = isApproved(verdict.decision) ? "Versión aprobada" : "Borrador";
-  // a missing score is said, never filled in
-  const points = verdict.score === null ? missingText(verdict.missing) : `${score.format(verdict.score)} de 10`;
-  return [state, DECISION_LABELS[verdict.decision], points, `leída en la V${verdict.revision}`]
+// a missing score is said, never filled in
+const resultText = ({ decision, score: points, missing }: Pick<ScriptVerdict, "decision" | "score" | "missing">) =>
+  [DECISION_LABELS[decision], points === null ? missingText(missing) : `${score.format(points)} de 10`]
     .filter(Boolean)
     .join(" · ");
+
+function verdictText({ verdict, stale }: ScriptVersionStatus): string {
+  if (!verdict) return stale ? `Borrador · ${changedText(stale.changed)} desde la V${stale.revision}` : UNREAD;
+  const state = isApproved(verdict.decision) ? "Versión aprobada" : "Borrador";
+  return [state, resultText(verdict), `leída en la V${verdict.revision}`].join(" · ");
 }
 
 interface VersionVerdictProps {
@@ -70,16 +78,24 @@ export function VersionVerdict({ script, opening, unsaved, onShow }: VersionVerd
   if (!version) return null;
   // the line stays while the person writes: a text nobody read yet is a draft
   const current = verdicts.data?.editado === script.editado && !unsaved;
-  if (!current || !version.verdict) return <p className={LINE}>{UNREAD}</p>;
+  const { stale } = version;
+  if (!current || (!version.verdict && !stale)) return <p className={LINE}>{UNREAD}</p>;
+  const unchecked = uncheckedText(version.unchecked);
+  if (stale)
+    return (
+      <Collapsible label={verdictText(version)} open={open} onOpenChange={setOpen} triggerClassName={TRIGGER}>
+        <p className={cn(LINE, "mb-1")}>
+          Nadie leyó esta versión. {checksText(stale.changed)} {unchecked} La lectura de la V{stale.revision} sigue
+          guardada: {resultText(stale)}.
+        </p>
+      </Collapsible>
+    );
+  if (!version.verdict) return null;
   const { impression, blind, observations } = version.verdict;
   const passages = passagesOf(observations);
   return (
-    <Collapsible
-      label={verdictText(version)}
-      open={open}
-      onOpenChange={setOpen}
-      triggerClassName="ml-0 h-auto min-h-5 justify-start gap-1 p-0 text-left text-xs leading-5 font-normal whitespace-normal"
-    >
+    <Collapsible label={verdictText(version)} open={open} onOpenChange={setOpen} triggerClassName={TRIGGER}>
+      {unchecked ? <p className={LINE}>{unchecked}</p> : null}
       {passages.length ? (
         <ul aria-label="Lo que encontró la lectura" className="m-0 flex list-none flex-wrap gap-x-4 p-0">
           {passages.map(({ place, label }) => (

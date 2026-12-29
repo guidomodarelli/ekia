@@ -316,13 +316,13 @@ class ReadingReloop(FakeReloop):
         plain_get, plain_put = handler.do_GET, handler.do_PUT
 
         def do_get(request):
-            if request.path.endswith("/verdicts"):
+            if "/verdicts" in request.path:
                 return request.answer(200, versions)
             plain_get(request)
 
         def do_put(request):
             answer = request.answer
-            request.answer = lambda status, body: answer(status, {**body, "editado": 13})
+            request.answer = lambda status, body: answer(status, {**body, "editado": 13, "draft": {"id": "borrador-leido"}})
             plain_put(request)
 
         handler.do_GET, handler.do_PUT = do_get, do_put
@@ -342,8 +342,11 @@ def test_a_finished_reading_is_kept_with_the_saved_version_without_its_notes(tmp
         method, path, body = writes(boundary)[-1]
         assert method == "POST" and path.endswith("/verdicts"), VERDICT
         assert len(body.pop("evidence")) == 64, VERDICT
+        basis = body.pop("basis")
+        assert len(basis["audience"]) == 64 and basis["references"] == [], VERDICT
+        assert writes(boundary)[-2][2]["readingBasis"] == basis, VERDICT
         assert body == {"fingerprint": "huella", "decision": "rewrite", "score": 7.4, "best": 1, "pace": 2.5,
-                        "editado_base": 13, **NOTES,
+                        **NOTES,
                         "versions": [{"opening": 1, "id": "v-uno"}, {"opening": 2, "id": "v-dos"}]}, VERDICT
         assert "privad" not in str(writes(boundary)), PRIVACY
     finally:
@@ -372,23 +375,44 @@ def test_a_reading_without_its_passages_is_refused_before_writing(tmp_path, serv
     assert result.returncode == 1 and "incompleta" in result.stderr and writes(service) == [], VERDICT + result.stderr
 
 
-def test_words_edited_right_after_the_save_do_not_receive_the_verdict(tmp_path, service):
+def test_a_verdict_that_cannot_be_attached_leaves_the_script_saved_and_says_it(tmp_path, service):
     install_verifier(tmp_path, READ_CHECK)
     (tmp_path / "review.json").write_text(json.dumps({"critique": {"best": {"at": "G1"}}}), encoding="utf-8")
     boundary = ReadingReloop(dict(service.script), 14)
+    boundary.known.pop("versions")
     try:
         result = run_tool(tmp_path, boundary, *COMMANDS[1], "--review", "review.json")
         assert result.returncode == 0 and "guardado sin su dictamen" in result.stderr, VERDICT
-        assert [method for method, _, _ in writes(boundary)] == ["POST", "PUT"], VERDICT
     finally:
         boundary.stop()
 
 
-def test_a_script_nobody_read_has_no_verdict(tmp_path, service):
+def test_a_save_without_a_reading_says_which_openings_lost_theirs(tmp_path, service):
     install_verifier(tmp_path, READ_CHECK)
-    result = run_tool(tmp_path, service, *COMMANDS[1])
-    assert result.returncode == 0 and "dictamen" not in result.stderr, VERDICT
-    assert not any(path.endswith("/verdicts") for _, path, _ in service.requests), VERDICT
+    boundary = ReadingReloop(dict(service.script), 13)
+    boundary.known["versions"][0]["stale"] = {"revision": 3, "changed": ["opening", "pace"]}
+    try:
+        result = run_tool(tmp_path, boundary, *COMMANDS[1])
+        assert result.returncode == 0, result.stderr
+        assert "G1 vuelve a ser un borrador" in result.stderr and "V3 cambió la apertura, el ritmo" in result.stderr, VERDICT
+        assert "G2" not in result.stderr and "dictamen" not in result.stderr, VERDICT
+        assert not any(path.endswith("/verdicts") for _, path, _ in writes(boundary)), VERDICT
+    finally:
+        boundary.stop()
+
+
+def test_the_basis_of_a_reading_changes_with_its_audience_or_its_sources():
+    from script_review import reading_basis
+    review = {"viewer": "Quien compara", "claims": [{"source": "a"}], "openings": [{"proofs": {"x": 1}}, {"proofs": {"x": 2}}]}
+    script, fields = {"profile": "tienda"}, ("profile", "audience")
+    basis = reading_basis(script, review, fields)
+    assert basis == reading_basis(script, {**review, "critique": {"author": "otra"}}, fields), VERDICT
+    assert reading_basis({"profile": "bar"}, review, fields)["audience"] != basis["audience"], VERDICT
+    assert reading_basis(script, {**review, "viewer": "Otra"}, fields)["audience"] != basis["audience"], VERDICT
+    other = reading_basis(script, {**review, "openings": [review["openings"][0], {"proofs": {"x": 3}}]}, fields)
+    assert other["references"][0] == basis["references"][0] and other["references"][1] != basis["references"][1], VERDICT
+    assert reading_basis(script, None, fields) is None, VERDICT
+    assert "tienda" not in str(basis), PRIVACY
 
 
 @pytest.mark.parametrize("command", [COMMANDS[0], COMMANDS[2]])
