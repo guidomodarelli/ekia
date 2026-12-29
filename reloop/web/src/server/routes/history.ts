@@ -6,6 +6,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { isContentId } from "../../comun/content-id.ts";
 import { isPick, type Pick } from "../../comun/document-pieces.ts";
+import { textFields } from "../../comun/document-selection.ts";
 import {
   DOCUMENT_KINDS,
   type ApplyPreview,
@@ -30,7 +31,7 @@ import {
 } from "../storage/candidates.ts";
 import { changeIdeas, MISSING_IDEA, readIdeas, type Idea } from "../storage/ideas.ts";
 import { isScriptId, type Script } from "../storage/preproduction.ts";
-import { wordsLost, type Protection, type ProtectionDraft } from "../../comun/protections.ts";
+import { partOf, timesThere, wordsLost, type Protection, type ProtectionDraft } from "../../comun/protections.ts";
 import { checkCombined, liveBase, propose, type LiveDocument, type ProposalBase } from "../storage/proposals.ts";
 import {
   confirmRevision,
@@ -131,6 +132,24 @@ function bring(
   return settleReferences(kind, document.id, merged, alive);
 }
 
+/**
+ * Whether what goes in is what breaks a protected meaning, as the proposal says. It is not when that part stays as it
+ * was, nor when the proposal rewrote its phrase and the phrase was left out.
+ */
+function reachesMeaning(
+  kind: DocumentKind,
+  protection: Protection,
+  current: RevisionContent,
+  accepted: RevisionContent,
+  proposed: RevisionContent,
+): boolean {
+  const partIn = (content: RevisionContent) =>
+    JSON.stringify(textFields(kind, content).filter(({ id }) => partOf(id) === protection.part));
+  if (partIn(current) === partIn(accepted)) return false;
+  const now = timesThere(kind, current, protection);
+  return timesThere(kind, proposed, protection) >= now || timesThere(kind, accepted, protection) < now;
+}
+
 /** What a change does to what the person protected. Whoever proposed it may say that it breaks a meaning too. */
 function protectedIn(
   kind: DocumentKind,
@@ -143,7 +162,10 @@ function protectedIn(
   const words = wordsLost(kind, protections, current, content);
   const broken = protections.filter(
     (protection) =>
-      words.includes(protection) || (protection.mode === "meaning" && candidate?.breaks?.includes(protection.id)),
+      words.includes(protection) ||
+      (protection.mode === "meaning" &&
+        !!candidate?.breaks?.includes(protection.id) &&
+        reachesMeaning(kind, protection, current, content, candidate.content)),
   );
   const meanings = protections
     .filter((protection) => protection.mode === "meaning" && !broken.includes(protection))

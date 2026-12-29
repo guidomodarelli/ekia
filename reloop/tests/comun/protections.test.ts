@@ -52,6 +52,12 @@ describe("the time the protected words need", () => {
     expect(count(content)).toBe(0);
   });
 
+  it("counts every time a phrase is said, and once the words two protections share", () => {
+    const twice = script(["uno"], ["cuatro <em>cinco</em> seis, cuatro cinco seis"]);
+    expect(count(twice, words("body", "cuatro cinco seis"))).toBe(6);
+    expect(count(twice, words("body", "cuatro cinco"), words("body", "cinco seis"))).toBe(6);
+  });
+
   it("counts once a phrase that is inside another", () => {
     const content = script(["uno"], ["cuatro cinco seis"]);
     expect(count(content, words("body", "cuatro cinco seis"), words("body", "cinco"))).toBe(3);

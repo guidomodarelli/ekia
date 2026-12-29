@@ -80,6 +80,15 @@ export const wordsLost = (
       protection.mode === "words" && timesThere(kind, after, protection) < timesThere(kind, before, protection),
   );
 
+/** Every place of a reading with those words. */
+function rangesOf(read: string, words: string): { from: number; to: number }[] {
+  const ranges: { from: number; to: number }[] = [];
+  if (!words) return ranges;
+  for (let from = read.indexOf(words); from >= 0; from = read.indexOf(words, from + words.length))
+    ranges.push({ from, to: from + words.length });
+  return ranges;
+}
+
 /**
  * How many protected words are said in the longest version: one opening with the body and the main closing. The rest of
  * the script can be cut as much as needed, and it still takes at least the time of these words.
@@ -91,20 +100,22 @@ export function protectedWordCount(
 ): number {
   const words = protections.filter(({ mode }) => mode === "words");
   const inField = (id: string, text: string) => {
-    const reading = readingOf("script", text).text;
-    // a phrase inside another protected one is said once
-    const own = words.filter(({ part, quote }) => part === partOf(id) && reading.includes(readWords(quote)));
-    return own
-      .filter(
-        (one, index) =>
-          !own.some(
-            (other, position) =>
-              position !== index &&
-              readWords(other.quote).includes(readWords(one.quote)) &&
-              (readWords(other.quote) !== readWords(one.quote) || position < index),
-          ),
-      )
-      .reduce((count, { quote }) => count + countWords(quote), 0);
+    const { text: read, at } = readingOf("script", text);
+    const found = words
+      .filter(({ part }) => part === partOf(id))
+      .flatMap(({ quote }) => rangesOf(read, readWords(quote)));
+    found.sort((first, second) => first.from - second.from);
+    // words that two protections share are said once
+    const said: { from: number; to: number }[] = [];
+    for (const range of found) {
+      const last = said.at(-1);
+      if (last && range.from < last.to) last.to = Math.max(last.to, range.to);
+      else said.push({ ...range });
+    }
+    return said.reduce(
+      (count, { from, to }) => count + countWords(text.slice(at[from], at[to - 1]! + 1).replaceAll(/<[^>]*>/g, "")),
+      0,
+    );
   };
   const fields = textFields("scripts", content);
   const total = (kept: (id: string) => boolean) =>

@@ -1482,12 +1482,25 @@ def protected_seconds(script, protections, pace):
     """How long the longest version takes with nothing but its protected words: one opening, the body and the closing."""
     def in_text(part, text):
         spoken = visible_text(text or "")
-        own = {visible_text(protection["quote"]) for protection in protections
-               if protection["mode"] == "words" and protection["part"] == part}
-        said = [quote for quote in own if "".join(quote.split()) in "".join(spoken.split())]
-        # a phrase inside another protected one is said once
-        return sum(word_count(quote) for quote in said
-                   if not any(quote != other and "".join(quote.split()) in "".join(other.split()) for other in said))
+        places = [index for index, character in enumerate(spoken) if not character.isspace()]
+        read = "".join(spoken[index] for index in places)
+        ranges = []
+        for protection in protections:
+            if protection["mode"] != "words" or protection["part"] != part:
+                continue
+            quote = "".join(visible_text(protection["quote"]).split())
+            start = read.find(quote) if quote else -1
+            while start >= 0:
+                ranges.append((start, start + len(quote)))
+                start = read.find(quote, start + len(quote))
+        # words that two protections share are said once
+        said = []
+        for start, end in sorted(ranges):
+            if said and start < said[-1][1]:
+                said[-1] = (said[-1][0], max(said[-1][1], end))
+            else:
+                said.append((start, end))
+        return sum(word_count(spoken[places[start]:places[end - 1] + 1]) for start, end in said)
     words = (max((in_text("hook", hook.get("dice")) for hook in recording_hooks(script)), default=0)
              + sum(in_text("body", part.get("texto")) for part in script["partes"]) + in_text("closing", script.get("cierre")))
     return round_ratio(10 * words * PACE_SCALE, round(pace * PACE_SCALE)) / 10

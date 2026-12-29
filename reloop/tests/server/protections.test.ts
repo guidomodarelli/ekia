@@ -60,6 +60,7 @@ const benefit = {
 };
 const propose = (id: string, json: object, options: object = {}) =>
   reloop.json<Candidate & Failure>("POST", `${pathOf(id)}/candidates`, { json, ...options });
+const over = (line: number) => ({ list: "lines", from: line, place: { over: line } });
 async function preview(id: string, source: object, picks?: object[]): Promise<ProtectedPreview> {
   const { version } = await historyOf(id);
   const request = { request: "000000000000", expected: version, source, preview: true, ...(picks ? { picks } : {}) };
@@ -225,6 +226,30 @@ describe("a rewrite over what is protected", () => {
     expect({ broken, hook: (content.ganchos as { dice: string }[])[0]!.dice }).toEqual({ broken: [], hook: OPENING });
     expect((await apply(id, source, { picks }))[0]).toBe(200);
     expect((await historyOf(id)).protections).toEqual([words]);
+  });
+
+  it("a meaning the proposal breaks is not broken while the phrase that breaks it stays out", async () => {
+    const id = await newScript();
+    const meaning = await protect(id, benefit);
+    const [, rewritten] = await propose(id, {
+      ganchos: [{ dice: "¿Cuál va?" }],
+      partes: lines([BODY[0]!, "Mirá la hora.", "Guardá la nueva."]),
+      breaks: [meaning.id],
+    });
+    const source = { candidate: rewritten.id };
+    expect((await preview(id, source, [over(1)])).broken).toEqual([meaning]);
+    expect((await preview(id, source, [{ list: "openings", from: 0, place: { over: 0 } }])).broken).toEqual([]);
+    // the phrase that says it is still there
+    const picks = [over(2)];
+    expect((await preview(id, source, picks)).broken).toEqual([]);
+    // when the proposal keeps the phrase, another one is what breaks it
+    const [, contradicts] = await propose(id, {
+      partes: lines([BODY[0]!, BODY[1]!, "Con la hora alcanza."]),
+      breaks: [meaning.id],
+    });
+    expect((await preview(id, { candidate: contradicts.id }, picks)).broken).toEqual([meaning]);
+    expect((await apply(id, source, { picks }))[0]).toBe(200);
+    expect((await historyOf(id)).protections).toEqual([meaning]);
   });
 
   it("a whole save of Claude cannot replace the words, and the person goes on writing freely", async () => {
