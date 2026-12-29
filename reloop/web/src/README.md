@@ -237,6 +237,13 @@ Convenciones:
     `--leave <id> "<motivo>"`. Si contradice otro comentario, algo protegido o una frase que cambió, sigue con el resto.
   - Un comentario se resuelve cuando su cambio entra en una versión, o a mano. Los que quedan afuera siguen abiertos.
     Volver a una versión anterior a ese cambio lo reabre.
+  - Se dicta con un toque, o manteniendo apretado el micrófono o ⌃ Control (`components/dictate-button.tsx`). Mientras
+    tanto se ve el tiempo, a dónde va el audio y «Cancelar», que deja el texto como estaba (`dictation-line.tsx`). Reloop
+    no guarda el audio. Sin permiso o sin micrófono lo dice ahí mismo y se sigue escribiendo.
+  - Si el texto trae dos o más indicaciones, «Separar en N indicaciones» las pasa a una lista para corregirlas y elegir
+    cuáles mandar (`instruction-list.tsx`). Las separa `comun/spoken-instructions.ts` con reglas fijas, sin modelo. Lo
+    dudoso queda junto. «No toques el final» protege esas palabras antes de mandar el mensaje, y solo si la indicación
+    no dice nada más. En los otros casos se la lleva Faro. Lo que no se mandó vuelve con «Deshacer».
 - **Lecturas de un guion** (`comun/script-verdicts.ts`, `server/storage/script-verdicts.ts`): cada dictamen vale para
   una apertura con su desarrollo y su cierre, tal como se leyeron.
   - Si cambia el texto, para qué es, el público, las fuentes o el ritmo, la versión vuelve a borrador. La página dice qué
@@ -290,6 +297,8 @@ Convenciones:
 
 En Guiones, el resumen del guion abierto reúne estado, tiempos por gancho, intención, formato e idea a la derecha.
 Con poco ancho, «Detalles del guion» permite consultarlos sin achicar las frases.
+
+En el historial, cada versión numerada muestra la lectura de esa revisión. Si se repite la locución con otro público, se espera su lectura antes de comparar. La estrella solo sirve para encontrarla.
 
 Bajo el nombre de cada gancho se lee el resultado de su lectura independiente. Al desplegarlo muestra primero lo que frena el guion y una objeción para empezar, con su motivo y su cambio. Siguen un enlace por cada frase con algo más y la primera impresión. La nota de la frase distingue un error comprobado, una objeción de quien leyó y una estimación sin medir. Si falta juzgar un criterio, dice cuál en lugar de mostrar una nota.
 

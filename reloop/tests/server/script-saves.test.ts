@@ -236,7 +236,7 @@ describe("saving a script that another save crosses", () => {
 
   it("a save of Claude crossed by an edit of the page keeps both: it is evaluated on what the page left", async () => {
     const id = "20261208-100100";
-    const original = await saveAsClaude(id, { recursos: { mensaje: "Una guía" } });
+    const original = await saveAsClaude(id, { estado: "por grabar", recursos: { mensaje: "Una guía" } });
     const env = bucketWithWriteAfterRead(scriptKey(id), async () => {
       await reloop.json("POST", `/api/preproduction/scripts/${id}`, {
         json: { estado: "grabado", editado_base: original.editado },

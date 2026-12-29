@@ -14,14 +14,14 @@ import type { Script } from "./preproduction.ts";
 import { followItems, recordingBlocks } from "./recording-session.ts";
 
 /**
- * Resolves an omitted state without changing an existing recording or a review.
+ * Starts new scripts in review and preserves the stored state on updates when omitted.
  * @param sent - Untrusted document or partial update field.
  * @param current - Last stored status, if any.
  * @returns A supported status.
  * @throws HTTP 400 for an unknown status or 409 if the review has not been approved.
  */
 export function scriptState(sent: unknown, current?: ScriptState): ScriptState {
-  if (sent === undefined) return current ?? SCRIPT_STATE.ready;
+  if (sent === undefined) return current ?? SCRIPT_STATE.review;
   if (current === SCRIPT_STATE.review && sent === SCRIPT_STATE.recorded) return fail(409, REVIEW_IN_PROGRESS);
   if (sent === SCRIPT_STATE.review || sent === SCRIPT_STATE.ready || sent === SCRIPT_STATE.recorded) return sent;
   return fail(400, "Elegí En revisión, Por grabar o Grabado.");
