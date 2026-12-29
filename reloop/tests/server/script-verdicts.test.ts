@@ -42,9 +42,26 @@ async function verdictsOf(id: string): Promise<ScriptVerdicts> {
   return verdicts;
 }
 const decisions = (verdicts: ScriptVerdicts) => verdicts.versions.map(({ verdict }) => verdict?.decision ?? null);
+const impression = (opening: number) => ({
+  understood: `Entendí la apertura ${opening}.`,
+  expects: "Saber cuál es la última.",
+  leave: "Si no lo muestra.",
+});
+const observation = {
+  at: "B1",
+  field: "text" as const,
+  quote: "Compará la hora.",
+  kind: "editorial" as const,
+  reason: "No dice dónde.",
+  fix: "Señalá la columna.",
+};
 async function requestOver(id: string, changes: Partial<VerdictRequest> = {}): Promise<VerdictRequest> {
   const { editado, versions } = await verdictsOf(id);
   return {
+    observations: [],
+    impressions: Object.fromEntries(versions.map(({ opening }) => [opening, impression(opening)])),
+    blind: true,
+    missing: [],
     editado_base: editado,
     fingerprint: "huella-1",
     decision: "candidate",
@@ -203,11 +220,70 @@ describe("Dictámenes de un guion", () => {
     ["una huella vacía", { fingerprint: " " }],
     ["ninguna versión", { versions: [] }],
     ["una mejor apertura que nadie leyó", { best: 4 }],
+    ["una nota con un criterio sin juzgar", { missing: ["credibility"] }],
+    ["una nota ausente sin decir qué falta", { score: null }],
+    ["una aprobación con un criterio sin juzgar", { score: null, missing: ["credibility"] }],
+    ["una aprobación con un error comprobado", { observations: [{ ...observation, kind: "error" }] }],
+    ["una observación sin su motivo", { observations: [{ ...observation, reason: " " }] }],
+    ["una observación de otro tipo", { observations: [{ ...observation, kind: "nota" }] }],
+    ["una observación de una apertura que nadie leyó", { observations: [{ ...observation, at: "G", opening: 3 }] }],
+    ["una apertura sin su primera impresión", { impressions: { 1: impression(1) } }],
+    ["una lectura sin sus observaciones", { observations: undefined }],
   ])("no guarda %s", async (_name, change) => {
     const id = "20261229-200400";
     await save(id);
     expect((await send(id, { ...(await requestOver(id)), ...change }))[0]).toBe(400);
     expect((await verdictsOf(id)).verdicts).toEqual([]);
+  });
+
+  it("cada apertura trae lo suyo y lo común, también si después cambia el orden de los extra", async () => {
+    const id = "20261229-200600";
+    const extra = [...script.variantes, { dice: "Una dice ayer." }];
+    await save(id, { variantes: extra });
+    const mine = (opening: number) => ({ ...observation, at: "G", opening, quote: `Apertura ${opening}` });
+    const sent = { ...observation, source: "Dato que no corresponde" };
+    const request = { decision: "rewrite" as const, blind: false, observations: [mine(1), mine(2), mine(3), sent] };
+    expect((await send(id, await requestOver(id, request)))[0]).toBe(200);
+    const notes = async () =>
+      (await verdictsOf(id)).versions.map(({ verdict }) => [
+        verdict?.impression?.understood,
+        verdict?.blind,
+        verdict?.observations,
+      ]);
+    const [first, second, third] = [1, 2, 3].map((opening) => [
+      `Entendí la apertura ${opening}.`,
+      false,
+      [mine(opening), observation],
+    ]);
+    expect(await notes()).toEqual([first, second, third]);
+    await edit(id, { variantes: extra.map((_, index) => extra[extra.length - 1 - index]!) });
+    // each one keeps what was said about it, under its number of now
+    const moved = (texts: typeof first, opening: number) => [
+      ...texts!.slice(0, 2),
+      [{ ...(texts![2] as object[])[0], opening }, observation],
+    ];
+    expect(await notes()).toEqual([first, moved(third, 2), moved(second, 3)]);
+  });
+
+  it("un dictamen sin lo que guarda una lectura cuenta como no leído, y volver a leer queda guardado", async () => {
+    const id = "20261229-201900";
+    await save(id);
+    const request = await requestOver(id);
+    const {
+      observations: _observations,
+      impressions: _impressions,
+      blind: _blind,
+      missing: _missing,
+      ...bare
+    } = request;
+    const stored = { ...bare, id: "a".repeat(16), at: "2026-12-29T03:00:00.000Z", revision: 1 };
+    const key = `preproduction/verdicts/${id}/2026-12-29T03:00:00.000Z-${"a".repeat(16)}.json`;
+    await reloop.bucket.put(key, JSON.stringify(stored));
+
+    const before = await verdictsOf(id);
+    expect([decisions(before), before.verdicts]).toEqual([[null, null], []]);
+    expect((await send(id, { ...request, decision: "rewrite" }))[0]).toBe(200);
+    expect(decisions(await verdictsOf(id))).toEqual(["rewrite", "rewrite"]);
   });
 
   it("la papelera los conserva y un guion que no está responde 404", async () => {

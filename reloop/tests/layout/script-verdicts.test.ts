@@ -5,16 +5,40 @@
  */
 import { chromium, webkit, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { ScriptVerdicts } from "../../web/src/comun/script-verdicts.ts";
+import type { ReadingObservation, ScriptVerdicts, ScriptVersion } from "../../web/src/comun/script-verdicts.ts";
+import { inViewWithoutScrolling } from "./in-page-checks.ts";
 import { startApp, type TestApp } from "./real-browser.ts";
 
 const BROWSERS = process.env.RELOOP_TEST_WEBKIT === "1" ? { chromium, webkit } : { chromium };
 const issue =
   "ERROR: el dictamen no corresponde a la versión en pantalla. POR QUÉ: un borrador se confunde con una versión " +
   "aprobada. CÓMO: revisá version-verdict.tsx y server/storage/script-verdicts.ts.";
+const NOTES_ISSUE =
+  "ERROR: una observación no se distingue o su enlace no llega a la frase. POR QUÉ: una estimación parece un error y " +
+  "hay que buscar la frase a mano. CÓMO: revisá passage-notes.tsx, reading-notes.ts y version-verdict.tsx.";
 const UNREAD = "Borrador · nadie leyó esta versión";
 const REJECTED = "Borrador · tiene un problema que la frena · 10 de 10 · leída en la V1";
 const APPROVED = "Versión aprobada · lista para grabar · 8,4 de 10 · leída en la V1";
+
+const readOver = (versions: readonly ScriptVersion[], observations: ReadingObservation[] = []) => ({
+  versions: versions.map(({ opening, id }) => ({ opening, id })),
+  impressions: Object.fromEntries(
+    versions.map(({ opening }) => [
+      opening,
+      { understood: "Hay dos planillas.", expects: "Saber cuál es la última.", leave: "Si no lo muestra." },
+    ]),
+  ),
+  observations,
+  blind: true,
+  missing: [],
+});
+
+const note = (changes: Pick<ReadingObservation, "at" | "kind" | "quote"> & Partial<ReadingObservation>) => ({
+  field: "text" as const,
+  reason: `Motivo de ${changes.quote}`,
+  fix: `Cambio de ${changes.quote}`,
+  ...changes,
+});
 
 let app: TestApp;
 beforeAll(async () => {
@@ -56,7 +80,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
             decision: "candidate",
             score: 8.4,
             best: 1,
-            versions: versions.slice(0, 1).map((version) => ({ opening: version.opening, id: version.id })),
+            ...readOver(versions.slice(0, 1)),
           },
         });
         expect(answer.status(), `${issue}`).toBe(200);
@@ -68,7 +92,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
             decision: "blocked",
             score: 10,
             best: 2,
-            versions: versions.slice(1).map((version) => ({ opening: version.opening, id: version.id })),
+            ...readOver(versions.slice(1)),
           },
         });
         expect(rejection.status(), `${issue}`).toBe(200);
@@ -112,6 +136,98 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
     90_000,
   );
 
+  it.each([
+    ["celular", { width: 375, height: 812 }],
+    ["computadora", { width: 1280, height: 800 }],
+  ])(
+    "en %s, cada observación se distingue y su enlace lleva a la frase con el teclado",
+    async (device, viewport) => {
+      const browser = await engine.launch();
+      try {
+        const page = await browser.newPage({ viewport });
+        const id = `20261229-22${name === "chromium" ? "0" : "1"}${device === "celular" ? "0" : "1"}00`;
+        const path = `${app.url}/api/preproduction/scripts/${id}`;
+        await page.request.put(path, {
+          data: {
+            titulo: "Un texto con observaciones",
+            forma: "texto_corto",
+            ganchos: [{ dice: "Mirá la hora." }],
+            partes: [{ texto: "Compará la fecha.", placa: "Ayer" }],
+            descripcion: "Las dos planillas tienen la misma fecha.",
+          },
+          headers: { "x-reloop-author": "claude" },
+        });
+        const { editado, versions } = (await (await page.request.get(`${path}/verdicts`)).json()) as ScriptVerdicts;
+        const observations = [
+          note({ at: "D", kind: "editorial", quote: "misma fecha" }),
+          note({ at: "B1", kind: "error", quote: "Ayer", field: "card" }),
+          note({ at: "B1", kind: "estimate", quote: "Compará la fecha." }),
+          note({ at: "G", opening: 1, kind: "editorial", quote: "Mirá la hora." }),
+        ];
+        const answer = await page.request.post(`${path}/verdicts`, {
+          data: {
+            editado_base: editado,
+            fingerprint: id,
+            decision: "blocked",
+            score: null,
+            best: 1,
+            ...readOver(versions, observations),
+            blind: false,
+            missing: ["credibility", "interaction"],
+          },
+        });
+        expect(answer.status(), `${issue}`).toBe(200);
+        await page.goto(`${app.url}/preproduction#/g/${id}`);
+        const verdict = page.getByRole("button", { name: /^Borrador · / });
+        await expect
+          .poll(() => verdict.allTextContents(), { message: NOTES_ISSUE, timeout: 10_000 })
+          .toEqual([
+            "Borrador · tiene un problema que la frena · sin nota: falta evaluar credibilidad e interacción · leída en la V1",
+          ]);
+        await verdict.focus();
+        await page.keyboard.press("Enter");
+        const found = page.getByRole("list", { name: "Lo que encontró la lectura" }).getByRole("button");
+        expect(await found.allTextContents(), `${NOTES_ISSUE}`).toEqual([
+          "Gancho: 1 objeción",
+          "Línea 1: 1 error, 1 estimación",
+          "Descripción: 1 objeción",
+        ]);
+        const impression = page.getByText(/^Primera impresión/).locator("..");
+        expect(await impression.textContent(), `${NOTES_ISSUE}`).toBe(
+          "Primera impresión, de alguien que ya conocía parte del guion. Hay dos planillas. Espera descubrir: Saber " +
+            "cuál es la última. Se iría: Si no lo muestra.",
+        );
+
+        const focused = () => page.evaluate(() => document.activeElement?.textContent);
+        await found.nth(1).focus();
+        await page.keyboard.press("Enter");
+        await expect.poll(focused, { message: NOTES_ISSUE, timeout: 5000 }).toBe("errorestimación");
+        const error = page.getByText(/^Error comprobado en la placa · «Ayer»/);
+        const estimate = page.getByText(/^Estimación sin medir · «Compará la fecha\.»/);
+        await expect
+          .poll(() => inViewWithoutScrolling(error), { message: NOTES_ISSUE })
+          .toMatchObject({ inView: true });
+        expect(await estimate.textContent(), `${NOTES_ISSUE}`).toContain("Cambio: Cambio de Compará la fecha.");
+        await page.keyboard.press("Enter");
+        await expect.poll(() => error.count(), { message: NOTES_ISSUE }).toBe(0);
+
+        await found.nth(2).focus();
+        await page.keyboard.press("Enter");
+        const description = page.getByText(/^Objeción de quien leyó · «misma fecha»/);
+        await expect
+          .poll(() => inViewWithoutScrolling(description), { message: NOTES_ISSUE, timeout: 5000 })
+          .toMatchObject({ inView: true });
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow, `${NOTES_ISSUE}`).toBeLessThanOrEqual(0);
+      } finally {
+        await browser.close();
+      }
+    },
+    90_000,
+  );
+
   it("en un texto corto, editar la descripción vuelve la versión a borrador aunque no se pueda guardar", async () => {
     const browser = await engine.launch();
     try {
@@ -136,7 +252,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
           decision: "candidate",
           score: 8.4,
           best: 1,
-          versions: versions.map((version) => ({ opening: version.opening, id: version.id })),
+          ...readOver(versions),
         },
       });
       expect(answer.status(), `${issue}`).toBe(200);
@@ -245,6 +361,9 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
       await page.goto(`${app.url}/preproduction#/g/${id}`);
       const shown = page.locator("p", { hasText: "Se podría recortar" });
       const mark = page.getByRole("button", { name: "Sugerencia opcional para recortar" });
+      // only icons are in sight: pointing at them says what is inside
+      await mark.hover();
+      await page.getByRole("tooltip", { name: "Ver sugerencia para recortar" }).waitFor();
       await mark.waitFor({ timeout: 30_000 });
       // only the mark until the person asks, also with the keyboard
       expect(await shown.isVisible(), `${hint}`).toBe(false);
