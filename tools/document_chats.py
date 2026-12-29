@@ -14,6 +14,9 @@ REPLACE_GUIDE = """\
   todo. De cada condición, decí cómo se sigue cumpliendo con --keeps <id> "…". No se quita una protección por tu cuenta.
 · Si el pedido contradice una protección, explicá el conflicto en --message y no lo resuelvas en silencio: contestá sin
   propuesta o proponé el cambio aparte con --breaks <id>. La persona decide si la desbloquea.
+· Tené en cuenta las preferencias que figuran junto al texto, solo en ese texto. Lo que pide el mensaje y lo protegido van
+  primero. Si dos se contradicen, vale la de alcance más chico. En --message decí cuál aplicaste si cambió tu propuesta.
+  Las guarda solo la persona. Si ves que repite una corrección, no la des por regla: contáselo en --message.
 · Si pide alternativas, mandá hasta cinco con --alternative "<enfoque>" <archivo.json>, una por enfoque y bien distintas
   entre sí. Reloop las muestra de a una, numeradas, y puede combinar partes de varias. El archivo trae solo lo que cambia,
   entero: {"partes": […]} o {"ganchos": […]} en un guion, {"body": "…"} en una idea, siempre con el --version que figura
@@ -93,6 +96,31 @@ def print_protections(protections, kind):
         print("\nLa persona protegió esto:")
     for protection in protections:
         print(protection_line(protection, kind))
+
+
+REACH_LABELS = {"document": "solo este texto", "project": "proyecto", "profile": "perfil"}
+
+
+def preference_lines(found):
+    """One line for each confirmed preference, from the narrowest to the widest. The ones of every request go last."""
+    lines = []
+    for preference in found["preferences"]:
+        scope = preference["scope"]
+        reach = REACH_LABELS[scope] if scope == "document" else f"{REACH_LABELS[scope]} {preference['target']}"
+        lines.append(f"  {preference['text']} ({reach})")
+    return lines + [f"  {text} (todos los pedidos)" for text in found["everywhere"]]
+
+
+def print_preferences(found):
+    lines = preference_lines(found)
+    if lines:
+        print("\nLa persona pidió tener en cuenta:")
+    for line in lines:
+        print(line)
+
+
+def preferences_of(kind, document_id):
+    return reloop.request("GET", f"/api/preferences/{kind}/{document_id}")
 
 
 def replacements(replace):

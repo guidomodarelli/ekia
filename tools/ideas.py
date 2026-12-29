@@ -244,6 +244,7 @@ def pending_chats():
         print(f"La idea como está ahora (--body), --version {idea['version']}:")
         print(idea["body"] or "(sin texto)")
         document_chats.print_protections(protections_of(idea["id"]), "ideas")
+        document_chats.print_preferences(document_chats.preferences_of("ideas", idea["id"]))
         print(f"La conversación (contestala con --answers {idea['answers']}):")
         document_chats.print_conversation(idea["messages"], idea["waiting"], "ideas", idea["id"])
     print(f"\nEn Reloop: {link()}")

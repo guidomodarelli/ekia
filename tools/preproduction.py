@@ -27,6 +27,9 @@
       tu ritmo. Con --take (un video o su .words.json) mide la voz grabada, desde la primera palabra de esa apertura.
   python preproduction.py show <id>
       El guion completo para escribir otra versión o sumar un gancho.
+  python preproduction.py preferences <id> [--json]
+  python preproduction.py preferences --profile ana/taller [--json]
+      Lo que la persona pidió tener en cuenta, con su alcance. Leelo antes de escribir o cambiar un guion. Solo lee.
   python preproduction.py hook <id> --says "…" --card "Línea uno<br>con <em>clave</em>" [--angle "desde el dolor"]
       Suma un gancho para probar (hasta 3 en total) y vuelve a estimar los tiempos con el mismo cuerpo y cierre.
   python preproduction.py style VIDEO
@@ -1143,6 +1146,28 @@ def with_signals(report, candidate, pace, review_path):
     return {**report, "signals": spare_passages(candidate, pace, review)}
 
 
+def remember_owner(gid, profile):
+    """Tell Reloop who the script is for, so it knows which preferences apply. Only the name: the profile stays here."""
+    if not profile:
+        return
+    try:
+        reloop.request("PUT", f"/api/preferences/scripts/{gid}/owner", {"owner": profile})
+    except SystemExit as error:
+        Console().status("warn", f"Guion {gid} guardado. No pude anotar de quién es, así que faltan sus preferencias. {error}")
+
+
+def show_preferences(gid=None, profile=None, as_json=False):
+    """What the person asked to keep in mind in a script, or in the next one of a profile."""
+    reloop.ensure_running()
+    found = document_chats.preferences_of("scripts", gid) if gid else reloop.request("GET", f"/api/preferences?owner={profile}")
+    found = {key: found[key] for key in ("owner", "preferences", "everywhere")}
+    if as_json:
+        print(json.dumps(found, ensure_ascii=False))
+        return
+    print(f"De {found['owner']}" if found["owner"] else "Falta decir de quién es este guion")
+    print("\n".join(document_chats.preference_lines(found)) or "  Sin preferencias guardadas.")
+
+
 def remember_signals(gid, saved, signals, review):
     """Keep each list with the version it describes. An older Reloop or a later edit only loses the hints."""
     found = any(version["signals"] for version in signals)
@@ -1231,6 +1256,7 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
         upload_resource_files(gid, g, files)
     saved = reloop.request("PUT", f"/api/preproduction/scripts/{gid}", g)
     remember_script(gid, saved, candidate, review)
+    remember_owner(gid, candidate.get("profile"))
     decision = remember_verdict(gid, saved, verdict, pace, basis)
     remember_signals(gid, saved, signals, review)
     summary = f"✔ Guion guardado: «{re.sub('<[^>]+>', '', saved['titulo'])}»"
@@ -1501,6 +1527,7 @@ def pending_chats():
         print(f"\n=== {chat['id']}")
         show(chat["id"])
         show_protected(chat["id"])
+        document_chats.print_preferences(document_chats.preferences_of("scripts", chat["id"]))
         print(f"\nLa conversación (contestala con --answers {chat['answers']}, --version {chat['version']}):")
         document_chats.print_conversation(chat["messages"], chat["waiting"], "scripts", chat["id"])
     if waiting:
@@ -1630,6 +1657,15 @@ if __name__ == "__main__":
     s = commands.add_parser("protected", allow_abbrev=False, help="qué protegió la persona y si entra en un tiempo")
     s.add_argument("id")
     s.add_argument("--seconds", type=float, metavar="N", help="sale con 1 si lo protegido no entra en ese tiempo")
+    preferences = commands.add_parser("preferences", allow_abbrev=False, formatter_class=CommandHelp,
+                                      help="lo que la persona pidió tener en cuenta en un guion o en un perfil",
+                                      description="Solo lee. Las preferencias las guarda y las quita la persona en Reloop.",
+                                      epilog="Ejemplo antes de escribir · preproduction.py preferences --profile ana/taller --json. "
+                                             "Salidas 0 lista, 1 lectura fallida, 2 opción inválida.")
+    which = preferences.add_mutually_exclusive_group(required=True)
+    which.add_argument("id", nargs="?", help="un guion guardado")
+    which.add_argument("--profile", metavar="ID", help="el perfil o perfil/proyecto del próximo guion")
+    preferences.add_argument("--json", action="store_true", help="devolvé solo los datos")
     s = commands.add_parser("style", help="mide un video para copiar su estilo"); s.add_argument("video")
     s = commands.add_parser("save-style", help="guarda el estilo que escribió Claude"); s.add_argument("id"); s.add_argument("file")
     s = commands.add_parser("show-style", help="un estilo guardado"); s.add_argument("id")
@@ -1688,6 +1724,13 @@ if __name__ == "__main__":
     elif a.command == "protected":
         reloop.ensure_running()
         show_protected(a.id, a.seconds)
+    elif a.command == "preferences":
+        try:
+            if a.profile is not None:
+                identifier(a.profile, "profile")
+        except ValueError as error:
+            preferences.error(str(error))
+        show_preferences(a.id, a.profile, a.json)
     elif a.command == "style":
         measure_style(a.video)
     elif a.command == "save-style":

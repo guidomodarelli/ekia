@@ -2291,6 +2291,53 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.assertIn("No entra en 1,0 s sin tocar lo protegido", impossible.stderr)
         self.assertEqual(self.server.request("GET", path), before, "ERROR: el guion cambió sin que la persona lo acepte.")
 
+    def test_a_saved_preference_reaches_who_writes_only_in_its_project(self):
+        """The kit says whose a script is, and what the person saved for one project is not read in another."""
+        help_text = "ERROR: la preferencia no llega a quien escribe, o llega donde no vale. CÓMO: document_chats.print_preferences y remember_owner."
+        ids = {"ana/sur": "20261229-133000", "ana/norte": "20261229-133100"}
+        with tempfile.TemporaryDirectory() as folder:
+            for owner, script_id in ids.items():
+                path = Path(folder, "guion.json")
+                path.write_text(json.dumps({
+                    "titulo": "Dos fotos", "intencion": "educar", "forma": "tip", "pedido": {"tipo": "ninguno"},
+                    "gancho": "¿Cuál es la última?", "lineas": ["Compará la hora de cada foto."],
+                    "profile": owner, "audience": {"viewer": "Vecinos"}}), encoding="utf-8")
+                saved = run_kit_tool(self, "preproduction.py", "save", str(path), "--id", script_id)
+                self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
+                self.assertNotIn("No pude anotar", saved.stdout + saved.stderr, help_text)
+        south, north = (f"/api/preferences/scripts/{script_id}" for script_id in ids.values())
+        self.assertEqual(self.server.request("GET", south)[1]["owner"], "ana/sur", help_text)
+        script = json.dumps(self.server.request("GET", f"/api/preproduction/scripts/{ids['ana/sur']}")[1])
+        self.assertNotIn("ana/sur", script, "ERROR: el perfil quedó dentro del guion. CÓMO: PRIVATE_FIELDS en preproduction.save.")
+        rule = "Contalo en primera persona."
+        # the kit only reads: the harness speaks as the page
+        status, listed = self.server.request("POST", south, {"id": "f1b2c3d4e5f0", "text": rule, "scope": "project"})
+        self.assertEqual(status, 200, listed)
+
+        def read(*arguments):
+            result = run_kit_tool(self, "preproduction.py", "preferences", *arguments, "--json")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return [preference["text"] for preference in json.loads(result.stdout)["preferences"]]
+
+        self.assertEqual([read(ids["ana/sur"]), read("--profile", "ana/sur")], [[rule], [rule]], help_text)
+        self.assertEqual([read(ids["ana/norte"]), read("--profile", "ana/norte"), read("--profile", "ana")], [[], [], []], help_text)
+        wrong = run_kit_tool(self, "preproduction.py", "preferences", "--profile", "../ana")
+        self.assertEqual(wrong.returncode, 2, wrong.stdout + wrong.stderr)
+
+        for number, script_id in enumerate(ids.values()):
+            self.server.request("POST", f"/api/preproduction/scripts/{script_id}/chat",
+                                {"id": f"f1b2c3d4e5a{number}", "text": "Mejoralo", "provider": "claude"})
+        shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
+        self.assertEqual(shown.count(f"{rule} (proyecto ana/sur)"), 1, f"{help_text}\n{shown}")
+        self.assertIn("Las guarda solo la persona", shown, help_text)
+
+        added = run_kit_tool(self, "ideas.py", "add", "Fotos repetidas", "--body", "Compará la hora.")
+        self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+        idea = next(each for each in self.server.request("GET", "/api/ideas")[1]["ideas"] if each["title"] == "Fotos repetidas")
+        self.server.request("POST", f"/api/preferences/ideas/{idea['id']}", {"id": "f1b2c3d4e5f1", "text": "Empezá por el error.", "scope": "document"})
+        self.server.request("POST", f"/api/ideas/{idea['id']}/messages", {"id": "f1b2c3d4e5b0", "text": "Mejorala", "provider": "claude"})
+        self.assertIn("Empezá por el error. (solo este texto)", run_kit_tool(self, "ideas.py", "pending-chats").stdout, help_text)
+
     def test_comments_are_resolved_one_by_one_from_the_kit(self):
         """In a script and in an idea, Claude reads what was asked about which words, answers each comment and changes nothing."""
         help_text = "ERROR: Faro no puede contestar un comentario. CÓMO: revisá los comentarios en tools/document_chats.py."
