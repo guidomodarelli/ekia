@@ -174,10 +174,23 @@ describe.each(Object.entries(BROWSERS))("Escenas en %s", (name, engine) => {
       await channel.focus();
       await focused(`Canal de «${NAMED}»`);
       const before = await board();
+      await page.route("**/api/scenes/*/impact", (route) => route.abort(), { times: 1 });
       await channel.selectOption({ label: "WhatsApp" });
+      const retry = row(NAMED).getByRole("button", { name: "Probar de nuevo" });
+      await retry.focus();
+      await page.keyboard.press("Enter");
       const trial = row(NAMED).getByRole("region", { name: "Antes de guardar" });
       await trial.getByText(/Hay que actualizar la vista/).waitFor({ timeout: 4000 });
       await trial.getByText("Las otras 2 escenas siguen igual.").waitFor();
+      await expect
+        .poll(
+          () =>
+            trial
+              .getByRole("button", { name: "Guardar cambios" })
+              .evaluate((button) => button === document.activeElement),
+          { message: issue },
+        )
+        .toBe(true);
       await fits(width);
       await shot(`trial-${width}`);
       await trial.getByRole("button", { name: "Cancelar" }).click();
@@ -186,10 +199,14 @@ describe.each(Object.entries(BROWSERS))("Escenas en %s", (name, engine) => {
       await channel.selectOption({ label: "WhatsApp" });
       await row(NAMED)
         .getByRole("combobox", { name: /Cómo se muestra/ })
+        .focus();
+      await row(NAMED)
+        .getByRole("combobox", { name: /Cómo se muestra/ })
         .selectOption({ label: "Mensaje directo" });
       await trial.getByRole("button", { name: "Guardar cambios" }).click();
       await row(NAMED).getByText("Vista previa vieja. Cambió la pantalla.").waitFor();
       await row(NAMED).getByText("El video todavía muestra la escena anterior.").waitFor();
+      await focused(`Cómo se muestra «${NAMED}»`);
       expect(await outdated(), `${issue}`).toEqual([NAMED]);
       expect((await board()).views[0], `${issue}`).toMatchObject({
         times: before.views[0]!.times,
@@ -229,6 +246,9 @@ describe.each(Object.entries(BROWSERS))("Escenas en %s", (name, engine) => {
     expect(await impact.getByRole("listitem").allTextContents(), `${issue}`).toEqual(
       [NAMED, ANSWERED].map((link) => `«${link}» (año). Hay que actualizar la vista.`),
     );
+    const previous = await page.locator("del").filter({ hasText: "2020" }).first().boundingBox();
+    const next = await page.locator("ins").filter({ hasText: "2021" }).first().boundingBox();
+    assert.isTrue(!!previous && !!next && (previous.y !== next.y || next.x > previous.x + previous.width), issue);
     await shot("proposal");
     await page.getByRole("button", { name: "Volver", exact: true }).click();
     expect(await board(), `${issue}`).toEqual(before);
@@ -263,6 +283,7 @@ describe.each(Object.entries(BROWSERS))("Escenas en %s", (name, engine) => {
 
     await page.keyboard.press("Enter");
     await box.fill("2021");
+    await data.getByText(/Al guardar, revisá las vistas/).waitFor({ timeout: 4000 });
     await fits(375);
     await shot("value");
     await box.press("Enter");
@@ -285,6 +306,10 @@ describe.each(Object.entries(BROWSERS))("Escenas en %s", (name, engine) => {
     expect(await text.inputValue(), `${issue}`).toBe("¿Cuánto sale asegurar un {marca}?");
     await fits(375);
     await shot("refused");
+    await text.fill("¿Cuánto cuesta un {marca} {modelo} {año}?");
+    await row(NAMED).getByRole("button", { name: "Guardar texto" }).click();
+    await row(NAMED).getByText("¿Cuánto cuesta un Audi A3 2021?").waitFor();
+    await page.getByText(/No se guardó el cambio\./).waitFor({ state: "hidden", timeout: 3000 });
   }, 60_000);
 
   it("va del comentario a su escena, la amplía y vuelve con Escape", async () => {

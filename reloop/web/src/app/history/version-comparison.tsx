@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 /**
  * What changed between two versions, as rows: the sign, the words that changed inside each phrase and, folded, what
  * stayed the same. Signs, names and strikethrough say it besides the color.
@@ -38,18 +39,28 @@ export function Words({ runs }: { runs: readonly WordRun[] }) {
       return strong && part ? <strong key={position}>{part}</strong> : part;
     });
     if (run.kind === "same") return <span key={index}>{parts}</span>;
+    const previous = runs[index - 1];
+    const replacesNumber =
+      run.kind === "added" && previous?.kind === "removed" && /\d$/.test(previous.text) && /^\d/.test(run.text);
     const Mark = run.kind === "added" ? "ins" : "del";
     return (
-      <Mark
-        key={index}
-        className={
-          run.kind === "added"
-            ? "rounded-xs bg-success/20 underline decoration-success decoration-2 underline-offset-3"
-            : "rounded-xs bg-destructive/10 line-through decoration-destructive"
-        }
-      >
-        {parts}
-      </Mark>
+      <Fragment key={index}>
+        {replacesNumber ? (
+          <span className="inline-block px-1 text-foreground">
+            <span aria-hidden="true">→</span>
+            <span className="sr-only"> cambia a </span>
+          </span>
+        ) : null}
+        <Mark
+          className={
+            run.kind === "added"
+              ? "rounded-xs bg-success/20 underline decoration-success decoration-2 underline-offset-3"
+              : "rounded-xs bg-destructive/10 line-through decoration-destructive"
+          }
+        >
+          {parts}
+        </Mark>
+      </Fragment>
     );
   });
 }

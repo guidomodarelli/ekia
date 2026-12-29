@@ -226,6 +226,14 @@ function TrialReview({
 }) {
   const preview = useSceneImpact(board.id, { version: board.version, link, ...trial });
   const client = useQueryClient();
+  const save = useRef<HTMLButtonElement>(null);
+  const retrying = useRef(false);
+  useEffect(() => {
+    if (retrying.current && !preview.isFetching && save.current) {
+      retrying.current = false;
+      if (document.activeElement === document.body) save.current.focus();
+    }
+  }, [preview.isFetching, preview.isSuccess]);
   const conflict = preview.error instanceof ApiError && preview.error.status === 409;
   const cancel = (
     <Button variant="outline" size="sm" disabled={change.isPending} onClick={close}>
@@ -238,11 +246,12 @@ function TrialReview({
         <ApiErrorNotice
           title="No se pudo comprobar el cambio."
           error={preview.error}
-          onRetry={() =>
+          onRetry={() => {
+            retrying.current = true;
             void (conflict
               ? client.invalidateQueries({ queryKey: scenesKey(board.id), exact: true })
-              : preview.refetch())
-          }
+              : preview.refetch());
+          }}
         />
       ) : preview.isPending || preview.isFetching ? (
         <p role="status" className="m-0 text-sm">
@@ -253,6 +262,7 @@ function TrialReview({
           <div className="flex flex-wrap gap-1.5">
             <Button
               size="sm"
+              ref={save}
               className="w-fit"
               disabled={change.isPending}
               onClick={() => change.mutate({ link, ...trial }, { onSuccess: close })}
@@ -279,10 +289,17 @@ function SceneItem({ board, view, change }: { board: BoardView; view: SceneView;
   const opener = useRef<HTMLSelectElement | null>(null);
   const [choice, setChoice] = useState<(Trial & { version: string }) | null>(null);
   const trial = choice?.version === board.version ? choice : null;
+  const returnToSelector = useRef(false);
   const cancelTrial = () => {
+    returnToSelector.current = true;
     setChoice(null);
-    opener.current?.focus();
   };
+  useEffect(() => {
+    // A successful save replaces the board before the selector is enabled again.
+    if (!returnToSelector.current || change.isPending || choice !== null) return;
+    returnToSelector.current = false;
+    if (document.activeElement === document.body) opener.current?.focus();
+  }, [change.isPending, choice]);
   const choose = (next: Trial) => {
     const component = next.component ?? trial?.component ?? scene.component;
     const channel = next.channel ?? trial?.channel ?? String(scene.screen?.channel ?? "");
@@ -463,6 +480,11 @@ function ValueRow({ board, caseName, field, value, change, protections }: ValueR
           <p className="m-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
             {links.length ? `Se ve en ${listed(links.map((link) => `«${link}»`))}.` : "Ninguna escena lo muestra."}
           </p>
+          {links.length > 0 && draft.trim() && draft.trim() !== value ? (
+            <p className="m-0 text-xs">
+              Al guardar, revisá las vistas de esas escenas. Podés reutilizarlas si ya existen para ese valor.
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" size="sm" disabled={!draft.trim() || change.isPending}>
               {links.length ? `Cambiar en ${inScenes(links.length)}` : "Cambiar"}
