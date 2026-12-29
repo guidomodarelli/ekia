@@ -22,19 +22,21 @@ import { Skeleton } from "../../../ui/skeleton.tsx";
 import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
+import { DocumentHistoryDialog } from "../../history/document-history-dialog.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { ideaKeys, ideaListQuery, type Idea, type IdeaChanges, type IdeaDraft } from "../../api/queries/ideas.ts";
 import { scriptListQuery } from "../../api/queries/scripts.ts";
 import { ApiErrorNotice, reasonForPerson } from "../../components/api-error-notice.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
-import { IdeaRow, ideaRowId } from "./idea-row.tsx";
+import { IdeaRow, ideaRowId, ideaVersionsId } from "./idea-row.tsx";
 import {
   IDEA_FILTERS,
   countInFilter,
   hasIdeasWaitingForClaude,
   ideaRelations,
   ideaName,
+  isRawIdea,
   ideaVersion,
   ideasInFilter,
   rawIdeaMark,
@@ -74,6 +76,7 @@ export function IdeasPage() {
   const [filter, setFilter] = useState<IdeaFilter>("active");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [chatId, setChatId] = useState<string | null>(null);
+  const [versionsId, setVersionsId] = useState<string | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [newIdea, setNewIdea] = useState("");
   const list = useQuery({
@@ -225,6 +228,7 @@ export function IdeasPage() {
   const ideas = list.data ?? [];
   const shown = ideasInFilter(ideas, filter);
   const chatIdea = ideas.find((idea) => idea.id === chatId) ?? null;
+  const versionsOf = ideas.find((idea) => idea.id === versionsId);
 
   return (
     <SidebarLayout
@@ -239,7 +243,7 @@ export function IdeasPage() {
           onChange={setNewIdea}
           saving={create.isPending}
           onSave={() => create.mutate(newIdea)}
-          controlKey={!chatIdea}
+          controlKey={!chatIdea && !versionsOf}
         />
 
         <section aria-label="Tus ideas" className="mt-10">
@@ -304,6 +308,7 @@ export function IdeasPage() {
                       onUnlink={(other) => unlink.mutate({ id: idea.id, other: other.id })}
                       onEdit={() => setEditingId(idea.id)}
                       onChat={() => setChatId(idea.id)}
+                      onVersions={() => setVersionsId(idea.id)}
                       onCancelEdit={() => setEditingId(null)}
                       onSave={(draft, version) => saveEdit(idea.id, draft, version)}
                       onStatusChange={(status) => changeStatus.mutate({ id: idea.id, changes: { status } })}
@@ -317,6 +322,20 @@ export function IdeasPage() {
             </>
           )}
         </section>
+        {versionsOf ? (
+          <DocumentHistoryDialog
+            open
+            onOpenChange={(open) => setVersionsId(open ? versionsOf.id : null)}
+            target={{ kind: "ideas", id: versionsOf.id }}
+            documentName={ideaName(versionsOf)}
+            approved={false}
+            openerId={ideaVersionsId(versionsOf.id)}
+            onChanged={async () => {
+              await list.refetch();
+            }}
+            {...(isRawIdea(versionsOf) ? {} : { onAsk: (request: string) => sendToClaude(versionsOf, request) })}
+          />
+        ) : null}
         <IdeaChatSheet idea={chatIdea} onClose={() => setChatId(null)} onSend={sendToClaude} />
       </main>
     </SidebarLayout>

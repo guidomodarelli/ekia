@@ -1,0 +1,93 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/history-view",
+    "commit": "0a592d83d772f1a35578a8c7dd93804c1308514f",
+    "fingerprint": "sha256:1e15ac25ca9f8ce242c82135387edb98b7f9d366c21bdef162e6b33809630508",
+    "uncommittedFiles": [],
+    "fileCount": 138,
+    "inputCount": 148
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T05:53:05.168Z",
+      "source": "attested",
+      "summary": "Mismos pasos y controles: sumar toda la propuesta deja su orden sin pedir lugares de más."
+    },
+    {
+      "command": "sh -c 'cd reloop && node_modules/.bin/vitest run tests/layout/document-history tests/app/proposal-picks tests/comun/document-diff tests/server/history-apply'",
+      "durationMs": 19636,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "93af86e2f3dc839d6bde8171eff6f9d622755c94e8a7666d28151e9865350be2",
+      "recordedAt": "2026-12-29T05:53:24.883Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T05:53:24.956Z",
+      "source": "attested",
+      "summary": "Recorridos con teclado en Ideas y Guiones: otra pestaña escribe durante la vista previa, cierre mientras guarda, borrador sin guardar y relación perdida.",
+      "tool": "Playwright: Chromium y WebKit"
+    }
+  ],
+  "limitations": [
+    "Sin lector de pantalla real."
+  ],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T05:53:25.073Z",
+  "result": "verified",
+  "runId": "20261229T055305Z-5a4436",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "3 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/document-history-dialog.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/proposal-picks.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-diff.ts#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/history/document-history-dialog.tsx (whole file)",
+      "reloop/web/src/app/history/proposal-picks.ts (whole file)",
+      "reloop/web/src/comun/document-diff.ts (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T05:53:05.094Z",
+  "unitId": "documents.versions"
+}

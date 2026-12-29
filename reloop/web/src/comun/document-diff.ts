@@ -151,7 +151,7 @@ function inOrder(pairs: readonly (readonly [number, number])[]): Set<number> {
 }
 
 /** Which passage of the first version became which of the second one. */
-function matchPassages(list: PieceList, before: readonly Piece[], after: readonly Piece[]): [number, number][] {
+export function matchPassages(list: PieceList, before: readonly Piece[], after: readonly Piece[]): [number, number][] {
   const first = before.map(({ text }) => trimmed(text));
   const second = after.map(({ text }) => trimmed(text));
   const pairs = commonPairs(first, second);
@@ -243,6 +243,33 @@ export function picksFor(
   }
   const place = placeOf(list, source, current, from);
   return place && [{ list, from, place }];
+}
+
+/**
+ * Where a passage that a proposal adds goes in the open document: right after the phrase it follows, when nothing was
+ * written between its two neighbours. What the proposal moves somewhere else does not count.
+ *
+ * @param passages the changes of the proposal over the text it started from.
+ * @returns null when that part of the document changed and only a person can tell.
+ */
+export function placeOfAddition(
+  list: PieceList,
+  passages: readonly PassageChange[],
+  added: PassageChange,
+  original: readonly Piece[],
+  current: readonly Piece[],
+): PiecePlace | null {
+  const partner = new Map(matchPassages(list, original, current));
+  const position = passages.indexOf(added);
+  const anchor = ({ kind, from }: PassageChange) => kind !== "moved" && from !== null;
+  const previous = passages.slice(0, position).filter(anchor).at(-1);
+  const next = passages.slice(position + 1).find(anchor);
+  const start = previous ? partner.get(previous.from!) : -1;
+  const end = next ? partner.get(next.from!) : current.length;
+  if (start === undefined || end === undefined || end <= start) return null;
+  const leaving = new Set(passages.filter(({ kind }) => kind === "moved").map(({ from }) => partner.get(from!)));
+  for (let index = start + 1; index < end; index++) if (!leaving.has(index)) return null;
+  return start < 0 && CHOSEN_FIRST.has(list) && current.length ? null : { before: start + 1 };
 }
 
 /** What takes out of the open document a passage that a proposal removes. Empty when it is not there any more. */

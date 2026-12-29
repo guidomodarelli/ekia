@@ -3,7 +3,7 @@
  * recorded are always one tap away; once it is recorded (or has its project) so is taking it to Variantes de video, the
  * next step. The menu keeps what is used now and then.
  */
-import { ListChecks, Copy, CircleCheck, MessageSquare, Ellipsis, Layers3, RefreshCw } from "lucide-react";
+import { History, ListChecks, Copy, CircleCheck, MessageSquare, Ellipsis, Layers3, RefreshCw } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../../ui/popover.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
@@ -11,6 +11,9 @@ import { ScaleIcon, TrashIcon } from "../../components/icons.tsx";
 import { RECORDING_GUIDE_LABEL } from "../recording/recording-links.ts";
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
 import { WithRelatedPieces } from "../production/related-pieces.tsx";
+
+/** The button that opens the versions: the focus goes back there. */
+export const SCRIPT_VERSIONS_ID = "script-versions";
 
 /**
  * The row.
@@ -36,6 +39,7 @@ export function ScriptActions({
   onAnotherVersion,
   onScale,
   onDelete,
+  versions,
   related,
 }: {
   recorded: boolean;
@@ -55,6 +59,8 @@ export function ScriptActions({
   onAnotherVersion: () => void;
   onScale: () => void;
   onDelete: () => void;
+  /** «V6»: opens the versions of the script. */
+  versions: { label: string; opening: boolean; open: () => void };
   /** Opens what goes with the script. Absent where there is no local workspace. */
   related: { resource: string; open: () => void } | undefined;
 }) {
@@ -121,6 +127,18 @@ export function ScriptActions({
           </Button>
         </Tooltip>
       ) : null}
+      <Tooltip label="Compará versiones y recuperá lo que quieras" side="bottom">
+        <Button
+          id={SCRIPT_VERSIONS_ID}
+          variant="outline"
+          disabled={!online || changingStatus || versions.opening}
+          aria-label={versions.label === "Versiones" ? undefined : `Versiones, ${versions.label}`}
+          onClick={versions.open}
+        >
+          <History aria-hidden="true" />
+          {versions.label}
+        </Button>
+      </Tooltip>
       <Menu>
         <MenuTrigger asChild>
           <IconButton label="Más acciones" icon={<Ellipsis />} tooltipSide="bottom" />

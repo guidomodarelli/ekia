@@ -106,6 +106,8 @@ export interface ScriptEditorEvents {
   onReadingChange: (open: boolean) => void;
   /** Whether something on screen was not taken by Reloop (the page does not refresh the script over it). */
   onUnsavedChange: (unsaved: boolean) => void;
+  /** Opens the versions, once everything on screen is saved. */
+  onVersions: () => void;
   /** «Borrar guion». */
   onDelete: () => void;
   /** The selected tab or the visibility of the extra hooks or closings changed. */
@@ -195,6 +197,8 @@ export function ScriptEditor({
   onReadingChange,
   onUnsavedChange,
   onDelete,
+  onVersions,
+  versionsLabel,
   unfolded,
   onUnfold,
 }: {
@@ -202,6 +206,8 @@ export function ScriptEditor({
   wordsPerSecond: number;
   online: boolean;
   projectId: string | null;
+  /** Which version it is («V6»), on the button that opens them. */
+  versionsLabel: string;
   unfolded: ScriptUnfolded;
 } & ScriptEditorEvents) {
   const projectDialogs = useProjectDialogs();
@@ -233,9 +239,10 @@ export function ScriptEditor({
     hasUnsavedWork: () => refusedFields.current.size > 0,
   });
   const [relatedOpen, setRelatedOpen] = useState(false);
-  const [afterSave, setAfterSave] = useState<{ action: "guide" | "description" | "read"; failures: number } | null>(
-    null,
-  );
+  const [afterSave, setAfterSave] = useState<{
+    action: "guide" | "description" | "read" | "versions";
+    failures: number;
+  } | null>(null);
   const [status, setStatus] = useState<ScriptStatus>(script.estado ?? SCRIPT_STATE.ready);
   const [reviewed, setReviewed] = useState(script);
   const [changingStatus, setChangingStatus] = useState(false);
@@ -567,6 +574,7 @@ export function ScriptEditor({
     return saving.current.queue;
   });
 
+  const openVersions = useEffectEvent(onVersions);
   const requestDescription = useEffectEvent(() => askClaude(descriptionRequest(script.titulo)));
 
   useEffect(() => {
@@ -616,7 +624,10 @@ export function ScriptEditor({
         const latest = flushScript();
         if (latest === pending) {
           setAfterSave(null);
-          if (action === "read") openReading();
+          if (action === "versions") {
+            if (refusedFields.current.size) notify.error("Revisá los cambios sin guardar antes de ver las versiones.");
+            else openVersions();
+          } else if (action === "read") openReading();
           else if (action === "description") requestDescription();
           else
             void navigate({
@@ -1010,6 +1021,11 @@ export function ScriptEditor({
         onAnotherVersion={() => askClaude(anotherVersionRequest(script.titulo))}
         onScale={openScale}
         onDelete={onDelete}
+        versions={{
+          label: versionsLabel,
+          opening: afterSave?.action === "versions",
+          open: () => setAfterSave({ action: "versions", failures: saving.current.failures }),
+        }}
         related={
           hasLocalWorkspace() ? { resource: "script:" + script.id, open: () => setRelatedOpen(true) } : undefined
         }

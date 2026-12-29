@@ -1,0 +1,75 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/history-view",
+    "commit": "a6ce992778e0949ef2e4f4d7057ee61e14e26631",
+    "fingerprint": "sha256:b47b7607d9595360c87753aa05370c1df002b984ce10a4640550f42b962bc652",
+    "uncommittedFiles": [],
+    "fileCount": 137,
+    "inputCount": 147
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T05:22:32.864Z",
+      "source": "attested",
+      "summary": "Un solo botón por documento; comparar y recuperar en el mismo diálogo; la propuesta sin conflicto entra completa sin elegir nada; volver conserva la posición."
+    },
+    {
+      "command": "sh -c 'cd reloop && node_modules/.bin/vitest run tests/layout/document-history tests/comun/document-diff tests/server/history-apply'",
+      "durationMs": 13290,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "865e0686450fa49f6068c096703d4dc2ee911d1d4ace250808c7be57f7a9ad12",
+      "recordedAt": "2026-12-29T05:22:46.215Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T05:22:46.272Z",
+      "source": "attested",
+      "summary": "Recorridos con teclado en 375x812 y 1280x800, en Ideas y Guiones; sin desborde horizontal.",
+      "tool": "Playwright: Chromium y WebKit"
+    }
+  ],
+  "limitations": [
+    "Sin lector de pantalla real."
+  ],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T05:22:46.375Z",
+  "result": "verified",
+  "runId": "20261229T052232Z-e2a022",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit documents.versions"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T05:22:32.802Z",
+  "unitId": "documents.versions"
+}

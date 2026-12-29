@@ -32,6 +32,9 @@ import { Notice } from "../../../ui/notice.tsx";
 import { Skeleton } from "../../../ui/skeleton.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
+import { DocumentHistoryDialog } from "../../history/document-history-dialog.tsx";
+import { historyLabel } from "../../history/history-model.ts";
+import { historyKeys, historyQuery } from "../../history/history-queries.ts";
 import { RecordingPage } from "../recording/recording-entry.tsx";
 import { isRecordingSearch } from "../recording/recording-links.ts";
 import { useApi } from "../../api/api-context.tsx";
@@ -50,6 +53,7 @@ import { seriesKeys, seriesListQuery, type Series } from "../../api/queries/seri
 import { ApiErrorNotice, messageForPerson } from "../../components/api-error-notice.tsx";
 import { SidebarLayout } from "../../components/sidebar-layout.tsx";
 import { PullToRefresh } from "../../components/pull-to-refresh.tsx";
+import { SCRIPT_STATE } from "../../../comun/script-review.ts";
 import type { Job } from "../../../comun/production/jobs.ts";
 import { useClaudeRequest } from "../production/use-claude-request.tsx";
 import { readPreference, savePreference } from "../../lib/preferences.ts";
@@ -67,6 +71,7 @@ import {
   RECONNECT_MS,
   VISIBLE_REFRESH_DELAY_MS,
 } from "./preproduction-constants.ts";
+import { SCRIPT_VERSIONS_ID } from "./script-actions.tsx";
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
 import { isIntent, isShape, type ScriptIntent, type ScriptShape } from "./script-intent-model.ts";
 import { SCRIPT_SECTION_ID, ScriptEditor } from "./script-editor.tsx";
@@ -208,6 +213,11 @@ function ScriptWorkspace() {
     refetchInterval: (query) => (query.state.status === "error" ? RECONNECT_MS : false),
   });
   const script = useQuery({ ...scriptQuery(api, openId ?? ""), enabled: !!openId });
+  const versions = useQuery({
+    ...historyQuery(api, { kind: "scripts", id: openId ?? "" }),
+    enabled: !!openId,
+  });
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const projects = useQuery(scaleProjectsQuery(api));
 
   const online = list.isSuccess;
@@ -257,6 +267,19 @@ function ScriptWorkspace() {
     rememberScript(data.id);
     if (data.segundos !== undefined && readPreference(PREPRODUCTION_STORAGE_KEYS.seconds) === null)
       setSeconds(data.segundos);
+  }
+
+  function refreshVersions(): void {
+    if (openId) void queryClient.invalidateQueries({ queryKey: historyKeys.list({ kind: "scripts", id: openId }) });
+  }
+
+  /** Shows the script Reloop has now, in place of the one on screen. */
+  async function showCurrent(id: string): Promise<void> {
+    try {
+      show(await queryClient.fetchQuery({ ...scriptQuery(api, id), staleTime: 0 }));
+    } catch (fetchError) {
+      notify.error(`No se pudo traer la versión de ahora: ${messageForPerson(fetchError)}`);
+    }
   }
 
   function hide(): void {
@@ -377,6 +400,7 @@ function ScriptWorkspace() {
 
   function refresh(): void {
     void queryClient.invalidateQueries({ queryKey: scriptKeys.list });
+    refreshVersions();
     if (openId && !isEditingOpenScript() && !onScreen.current.reading)
       void queryClient.invalidateQueries({ queryKey: scriptKeys.one(openId) });
   }
@@ -677,14 +701,11 @@ function ScriptWorkspace() {
                 void queryClient.cancelQueries({ queryKey: scriptKeys.one(saved.id), exact: true });
                 queryClient.setQueryData(scriptKeys.one(saved.id), saved);
                 void queryClient.invalidateQueries({ queryKey: scriptKeys.list });
+                refreshVersions();
               }}
-              onConflict={async () => {
-                try {
-                  show(await queryClient.fetchQuery({ ...scriptQuery(api, opened.id), staleTime: 0 }));
-                } catch (fetchError) {
-                  notify.error(`No se pudo traer la versión de ahora: ${messageForPerson(fetchError)}`);
-                }
-              }}
+              onConflict={() => showCurrent(opened.id)}
+              versionsLabel={historyLabel(versions.data)}
+              onVersions={() => setVersionsOpen(true)}
               verifyForReading={async () => {
                 // staleTime alone would reuse a refresh started before the request to read.
                 const query = scriptQuery(api, opened.id);
@@ -719,6 +740,21 @@ function ScriptWorkspace() {
           )}
         </main>
       )}
+      {opened ? (
+        <DocumentHistoryDialog
+          open={versionsOpen}
+          onOpenChange={setVersionsOpen}
+          target={{ kind: "scripts", id: opened.id }}
+          documentName={plainTextOf(opened.titulo)}
+          approved={(script.data ?? opened).estado !== SCRIPT_STATE.review}
+          openerId={SCRIPT_VERSIONS_ID}
+          onChanged={async () => {
+            await showCurrent(opened.id);
+            void queryClient.invalidateQueries({ queryKey: scriptKeys.list });
+          }}
+          onAsk={aboutScript.send}
+        />
+      ) : null}
       {selecting ? (
         <ScriptBulkBar
           selection={selection}
