@@ -89,6 +89,9 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
         const dialog = dialogOf(page);
         await dialog.getByText("escribí esto a mano").first().waitFor();
         const exit = dialog.getByRole("button", { name: "Cerrar", exact: true });
+        await dialog.evaluate(async (element) => {
+          await Promise.all(element.getAnimations().map((animation) => animation.finished));
+        });
         const modal = (await dialog.boundingBox())!;
         const framed =
           "ERROR: Versiones perdió su marco o su salida. POR QUÉ: parece una página y no se entiende cómo volver. CÓMO: revisá el tamaño y la cabecera en ui/dialog.tsx.";
