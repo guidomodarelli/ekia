@@ -267,6 +267,7 @@ export function chosenPicks(
   changes: readonly IncomingChange[],
   chosen: (key: string) => boolean,
   places: Readonly<Record<string, PiecePlace>>,
+  units: readonly { list: PieceList; from: number }[] = [],
 ): Pick[] | null {
   const going = changes.filter(({ key, needs }) => chosen(key) && (needs === undefined || chosen(needs)));
   const settled = going.map(({ picks, after }) => {
@@ -285,6 +286,17 @@ export function chosenPicks(
     if (ready) picks.push(...ready);
     else if (place && waiting) picks.push(...placedPicks(waiting, place, others));
     else return null;
+  }
+  // With identical phrases the diff can show two removals followed by two additions.
+  // Only join a selected pair when the original document is still open.
+  for (const { list, from } of units) {
+    const removal = picks.findIndex((pick) => "remove" in pick && pick.list === list && pick.remove === from);
+    const insertionIndex = picks.findIndex(
+      (pick) => "from" in pick && pick.list === list && pick.from === from && pick.place && "before" in pick.place,
+    );
+    if (removal < 0 || insertionIndex < 0) continue;
+    picks[insertionIndex] = { list, from, place: { over: from } };
+    picks.splice(removal, 1);
   }
   return picks;
 }

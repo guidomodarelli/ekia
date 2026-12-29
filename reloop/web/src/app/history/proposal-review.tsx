@@ -73,7 +73,8 @@ export function ProposalReview({
   const chosen = (key: string) => choices[key] ?? (!combination && (!late || incoming.get(key)?.safe === true));
   const chosenKeys = [...incoming.keys()].filter(chosen);
   const whole = !combination && !late && chosenKeys.length === incoming.size;
-  const picks = chosenPicks(changes, chosen, places);
+  const units = late ? [] : addressed.flatMap(({ unit }) => (unit ? [unit] : []));
+  const picks = chosenPicks(changes, chosen, places, units);
   const missingPlace = !whole && picks === null;
   const split = splitChanges(linkedChanges(diff), chosen);
   // the chosen opening or closing only leaves when another one takes its place
