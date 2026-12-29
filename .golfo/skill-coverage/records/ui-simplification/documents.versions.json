@@ -7,11 +7,11 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/history-view",
-      "commit": "a6ce992778e0949ef2e4f4d7057ee61e14e26631",
+      "commit": "d67ef0f22bf8cb1db268d87a6013733438b645fc",
       "files": {
-        "reloop/web/src/app/history/document-history-dialog.tsx": "6bb625c9967fc862",
-        "reloop/web/src/app/history/version-comparison.tsx": "72a624f25c2e9407",
-        "reloop/web/src/app/history/proposal-review.tsx": "90f1329f69f65701",
+        "reloop/web/src/app/history/document-history-dialog.tsx": "de8c75f6639a9158",
+        "reloop/web/src/app/history/version-comparison.tsx": "39bef51f18ab42f3",
+        "reloop/web/src/app/history/proposal-review.tsx": "6909b9aecf080364",
         "reloop/web/src/app/history/place-field.tsx": "1c26260ae27fc090",
         "reloop/web/src/app/history/history-queries.ts": "f6302aa65adf3509",
         "reloop/web/src/server/routes/history.ts": "b50f8deaabc5d764",
@@ -30,8 +30,9 @@
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/components/api-error-notice.tsx": "1e2aacccae6de381",
         "reloop/web/src/app/routes/preproduction/script-text.ts": "81d0fdda1ffffb22",
-        "reloop/web/src/app/history/history-model.ts": "f0d5e7baa65298b1",
+        "reloop/web/src/app/history/history-model.ts": "207286db5c3bdb4b",
         "reloop/web/src/ui/tabs.tsx": "f577f7c2819687bb",
+        "reloop/web/src/app/history/proposal-picks.ts": "6d3b49c2afcbe48a",
         "reloop/web/src/server/env.ts": "ed7cfd6fdb0955a6",
         "reloop/web/src/server/http.ts": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/middleware.ts": "bf9659c877aadf8f",
@@ -147,15 +148,15 @@
         "reloop/web/src/ui/reui/popover.tsx": "205c41ae87e25cc8",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:b47b7607d9595360c87753aa05370c1df002b984ce10a4640550f42b962bc652",
+      "fingerprint": "sha256:aa79e25bef8bd6017ed8f1dd4da8967fb1b86dc2737ba8ace9edec37410526d6",
       "inputs": {
-        "reloop/web/src/app/history/document-history-dialog.tsx#*": "6bb625c9967fc862",
+        "reloop/web/src/app/history/document-history-dialog.tsx#*": "de8c75f6639a9158",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:cn": "e575d68641da9c15",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "pkg:lucide-react": "c9f8c585b62b74c0",
-        "reloop/web/src/app/history/version-comparison.tsx#*": "72a624f25c2e9407",
-        "reloop/web/src/app/history/proposal-review.tsx#*": "90f1329f69f65701",
+        "reloop/web/src/app/history/version-comparison.tsx#*": "39bef51f18ab42f3",
+        "reloop/web/src/app/history/proposal-review.tsx#*": "6909b9aecf080364",
         "reloop/web/src/app/history/place-field.tsx#*": "1c26260ae27fc090",
         "reloop/web/src/app/history/history-queries.ts#*": "f6302aa65adf3509",
         "reloop/web/src/server/routes/history.ts#*": "b50f8deaabc5d764",
@@ -176,8 +177,9 @@
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
         "reloop/web/src/app/components/api-error-notice.tsx#*": "1e2aacccae6de381",
         "reloop/web/src/app/routes/preproduction/script-text.ts#*": "81d0fdda1ffffb22",
-        "reloop/web/src/app/history/history-model.ts#*": "f0d5e7baa65298b1",
+        "reloop/web/src/app/history/history-model.ts#*": "207286db5c3bdb4b",
         "reloop/web/src/ui/tabs.tsx#*": "f577f7c2819687bb",
+        "reloop/web/src/app/history/proposal-picks.ts#*": "6d3b49c2afcbe48a",
         "reloop/web/src/server/env.ts#*": "ed7cfd6fdb0955a6",
         "pkg:@cloudflare/workers-types": "6b2caf59958d9ad1",
         "reloop/web/src/server/http.ts#*": "0b2e3c58c7e2d53d",
@@ -303,46 +305,76 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T05:22:32.864Z",
+        "recordedAt": "2026-12-29T05:41:40.949Z",
         "source": "attested",
-        "summary": "Un solo botón por documento; comparar y recuperar en el mismo diálogo; la propuesta sin conflicto entra completa sin elegir nada; volver conserva la posición."
+        "summary": "Sin pasos ni controles nuevos: lo seguro viene elegido y solo se decide lo que toca texto propio."
       },
       {
-        "command": "sh -c 'cd reloop && node_modules/.bin/vitest run tests/layout/document-history tests/comun/document-diff tests/server/history-apply'",
-        "durationMs": 13290,
+        "command": "sh -c 'cd reloop && node_modules/.bin/vitest run tests/layout/document-history tests/app/proposal-picks tests/comun/document-diff tests/server/history-apply'",
+        "durationMs": 23313,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "865e0686450fa49f6068c096703d4dc2ee911d1d4ace250808c7be57f7a9ad12",
-        "recordedAt": "2026-12-29T05:22:46.215Z",
+        "outputSha256": "7eb454129b824cc43625b7a69724a076940b6a4723ed414a282237b54645d3b2",
+        "recordedAt": "2026-12-29T05:42:04.325Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T05:22:46.272Z",
+        "recordedAt": "2026-12-29T05:42:04.384Z",
         "source": "attested",
-        "summary": "Recorridos con teclado en 375x812 y 1280x800, en Ideas y Guiones; sin desborde horizontal.",
+        "summary": "Recorridos con teclado en Ideas y Guiones: otra pestaña escribe durante la vista previa, cierre mientras guarda, borrador sin guardar y relación perdida.",
         "tool": "Playwright: Chromium y WebKit"
       }
     ],
     "limitations": [
       "Sin lector de pantalla real."
     ],
-    "mode": "full",
+    "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T05:22:46.375Z",
+    "recordedAt": "2026-12-29T05:42:04.488Z",
     "result": "verified",
-    "runId": "20261229T052232Z-e2a022",
+    "runId": "20261229T054140Z-36e28f",
     "scope": {
-      "decision": "full",
+      "decision": "incremental",
       "reasons": [
-        "no previous coverage: the whole unit is analyzed"
+        "5 relevant change(s) since the verified run"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/history/document-history-dialog.tsx#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/history/history-model.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "added",
+          "key": "reloop/web/src/app/history/proposal-picks.ts#*",
+          "reason": "code added"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/history/proposal-review.tsx#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/history/version-comparison.tsx#*",
+          "reason": "code modified"
+        }
+      ],
       "suggestedScope": [
-        "whole unit documents.versions"
+        "reloop/web/src/app/history/document-history-dialog.tsx (whole file)",
+        "reloop/web/src/app/history/history-model.ts (whole file)",
+        "reloop/web/src/app/history/proposal-picks.ts (whole file)",
+        "reloop/web/src/app/history/proposal-review.tsx (whole file)",
+        "reloop/web/src/app/history/version-comparison.tsx (whole file)"
       ]
     },
     "skill": {
@@ -360,6 +392,6 @@
       "name": "ui-simplification",
       "version": "2.0.0"
     },
-    "report": "runs/20261229T052232Z-e2a022.json"
+    "report": "runs/20261229T054140Z-36e28f.json"
   }
 }

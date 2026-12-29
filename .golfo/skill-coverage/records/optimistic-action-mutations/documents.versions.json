@@ -7,11 +7,11 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/history-view",
-      "commit": "a6ce992778e0949ef2e4f4d7057ee61e14e26631",
+      "commit": "d67ef0f22bf8cb1db268d87a6013733438b645fc",
       "files": {
-        "reloop/web/src/app/history/document-history-dialog.tsx": "6bb625c9967fc862",
-        "reloop/web/src/app/history/version-comparison.tsx": "72a624f25c2e9407",
-        "reloop/web/src/app/history/proposal-review.tsx": "90f1329f69f65701",
+        "reloop/web/src/app/history/document-history-dialog.tsx": "de8c75f6639a9158",
+        "reloop/web/src/app/history/version-comparison.tsx": "39bef51f18ab42f3",
+        "reloop/web/src/app/history/proposal-review.tsx": "6909b9aecf080364",
         "reloop/web/src/app/history/place-field.tsx": "1c26260ae27fc090",
         "reloop/web/src/app/history/history-queries.ts": "f6302aa65adf3509",
         "reloop/web/src/server/routes/history.ts": "b50f8deaabc5d764",
@@ -30,8 +30,9 @@
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/components/api-error-notice.tsx": "1e2aacccae6de381",
         "reloop/web/src/app/routes/preproduction/script-text.ts": "81d0fdda1ffffb22",
-        "reloop/web/src/app/history/history-model.ts": "f0d5e7baa65298b1",
+        "reloop/web/src/app/history/history-model.ts": "207286db5c3bdb4b",
         "reloop/web/src/ui/tabs.tsx": "f577f7c2819687bb",
+        "reloop/web/src/app/history/proposal-picks.ts": "6d3b49c2afcbe48a",
         "reloop/web/src/server/env.ts": "ed7cfd6fdb0955a6",
         "reloop/web/src/server/http.ts": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/middleware.ts": "bf9659c877aadf8f",
@@ -147,15 +148,15 @@
         "reloop/web/src/ui/reui/popover.tsx": "205c41ae87e25cc8",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:b47b7607d9595360c87753aa05370c1df002b984ce10a4640550f42b962bc652",
+      "fingerprint": "sha256:aa79e25bef8bd6017ed8f1dd4da8967fb1b86dc2737ba8ace9edec37410526d6",
       "inputs": {
-        "reloop/web/src/app/history/document-history-dialog.tsx#*": "6bb625c9967fc862",
+        "reloop/web/src/app/history/document-history-dialog.tsx#*": "de8c75f6639a9158",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:cn": "e575d68641da9c15",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "pkg:lucide-react": "c9f8c585b62b74c0",
-        "reloop/web/src/app/history/version-comparison.tsx#*": "72a624f25c2e9407",
-        "reloop/web/src/app/history/proposal-review.tsx#*": "90f1329f69f65701",
+        "reloop/web/src/app/history/version-comparison.tsx#*": "39bef51f18ab42f3",
+        "reloop/web/src/app/history/proposal-review.tsx#*": "6909b9aecf080364",
         "reloop/web/src/app/history/place-field.tsx#*": "1c26260ae27fc090",
         "reloop/web/src/app/history/history-queries.ts#*": "f6302aa65adf3509",
         "reloop/web/src/server/routes/history.ts#*": "b50f8deaabc5d764",
@@ -176,8 +177,9 @@
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
         "reloop/web/src/app/components/api-error-notice.tsx#*": "1e2aacccae6de381",
         "reloop/web/src/app/routes/preproduction/script-text.ts#*": "81d0fdda1ffffb22",
-        "reloop/web/src/app/history/history-model.ts#*": "f0d5e7baa65298b1",
+        "reloop/web/src/app/history/history-model.ts#*": "207286db5c3bdb4b",
         "reloop/web/src/ui/tabs.tsx#*": "f577f7c2819687bb",
+        "reloop/web/src/app/history/proposal-picks.ts#*": "6d3b49c2afcbe48a",
         "reloop/web/src/server/env.ts#*": "ed7cfd6fdb0955a6",
         "pkg:@cloudflare/workers-types": "6b2caf59958d9ad1",
         "reloop/web/src/server/http.ts#*": "0b2e3c58c7e2d53d",
@@ -304,46 +306,76 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T05:22:46.518Z",
+        "recordedAt": "2026-12-29T05:41:40.949Z",
         "source": "attested",
-        "summary": "Aplicar, guardar y descartar esperan al servidor; el reintento repite el id del pedido y no duplica versiones; un 409 no escribe."
+        "summary": "La versión esperada queda fija al elegir, el diálogo no se cierra mientras guarda y el reintento repite el mismo pedido."
       },
       {
-        "command": "sh -c 'cd reloop && node_modules/.bin/vitest run tests/layout/document-history tests/comun/document-diff tests/server/history-apply'",
-        "durationMs": 13096,
+        "command": "sh -c 'cd reloop && node_modules/.bin/vitest run tests/layout/document-history tests/app/proposal-picks tests/comun/document-diff tests/server/history-apply'",
+        "durationMs": 23369,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "dd3c61959bb4dbfc4fa05c6728363704df943ec98f4916aceb47a97228543c3a",
-        "recordedAt": "2026-12-29T05:22:59.672Z",
+        "outputSha256": "08ffa04ca382fe6f57f223dcfb8e16497306d6b22a111d42f22671fd5652e117",
+        "recordedAt": "2026-12-29T05:42:04.382Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T05:22:59.728Z",
+        "recordedAt": "2026-12-29T05:42:04.441Z",
         "source": "attested",
-        "summary": "Recorridos con teclado en 375x812 y 1280x800, en Ideas y Guiones; sin desborde horizontal.",
+        "summary": "Recorridos con teclado en Ideas y Guiones: otra pestaña escribe durante la vista previa, cierre mientras guarda, borrador sin guardar y relación perdida.",
         "tool": "Playwright: Chromium y WebKit"
       }
     ],
     "limitations": [
       "Sin lector de pantalla real."
     ],
-    "mode": "full",
+    "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T05:22:59.831Z",
+    "recordedAt": "2026-12-29T05:42:04.545Z",
     "result": "verified",
-    "runId": "20261229T052246Z-107d78",
+    "runId": "20261229T054140Z-2f123c",
     "scope": {
-      "decision": "full",
+      "decision": "incremental",
       "reasons": [
-        "no previous coverage: the whole unit is analyzed"
+        "5 relevant change(s) since the verified run"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/history/document-history-dialog.tsx#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/history/history-model.ts#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "added",
+          "key": "reloop/web/src/app/history/proposal-picks.ts#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/history/proposal-review.tsx#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/history/version-comparison.tsx#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        }
+      ],
       "suggestedScope": [
-        "whole unit documents.versions: inventory every read, mutation and long-running operation, classify each mutation (optimistic, pending-first or server-confirmed) and review its transitions, concurrency, rollback and reconciliation"
+        "reloop/web/src/app/history/document-history-dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/app/history/history-model.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/app/history/proposal-picks.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/app/history/proposal-review.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/app/history/version-comparison.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
       ]
     },
     "skill": {
@@ -359,6 +391,6 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "report": "runs/20261229T052246Z-107d78.json"
+    "report": "runs/20261229T054140Z-2f123c.json"
   }
 }
