@@ -154,6 +154,10 @@ with compare_edits._read(base + "/api/edits", "fija", 3) as response:
         env = watcher_codex.environment(base, self.work_folder)
         command = watcher_codex.command("codex", self.folder, self.work_folder, [])
         self.assertIn("--ignore-user-config", command, message)
+        selector = os.path.join(TOOLS_DIR, "..", "reloop", "web", "src", "comun", "faro-codex.json")
+        with open(selector, encoding="utf-8") as source:
+            shown = json.load(source)
+        self.assertEqual(shown, {"model": watcher_codex.MODEL, "effort": watcher_codex.EFFORT}, message)
         for flag, key, value in (("--model", "RELOOP_CODEX_MODEL", "gpt-6.3-astra"),
                                  ("--effort", "RELOOP_CODEX_EFFORT", "medium")):
             self.assertEqual(command.count(flag), 1, message)

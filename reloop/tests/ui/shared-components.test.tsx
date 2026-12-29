@@ -150,6 +150,22 @@ describe("Dialog", () => {
 });
 
 describe("notify", () => {
+  it("un solo cierre descarta dos fallos consecutivos de dictado", async () => {
+    const message = "No se pudo dictar.";
+    const issue =
+      "ERROR: los fallos de dictado se apilan. POR QUÉ: obligan a cerrar varias veces el mismo aviso. " +
+      "CÓMO: reutilizá el identificador del aviso de dictado en ui/toaster.tsx.";
+    render(<Toaster />);
+    act(() => notify.dictation(message));
+    await screen.findByText(message);
+    act(() => notify.dictation(message));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.getAllByText(message), `${issue}`).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar aviso" }));
+    await waitFor(() => expect(screen.queryByText(message), `${issue}`).toBeNull());
+  });
   it("en una pantalla angosta deja el campo de comentarios libre al avisar", async () => {
     const previousWidth = window.innerWidth;
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });

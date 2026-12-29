@@ -656,6 +656,38 @@ it.for([{ width: 1440 }, { width: 320 }, { width: 390 }])(
   },
 );
 
+it("muestra las acciones de cada frase al señalarla o enfocarla", async ({ onTestFinished }) => {
+  const visibilityIssue =
+    "ERROR: los controles de valoración distraen o quedan inaccesibles. POR QUÉ: tienen que aparecer al señalar la frase o navegar por teclado. " +
+    "CÓMO: revisá PhraseReview en preproduction/phrase-review.tsx.";
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+  onTestFinished(() => page.close());
+  const id = "20261226-193501";
+  const url = app.url + "/api/preproduction/scripts/" + id;
+  const created = await page.request.put(url, {
+    data: {
+      titulo: "Una frase",
+      estado: "en revisión",
+      ganchos: [{ dice: "El resultado." }],
+      partes: [{ texto: "Una explicación." }],
+      cierre: "El cierre.",
+    },
+  });
+  expect(created.status(), `${visibilityIssue}`).toBe(200);
+  await page.goto(app.url + "/preproduction#/g/" + id);
+  const open = page.getByRole("button", { name: "Comentar la línea 1", exact: true });
+  await open.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const visible = () => open.evaluate((node) => node.checkVisibility({ opacityProperty: true }));
+  await page.mouse.move(0, 0);
+  expect(await visible(), `${visibilityIssue}`).toBe(false);
+  await page.getByRole("textbox", { name: "Línea 1", exact: true }).hover();
+  expect(await visible(), `${visibilityIssue}`).toBe(true);
+  await page.mouse.move(0, 0);
+  await open.focus();
+  expect(await visible(), `${visibilityIssue}`).toBe(true);
+});
+
 it("reordena ganchos y cierres desde el texto, permite deshacer y conserva el orden al volver", async ({
   onTestFinished,
 }) => {

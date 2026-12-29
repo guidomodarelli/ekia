@@ -206,13 +206,13 @@ Convenciones:
   su vínculo con el guion. En el celular se puede editar, copiar el texto, guardar el archivo y compartirlo si el navegador lo admite. El primer toque prepara el archivo y el segundo abre la hoja de compartir. Borrar manda la historia a la papelera 7 días
   («Deshacer»); sus archivos se borran al vaciarla.
 - **Chat de un documento** (`document-chat/`): la misma caja para hablar con Faro en Ideas y en Guiones. Queda pegada
-  abajo, sobre el teclado del celu (`use-chat-dock.ts`), y le guarda su lugar al botón flotante de Faro
-  (`data-attentive-seat`). Dice de qué documento y versión se habla y quién contesta. En Guiones, el título queda visible en el chat angosto y la versión se consulta junto al estado. Se puede minimizar la última respuesta sin perder el borrador y
-  «Conversación» despliega el resto. Lo que la persona selecciona en el documento viaja con el mensaje. El borrador, el
+  abajo, sobre el teclado del celu (`use-chat-dock.ts`), e integra el selector de Faro a la izquierda del campo
+  (`data-attentive-seat`). El micrófono y el avión de papel quedan a la derecha. Dice de qué documento y versión se habla y quién contesta. En Guiones, el título queda visible en el chat angosto y la versión se consulta junto al estado. Se puede minimizar la última respuesta sin perder el borrador y
+  «Ver conversación» despliega el resto. La flecha de la esquina baja para plegar y sube para restaurar. Lo que la persona selecciona en el documento viaja con el mensaje. El borrador, el
   fragmento y la posición de lectura quedan por documento mientras viva la pestaña (`chat-draft.ts`).
   - En Codex, Faro fija el modelo y el esfuerzo en `tools/watcher_codex.py` sin cargar las preferencias personales.
     La respuesta conserva lo solicitado. El CLI puede omitir el modelo efectivo. Si informa otro, Faro interrumpe el trabajo.
-    No se asignan modelos a respuestas anteriores. La cancelación comparte la fila de envío.
+    No se asignan modelos a respuestas anteriores. La cancelación acompaña al estado de espera y deja el envío en su lugar.
   - Cada mensaje va a un solo asistente. Si la persona cambia de asistente, el chat lo avisa y ofrece pedírselo al nuevo.
     El nuevo recibe lo que ya se conversó, pero no lo que espera a otro ni lo que se le canceló a otro.
     Si se corta la conexión, lo escrito queda y volver a mandarlo no lo repite.

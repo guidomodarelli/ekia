@@ -10,7 +10,6 @@ import { X } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { ChoiceMenu } from "../../../ui/choice-menu.tsx";
 import { AutoGrowTextarea } from "../../../ui/fields.tsx";
-import { notify } from "../../../ui/toaster.tsx";
 import { isShortText } from "../../../server/storage/short-text.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { IS_PHONE } from "../../lib/device.ts";
@@ -27,8 +26,6 @@ import {
   type ScriptShape,
 } from "./script-intent-model.ts";
 
-/** How long a dictation notice (no microphone, not understood) stays. */
-const DICTATION_TOAST_MS = 6000;
 /** What the notice above the box says while the dictation listens, transcribes and after it. */
 const DICTATION_NOTICES = {
   listening: "Te escucho…",
@@ -92,7 +89,6 @@ export function IdeaComposer({
     onStart: () => undefined,
     transcribe: async (audio) =>
       (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
-    notify: (text) => notify.info(text, DICTATION_TOAST_MS),
   });
 
   // the notice follows what the dictation is really doing: without a microphone it never starts

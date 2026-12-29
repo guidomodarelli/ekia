@@ -51,7 +51,6 @@ import { StatusChip } from "./studio-ui.tsx";
 const MAX_CAPTURES = 10;
 const CAPTURE_TYPES = /^image\/(jpeg|png|webp)$/;
 const CAPTURE_ACCEPT = "image/jpeg,image/png,image/webp";
-const DICTATION_TOAST_MS = 6000;
 
 /** The box's hint while dictating and after. */
 const DICTATION_NOTES = {
@@ -117,7 +116,6 @@ export function StudioHome({ mode, onOpenPiece }: { mode: StudioMode; onOpenPiec
     onStart: () => setNote(DICTATION_NOTES.listening),
     transcribe: async (audio) =>
       (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
-    notify: (text) => notify.info(text, DICTATION_TOAST_MS),
   });
   // The note under the box follows the dictation: «Pasando a texto…», then «Revisá la idea…» once it wrote.
   const previousHintRef = useRef(dictation.hint);

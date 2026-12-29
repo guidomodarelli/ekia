@@ -182,7 +182,6 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
     onStart: () => undefined,
     transcribe: async (audio) =>
       (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
-    notify: (text) => notify.info(text, NOTICE_MS),
   });
 
   /** Whether there is a comment not saved yet: its text, its marks or what is being dictated. */

@@ -95,7 +95,7 @@ export function rightBesidePanel(doc: Document, dock: AttentiveDock): number | n
   return isOnRightSide && boxesOverlap(panelBox, ownPlace) ? windowWidth - panelBox.left + GAP_BESIDE_PANEL_PX : null;
 }
 
-/** The attribute of the place a page keeps for the button: the chat about a document, which always takes its corner. */
+/** The attribute of the place a page keeps for the button: the left end of the document chat input. */
 export const SEAT_ATTRIBUTE = "data-attentive-seat";
 
 const seatOf = (doc: Document): HTMLElement | null => doc.querySelector<HTMLElement>(`[${SEAT_ATTRIBUTE}]`);
