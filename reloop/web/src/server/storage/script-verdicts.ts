@@ -4,7 +4,13 @@
  */
 import { canonical } from "../../comun/document-diff.ts";
 import {
+  OBSERVATION_FIELDS,
+  OBSERVATION_KINDS,
   VERDICT_DECISIONS,
+  isApproved,
+  type FirstImpression,
+  type ReadingNotes,
+  type ReadingObservation,
   type ScriptVerdict,
   type ScriptVerdicts,
   type ScriptVersion,
@@ -19,6 +25,12 @@ const VERDICTS = "preproduction/verdicts/";
 const VERSION_ID_LENGTH = 16;
 const MAX_FINGERPRINT_LENGTH = 128;
 const TOP_SCORE = 10;
+const MAX_OBSERVATIONS = 60;
+const MAX_TEXT_LENGTH = 2000;
+/** The rubric of the work folder has eight. */
+const MAX_CRITERIA = 20;
+const CRITERION = /^[a-z][a-z-]{0,39}$/i;
+const PLACE = /^(?:G|B[1-9]\d*|C|D)$/;
 const OLDER_VERSION = "El guion cambió después de la lectura. El dictamen no se asoció a la versión de ahora.";
 const ANOTHER_VERSION = "Ese dictamen es de otra versión. Volvé a leer la apertura con su desarrollo y su cierre.";
 
@@ -65,10 +77,19 @@ async function verdictKeys(env: Bindings, script: string): Promise<string[]> {
   return keys.sort((first, second) => (first < second ? 1 : -1));
 }
 
+/** Whether it has what a reading keeps today. One without it cannot be shown: that version counts as not read. */
+const isWhole = (stored: unknown): stored is ScriptVerdict =>
+  isPlainObject(stored) &&
+  Array.isArray(stored.versions) &&
+  Array.isArray(stored.observations) &&
+  Array.isArray(stored.missing) &&
+  isPlainObject(stored.impressions);
+
 /** Every verdict of a script, newest first. */
 export async function listVerdicts(env: Bindings, script: string): Promise<ScriptVerdict[]> {
   const stored = await Promise.all((await verdictKeys(env, script)).map((key) => env.VIDEOS.get(key)));
-  return await Promise.all(stored.flatMap((object) => (object ? [object.json<ScriptVerdict>()] : [])));
+  const verdicts = await Promise.all(stored.flatMap((object) => (object ? [object.json<unknown>()] : [])));
+  return verdicts.filter(isWhole);
 }
 
 /** What the page shows when a script is opened: which versions were read as they are now, and with what result. */
@@ -81,11 +102,74 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
         const signals = await signalsOf(env, script.id, version, versions);
         const found = verdicts.find((verdict) => verdict.versions.some((read) => read.id === version.id));
         if (!found) return { ...version, signals, verdict: null };
-        const { versions: _versions, ...verdict } = found;
-        return { ...version, signals, verdict };
+        const { versions: read, impressions, ...verdict } = found;
+        // the person can change the order of the openings after the reading
+        const { opening } =
+          read.find((known) => known.id === version.id && known.opening === version.opening) ??
+          read.find((known) => known.id === version.id)!;
+        return {
+          ...version,
+          signals,
+          verdict: {
+            ...verdict,
+            impression: impressions[opening] ?? null,
+            observations: verdict.observations
+              .filter((sent) => (sent.opening ?? opening) === opening)
+              .map((sent) => (sent.opening ? { ...sent, opening: version.opening } : sent)),
+          },
+        };
       }),
     ),
     verdicts,
+  };
+}
+
+const isText = (value: unknown): value is string =>
+  typeof value === "string" && !!value.trim() && value.length <= MAX_TEXT_LENGTH;
+
+function checkedObservation(value: unknown, read: readonly ScriptVersion[]): ReadingObservation {
+  const sent = isPlainObject(value) ? value : {};
+  const kind = OBSERVATION_KINDS.find((known) => known === sent.kind);
+  const field = OBSERVATION_FIELDS.find((known) => known === sent.field);
+  const { at, opening, quote, reason, fix } = sent;
+  if (!kind || !field || !isText(at) || !PLACE.test(at) || !isText(quote) || !isText(reason) || !isText(fix))
+    return fail(400, "Cada observación necesita lugar, frase, tipo, motivo y cambio.");
+  const observation = { at, field, quote, kind, reason, fix };
+  if (at !== "G")
+    return opening === undefined ? observation : fail(400, "Solo una apertura lleva número. El resto es común.");
+  const version = read.find((known) => known.opening === opening);
+  return version
+    ? { ...observation, opening: version.opening }
+    : fail(400, "Cada observación de una apertura tiene que ser de una que se leyó.");
+}
+
+function checkedNotes(sent: Record<string, unknown>, read: readonly ScriptVersion[]): ReadingNotes {
+  const { observations, impressions, blind, missing } = sent;
+  if (!Array.isArray(observations) || observations.length > MAX_OBSERVATIONS)
+    return fail(
+      400,
+      `Faltan las observaciones de la lectura, hasta ${MAX_OBSERVATIONS}. Si no hubo, va una lista vacía.`,
+    );
+  if (
+    !Array.isArray(missing) ||
+    missing.length > MAX_CRITERIA ||
+    !missing.every((name): name is string => typeof name === "string" && CRITERION.test(name))
+  )
+    return fail(400, "Indicá qué criterios quedaron sin nota. Si no falta ninguno, va una lista vacía.");
+  if (typeof blind !== "boolean" || !isPlainObject(impressions))
+    return fail(400, "Falta la primera impresión y si se leyó sin conocer el guion.");
+  const checked: Record<string, FirstImpression> = {};
+  for (const { opening } of read) {
+    const { understood, expects, leave } = isPlainObject(impressions[opening]) ? impressions[opening] : {};
+    if (!isText(understood) || !isText(expects) || !isText(leave))
+      return fail(400, `Falta la primera impresión de la apertura ${opening}.`);
+    checked[opening] = { understood, expects, leave };
+  }
+  return {
+    observations: observations.map((observation: unknown) => checkedObservation(observation, read)),
+    impressions: checked,
+    blind,
+    missing,
   };
 }
 
@@ -117,6 +201,11 @@ export function checkedVerdict(
     return fail(400, "Indicá una vez cada apertura que se leyó.");
   if (best !== null && !read.some(({ opening }) => opening === best))
     return fail(400, "La mejor apertura tiene que ser una de las que se leyeron.");
+  const notes = checkedNotes(sent, read);
+  if ((score === null) !== notes.missing.length > 0)
+    return fail(400, "Hay nota solo cuando se juzgaron todos los criterios. Si falta alguno, la nota queda en null.");
+  if (isApproved(decision) && (notes.missing.length || notes.observations.some(({ kind }) => kind === "error")))
+    return fail(400, "Una versión con un error comprobado o un criterio sin nota no se aprueba.");
   const pace = Number(sent.pace);
   return {
     fingerprint,
@@ -125,6 +214,7 @@ export function checkedVerdict(
     decision,
     score,
     best: best as number | null,
+    ...notes,
     versions: read,
   };
 }
