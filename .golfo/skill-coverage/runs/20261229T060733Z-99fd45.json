@@ -1,0 +1,75 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/review-versions",
+    "commit": "0566324bd799095ca3221bdd5100ffd9af47b5dc",
+    "fingerprint": "sha256:ea7c6e645f288dd852f93ce3a293dd32c9dee7730c54df8c21344dcbe24f2c24",
+    "uncommittedFiles": [],
+    "fileCount": 102,
+    "inputCount": 109
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T06:07:33.623Z",
+      "source": "attested",
+      "summary": "Una línea de texto bajo cada apertura, sin controles, tarjetas ni pasos nuevos."
+    },
+    {
+      "command": "sh -c 'cd reloop && node_modules/.bin/vitest run --maxWorkers=4 tests/layout/script-verdicts tests/server/script-verdicts'",
+      "durationMs": 11940,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "42cf25a9b97383e2fe549fbf044a08ada1a7de0d7430ee5a4639713d9d066224",
+      "recordedAt": "2026-12-29T06:07:45.633Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T06:07:45.701Z",
+      "source": "attested",
+      "summary": "Celular y computadora: carga lenta, falla y reintento con teclado, edición, deshacer y recarga.",
+      "tool": "Playwright: Chromium y WebKit"
+    }
+  ],
+  "limitations": [
+    "Sin lector de pantalla real."
+  ],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T06:07:45.810Z",
+  "result": "verified",
+  "runId": "20261229T060733Z-99fd45",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit scripts.verdicts"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T06:07:33.521Z",
+  "unitId": "scripts.verdicts"
+}
