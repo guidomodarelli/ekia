@@ -7,7 +7,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": null,
-      "commit": "1c88ff2d27426c22f54ef9bf8fe6a30e172ee350",
+      "commit": "07de92517ddb62db85abed5882fb50bd1f8a11b3",
       "files": {
         "reloop/web/src/app/document-chat/document-chat.tsx": "c8276912539f4aab",
         "reloop/web/src/app/routes/preproduction/script-chat.tsx": "b85255327894ae1d",
@@ -27,13 +27,13 @@
         "reloop/web/src/app/routes/preproduction/script-text.ts": "81d0fdda1ffffb22",
         "reloop/web/src/app/document-chat/chat-draft.ts": "a9de8aa701e3c3a8",
         "reloop/web/src/app/document-chat/selection-actions.tsx": "6489c7f54900b6d3",
-        "reloop/web/src/app/document-chat/selection-place.ts": "2a1acea9df47bffb",
+        "reloop/web/src/app/document-chat/selection-place.ts": "bdae56a3d8736501",
         "reloop/web/src/app/document-chat/use-chat-dock.ts": "f3a65d2d57ebcb9c",
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/document-chat.ts": "3bfb9e4b4af78c0c",
         "reloop/web/src/app/history/history-queries.ts": "f6302aa65adf3509",
         "reloop/web/src/app/routes/preproduction/script-editor.tsx": "e981b98420aae5b0",
-        "reloop/web/src/comun/document-selection.ts": "18b9d6073cdb793f",
+        "reloop/web/src/comun/document-selection.ts": "5ca3af6facdf08af",
         "reloop/web/src/server/env.ts": "ed7cfd6fdb0955a6",
         "reloop/web/src/server/http.ts": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/middleware.ts": "bf9659c877aadf8f",
@@ -270,7 +270,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:e831757572a80af82344e0a359e737b9a9c7b241928042c796c4db5dba240b12",
+      "fingerprint": "sha256:361cdba6fd7f67fe92597831c6c2cfe6a2abca8eb7ac33d0cd971721f9e20440",
       "inputs": {
         "reloop/web/src/app/document-chat/document-chat.tsx#*": "c8276912539f4aab",
         "pkg:react": "8564c18c9e62c01d",
@@ -296,7 +296,7 @@
         "reloop/web/src/app/routes/preproduction/script-text.ts#*": "81d0fdda1ffffb22",
         "reloop/web/src/app/document-chat/chat-draft.ts#*": "a9de8aa701e3c3a8",
         "reloop/web/src/app/document-chat/selection-actions.tsx#*": "6489c7f54900b6d3",
-        "reloop/web/src/app/document-chat/selection-place.ts#*": "2a1acea9df47bffb",
+        "reloop/web/src/app/document-chat/selection-place.ts#*": "bdae56a3d8736501",
         "reloop/web/src/app/document-chat/use-chat-dock.ts#*": "f3a65d2d57ebcb9c",
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/document-chat.ts#*": "3bfb9e4b4af78c0c",
@@ -304,7 +304,7 @@
         "reloop/web/src/app/routes/preproduction/script-editor.tsx#*": "e981b98420aae5b0",
         "pkg:react-dom": "0714ecd270252a3b",
         "pkg:@tanstack/react-router": "b8ee84cdd2d2b398",
-        "reloop/web/src/comun/document-selection.ts#*": "18b9d6073cdb793f",
+        "reloop/web/src/comun/document-selection.ts#*": "5ca3af6facdf08af",
         "reloop/web/src/server/env.ts#*": "ed7cfd6fdb0955a6",
         "pkg:@cloudflare/workers-types": "6b2caf59958d9ad1",
         "reloop/web/src/server/http.ts#*": "0b2e3c58c7e2d53d",
@@ -554,25 +554,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T09:49:50.420Z",
+        "recordedAt": "2026-12-29T09:55:58.077Z",
         "source": "attested",
-        "summary": "Selección de una frase repetida: se pide elegir otra vez cuando el texto cambió"
+        "summary": "Selección sobre un título que parece una lista y un texto con signos escritos por su nombre"
       },
       {
         "command": "cd reloop && node_modules/.bin/vitest run tests/app/selection-place.test.ts tests/app/document-chat.test.ts",
-        "durationMs": 1188,
+        "durationMs": 1192,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "a85ad5e6eec9debaabcbd048e560cdc9472c530b5ebdaa5836e728c20201d904",
-        "recordedAt": "2026-12-29T09:49:51.669Z",
+        "outputSha256": "e9b14f899860e153c6f2af4f5b1bed578a1c8e059aa33284fd1f69e6bcda57ae",
+        "recordedAt": "2026-12-29T09:55:59.330Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T09:49:51.725Z",
+        "recordedAt": "2026-12-29T09:55:59.389Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -581,13 +581,13 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T09:49:51.840Z",
+    "recordedAt": "2026-12-29T09:55:59.506Z",
     "result": "verified",
-    "runId": "20261229T094950Z-211214",
+    "runId": "20261229T095558Z-b8fc6a",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "11 relevant change(s) since the verified run"
+        "2 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
@@ -596,68 +596,14 @@
           "reason": "visible or interactive code changed"
         },
         {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/preproduction/passage-notes.tsx#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/preproduction/passage-signals.tsx#*",
-          "reason": "code no longer reached by the unit: check that no state lost its feedback"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/preproduction/reading-notes.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
           "change": "modified",
           "key": "reloop/web/src/comun/document-selection.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/script-verdicts.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/document-chat.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/ui/collapsible.tsx#*",
           "reason": "visible or interactive code changed"
         }
       ],
       "suggestedScope": [
         "reloop/web/src/app/document-chat/selection-place.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/passage-notes.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/passage-signals.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/reading-notes.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/script-editor.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/document-selection.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/document-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/collapsible.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+        "reloop/web/src/comun/document-selection.ts (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
@@ -674,7 +620,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "summary": "Selección de una frase repetida: se pide elegir otra vez cuando el texto cambió",
-    "report": "runs/20261229T094950Z-211214.json"
+    "summary": "Selección sobre un título que parece una lista y un texto con signos escritos por su nombre",
+    "report": "runs/20261229T095558Z-b8fc6a.json"
   }
 }
