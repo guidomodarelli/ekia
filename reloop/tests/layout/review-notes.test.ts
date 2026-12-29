@@ -235,11 +235,12 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
       await first(page).getByRole("button", { name: "Línea 2" }).press("Enter");
       const error = about(page, "Motivo de vendiste");
       const change = error.getByRole("button", { name: "Proponer el cambio" });
-      // the answer to the first try is lost: trying again is the same message
-      let lost = false;
+      // the answer to the first try is lost and nobody knows it arrived: trying again is the same message
+      const tried: string[] = [];
       await page.route(`**/api/preproduction/scripts/${id}/chat`, async (route) => {
-        if (route.request().method() !== "POST" || lost) return route.continue();
-        lost = true;
+        if (route.request().method() !== "POST") return tried.length === 1 ? route.abort() : route.continue();
+        tried.push(route.request().postDataJSON().id);
+        if (tried.length > 1) return route.continue();
         await route.fetch();
         return route.abort();
       });
@@ -247,7 +248,9 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
       await chatOf(page).getByRole("alert").waitFor();
       await expect.poll(async () => (await messagesOf(page, id)).length, { message: issue }).toBe(1);
       await change.press("Enter");
-      await expect.poll(() => requests.length + Number(lost), { message: issue }).toBeGreaterThanOrEqual(2);
+      await expect.poll(() => tried.length, { message: issue }).toBe(2);
+      expect(tried[1], `${issue}`).toBe(tried[0]);
+      await chatOf(page).getByRole("alert").waitFor({ state: "detached" });
       const [asked, ...others] = await messagesOf(page, id);
       expect(others, `${issue}`).toEqual([]);
       expect(asked, `${issue}`).toMatchObject({
