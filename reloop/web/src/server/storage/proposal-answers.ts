@@ -2,6 +2,7 @@
  * The proposals Faro answers with: other words for a selection, a whole idea written again or several takes on the same
  * request. One about the words a person selected can only change those words.
  */
+import { canBring, CHAT_MODES } from "../../comun/chat-modes.ts";
 import { newContentId } from "../../comun/content-id.ts";
 import type { ChatMessage } from "../../comun/document-chat.ts";
 import {
@@ -54,7 +55,44 @@ const APART = "Esos comentarios son sobre palabras distintas: mandá un cambio p
 const ONLY_COMMENTS = "Mandá los cambios de los comentarios solos, sin otro reemplazo, texto entero ni alternativas.";
 const MOVED_ON = "Cambiaste esa frase mientras lo preparaba y no la toqué. Mirá si todavía hace falta.";
 
+const CLARIFY_ALONE =
+  "Si pedís una precisión (clarify), mandá solo la pregunta. El cambio va cuando la persona conteste.";
+const readOnly = (label: string) =>
+  `La persona eligió ${label}: contestá sin propuesta. Si conviene un cambio, contalo y que ella elija Editar.`;
+const ONLY_OPTIONS =
+  "La persona eligió Explorar: mandá alternativas (alternatives), así el original queda para comparar.";
+
 const approachOf = ({ approach }: Record<string, unknown>) => (typeof approach === "string" ? approach.trim() : "");
+
+/** The messages whose words these changes replace. */
+const replacedBy = (replace: unknown): unknown[] =>
+  Array.isArray(replace) ? replace.filter(isPlainObject).map(({ message }) => message) : [];
+
+/**
+ * An answer brings only what the person wanted back. The messages it names decide, and without names any of the ones it
+ * answers can be the one that asked for it.
+ *
+ * @throws a 400 that says how to answer.
+ */
+function checkModes(answered: readonly ChatMessage[], sent: Record<string, unknown>): void {
+  const brought = ["replace", "resolve", "alternatives", "title", "body", "tags"].filter(
+    (field) => sent[field] !== undefined,
+  );
+  if (!brought.length) return;
+  if (sent.clarify) fail(400, CLARIFY_ALONE);
+  const what = brought.every((field) => field === "alternatives") ? "options" : "changes";
+  const options = Array.isArray(sent.alternatives) ? sent.alternatives.filter(isPlainObject) : [];
+  const names = new Set([sent.replace, ...options.map(({ replace }) => replace)].flatMap(replacedBy));
+  const live = answered.filter(({ cancelled }) => !cancelled);
+  const named = live.filter(({ id, comments }) => names.has(id) || (sent.resolve !== undefined && comments));
+  const allowed = named.length
+    ? named.every((message) => canBring(message, what))
+    : live.some((message) => canBring(message, what));
+  if (allowed) return;
+  const refusing = (named.length ? named : live).find((message) => !canBring(message, what))!;
+  const { label, brings } = CHAT_MODES[refusing.mode!];
+  fail(400, brings === "options" ? ONLY_OPTIONS : readOnly(label));
+}
 
 /**
  * Answers a conversation, with the proposal the answer brings. The proposal exists before the answer that shows it, and
@@ -73,6 +111,7 @@ export async function answerWithProposal<Answer>(
   const at = new Date().toISOString();
   const answer = withReply(messages, sent, at).at(-1)!;
   const answered = answeredBy(messages, answer);
+  checkModes(answered, sent);
   const comments = await answeredComments(env, live, answered, sent, at, author);
   const made = sent.alternatives === undefined ? [] : await proposeAlternatives(env, live, answered, sent, author);
   if (!made.length) {

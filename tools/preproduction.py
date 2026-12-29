@@ -1482,8 +1482,8 @@ def show_style(eid):
 CHAT_GUIDE = f"""\
 {REVIEW_GUIDE} {SCRIPT_CHECK}
 Cómo responder cada conversación (preproduction.py reply <id> --answers <mensaje> --message "…"):
-· La respuesta no cambia el guion. Si pide un cambio sin elegir un fragmento, escribí en el mensaje cómo quedaría la
-  frase, sin guardarlo.
+· La respuesta no cambia el guion. Si pide un cambio sin elegir un fragmento ni el modo Editar, escribí
+  en el mensaje cómo quedaría la frase, sin guardarlo.
 {document_chats.REPLACE_GUIDE}· Si pide un tiempo, comprobá antes que entre con preproduction.py protected <id> --seconds <N>.
 · Respondé todo lo que dice «espera respuesta», en un solo mensaje, breve, en castellano y en texto plano.
 · Seguí las mismas reglas que para escribir un guion. Si falta un dato, preguntalo. No lo inventes.
@@ -1573,12 +1573,14 @@ def show_protected(gid, seconds=None):
                  "Contáselo con estos números y no propongas el recorte. Puede desbloquear algo o aceptar más tiempo.")
 
 
-def reply(gid, answers, message, replace=None, keeps=None, breaks=None, alternative=None, version=None, resolve=None, leave=None):
+def reply(gid, answers, message, replace=None, keeps=None, breaks=None, alternative=None, version=None, resolve=None, leave=None,
+          clarify=False):
     reloop.ensure_running()
     reloop.request("POST", f"/api/preproduction/scripts/{gid}/chat/reply", {"answers": answers, "message": message, **document_chats.replacements(replace),
                                                                             **document_chats.protection_claims(keeps, breaks),
                                                                             **document_chats.alternatives(alternative),
                                                                             **document_chats.comment_answers(resolve, leave),
+                                                                            **document_chats.clarification(clarify),
                                                                             **({"version": version} if version else {})})
     print("✔ Respondiste sobre el guion")
 
@@ -1627,6 +1629,7 @@ if __name__ == "__main__":
     s.add_argument("--version", help="el texto del que partiste (lo muestra pending-chats). Va con --alternative")
     document_chats.add_protection_options(s)
     document_chats.add_comment_options(s)
+    document_chats.add_clarify_option(s)
     s = commands.add_parser("protected", allow_abbrev=False, help="qué protegió la persona y si entra en un tiempo")
     s.add_argument("id")
     s.add_argument("--seconds", type=float, metavar="N", help="sale con 1 si lo protegido no entra en ese tiempo")
@@ -1684,7 +1687,7 @@ if __name__ == "__main__":
     elif a.command == "pending-chats":
         pending_chats()
     elif a.command == "reply":
-        reply(a.id, a.answers, a.message, a.replace, a.keeps, a.breaks, a.alternative, a.version, a.resolve, a.leave)
+        reply(a.id, a.answers, a.message, a.replace, a.keeps, a.breaks, a.alternative, a.version, a.resolve, a.leave, a.clarify)
     elif a.command == "protected":
         reloop.ensure_running()
         show_protected(a.id, a.seconds)

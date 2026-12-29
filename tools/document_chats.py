@@ -7,6 +7,8 @@ import reloop
 
 # How a selected fragment is changed. Both guides (preproduction.py and ideas.py) print it.
 REPLACE_GUIDE = """\
+· Debajo de cada mensaje que espera figura el modo que eligió la persona. Seguilo antes que cualquier otra regla de esta
+  guía. Reloop rechaza la propuesta que un modo no admite. Si hay varios mensajes, contestá cada uno según el suyo.
 · Si eligió un fragmento, el cambio es solo de ese fragmento. Pasá cómo queda con --replace <mensaje> "<texto nuevo>":
   el <mensaje> es el que figura junto al fragmento y el texto reemplaza exactamente lo elegido, sin las palabras de
   al lado. Queda como propuesta y no cambia nada hasta que la persona la acepta. En --message decí qué cambiaste.
@@ -25,6 +27,47 @@ REPLACE_GUIDE = """\
   dejá los que no puedas cumplir y explicá el conflicto. Si las palabras ya no están, usá --leave.
 · Si sobre el fragmento pide una crítica o te hace una pregunta, contestá en --message, sin cambios.
 """
+
+
+# What the person wants back, with its label on the page (reloop/web/src/comun/chat-modes.ts). None is «Automático».
+MODE_GUIDES = {
+    None: ("Automático", "Interpretá si quiere una respuesta, un cambio, alternativas o una crítica, y decí en --message cómo lo "
+                         "tomaste y sobre qué parte. Si el pedido admite lecturas distintas o no dice qué parte cambiar, no elijas "
+                         "por tu cuenta: contestá solo con la pregunta y --clarify."),
+    "talk": ("Conversar", "Solo conversá. Contestá en --message, sin propuesta. Si conviene un cambio, contalo y que elija Editar."),
+    "critique": ("Criticar", "Señalá las debilidades con su pasaje, su efecto y el motivo, sin reescribir. Es una opinión informal: "
+                             "no pongas nota ni digas que está aprobado. La lectura formal es Revisar y tu crítica no la reemplaza."),
+    "review": ("Revisar", "Pedile la lectura a otro agente que no haya visto esta conversación, sin contarle tu opinión, y no la hagas "
+                          "vos. {task} En --message contá qué decidió y qué encontró. Si no hay otro lector, decí que queda "
+                          "pendiente. No traigas propuesta."),
+    "edit": ("Editar", "Prepará una sola propuesta, con lo que pidió y nada más. {task} Si no queda claro qué cambiar, preguntalo "
+                       "con --clarify."),
+    "explore": ("Explorar", "Mandá opciones con --alternative, distintas entre sí. No reemplaces el original con --replace ni con "
+                            "el texto entero."),
+}
+# What changes between a script and an idea.
+MODE_TASKS = {
+    ("review", "scripts"): "Que siga la guía de lectura de guiones de la carpeta de trabajo. Guardá su dictamen con "
+                           "preproduction.py save <archivo> --id <id> --review <lectura.json>, sin tocar el texto.",
+    ("review", "ideas"): "Que diga qué entendió, si alguien haría eso y qué le falta. Una idea no tiene dictamen para guardar.",
+    ("edit", "scripts"): "Si eligió un fragmento va con --replace. Si es todo el guion, con un solo --alternative.",
+    ("edit", "ideas"): "Si eligió un fragmento va con --replace. Si es toda la idea, con --title, --body o --tag.",
+}
+
+
+def mode_line(mode, kind):
+    label, guide = MODE_GUIDES[mode]
+    return f"    Modo {label}: {guide.format(task=MODE_TASKS.get((mode, kind), ''))}"
+
+
+def add_clarify_option(command):
+    command.add_argument("--clarify", action="store_true",
+                         help="--message solo pregunta qué quiso decir. Va sin ningún cambio")
+
+
+def clarification(clarify):
+    """What the reply sends when it only asks what the person meant."""
+    return {"clarify": True} if clarify else {}
 
 
 def add_replace_option(command):
@@ -141,6 +184,8 @@ def print_conversation(messages, waiting, kind, document_id):
             place = message.get("place")
             where = f" ({place['name']}, mensaje {message['id']})" if place else ""
             print(f"    Había elegido este fragmento{where}: «{message['quote']}»")
+        if message["id"] in waiting:
+            print(mode_line(message.get("mode"), kind))
         if message.get("variantOf") and message["id"] in waiting:
             print_option(kind, document_id, message["variantOf"])
         if message.get("comments") and message["id"] in waiting:

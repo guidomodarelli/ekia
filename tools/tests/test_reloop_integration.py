@@ -2208,6 +2208,25 @@ class ReloopRawIdeasTests(unittest.TestCase):
         _, candidate = self.server.request("GET", f"/api/history/scripts/{script_id}/candidates/{chat['messages'][-1]['proposal']}")
         self.assertEqual(candidate["content"]["partes"][0]["texto"], "Compará con el ticket.")
 
+    def test_a_mode_that_does_not_edit_refuses_the_change_and_takes_the_opinion(self):
+        """What the person chose reaches whoever answers, and a proposal it does not bring is refused."""
+        script_id, message = "20261229-130200", "a1b2c3d4e5f9"
+        path = f"/api/preproduction/scripts/{script_id}"
+        status, script = self.server.request("PUT", path, {"titulo": "La hora de la foto", "ganchos": [{"dice": "Mirá la hora."}],
+                                                           "partes": [{"texto": "Compará con tu comprobante."}]})
+        self.assertEqual(status, 200, script)
+        place = {"field": "body-1", "before": "Comparácon", "after": ".", "version": str(script["editado"]), "alone": True}
+        status, sent = self.server.request("POST", f"{path}/chat", {"id": message, "text": "¿Se entiende?", "provider": "claude",
+                                                                    "mode": "critique", "quote": "tu comprobante", "place": place})
+        self.assertEqual(status, 200, sent)
+        self.assertIn("Modo Criticar", run_kit_tool(self, "preproduction.py", "pending-chats").stdout,
+                      "ERROR: quien contesta no sabe el modo. CÓMO: print_conversation en tools/document_chats.py.")
+        answer = ("preproduction.py", "reply", script_id, "--answers", message, "--message", "Falta decir cuál.")
+        refused = run_kit_tool(self, *answer, "--replace", message, "el ticket")
+        self.assertNotEqual(refused.returncode, 0, "ERROR: Criticar trajo un cambio. CÓMO: checkModes en proposal-answers.ts.")
+        self.assertIn("La persona eligió Criticar", refused.stdout + refused.stderr)
+        self.assertEqual(run_kit_tool(self, *answer).returncode, 0, "ERROR: no entra la opinión sola.")
+
     def test_alternatives_are_numbered_and_another_take_joins_them(self):
         """`--alternative` keeps each option whole. Asking for another take shows Claude the option and adds one more."""
         script_id, message = "20261229-130500", "a1b2c3d4e5a1"
