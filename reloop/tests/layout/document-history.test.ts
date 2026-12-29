@@ -198,6 +198,19 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
       expect(await mine.getByRole("checkbox").isChecked(), `${issue}`).toBe(false);
       await dialog.getByText("1 de 2 cambios elegidos").waitFor();
       expect(await overflow(page)).toBeLessThanOrEqual(0);
+      // what was left out stays out after looking at the preview
+      const theirs = dialog.getByRole("checkbox", { checked: true });
+      await theirs.press("Space");
+      await mine.getByRole("checkbox").press("Space");
+      await dialog.getByRole("button", { name: "Ver cómo queda" }).press("Enter");
+      await dialog.getByText("Todavía no se guardó nada.").waitFor();
+      await dialog.getByRole("button", { name: "Volver" }).press("Enter");
+      expect(await mine.getByRole("checkbox").isChecked(), `${issue}`).toBe(true);
+      expect(await theirs.count(), `${issue}`).toBe(1);
+      await mine.getByRole("checkbox").press("Space");
+      await dialog.getByRole("checkbox").first().press("Space");
+      await dialog.getByText("1 de 2 cambios elegidos").waitFor();
+      expect(await mine.getByRole("checkbox").isChecked()).toBe(false);
       await dialog.getByRole("button", { name: "Ver cómo queda" }).press("Enter");
       await dialog.getByText("Todavía no se guardó nada.").waitFor();
 

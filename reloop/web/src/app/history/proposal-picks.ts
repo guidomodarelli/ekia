@@ -4,6 +4,7 @@
  */
 import {
   canonical,
+  matchPassages,
   placeOfAddition,
   removalOf,
   type DocumentDiff,
@@ -19,6 +20,13 @@ import {
 } from "../../comun/document-pieces.ts";
 import { fieldName, passageKey, valueText } from "./history-model.ts";
 
+export interface WaitingPhrase {
+  list: PieceList;
+  from: number;
+  /** Where it is now, for one that only changes its place. */
+  leaves?: number | undefined;
+}
+
 export interface IncomingChange {
   key: string;
   /** Null while the person has to say where it goes. */
@@ -26,7 +34,7 @@ export interface IncomingChange {
   /** What the document says there now, when it is not what the proposal started from. */
   now: string | null;
   /** Where to bring it from, for a phrase that waits for a place, and the one it leaves. */
-  waiting?: { list: PieceList; from: number; leaves?: number };
+  waiting?: WaitingPhrase;
   /** It goes right after a new first opening or closing: without that one, it goes after the one that is chosen now. */
   after?: string;
   /** It takes the chosen opening or closing away, so it only happens with the change that puts another one there. */
@@ -213,6 +221,22 @@ export function incomingChanges(
   return [...fields, ...passages];
 }
 
+/** A phrase of another version that needs a place, with the one it has now if it is still there. */
+export function waitingPhrase(
+  list: PieceList,
+  source: readonly Piece[],
+  now: readonly Piece[],
+  from: number,
+): WaitingPhrase {
+  return { list, from, leaves: new Map(matchPassages(list, source, now)).get(from) };
+}
+
+/** A phrase in the place the person chose. It leaves the one it had, so it is never there twice. */
+export function placedPicks({ list, from, leaves }: WaitingPhrase, place: PiecePlace): Pick[] {
+  const stays = leaves === undefined || ("over" in place && place.over === leaves);
+  return [...(stays ? [] : [{ list, remove: leaves }]), { list, from, place }];
+}
+
 /** What to bring for the chosen changes, or null while one of them waits for a place. */
 export function chosenPicks(
   changes: readonly IncomingChange[],
@@ -235,15 +259,7 @@ export function chosenPicks(
     }
     const place = places[key];
     if (!place || !waiting) return null;
-    const { list, from, leaves } = waiting;
-    // the chosen opening or closing only leaves when another one takes its place
-    if (
-      leaves !== undefined &&
-      !(CHOSEN_FIRST.has(list) && leaves === 0) &&
-      !("over" in place && place.over === leaves)
-    )
-      picks.push({ list, remove: leaves });
-    picks.push({ list, from, place });
+    picks.push(...placedPicks(waiting, place));
   }
   return picks;
 }

@@ -2,7 +2,6 @@
  * A proposal, change by change. When the document changed since it was written, each phrase that no longer matches says
  * what it says now and starts unchosen: nothing the person wrote is replaced unless they choose it.
  */
-import { useState } from "react";
 import { Sparkles } from "lucide-react";
 import { comparePieces, type FieldChange } from "../../comun/document-diff.ts";
 import type { DocumentPieces, Pick, PieceList, PiecePlace } from "../../comun/document-pieces.ts";
@@ -13,6 +12,13 @@ import { excerpt, fieldName, passageKey, valueText } from "./history-model.ts";
 import { PlaceField } from "./place-field.tsx";
 import { chosenPicks, incomingChanges } from "./proposal-picks.ts";
 import { VersionComparison, type ComparisonLayout } from "./version-comparison.tsx";
+
+/** What the person already decided about a proposal. It is kept outside: looking at the preview does not forget it. */
+export interface ProposalDecisions {
+  choices: Readonly<Record<string, boolean>>;
+  places: Readonly<Record<string, PiecePlace>>;
+}
+export const NOTHING_DECIDED: ProposalDecisions = { choices: {}, places: {} };
 
 /**
  * The review.
@@ -31,6 +37,8 @@ export function ProposalReview({
   onDiscard,
   onAskAgain,
   discarding,
+  decided,
+  onDecide,
 }: {
   original: DocumentPieces;
   proposal: DocumentPieces;
@@ -43,10 +51,11 @@ export function ProposalReview({
   /** Asks for that phrase again, over what it says now. Absent where nobody can be asked. */
   onAskAgain?: ((request: string) => void) | undefined;
   discarding: boolean;
+  decided: ProposalDecisions;
+  onDecide: (decided: ProposalDecisions) => void;
 }) {
   const diff = comparePieces(original, proposal);
-  const [choices, setChoices] = useState<Record<string, boolean>>({});
-  const [places, setPlaces] = useState<Record<string, PiecePlace>>({});
+  const { choices, places } = decided;
 
   const changes = incomingChanges(diff, original, proposal, current);
   const incoming = new Map(changes.map((one) => [one.key, one]));
@@ -70,7 +79,7 @@ export function ProposalReview({
           <label className="flex min-h-8 items-center gap-2 text-sm">
             <Checkbox
               checked={chosen(key)}
-              onCheckedChange={(checked) => setChoices((all) => ({ ...all, [key]: checked === true }))}
+              onCheckedChange={(checked) => onDecide({ places, choices: { ...choices, [key]: checked === true } })}
               aria-label={`Sumar el cambio de ${name}`}
             />
             Sumar este cambio
@@ -95,7 +104,7 @@ export function ProposalReview({
             list={list}
             current={current.lists[list] ?? []}
             value={places[key] ?? null}
-            onChange={(place) => setPlaces((all) => ({ ...all, [key]: place }))}
+            onChange={(place) => onDecide({ choices, places: { ...places, [key]: place } })}
           />
         ) : null}
       </div>

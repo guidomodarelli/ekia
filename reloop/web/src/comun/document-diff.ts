@@ -151,7 +151,7 @@ function inOrder(pairs: readonly (readonly [number, number])[]): Set<number> {
 }
 
 /** Which passage of the first version became which of the second one. */
-function matchPassages(list: PieceList, before: readonly Piece[], after: readonly Piece[]): [number, number][] {
+export function matchPassages(list: PieceList, before: readonly Piece[], after: readonly Piece[]): [number, number][] {
   const first = before.map(({ text }) => trimmed(text));
   const second = after.map(({ text }) => trimmed(text));
   const pairs = commonPairs(first, second);

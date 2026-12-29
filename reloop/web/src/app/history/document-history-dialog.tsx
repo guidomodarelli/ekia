@@ -9,7 +9,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/
 import { ArrowLeftRight, History } from "lucide-react";
 import { newContentId } from "../../comun/content-id.ts";
 import { canonical, comparePieces, picksFor, type PassageChange, type WordRun } from "../../comun/document-diff.ts";
-import type { Pick, PieceList, PiecePlace } from "../../comun/document-pieces.ts";
+import type { Pick, PiecePlace } from "../../comun/document-pieces.ts";
 import type { ApplyRequest, DocumentHistory, Revision, RevisionContent } from "../../comun/revisions.ts";
 import { Button, IconButton } from "../../ui/button.tsx";
 import { Dialog } from "../../ui/dialog.tsx";
@@ -41,7 +41,8 @@ import {
   type HistoryTarget,
 } from "./history-queries.ts";
 import { PlaceField } from "./place-field.tsx";
-import { ProposalReview } from "./proposal-review.tsx";
+import { placedPicks, waitingPhrase, type WaitingPhrase } from "./proposal-picks.ts";
+import { NOTHING_DECIDED, ProposalReview, type ProposalDecisions } from "./proposal-review.tsx";
 import { VersionComparison, Words, type ComparisonLayout } from "./version-comparison.tsx";
 
 /** What the person asked to bring, before it is written. */
@@ -54,7 +55,7 @@ interface Recovery {
   source: ApplyRequest["source"];
   picks?: Pick[] | undefined;
   /** The phrase that waits for a place. */
-  pending?: { list: PieceList; from: number; runs: WordRun[] };
+  pending?: WaitingPhrase & { runs: WordRun[] };
 }
 type RecoveryAsk = Omit<Recovery, "request" | "expected">;
 type View =
@@ -117,6 +118,8 @@ function HistoryBody({ target, approved, onChanged, onAsk }: DocumentHistoryProp
   const [view, setView] = useState<View>({ name: "compare" });
   const [layout, setLayout] = useState<ComparisonLayout>("inline");
   const [notice, setNotice] = useState<ReactNode>(null);
+  // what was decided about each proposal, over the document it was decided on
+  const [decisions, setDecisions] = useState<Record<string, ProposalDecisions>>({});
   const scroller = useRef<HTMLElement | null>(null);
   const comparisonTop = useRef(0);
   // a preview starts from its title, and going back returns to the row that was being read
@@ -271,6 +274,10 @@ function HistoryBody({ target, approved, onChanged, onAsk }: DocumentHistoryProp
               candidateId={view.candidate}
               layout={layout}
               onLayoutChange={setLayout}
+              decided={decisions[`${view.candidate}:${openedVersion}`] ?? NOTHING_DECIDED}
+              onDecide={(decided) =>
+                setDecisions((all) => ({ ...all, [`${view.candidate}:${openedVersion}`]: decided }))
+              }
               discarding={discard.isPending}
               onDiscard={() => discard.mutate(view.candidate)}
               onPreview={(picks) =>
@@ -555,7 +562,10 @@ function Comparison({
                       ...(picks
                         ? { picks }
                         : {
-                            pending: { list, from: position, runs: [{ kind: "same", text: source[position]!.text }] },
+                            pending: {
+                              ...waitingPhrase(list, source, now, position),
+                              runs: [{ kind: "same", text: source[position]!.text }],
+                            },
                           }),
                     });
                   }}
@@ -606,6 +616,8 @@ function Proposal({
   onDiscard: () => void;
   onAskAgain?: ((request: string) => void) | undefined;
   discarding: boolean;
+  decided: ProposalDecisions;
+  onDecide: (decided: ProposalDecisions) => void;
 }) {
   const api = useApi();
   const candidate = useQuery(candidateQuery(api, target, candidateId));
@@ -633,7 +645,6 @@ function Proposal({
       </h3>
       <ProposalReview
         {...review}
-        key={history.version}
         original={pieces(base.data.content)}
         proposal={pieces(candidate.data.content)}
         current={pieces(open.content)}
@@ -669,7 +680,7 @@ function RecoveryPreview({
   const api = useApi();
   const [place, setPlace] = useState<PiecePlace | null>(null);
   const { pending } = recovery;
-  const picks = pending ? (place ? [{ list: pending.list, from: pending.from, place }] : null) : recovery.picks;
+  const picks = pending ? place && placedPicks(pending, place) : recovery.picks;
   const asked = { expected: recovery.expected, source: recovery.source, ...(picks ? { picks } : {}) };
   const open = useVersionContent(target, history, openVersion(history));
   const preview = useQuery({ ...previewQuery(api, target, asked), enabled: picks !== null });

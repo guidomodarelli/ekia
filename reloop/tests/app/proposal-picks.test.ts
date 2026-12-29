@@ -1,9 +1,20 @@
 // @vitest-environment node
 /** What a proposal brings to a document that changed meanwhile: what the person wrote stays unless they choose it. */
 import { describe, expect, it } from "vitest";
-import { chosenPicks, incomingChanges, type IncomingChange } from "../../web/src/app/history/proposal-picks.ts";
+import {
+  chosenPicks,
+  incomingChanges,
+  placedPicks,
+  waitingPhrase,
+  type IncomingChange,
+} from "../../web/src/app/history/proposal-picks.ts";
 import { comparePieces } from "../../web/src/comun/document-diff.ts";
-import { applyPicks, type DocumentPieces, type PieceList } from "../../web/src/comun/document-pieces.ts";
+import {
+  applyPicks,
+  type DocumentPieces,
+  type PieceList,
+  type PiecePlace,
+} from "../../web/src/comun/document-pieces.ts";
 
 const WORDS = {
   A: "Abrí la planilla vieja.",
@@ -165,5 +176,21 @@ describe("Sumar una propuesta a un texto que cambió", () => {
       WORDS.C,
       WORDS.B,
     ]);
+  });
+
+  it("recuperar una frase que cambió de lugar la mueve al que se elige, sin repetirla", () => {
+    const [source, open] = [
+      textOf("lines", spelled("ACB")),
+      textOf("lines", ["Otra cosa muy distinta.", WORDS.B, WORDS.C]),
+    ];
+    const texts = (place: PiecePlace) =>
+      applyPicks(
+        open,
+        source,
+        placedPicks(waitingPhrase("lines", source.lists.lines!, open.lists.lines!, 1), place),
+      ).lists.lines!.map(({ text }) => text);
+    expect(texts({ before: 1 })).toEqual(["Otra cosa muy distinta.", WORDS.C, WORDS.B]);
+    expect(texts({ over: 0 })).toEqual([WORDS.C, WORDS.B]);
+    expect(texts({ over: 2 })).toEqual(["Otra cosa muy distinta.", WORDS.B, WORDS.C]);
   });
 });
