@@ -88,6 +88,14 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
         await page.keyboard.press("Enter");
         const dialog = dialogOf(page);
         await dialog.getByText("escribí esto a mano").first().waitFor();
+        const exit = dialog.getByRole("button", { name: "Cerrar", exact: true });
+        const modal = (await dialog.boundingBox())!;
+        const framed =
+          "ERROR: Versiones perdió su marco o su salida. POR QUÉ: parece una página y no se entiende cómo volver. CÓMO: revisá el tamaño y la cabecera en ui/dialog.tsx.";
+        expect(modal.x, `${framed}`).toBeGreaterThan(0);
+        expect(modal.y, `${framed}`).toBeGreaterThan(0);
+        expect(await exit.innerText(), `${framed}`).toContain("Cerrar");
+        const exitPosition = await exit.boundingBox();
 
         await comparePair(page, "4", "6");
         await dialog.getByText("el último cambio").first().waitFor();
@@ -101,6 +109,7 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
         await dialog.getByText("Sin diferencias").waitFor();
         expect(await overflow(page)).toBeLessThanOrEqual(0);
 
+        expect(await exit.boundingBox(), `${framed}`).toEqual(exitPosition);
         // an open tooltip takes the first Escape, also while it fades
         await dialog.getByLabel("Hasta", { exact: true }).focus();
         await expect
@@ -318,6 +327,10 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
       const second = page.getByRole("textbox", { name: "Línea 2", exact: true });
       await second.fill("Mirá la hora de cada archivo.");
       // the text it was written from does not arrive at first: trying again brings it
+      const invalidRequests: string[] = [];
+      page.on("request", (request) => {
+        if (new URL(request.url()).pathname === `/api/history/scripts/${id}/0`) invalidRequests.push(request.method());
+      });
       const base = `**/api/history/scripts/${id}/1`;
       await page.route(base, (route) => route.abort());
       await page.getByRole("button", { name: /^Versiones, V1/ }).press("Enter");
@@ -325,9 +338,14 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
       await dialog.getByRole("button", { name: /^Propuesta sobre V1/ }).press("Enter");
       const again = dialog.getByRole("button", { name: "Probar de nuevo" });
       await again.waitFor();
+      await again.focus();
       await page.unroute(base);
-      await again.press("Enter");
+      await page.keyboard.press("Enter");
       await dialog.getByText("Cambiaste el texto después de esta propuesta.").waitFor();
+      expect(
+        invalidRequests,
+        "ERROR: se consultó V0. POR QUÉ: el borrador no tiene número. CÓMO: reintentá solo las versiones guardadas en useVersionContent.",
+      ).toEqual([]);
       const mine = dialog.getByRole("listitem").filter({ hasText: "Ahora dice:" });
       await mine.getByText("Mirá la hora de cada archivo.").waitFor();
       expect(await mine.getByRole("checkbox").isChecked(), `${issue}`).toBe(false);
@@ -349,6 +367,20 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
       await dialog.getByRole("button", { name: "Ver cómo queda" }).press("Enter");
       await dialog.getByText("Todavía no se guardó nada.").waitFor();
 
+      const reading = dialog.getByRole("article", { name: "Guion para leer" });
+      await reading.waitFor();
+      expect(await reading.locator("p").allTextContents(), `${issue}`).toEqual([
+        "¿Cuál es la última?",
+        "Abrí las dos a la vez.",
+        "Mirá la hora de cada archivo.",
+        LAST,
+        "¿Cómo las distinguís?",
+      ]);
+      expect(await reading.locator("del,ins").count(), `${issue}`).toBe(0);
+      const compare = dialog.getByRole("button", { name: "Comparar con el guion actual" });
+      await compare.press("Enter");
+      await dialog.getByText("Antes", { exact: true }).first().waitFor();
+      await compare.press("Enter");
       // another tab writes while the preview is open
       const live = await (await page.request.get(path)).json();
       const other = await page.request.post(path, { data: { cierre: "¿Y vos?", editado: live.editado } });

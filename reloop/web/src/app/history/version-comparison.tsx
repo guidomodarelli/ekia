@@ -1,7 +1,4 @@
-/**
- * What changed between two versions, as rows: the sign, the words that changed inside each phrase and, folded, what
- * stayed the same. Signs, names and strikethrough say it besides the color.
- */
+/** Compara frases completas sin mezclar el texto anterior con el nuevo. */
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -12,17 +9,17 @@ import { Button, IconButton } from "../../ui/button.tsx";
 import { SegmentedControl } from "../../ui/tabs.tsx";
 import { passageKey, EMPHASIS, LIST_NAMES, fieldName, valueText } from "./history-model.ts";
 
-const MARKS: Record<PassageKind, { sign: string; name: string; tone: string }> = {
-  same: { sign: "", name: "Sin cambios", tone: "text-muted-foreground" },
-  added: { sign: "+", name: "Agregado", tone: "text-success-foreground" },
-  removed: { sign: "−", name: "Quitado", tone: "text-destructive" },
-  changed: { sign: "±", name: "Modificado", tone: "text-foreground" },
-  moved: { sign: "↕", name: "Cambió de lugar", tone: "text-foreground" },
+const LABELS: Record<PassageKind, string> = {
+  same: "Sin cambios",
+  added: "Se agrega",
+  removed: "Se quita",
+  changed: "Se reescribe",
+  moved: "Cambia de lugar",
 };
 
 export type ComparisonLayout = "inline" | "parallel";
 const LAYOUTS = [
-  { value: "inline", label: "En línea" },
+  { value: "inline", label: "Por frase" },
   { value: "parallel", label: "En paralelo" },
 ] as const;
 
@@ -38,18 +35,17 @@ export function Words({ runs }: { runs: readonly WordRun[] }) {
       return strong && part ? <strong key={position}>{part}</strong> : part;
     });
     if (run.kind === "same") return <span key={index}>{parts}</span>;
-    const Mark = run.kind === "added" ? "ins" : "del";
-    return (
-      <Mark
+    return run.kind === "added" ? (
+      <ins
         key={index}
-        className={
-          run.kind === "added"
-            ? "rounded-xs bg-success/20 underline decoration-success decoration-2 underline-offset-3"
-            : "rounded-xs bg-destructive/10 line-through decoration-destructive"
-        }
+        className="rounded-xs bg-success/20 text-success-foreground decoration-success underline-offset-4"
       >
         {parts}
-      </Mark>
+      </ins>
+    ) : (
+      <del key={index} className="rounded-xs bg-destructive/10 text-destructive decoration-destructive/60">
+        {parts}
+      </del>
     );
   });
 }
@@ -58,23 +54,35 @@ const visible = (runs: readonly WordRun[]) =>
   runs.some(({ kind, text }) => kind !== "same" && !/^[\uE000\uE001\s]*$/.test(text));
 
 function BothSides({ runs, layout }: { runs: readonly WordRun[]; layout: ComparisonLayout }) {
-  if (layout === "inline")
+  const before = runs.filter(({ kind }) => kind !== "added");
+  const after = runs.filter(({ kind }) => kind !== "removed");
+  const hasBoth = before.some((run) => run.text.trim()) && after.some((run) => run.text.trim());
+  if (!visible(runs))
+    return (
+      <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
+        <Words runs={after} />
+      </p>
+    );
+  if (!hasBoth)
     return (
       <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
         <Words runs={runs} />
       </p>
     );
-  const side = (hidden: WordRun["kind"]) => runs.filter(({ kind }) => kind !== hidden);
   return (
-    <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
-      <p className="m-0 min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
-        <span className="sr-only">Antes: </span>
-        <Words runs={side("added")} />
-      </p>
-      <p className="m-0 min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
-        <span className="sr-only">Después: </span>
-        <Words runs={side("removed")} />
-      </p>
+    <div className={cn("grid min-w-0 grid-cols-1 gap-x-6 gap-y-2", layout === "parallel" && "sm:grid-cols-2")}>
+      <div className="min-w-0 text-muted-foreground">
+        <span className="text-xs">Antes</span>
+        <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
+          <Words runs={before} />
+        </p>
+      </div>
+      <div className="min-w-0">
+        <span className="text-xs text-muted-foreground">Después</span>
+        <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
+          <Words runs={after} />
+        </p>
+      </div>
     </div>
   );
 }
@@ -96,18 +104,20 @@ export interface PassageNote {
 
 function Row({
   kind,
+  paired,
   children,
   action,
   note,
   onFocusChange,
 }: {
   kind: PassageKind;
+  paired?: boolean;
   note?: string | undefined;
   children: ReactNode;
   action: ReactNode;
   onFocusChange?: () => void;
 }) {
-  const mark = MARKS[kind];
+  const label = LABELS[kind];
   const nameId = useId();
   const row = useRef<HTMLLIElement | null>(null);
   useEffect(() => {
@@ -121,15 +131,19 @@ function Row({
       {...(note ? { tabIndex: -1 } : {})}
       {...(kind === "same" ? {} : { "data-change": "", tabIndex: -1, "aria-describedby": nameId })}
       onFocus={onFocusChange}
-      className="grid scroll-mt-4 grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 py-2.5 outline-offset-4"
+      className={cn(
+        "min-w-0 scroll-mt-14 py-3 text-base leading-relaxed outline-offset-4",
+        !paired && "col-span-full",
+        kind === "same" ? "text-muted-foreground" : "border-b border-border",
+      )}
     >
-      <span aria-hidden="true" className={cn("text-lg leading-6 font-semibold select-none", mark.tone)}>
-        {mark.sign}
-      </span>
       <div className="min-w-0">
         {kind === "same" ? null : (
-          <p id={nameId} className="m-0 text-xs text-muted-foreground">
-            {mark.name}
+          <p
+            id={nameId}
+            className={kind === "changed" ? "sr-only" : "m-0 mb-1 text-xs font-medium text-muted-foreground"}
+          >
+            {label}
           </p>
         )}
         {children}
@@ -160,7 +174,7 @@ function Extras({
       ) : null}
       {change.extras.map((extra) => (
         <p key={extra} className="m-0 mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-          {fieldName(extra)}: <del>{valueText(from?.extra[extra])}</del> <ins>{valueText(to?.extra[extra])}</ins>
+          {fieldName(extra)} · Antes {valueText(from?.extra[extra])} · Después {valueText(to?.extra[extra])}
         </p>
       ))}
     </>
@@ -171,14 +185,23 @@ function Extras({
 const FOLD_FROM = 2;
 
 function SameRows({ count, shown, children }: { count: number; shown: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(shown || count < FOLD_FROM);
-  if (open) return children;
+  const [open, setOpen] = useState(shown);
+  if (count < FOLD_FROM) return children;
   return (
-    <li className="py-1 pl-7">
-      <Button variant="link" size="sm" className="h-auto px-0" aria-expanded={false} onClick={() => setOpen(true)}>
-        Ver {count} partes sin cambios
-      </Button>
-    </li>
+    <>
+      <li className="col-span-full flex items-center gap-3 py-2 after:h-px after:flex-1 after:bg-border">
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto px-0 text-xs text-muted-foreground"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? "Ocultar" : "Ver"} {count} partes sin cambios
+        </Button>
+      </li>
+      {open ? children : null}
+    </>
   );
 }
 
@@ -187,7 +210,8 @@ function grouped(passages: readonly PassageChange[]): PassageChange[][] {
   const groups: PassageChange[][] = [];
   for (const passage of passages) {
     const last = groups.at(-1);
-    if (passage.kind === "same" && last?.[0]?.kind === "same") last.push(passage);
+    if (passage.kind === "added" && last?.length === 1 && last[0]?.kind === "removed") last.push(passage);
+    else if (passage.kind === "same" && last?.[0]?.kind === "same") last.push(passage);
     else groups.push([passage]);
   }
   return groups;
@@ -238,13 +262,15 @@ export function VersionComparison({
 
   return (
     <div ref={root}>
-      <div className="sticky top-0 z-1 flex flex-wrap items-center justify-between gap-2 bg-background py-2">
-        <SegmentedControl
-          label="Cómo ver los cambios"
-          options={LAYOUTS}
-          value={layout}
-          onValueChange={onLayoutChange}
-        />
+      <div className="sticky top-0 z-1 flex flex-wrap items-center justify-between gap-2 bg-popover py-2">
+        <div className="hidden sm:block">
+          <SegmentedControl
+            label="Cómo ver los cambios"
+            options={LAYOUTS}
+            value={layout}
+            onValueChange={onLayoutChange}
+          />
+        </div>
         {total ? (
           <div className="flex items-center gap-1">
             <p className="m-0 text-sm text-muted-foreground tabular-nums" aria-live="polite">
@@ -287,15 +313,17 @@ export function VersionComparison({
           ))}
         </ul>
       ) : null}
-      {diff.lists.map(({ list, passages }) =>
-        passages.length ? (
-          <section key={list} aria-label={LIST_NAMES[list]} className="mt-5">
+      {diff.lists.map(({ list, passages, changed }) =>
+        passages.length && (changed || note?.list === list || !actions) ? (
+          <section key={list} aria-label={LIST_NAMES[list]} className="mt-4">
             <h3 className="m-0 text-sm font-medium">{LIST_NAMES[list]}</h3>
-            <ul className="m-0 list-none p-0">
+            <ul className="m-0 grid list-none grid-cols-1 gap-x-6 p-0 sm:grid-cols-2">
               {grouped(passages).map((group) => {
+                const pair = layout === "parallel" && group[0]?.kind === "removed" && group.length === 2;
                 const shown = group.map((change) => (
                   <Row
                     key={passageKey(list, change)}
+                    paired={pair}
                     kind={change.kind}
                     note={noteOf(list, change)}
                     action={actions?.passage(list, change)}

@@ -16,7 +16,7 @@
 import { useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { cn } from "cn";
 import { X } from "lucide-react";
-import { IconButton } from "./button.tsx";
+import { Button, IconButton } from "./button.tsx";
 import { TooltipProvider } from "./tooltip.tsx";
 import {
   Dialog as ReuiDialog,
@@ -90,6 +90,8 @@ export function ResponsivePanel({
 const DIALOG_SIZES = {
   default: "max-h-[calc(100svh-2rem)] overflow-y-auto",
   wide: "max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-[40rem]",
+  large:
+    "grid-rows-[auto_minmax(0,1fr)] gap-3 h-[calc(100svh-1.5rem)] max-w-[calc(100%-1rem)] overflow-hidden p-3 shadow-2xl sm:h-[92svh] sm:max-w-[min(94vw,92rem)] sm:gap-5 sm:p-6",
   full: "inset-0 top-0 left-0 h-dvh w-full max-w-none translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden rounded-none bg-background text-foreground ring-0 sm:max-w-none sm:p-6 data-open:zoom-in-100 data-closed:zoom-out-100",
 } as const;
 
@@ -149,14 +151,31 @@ export function Dialog({
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(DIALOG_SIZES[size], className)}
       >
-        <DialogHeader className={cn("pr-8", hideTitle && "sr-only")}>
+        <DialogHeader
+          className={cn(
+            "pr-8",
+            size === "large" && "min-w-0 border-b border-border pb-3 pr-24 sm:pb-4",
+            hideTitle && "sr-only",
+          )}
+        >
           {eyebrow ? <p className="m-0 text-xs font-medium text-muted-foreground">{eyebrow}</p> : null}
           <DialogTitle className={titleClassName}>{title}</DialogTitle>
-          {description ? <DialogDescription>{description}</DialogDescription> : null}
+          {description ? (
+            <DialogDescription className={size === "large" ? "line-clamp-2 [overflow-wrap:anywhere]" : undefined}>
+              {description}
+            </DialogDescription>
+          ) : null}
         </DialogHeader>
         {children}
         {footer ? <DialogFooter>{footer}</DialogFooter> : null}
-        {hideCloseButton ? null : (
+        {hideCloseButton ? null : size === "large" ? (
+          <DialogClose asChild>
+            <Button variant="outline" size="sm" className="absolute top-3 right-3 h-10 sm:top-6 sm:right-6 sm:h-8">
+              {CLOSE_LABEL}
+              <X aria-hidden />
+            </Button>
+          </DialogClose>
+        ) : (
           <TooltipProvider>
             <DialogClose asChild>
               <IconButton label={CLOSE_LABEL} icon={<X />} size="icon-sm" className="absolute top-2 right-2" />
