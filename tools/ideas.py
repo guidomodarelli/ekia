@@ -39,6 +39,7 @@ propone el cambio, que espera hasta que lo acepte (pending-chats muestra las con
 import argparse, os, re, sys, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from production_jobs import CHAT_CONTEXT, REVIEW_GUIDE, SCRIPT_CHECK
 import document_chats
 import reloop
 
@@ -136,7 +137,7 @@ def add(title, body, tags, links):
 
 # How Claude turns what the person said into an idea worth recording. The one place for it: Claude atento reads it in
 # `list --unorganized` (reloop/web/src/server/routes/watch.ts sends it there) and so does Claude in the chat (AGENTS.md).
-ORGANIZE_GUIDE = """\
+ORGANIZE_GUIDE = REVIEW_GUIDE + " " + SCRIPT_CHECK + "\n" + """\
 Cómo ordenar cada idea (ideas.py organize <id> --title "…" --body "…" --tag …):
 Sos el director creativo de la persona. Te tiró la idea con sus palabras, como le salió; tu trabajo es devolverle una
 versión mucho mejor: concreta, que se pueda grabar mañana, y con lo que falta saber a la vista.
@@ -234,6 +235,8 @@ def pending_chats():
     everything = all_ideas()
     waiting = reloop.request("GET", f"{IDEAS_PATH}/pending-chats")["ideas"]
     print(f"Conversaciones que esperan a Claude ({len(waiting)}):")
+    if waiting:
+        print(CHAT_CONTEXT)
     for idea in waiting:
         print()
         print(f"=== {idea['id']} · {idea['title']}")
