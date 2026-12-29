@@ -206,7 +206,7 @@ describe.each(Object.entries(BROWSERS))("Resultados en %s", (name, engine) => {
           data: { vid, uploadId, parts: [await part.json()] },
         });
         const forecast = await page.request.post(`${app.url}/api/forecasts/${vid}`, {
-          data: { script, editado_base: editado, opening: 1, hypothesis: "Siguen." },
+          data: { script, editado_base: editado, opening: 1, hypothesis: "Siguen.", seen: false },
         });
         expect(forecast.status(), `${referenceIssue}`).toBe(200);
         const days = { publishedAt: "2026-12-01", capturedAt: "2026-12-08" };
