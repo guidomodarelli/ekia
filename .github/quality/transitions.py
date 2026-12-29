@@ -30,7 +30,7 @@ NEXT = {
     VERIFY: (REVIEWER, 'Repetí los controles de la versión integrada y registrá el dictamen.'),
     CHANGES: (IMPLEMENTER, 'Corregí el requisito indicado y presentá una versión revisada.'),
     BLOCKED: (IMPLEMENTER, 'Registrá la resolución y recuperá la etapa anterior.'),
-    DONE: (IMPLEMENTER, 'Mantené el seguimiento actualizado y reabrí si cambia la entrega.'),
+    DONE: (IMPLEMENTER, 'Mantené el seguimiento actualizado. Un cambio nuevo va en otra tarea enlazada.'),
 }
 ROUTES = {
     None: (BACKLOG,), BACKLOG: (READY,), READY: (WORK,), WORK: (REVIEW,),
