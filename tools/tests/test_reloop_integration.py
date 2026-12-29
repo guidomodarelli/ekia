@@ -1411,11 +1411,14 @@ class ReloopPromisesTests(unittest.TestCase):
         report = json.loads(run_reloop(self, "evaluate", vid).stdout)
         opening, = [one for one in report["evaluation"]["findings"] if one["topic"] == "opening"]
         self.assertEqual(opening["result"], "unknown", reason)
+        # the analysis written with the numbers in sight is not what was foreseen
+        self.assertEqual(report["evaluation"]["prediction"]["hypothesis"], "Siguen hasta el orden.", reason)
         chosen = run_reloop(self, "evaluate", vid, "--topic", "opening", "--variable", "Solo la primera frase.")
         self.assertEqual(chosen.returncode, 0, chosen.stderr)
         kept = json.loads(run_reloop(self, "evaluate", vid).stdout)["experiments"]
         self.assertEqual([(one["variable"], one["control"]) for one in kept],
                          [("Solo la primera frase.", opening["experiment"]["control"])], reason)
+        self.assertEqual(run_reloop(self, "evaluate", vid, "--topic", "development").returncode, 0, reason)
         for wrong in (["--variable", "Sin conclusión"], ["--topic", "sales"]):
             self.assertNotEqual(run_reloop(self, "evaluate", vid, *wrong).returncode, 0, reason)
 

@@ -10,7 +10,6 @@ import {
   experimentLimit,
   experimentNames,
   experimentProblem,
-  ONE_VIDEO,
   topics,
   type Evaluation,
   type Evaluations,
@@ -150,7 +149,7 @@ function OtherCuts({ cuts }: { cuts: Evaluation["otherCuts"] }) {
           {changed.length
             ? `Cambió ${listed.format(changed)}.${changed.length > 1 ? " Con más de un cambio no se sabe cuál influyó." : ""}`
             : "No hay diferencias anotadas."}{" "}
-          Revisá también si cambió la primera imagen.
+          Revisá también si cambiaron la primera imagen y la hora.
         </li>
       ))}
     </ul>
@@ -201,7 +200,7 @@ export function EvaluationSection({
       ) : null}
       {evaluation ? (
         <>
-          <p className="m-0 text-muted-foreground">{ONE_VIDEO}</p>
+          <p className="m-0 text-muted-foreground">{evaluation.scope}</p>
           {evaluation.findings.map((finding) => (
             <Collapsible
               key={finding.topic}

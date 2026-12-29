@@ -27,6 +27,8 @@ const answer: Evaluations = {
   evaluation: {
     revision: 2,
     source: {},
+    prediction: null,
+    scope: "Es un solo video: sirve para elegir qué probar, no para cambiar tus reglas.",
     comparable: 5,
     findings: [
       finding({}),

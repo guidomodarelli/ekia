@@ -135,12 +135,24 @@ describe.each(Object.entries(BROWSERS))("Frase por frase en %s", (_name, engine)
         expect(boxes.starts, `${issue}`).toBeCloseTo(0.5, 1);
         expect(boxes.aligned, `${issue}`).toBeLessThan(1);
         expect(boxes.overflow, `${issue}`).toBeLessThanOrEqual(0);
-        await dialog.getByRole("button", { name: /^Inicio · / }).waitFor();
-        await dialog.getByRole("button", { name: "Anotar esta prueba" }).first().press("Enter");
+        const start = dialog.getByRole("button", { name: "Inicio · sin comprobar" });
+        await start.waitFor();
+        // what to work on first comes open, with the phrase of the map where most people left
+        const drop =
+          "La mayor caída después del inicio es de 16 puntos, del segundo 5 al 6. Ahí se dice «Compará la hora";
+        await dialog.getByText(drop).waitFor();
+        if (process.env.SHOT) {
+          await dialog.getByRole("button", { name: "Desarrollo · para mejorar" }).scrollIntoViewIfNeeded();
+          await dialog.getByRole("button", { name: "Anotar esta prueba" }).scrollIntoViewIfNeeded();
+          await page.screenshot({ path: `${process.env.SHOT}/findings-${viewport.width}.png` });
+        }
+        await start.press("Enter");
+        await dialog.getByText(drop).waitFor({ state: "hidden" });
+        await dialog.getByRole("button", { name: "Anotar esta prueba" }).press("Enter");
         await dialog.getByRole("textbox", { name: "Qué cambiar" }).fill("Solo la primera frase.");
         const spare = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
         expect(spare, `${issue}`).toBeLessThanOrEqual(0);
-        if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${viewport.width}.png` });
+        if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/form-${viewport.width}.png` });
         await dialog.getByRole("button", { name: "Guardar prueba" }).press("Enter");
         await dialog.getByRole("button", { name: "Pruebas anotadas (1)" }).waitFor();
         await dialog.getByText("Solo la primera frase.").waitFor();

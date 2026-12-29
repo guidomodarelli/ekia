@@ -25,7 +25,7 @@ import { readReference } from "./references.ts";
 import { scriptKey } from "./script-documents.ts";
 import { contentId } from "./script-verdicts.ts";
 
-const evaluationsKey = (vid: string) => `evaluations/${vid}.json`;
+export const evaluationsKey = (vid: string) => `evaluations/${vid}.json`;
 const NEWER_NUMBERS = "Los números cambiaron. Volvé a mirar qué dicen antes de anotar la prueba.";
 const CONFLICT = "Alguien anotó otra prueba de este video. Volvé a intentar.";
 
@@ -53,16 +53,17 @@ async function evaluate(
   env: Bindings,
   vid: string,
 ): Promise<{ evaluation: Evaluation | null; forecast: Forecast | null }> {
-  const [[measurement], { history }, reference, moments, file] = await Promise.all([
+  const [[measurement], { history }, reference, file] = await Promise.all([
     readResults(env, vid),
     readForecasts(env, vid),
     readReference(env, vid),
-    readMoments(env, vid),
     env.VIDEOS.head(`v/${vid}`),
   ]);
   const forecast = history[0] ?? null;
   if (!measurement || !reference) return { evaluation: null, forecast };
   const prediction = history.find((one) => !one.retrospective && one.file.etag === file?.etag) ?? null;
+  // a risk told once the numbers were known is not one that was foreseen
+  const moments = await readMoments(env, vid, prediction?.id);
   const otherCuts = forecast ? await otherCutsOf(env, vid, forecast, measurement.values) : [];
   return { evaluation: evaluationOf({ measurement, reference, prediction, moments, otherCuts }), forecast };
 }

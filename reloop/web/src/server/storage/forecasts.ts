@@ -188,14 +188,16 @@ function cutSince(history: readonly Forecast[]): string | null {
 /**
  * Where each phrase of the last forecast is heard in the file as it is now. It has no numbers: those belong to the
  * publication of this video, and another cut of the same script has its own.
+ *
+ * @param forecast the id of an earlier one, to read its phrases and its risks instead.
  */
-export async function readMoments(env: Bindings, vid: string): Promise<VideoMoments> {
+export async function readMoments(env: Bindings, vid: string, forecast?: string): Promise<VideoMoments> {
   const [{ history }, meta, file] = await Promise.all([
     readForecasts(env, vid),
     getMeta(env, vid),
     env.VIDEOS.head(`v/${vid}`),
   ]);
-  const [last] = history;
+  const last = history.find((item) => item.id === forecast) ?? history[0];
   const tx = meta?.tx;
   const stretches = tx?.segments ?? [];
   const seconds = meta?.duration ?? null;

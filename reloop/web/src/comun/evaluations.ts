@@ -4,12 +4,13 @@
  * next test and never changes a rule or a profile. What is not known is a finding too, not a guess.
  */
 import type { Forecast } from "./forecasts.ts";
-import type { VideoMoments } from "./moments.ts";
+import { ofAnotherCut, type Moment, type Reading, type VideoMoments } from "./moments.ts";
 import {
   distributions,
   metrics,
   percentages,
   platforms,
+  sameContext,
   type Metric,
   type Outcome,
   type Revision,
@@ -26,7 +27,12 @@ export const experimentFields = {
 export type Experiment = Record<keyof typeof experimentFields, string>;
 export const experimentNames = Object.keys(experimentFields) as (keyof Experiment)[];
 
-export const topics = { opening: "Inicio", reach: "Contra tus videos", sales: "Ventas" } as const;
+export const topics = {
+  opening: "Inicio",
+  development: "Desarrollo",
+  reach: "Contra tus videos",
+  sales: "Ventas",
+} as const;
 export type Topic = keyof typeof topics;
 /** `unknown` when what was measured does not answer it. */
 export type FindingResult = "favorable" | "unfavorable" | "even" | "unknown";
@@ -52,10 +58,27 @@ export interface OtherCut {
   changed: string[];
 }
 
+const sourceFields = [
+  "platform",
+  "account",
+  "publication",
+  "distribution",
+  "publishedAt",
+  "from",
+  "to",
+  "capturedAt",
+  "source",
+] as const satisfies readonly (keyof Outcome)[];
+
 export interface Evaluation {
   /** The measurement it reads. */
   revision: number;
-  source: Pick<Outcome, "platform" | "source" | "publishedAt" | "capturedAt">;
+  /** Which publication it is, over which days and who read it. */
+  source: Partial<Pick<Outcome, (typeof sourceFields)[number]>>;
+  /** What was expected of this file before its numbers, or null when nobody wrote it down in time. */
+  prediction: Pick<Forecast, "id" | "at" | "hypothesis" | "risk" | "reading"> | null;
+  /** How far one video goes. */
+  scope: string;
   /** How many comparable videos there are. */
   comparable: number;
   findings: Finding[];
@@ -79,7 +102,7 @@ export interface Evaluations {
 }
 export type ExperimentRequest = Experiment & { revision: number; topic: Topic };
 
-export const ONE_VIDEO =
+const ONE_VIDEO =
   "Es un solo video: sirve para elegir qué probar, no para cambiar tus reglas. Para hablar de un patrón hace falta que se " +
   "repita en videos comparables y que alguien lo revise.";
 
@@ -101,13 +124,121 @@ export interface Evidence {
   reference: Reference;
   /** The last forecast written before the numbers, of the file that is there now. */
   prediction: Forecast | null;
+  /** The phrases of that forecast. Without one, those of the last analysis. */
   moments: VideoMoments;
   otherCuts: OtherCut[];
 }
 
 type Judged = Omit<Finding, "before">;
 
-function openingOf({ measurement: { values }, reference, moments }: Evidence): Judged {
+const OTHER_FILE = "El archivo cambió y estos números pueden ser del anterior.";
+
+interface Drop {
+  from: Reading;
+  to: Reading;
+  points: number;
+}
+/** The steepest stretch between two measured seconds once the opening is over. The first one, when several are. */
+function steepestAfterOpening(curve: Outcome["retentionBySecond"]): Drop | null {
+  const readings = (curve ?? []).flatMap((value, index) =>
+    value === null || index + 1 < OPENING_SECOND ? [] : [{ second: index + 1, value }],
+  );
+  let steepest: Drop | null = null;
+  for (const [index, to] of readings.entries()) {
+    const from = readings[index - 1];
+    if (from && from.value - to.value > (steepest?.points ?? 0)) steepest = { from, to, points: from.value - to.value };
+  }
+  return steepest;
+}
+const saidIn = ({ heard }: Moment, { from, to }: Drop) => !!heard && heard.start < to.second && heard.end > from.second;
+
+/** What was being said there. With more than one phrase, the drop is of none of them. */
+function dropText(drop: Drop, moments: readonly Moment[]): string {
+  const said = moments.filter((moment) => saidIn(moment, drop));
+  const where =
+    said.length === 1
+      ? ` Ahí se dice «${said[0]!.text.replace(/\.$/, "")}».`
+      : said.length
+        ? ` Ahí se dicen ${said.length} frases y no se sabe en cuál se fueron.`
+        : "";
+  const points = `${decimal.format(drop.points)} ${decimal.format(drop.points) === "1" ? "punto" : "puntos"}`;
+  return `La mayor caída después del inicio es de ${points}, del segundo ${drop.from.second} al ${drop.to.second}.${where}`;
+}
+
+function developmentOf({ measurement, reference, moments }: Evidence): Judged {
+  const { values, savedAt } = measurement;
+  const compared = reference.metrics.find(({ metric }) => metric === "completion");
+  const curve = values.retentionBySecond ?? [];
+  const drop = steepestAfterOpening(curve);
+  const shared = {
+    topic: "development" as const,
+    explanations: [
+      "una idea repetida",
+      "que la duda se resuelva demasiado pronto",
+      "un plano largo",
+      "el sonido",
+      "a quién se lo mostró la red",
+    ],
+    experiment: {
+      variable: "Solo el desarrollo: sacar lo que se repite o dejar la respuesta para más adelante.",
+      control: "La misma apertura, cierre y distribución. Anotá cuánto cambia la duración.",
+      signal: drop
+        ? `Retención del segundo ${drop.from.second} al ${drop.to.second}, leída con los mismos días de publicado.`
+        : "Finalización, leída con los mismos días de publicado.",
+    },
+  };
+  if (ofAnotherCut(moments, savedAt))
+    return {
+      ...shared,
+      result: "unknown",
+      observation: OTHER_FILE,
+      conclusion: "No se sabe en qué parte de este corte se fue la gente.",
+    };
+  const where = drop ? dropText(drop, moments.moments) : "";
+  const finished =
+    values.completion === undefined ? "" : `${metrics.completion}: ${show("completion", values.completion)}.`;
+  if (compared) {
+    const result = against(compared);
+    const conclusion = {
+      favorable: "Llegó al final más gente que en tus videos comparables.",
+      unfavorable: "Llegó al final menos gente que en tus videos comparables.",
+      even: "Llegó al final la misma gente que en tus videos comparables.",
+      unknown: "",
+    }[result];
+    return {
+      ...shared,
+      result,
+      observation: [`${show("completion", compared.value)} llegó al final.`, besides(compared), where]
+        .filter(Boolean)
+        .join(" "),
+      conclusion,
+    };
+  }
+  const early = curve[OPENING_SECOND - 1] ?? undefined;
+  const last = curve.filter((value) => value !== null).at(-1);
+  if (drop && early !== undefined && last !== undefined && early - last > 100 - early)
+    return {
+      ...shared,
+      result: "unfavorable",
+      observation: where,
+      conclusion: `La mayor pérdida del video fue después de los primeros ${OPENING_SECOND} segundos.`,
+    };
+  const seen = [finished, where].filter(Boolean).join(" ");
+  return {
+    ...shared,
+    result: "unknown",
+    observation:
+      seen ||
+      (values.averageSeconds === undefined
+        ? "No hay datos de lo que pasó después del inicio."
+        : `Solo está el tiempo medio: ${decimal.format(values.averageSeconds)} s.`),
+    conclusion: seen
+      ? `Sin ${MIN_COMPARABLE} videos comparables que tengan la finalización no se sabe si es mucho o poco.`
+      : "No se sabe en qué parte se fue la gente.",
+  };
+}
+
+function openingOf({ measurement: { values, savedAt }, reference, moments }: Evidence): Judged {
   const curve = values.retentionBySecond ?? [];
   const early = values.initialRetention ?? curve[OPENING_SECOND - 1] ?? undefined;
   const compared = reference.metrics.find(({ metric }) => metric === "initialRetention");
@@ -115,7 +246,8 @@ function openingOf({ measurement: { values }, reference, moments }: Evidence): J
     topic: "opening" as const,
     explanations: [
       "la primera imagen",
-      "una entrada lenta o el sonido",
+      "una entrada lenta",
+      "el sonido",
       "a quién se lo mostró la red",
       "que no se entienda qué propone",
     ],
@@ -126,11 +258,11 @@ function openingOf({ measurement: { values }, reference, moments }: Evidence): J
     },
   };
   const unproven = "La caída al inicio sigue sin comprobarse.";
-  if (moments.replaced)
+  if (ofAnotherCut(moments, savedAt))
     return {
       ...shared,
       result: "unknown",
-      observation: "El archivo cambió después de la previsión.",
+      observation: OTHER_FILE,
       conclusion: `No se sabe si los números son de este corte. ${unproven}`,
     };
   if (early === undefined) {
@@ -231,9 +363,13 @@ function salesOf({ measurement: { values }, reference: { sales } }: Evidence): J
   const arrived = (["inquiries", "conversions"] as const).flatMap((metric) =>
     values[metric] === undefined ? [] : [`${metrics[metric]}: ${show(metric, values[metric])}.`],
   );
+  const untold = (["inquiries", "conversions"] as const).filter((metric) => values[metric] === undefined);
+  const nobody = untold.length
+    ? `No trajo ${untold[0] === "inquiries" ? "conversiones. Falta anotar las consultas" : "consultas. Falta anotar las conversiones"}.`
+    : "No trajo consultas ni conversiones.";
   const said: Record<NonNullable<typeof sales>, Pick<Finding, "result" | "conclusion">> = {
     met: { result: "favorable", conclusion: "Trajo gente con origen comprobable, más allá de cuántos lo vieron." },
-    none: { result: "unfavorable", conclusion: "Hubo gente que lo vio y nadie consultó ni compró." },
+    none: { result: "unfavorable", conclusion: nobody },
     unattributed: {
       result: "unknown",
       conclusion: "No se sabe si vinieron de este video. Que hayan llegado después de publicarlo no lo prueba.",
@@ -259,32 +395,45 @@ function salesOf({ measurement: { values }, reference: { sales } }: Evidence): J
 }
 
 /** Whether what was said before the numbers saw this coming. An unread script or an unanswered question checks nothing. */
-function checked({ topic, result }: Judged, { prediction, moments }: Evidence): Finding["before"] {
+function checked(
+  { topic, result }: Judged,
+  { prediction, moments: { moments }, measurement }: Evidence,
+): Finding["before"] {
   if (!prediction || result === "even" || result === "unknown") return null;
-  const feared =
-    topic === "opening" &&
-    moments.moments.some(
-      ({ heard, risks }) => heard && heard.start < OPENING_SECOND && risks.some(({ by }) => by === "forecast"),
-    );
-  if (feared) return result === "unfavorable" ? "right" : "wrong";
+  const feared = moments.filter(
+    ({ heard, risks }) =>
+      heard &&
+      (heard.start < OPENING_SECOND ? "opening" : "development") === topic &&
+      risks.some(({ by }) => by === "forecast"),
+  );
+  // people left somewhere else: that says nothing of the phrase somebody feared
+  const drop = steepestAfterOpening(measurement.values.retentionBySecond);
+  const elsewhere = topic === "development" && !(drop && feared.some((moment) => saidIn(moment, drop)));
+  if (feared.length && result === "unfavorable" && elsewhere) return null;
+  if (feared.length) return result === "unfavorable" ? "right" : "wrong";
   if (!prediction.reading || prediction.reading.decision === "pending") return null;
   return isApproved(prediction.reading.decision) === (result === "favorable") ? "right" : "wrong";
 }
 
 const ORDER: readonly FindingResult[] = ["unfavorable", "favorable", "even", "unknown"];
 export function evaluationOf(evidence: Evidence): Evaluation {
-  const { measurement, reference, otherCuts } = evidence;
-  const { platform, source, publishedAt, capturedAt } = measurement.values;
-  const judged = [openingOf(evidence), reachOf(evidence), salesOf(evidence)].flatMap((one) => (one ? [one] : []));
+  const { measurement, reference, prediction, otherCuts } = evidence;
+  const { values } = measurement;
+  const judged = [openingOf(evidence), developmentOf(evidence), reachOf(evidence), salesOf(evidence)].flatMap((one) =>
+    one ? [one] : [],
+  );
   const findings = judged.map((one): Finding => ({ ...one, before: checked(one, evidence) }));
   return {
     revision: measurement.revision,
-    source: {
-      ...(platform ? { platform } : {}),
-      ...(source ? { source } : {}),
-      ...(publishedAt ? { publishedAt } : {}),
-      ...(capturedAt ? { capturedAt } : {}),
+    source: Object.fromEntries(sourceFields.flatMap((key) => (values[key] ? [[key, values[key]]] : []))),
+    prediction: prediction && {
+      id: prediction.id,
+      at: prediction.at,
+      hypothesis: prediction.hypothesis,
+      ...(prediction.risk ? { risk: prediction.risk } : {}),
+      reading: prediction.reading,
     },
+    scope: ONE_VIDEO,
     comparable: reference.videos.length,
     // what to work on first; each group keeps the order of the video
     findings: ORDER.flatMap((result) => findings.filter((finding) => finding.result === result)),
@@ -306,7 +455,7 @@ export function changesBetween(own: PublishedCut, other: PublishedCut): string[]
   if (!own.seconds || !other.seconds || Math.round(own.seconds) !== Math.round(other.seconds))
     changes.push("la duración");
   const differs = (key: "platform" | "account" | "distribution" | "publishedAt") =>
-    !own.values[key] || own.values[key] !== other.values[key];
+    !own.values[key] || !sameContext(key, own.values, other.values);
   if (differs("platform"))
     changes.push(`la red (${other.values.platform ? platforms[other.values.platform] : "sin anotar"})`);
   if (differs("account")) changes.push("la cuenta");

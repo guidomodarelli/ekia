@@ -25,9 +25,11 @@
       Anota qué se espera de un video antes de ver sus números, con la versión del guion que lleva. No se modifica
       después. Con los números ya cargados queda como análisis retrospectivo. Sin --hypothesis, muestra lo anotado.
   python reloop.py reference <id>
-  python reloop.py evaluate <id> [--topic opening|reach|sales] [--variable "…"] [--control "…"] [--signal "…"]
       Compara la última medición de un video con la mediana de los propios que se pueden comparar (misma red, cuenta,
       distribución, propósito y formato, medidos con parecidos días publicados), en JSON. Con menos de 5 dice qué falta.
+  python reloop.py evaluate <id> [--topic opening|development|reach|sales] [--variable "…"] [--control "…"] [--signal "…"]
+      Qué enseña un video medido, en JSON: lo medido, hasta dónde alcanza, qué otra cosa puede ser y la próxima prueba.
+      Con --topic anota esa prueba.
   python reloop.py pauses list <id> [--json]
   python reloop.py pauses mark <id> <id_pausa> ok|keep|shorten --author claude [--needs-review] [--note "…"]
   python reloop.py pauses sync [<id> ...]
@@ -758,7 +760,7 @@ def evaluate(link, topic=None, **changes):
     changes = {name: text for name, text in changes.items() if text}
     if not topic:
         if changes:
-            sys.exit("Indicá de qué conclusión sale la prueba: --topic opening, reach o sales")
+            sys.exit("Indicá de qué conclusión sale la prueba: --topic opening, development, reach o sales")
         print(json.dumps(answer, ensure_ascii=False, indent=2))
         return
     finding = next((one for one in evaluation["findings"] if one["topic"] == topic), None)
@@ -1066,7 +1068,7 @@ def build_parser():
     evaluate_parser = commands.add_parser("evaluate", allow_abbrev=False,
                                           help="qué enseña un video medido y qué probar después (con --topic, anota la prueba)")
     evaluate_parser.add_argument("video", help="id o link del video")
-    evaluate_parser.add_argument("--topic", choices=("opening", "reach", "sales"), help="de qué conclusión sale la prueba que anotás")
+    evaluate_parser.add_argument("--topic", choices=("opening", "development", "reach", "sales"), help="de qué conclusión sale la prueba que anotás")
     evaluate_parser.add_argument("--variable", metavar="TEXTO", help="lo único que cambia (si falta, lo que propone Reloop)")
     evaluate_parser.add_argument("--control", metavar="TEXTO", help="lo que queda igual")
     evaluate_parser.add_argument("--signal", metavar="TEXTO", help="qué número se mira")

@@ -44,10 +44,10 @@ const against = (metric: ReferenceMetric["metric"], value: number): ReferenceMet
 const prediction = (decision: string) =>
   ({ id: "f1", retrospective: false, reading: { decision, score: 9, at: "" } }) as unknown as Forecast;
 const evidence = (values: Outcome, extra: Partial<Evidence> = {}): Evidence => ({
-  measurement: { revision: 2, savedAt: "", values },
+  measurement: { revision: 2, savedAt: "2026-12-10T12:00:00.000Z", values },
   reference,
   prediction: null,
-  moments: { forecast: null, moments: [], transcript: "done", replaced: false, seconds: 10 },
+  moments: { forecast: null, moments: [], transcript: "done", replaced: false, cutSince: null, seconds: 10 },
   otherCuts: [],
   ...extra,
 });
@@ -61,6 +61,11 @@ describe("the start", () => {
       [{ retentionBySecond: [null, null, null, null, 50] }, /al segundo 5 \(50 %\), no al 3/],
       [{ views: 9 }, /No hay datos de retención/],
       [{ initialRetention: 10 }, /El archivo cambió/, { moments: { ...evidence({}).moments, replaced: true } }],
+      [
+        { initialRetention: 10 },
+        /El archivo cambió/,
+        { moments: { ...evidence({}).moments, cutSince: "2026-12-11T12:00:00.000Z" } },
+      ],
     ];
     for (const [values, observation, extra] of unknown) {
       const opening = finding(evidence(values, { ...extra, prediction: prediction("candidate") }), "opening");
@@ -135,6 +140,94 @@ describe("the start", () => {
   });
 });
 
+const phrase = (text: string, start: number, end: number, by?: "forecast") => ({
+  place: "B1",
+  text,
+  planned: null,
+  heard: { start, end, whole: true, rough: false },
+  risks: by ? [{ by, reason: "Se repite." }] : [],
+});
+const reachingTheEnd = (value: number) =>
+  finding(
+    evidence({ completion: value }, { reference: { ...reference, metrics: [against("completion", value)] } }),
+    "development",
+  );
+const withPhrases = (...moments: ReturnType<typeof phrase>[]): Partial<Evidence> => ({
+  moments: { ...evidence({}).moments, moments },
+});
+
+describe("what comes after the start", () => {
+  const falling = [95, 94, 92, 90, 60, 55];
+
+  it("says between which measured seconds most people left, and in which phrase only when there is one", () => {
+    const one = finding(
+      evidence(
+        { retentionBySecond: falling },
+        withPhrases(phrase("Otra vez lo mismo.", 4, 5), phrase("Y ya está.", 5, 6)),
+      ),
+      "development",
+    );
+    expect(one, `ERROR: no se ve la caída del desarrollo. ${guide}`).toMatchObject({
+      result: "unfavorable",
+      observation:
+        "La mayor caída después del inicio es de 30 puntos, del segundo 4 al 5. Ahí se dice «Otra vez lo mismo».",
+      conclusion: "La mayor pérdida del video fue después de los primeros 3 segundos.",
+    });
+    expect(one.experiment.signal).toContain("del segundo 4 al 5");
+    // the steepest second is at the start, and that is not the development
+    const both = finding(evidence({ retentionBySecond: [100, 70, 65, 55, 45, 25] }), "development");
+    expect(both.observation, `ERROR: se mezcló el inicio con el desarrollo. ${guide}`).toBe(
+      "La mayor caída después del inicio es de 20 puntos, del segundo 5 al 6.",
+    );
+    const wide = finding(
+      evidence(
+        { retentionBySecond: [95, null, 90, null, null, null, null, 40] },
+        withPhrases(phrase("Uno.", 3, 5), phrase("Dos.", 5, 8)),
+      ),
+      "development",
+    );
+    expect(wide.observation, `ERROR: se inventó el segundo de la caída. ${guide}`).toBe(
+      "La mayor caída después del inicio es de 50 puntos, del segundo 3 al 8. Ahí se dicen 2 frases y no se sabe en cuál se fueron.",
+    );
+  });
+
+  it("is not known with the average time, with the curve of another file or when most left at the start", () => {
+    const average = finding(evidence({ averageSeconds: 4 }), "development");
+    expect([average.result, average.observation, average.conclusion]).toEqual([
+      "unknown",
+      "Solo está el tiempo medio: 4 s.",
+      "No se sabe en qué parte se fue la gente.",
+    ]);
+    const other = { moments: { ...evidence({}).moments, cutSince: "2026-12-11T12:00:00.000Z" } };
+    expect(finding(evidence({ retentionBySecond: falling }, other), "development")).toMatchObject({
+      result: "unknown",
+      observation: expect.stringContaining("El archivo cambió"),
+    });
+    expect(finding(evidence({ retentionBySecond: [80, 60, 50, 45, 40] }), "development").result).toBe("unknown");
+  });
+
+  it("compares how many reached the end", () => {
+    expect(reachingTheEnd(45)).toMatchObject({
+      result: "unfavorable",
+      observation: "45 % llegó al final. La mediana de 5 videos comparables es 60 %, entre 40 % y 80 %.",
+    });
+    expect(reachingTheEnd(70).result).toBe("favorable");
+    expect(reachingTheEnd(60).result).toBe("even");
+  });
+
+  it("a feared phrase was right only where people left", () => {
+    const before = (...moments: ReturnType<typeof phrase>[]) =>
+      finding(
+        evidence({ retentionBySecond: falling }, { ...withPhrases(...moments), prediction: prediction("candidate") }),
+        "development",
+      ).before;
+    expect(before(phrase("Otra vez.", 4, 5, "forecast"))).toBe("right");
+    expect(before(phrase("Otra vez.", 4, 5), phrase("Y ya.", 5.2, 6, "forecast")), `ERROR: ${guide}`).toBeNull();
+    // nobody feared this part: what is left is the opinion of the reading
+    expect(before(phrase("Hola.", 0, 2, "forecast"))).toBe("wrong");
+  });
+});
+
 it("a script nobody trusted did better than its reference, and being over the median is not standing out", () => {
   const reach = (value: number, decision = "rewrite") =>
     finding(
@@ -162,7 +255,10 @@ it("interest is not a sale, and a sale without an origin is not one of this vide
   expect(sales("none", { views: 900, saves: 40, inquiries: 0 })).toMatchObject({
     result: "unfavorable",
     observation: "Tuvo 900 reproducciones, 40 guardados. Consultas: 0.",
+    conclusion: "No trajo consultas. Falta anotar las conversiones.",
   });
+  expect(sales("none", { conversions: 0 }).conclusion).toBe("No trajo conversiones. Falta anotar las consultas.");
+  expect(sales("none", { inquiries: 0, conversions: 0 }).conclusion).toBe("No trajo consultas ni conversiones.");
   expect(
     sales("unattributed", { views: 900, inquiries: 3 }),
     `ERROR: se atribuyó por la fecha. ${guide}`,
@@ -184,7 +280,7 @@ it("names everything that changed between two cuts, also what nobody told", () =
     publishedAt: "2026-12-01",
   };
   const cut = { values, seconds: 20, forecast };
-  expect(changesBetween(cut, cut)).toEqual([]);
+  expect(changesBetween(cut, { ...cut, values: { ...values, account: "@X" } })).toEqual([]);
   expect(
     changesBetween(cut, {
       values: { ...values, distribution: "paid", publishedAt: "2026-12-02" },
@@ -285,6 +381,15 @@ it("two people choosing a test at once lose none that was said to be kept", asyn
   expect(new Set(stays), `ERROR: se perdió una prueba que dijo guardada. ${guide}`).toEqual(new Set(kept));
 });
 
+it("goes away with its video", async () => {
+  const vid = await addVideo(server);
+  await measure(vid, 0, { views: 9 });
+  await choose(vid, { variable: "a", control: "b", signal: "c", topic: "reach", revision: 1 });
+  for (const action of ["delete", "purge"])
+    await server.json("POST", "/api/videos/bulk", { json: { vids: [vid], action } });
+  expect(await server.bucket.get(`evaluations/${vid}.json`), `ERROR: quedó la prueba de un video borrado.`).toBeNull();
+});
+
 const said = async (vid: string) =>
   (await read(vid)).evaluation!.findings.find(({ topic }) => topic === "sales")!.before;
 it("only a forecast of this file, written before its numbers, was right or wrong", async () => {
@@ -309,14 +414,35 @@ it("only a forecast of this file, written before its numbers, was right or wrong
   };
   expect((await server.json("POST", path + "/verdicts", { json: verdict }))[0]).toBe(200);
   const values: Outcome = { views: 900, inquiries: 0 };
-  const forecast = (vid: string) =>
+  const forecast = (vid: string, extra: object = {}) =>
     server.json("POST", "/api/forecasts/" + vid, {
-      json: { script: id, editado_base: script.editado, opening: 1, hypothesis: "Nadie consulta.", seen: false },
+      json: {
+        script: id,
+        editado_base: script.editado,
+        opening: 1,
+        hypothesis: "Nadie consulta.",
+        seen: false,
+        ...extra,
+      },
     });
   const [before, after, replaced] = [await addVideo(server), await addVideo(server), await addVideo(server)];
   await forecast(before);
   await measure(before, 0, values);
   expect(await said(before)).toBe("right");
+  // a risk told with the numbers in sight is not one that somebody foresaw
+  const segments = [{ s: 0, e: 2, t: "Uno" }];
+  await server.json("PATCH", "/api/meta/" + before, { json: { tx: { segments } } });
+  await measure(before, 1, { ...values, retentionBySecond: [50, 40, 30, 30] });
+  const opening = async () =>
+    (await read(before)).evaluation!.findings.find(({ topic }) => topic === "opening")!.before;
+  expect(await opening()).toBe("right");
+  await forecast(before, { hypothesis: "Ya se fueron.", risk: { quote: "Uno", reason: "Lento." } });
+  const { prediction: kept } = (await read(before)).evaluation!;
+  expect(kept, `ERROR: un análisis posterior pasa por previsión. ${guide}`).toMatchObject({
+    hypothesis: "Nadie consulta.",
+    reading: { decision: "rewrite" },
+  });
+  expect(kept).not.toHaveProperty("risk");
   await measure(after, 0, values);
   await forecast(after);
   expect(await said(after), `ERROR: un análisis posterior cuenta como acierto. ${guide}`).toBeNull();
@@ -372,4 +498,113 @@ it("another cut of the script brings its differences, only when it was measured,
   expect((await read(published)).evaluation!.otherCuts).toEqual([
     { vid: draft, title: "Video de prueba", changed: ["la apertura"] },
   ]);
+});
+
+const about = async (vid: string, topic: Topic) =>
+  (await read(vid)).evaluation!.findings.find((one) => one.topic === topic)!;
+async function judge(path: string, decision: "candidate" | "rewrite") {
+  const [, { editado, versions }] = await server.json<ScriptVerdicts>("GET", path + "/verdicts");
+  const json = {
+    observations: [],
+    impressions: { 1: { understood: "Algo.", expects: "Verlo.", leave: "Si tarda." } },
+    blind: true,
+    missing: [],
+    editado_base: editado,
+    fingerprint: "huella-1",
+    decision,
+    score: decision === "candidate" ? 9 : 4,
+    best: 1,
+    versions: versions.map((version) => ({ opening: version.opening, id: version.id })),
+  };
+  expect((await server.json("POST", path + "/verdicts", { json }))[0]).toBe(200);
+}
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+
+/** The three pieces of the epic, each against five of the same account, network, purpose, format and age. */
+describe("three pieces next to five comparable ones", () => {
+  const context: Outcome = {
+    platform: "instagram",
+    account: "tres_piezas",
+    distribution: "organic",
+    publishedAt: daysAgo(7),
+    // read today: an earlier day would say that the forecast came afterwards
+    capturedAt: daysAgo(0),
+  };
+  let last = 0;
+  async function addPiece(values: Outcome, decision?: "candidate" | "rewrite"): Promise<string> {
+    const id = "20261229-18000" + last++;
+    const path = "/api/preproduction/scripts/" + id;
+    const [, script] = await server.json<Script>("PUT", path, {
+      json: {
+        titulo: "Pieza " + last,
+        ganchos: [{ dice: "Uno." }],
+        partes: [{ texto: "Mirá." }],
+        intencion: "vender",
+        forma: "demo",
+      },
+    });
+    if (decision) await judge(path, decision);
+    const vid = await addVideo(server);
+    const json = { script: id, editado_base: script.editado, opening: 1, hypothesis: "Siguen.", seen: false };
+    expect((await server.json("POST", "/api/forecasts/" + vid, { json }))[0]).toBe(200);
+    await measure(vid, 0, { ...context, ...values });
+    return vid;
+  }
+
+  it("a well rated one drops early, one nobody trusted goes over its reference and one with interest has no proven inquiry", async () => {
+    for (const [index, initialRetention] of [55, 58, 60, 62, 65].entries())
+      await addPiece({ views: 100 * (index + 1), initialRetention });
+    const praised = await addPiece({ views: 300, initialRetention: 35 }, "candidate");
+    const doubted = await addPiece({ views: 2000, initialRetention: 60 }, "rewrite");
+    const interesting = await addPiece({ views: 300, initialRetention: 75, saves: 90, inquiries: 4 });
+
+    expect(await about(praised, "opening"), `ERROR: la caída temprana no se ve. ${guide}`).toMatchObject({
+      result: "unfavorable",
+      before: "wrong",
+      conclusion: "El inicio perdió más gente que tus videos comparables.",
+    });
+    expect(await about(doubted, "reach"), `ERROR: la sorpresa favorable no se ve. ${guide}`).toMatchObject({
+      result: "favorable",
+      before: "wrong",
+      conclusion: "Superó tu referencia.",
+    });
+    expect((await about(interesting, "opening")).result).toBe("favorable");
+    expect(await about(interesting, "sales"), `ERROR: se atribuyó por la fecha. ${guide}`).toMatchObject({
+      result: "unknown",
+      observation: "Tuvo 300 reproducciones, 90 guardados. Consultas: 4.",
+    });
+    const { evaluation } = await read(praised);
+    expect(evaluation).toMatchObject({
+      source: context,
+      prediction: { hypothesis: "Siguen.", reading: { decision: "candidate", score: 9 } },
+      scope: expect.stringContaining("no para cambiar tus reglas"),
+    });
+    for (const one of evaluation!.findings) {
+      expect([one.observation, one.conclusion].every(Boolean), `ERROR: ${one.topic} quedó sin decir algo.`).toBe(true);
+      expect(one.explanations.length).toBeGreaterThan(1);
+      expect(experimentProblem(one.experiment)).toBeNull();
+    }
+
+    // the number was wrong: only the average is left, and what was chosen before stays
+    const { experiment } = await about(praised, "opening");
+    const [, chosen] = await choose(praised, { ...experiment, topic: "opening", revision: 1 });
+    const only = { ...context, averageSeconds: 3 };
+    const corrected = { revision: 1, corrects: 1, values: only };
+    expect((await server.json("PUT", "/api/outcomes/" + praised, { json: corrected }))[0]).toBe(200);
+    expect(await about(praised, "opening")).toMatchObject({ result: "unknown", before: null });
+    const again = { revision: 2, corrects: 2, values: { ...context, views: 300, initialRetention: 35 } };
+    expect((await server.json("PUT", "/api/outcomes/" + praised, { json: again }))[0]).toBe(200);
+    expect(await about(praised, "opening")).toMatchObject({ result: "unfavorable", before: "wrong" });
+    // with the numbers in sight somebody blames the opening: that was not foreseen
+    const { script } = (await server.json<{ history: Forecast[] }>("GET", "/api/forecasts/" + praised))[1].history[0]!;
+    const [, { editado }] = await server.json<Script>("GET", "/api/preproduction/scripts/" + script);
+    await server.json("PATCH", "/api/meta/" + praised, { json: { tx: { segments: [{ s: 0, e: 2, t: "Uno" }] } } });
+    const risk = { quote: "Uno", reason: "Lento." };
+    const late = { script, editado_base: editado, opening: 1, hypothesis: "Se fueron.", risk };
+    expect((await server.json("POST", "/api/forecasts/" + praised, { json: late }))[0]).toBe(200);
+    expect((await about(praised, "opening")).before, `ERROR: acertó con los números a la vista. ${guide}`).toBe(
+      "wrong",
+    );
+    expect((await read(praised)).experiments, `ERROR: se perdió o repitió la prueba. ${guide}`).toEqual([chosen]);
+  });
 });
