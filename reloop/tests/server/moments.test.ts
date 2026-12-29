@@ -178,7 +178,7 @@ it("puts each risk in its phrase and nothing without a script or a voice", () =>
   ).toEqual([
     [null, []],
     [null, []],
-    [null, [{ by: "estimate", reason: "No dice qué pasa." }]],
+    [null, [{ by: "estimate", reason: "No dice qué pasa.", fix: "Mostralo." }]],
     [null, [{ by: "forecast", reason: "Llega tarde." }]],
     [null, []],
   ]);
@@ -256,6 +256,29 @@ async function readAs(reason: string) {
       blind: true,
       missing: [],
       impressions: { 1: { understood: "Hay dos.", expects: "Cuál abrir.", leave: "Si se demora." } },
+      interest: [
+        {
+          at: "B2",
+          field: "text",
+          quote: LINES[1],
+          source: "prediction",
+          reason,
+          fix: "Adelantala.",
+          effect: "Se ve la hora antes.",
+        },
+        {
+          at: "B2",
+          field: "text",
+          quote: LINES[1],
+          source: "participant",
+          opening: 1,
+          authorized: true,
+          group: "target",
+          mode: "interrupted",
+          synthetic: true,
+          reason: "Me alcanzó el tiempo.",
+        },
+      ],
       observations: [{ at: "B2", field: "text", quote: LINES[1], kind: "estimate", reason, fix: "Adelantala." }],
     },
   });
@@ -279,6 +302,13 @@ it("reads the moments of each cut from its own voice and with what was known tha
   });
   expect(changed.partes[1]!.texto).toBe("Otra línea.");
   const cuts = await Promise.all([momentsAt(long), momentsAt(short)]);
+  for (const cut of cuts) {
+    expect(cut.forecast?.expects).toBe("Cuál abrir.");
+    expect(find(cut.moments, "Compará").interest?.map((p) => p.reason)).toEqual([
+      "La hora llega tarde.",
+      "Me alcanzó el tiempo.",
+    ]);
+  }
   expect(
     cuts.map(({ moments }) => find(moments, "Compará").heard!.start),
     `ERROR: los dos cortes dan el mismo segundo. ${guide}`,
@@ -286,7 +316,7 @@ it("reads the moments of each cut from its own voice and with what was known tha
   expect(
     cuts.map(({ moments }) => find(moments, "Compará").risks),
     `ERROR: el riesgo previsto cambió con una lectura o una edición posterior. ${guide}`,
-  ).toEqual(cuts.map(() => [{ by: "estimate", reason: "La hora llega tarde." }]));
+  ).toEqual(cuts.map(() => [{ by: "estimate", reason: "La hora llega tarde.", fix: "Adelantala." }]));
   expect(
     cuts.map(({ moments }) => find(moments, "Compará").planned!.start),
     `ERROR: la estimación no sale del ritmo de habla de ese día. ${guide}`,
@@ -400,4 +430,21 @@ it("keeps the forecast away from whoever has the link of the video", async () =>
   } finally {
     await guest.stop();
   }
+});
+
+it("recupera solo la previsión pedida y su revisión después de cambiar la frase", async () => {
+  const [, first] = await server.json<Script>("PUT", scriptPath, { json: body("Primera frase."), headers: author });
+  const vid = await addCut([said(HOOK, 0, 2)]);
+  const [, before] = await expected(vid, first);
+  const [, second] = await server.json<Script>("PUT", scriptPath, { json: body("Otra frase."), headers: author });
+  await expected(vid, second);
+  const path = `/api/forecasts/${vid}/moments?forecast=`;
+  const [, old] = await server.json<VideoMoments>("GET", path + before.id);
+  expect(old.forecast, `ERROR: se mezclaron dos previsiones. ${guide}`).toMatchObject({
+    id: before.id,
+    revision: before.revision,
+    version: before.version,
+  });
+  expect(old.moments.map(({ text }) => text)).toContain("Primera frase.");
+  expect((await server.json("GET", path + "inexistente"))[0]).toBe(404);
 });

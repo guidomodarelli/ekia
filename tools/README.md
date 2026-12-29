@@ -29,6 +29,12 @@ En la carpeta de trabajo registrada, `reloop.py upload` ejecuta `verification/ve
 
 En Guiones, si la carpeta registrada incluye un verificador editorial, usá [la revisión local](director/direction.md#revisión-de-guiones-en-la-carpeta-de-trabajo) tanto con `preproduction.py save` como con `preproduction.py hook`. Con `--check` revisás la versión sin subir nada. El archivo indicado con `--review` queda en tu equipo.
 
+**Interés por frase.** Al guardar con `--review`, si el informe validó una lectura, Reloop recibe las frases y conclusiones editoriales de `critique.map` y `critique.risk`. Las respuestas privadas, el respaldo de las afirmaciones y la identidad de quien leyó quedan en la carpeta de trabajo. Una sugerencia no cambia por sí sola el dictamen.
+
+Para incluir una devolución de prueba sobre el guion, usá el archivo privado de calibración de Slate al lado de la revisión, por ejemplo `oferta.calibration.json` junto a `oferta.review.json`. Verificá la calibración en Slate. Solo si tenés permiso para compartir un resumen con quienes ven el guion, añadí a esa fila de `participants` un campo como `"share": {"at":"B1","field":"text","quote":"Hasta el 20%","reason":"Pude leer la condición antes del cambio."}`. La cita, el lugar y el campo deben coincidir con una entrada del mapa o del riesgo. Usá una síntesis sin datos personales. Este resumen queda en el historial de la lectura.
+
+Reloop recibe la síntesis solo con `source: participant`, `authorized: true`, la misma lectura, huella, caso y apertura y con `cut: null`. Se indican la modalidad, el grupo y si es una simulación. Las respuestas, códigos y cuentas quedan afuera. Si el comentario correspondía a un montaje, mantenelo con ese corte. Cargá las mediciones en Resultados del video correspondiente.
+
 Si omitís `estado`, un guion nuevo queda «En revisión» y un reemplazo conserva su estado anterior. Para volver a revisar una versión que ya estaba «Por grabar» o «Grabado», incluí `"estado": "en revisión"` en el guion. En Guiones va a ver la intención y el formato. En la pestaña Guion puede leer el propósito, votar o comentar cada frase. Para corregir esa propuesta usá `save guion.json --id <id>` con el mismo identificador. Las marcas corresponden al texto que se revisó. Dejá el paso a «Por grabar» en manos de quien revisa.
 
 | Para qué | Comando |

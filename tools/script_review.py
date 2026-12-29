@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 from console_ui import Console
+from script_interest import interest_notes
 from director.profile_data import local_path
 
 VERIFIER = "lint_script.py"
@@ -77,7 +78,7 @@ def reading_notes(reading):
             "missing": reading["pendingScores"]}
 
 
-def reading_verdict(report, review):
+def reading_verdict(report, review, review_path=None):
     """The outcome of a finished independent reading, without its evidence. None when nobody read it."""
     reading = report.get("reading")
     if not isinstance(reading, dict) or not reading.get("critique"):
@@ -88,7 +89,7 @@ def reading_verdict(report, review):
     evidence = hashlib.sha256(json.dumps(review, sort_keys=True).encode()).hexdigest()
     return {"fingerprint": report["fingerprint"], "evidence": evidence, "decision": reading["decision"],
             "score": None if score is None else float(score), "rubric": reading.get("rubric"), "best": int(best[1]) if best else None,
-            **reading_notes(reading)}
+            **reading_notes(reading), **interest_notes(report, critique, review_path)}
 
 
 def _hash(value):
@@ -141,7 +142,7 @@ def verify_script(work_folder, script, openings, pace, notices, review_path, che
         message = "\n".join(report["errors"])
         raise ScriptReviewError(f"✗ Guion sin guardar. Corregí la revisión local y repetí con --check y --review.\n{message}")
     try:
-        verdict = reading_verdict(report, review)
+        verdict = reading_verdict(report, review, review_path)
         if verdict:
             verdict["readAt"] = _written_at(review_path)
     except (AttributeError, KeyError, OSError, TypeError, ValueError) as error:

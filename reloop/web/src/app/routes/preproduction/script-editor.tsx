@@ -53,6 +53,7 @@ import { isShortText } from "../../../server/storage/short-text.ts";
 import { CopyableText } from "./copyable-text.tsx";
 import { usePostDescription } from "./use-post-description.ts";
 import { ReadingTime, ScriptDurations } from "./script-durations.tsx";
+import { InterestSummary } from "./interest-summary.tsx";
 import { ScriptCuts } from "./script-cuts.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
 import { PassageNotes } from "./passage-notes.tsx";
@@ -275,6 +276,7 @@ export function ScriptEditor({
   const [shownPassage, setShownPassage] = useState<PassagePlace | null>(null);
   const passageJump = { place: shownPassage, arrived: () => setShownPassage(null) };
   function showPassage(place: PassagePlace, quote: string): void {
+    if (place.at === "G" && (place.opening ?? 1) > 1) onUnfold({ hooks: true });
     if (place.at === "D") onUnfold({ details: true, panel: "description" });
     const field = fieldAt(place);
     if (field) showWords(SCRIPT_SECTION_ID, field, quote, { before: "", after: "" });
@@ -765,6 +767,10 @@ export function ScriptEditor({
     // a short text is read in the description too
     (isShortText(reviewed.forma) && postDescription.text.trim() !== reviewed.descripcion.trim()) ||
     reviewed.partes.some((part, index) => plainTextOf(lineTexts.parts[index]) !== plainTextOf(part.texto));
+  const readingUnsaved =
+    sharedTextUnsaved ||
+    hookUnsaved ||
+    variantTexts.some((text, index) => text !== plainTextOf(reviewed.variantes?.[index]?.dice));
   const { data: history } = useQuery(historyQuery(useApi(), { kind: "scripts", id: script.id }));
   const commentsByField = new Map<string, number>();
   for (const { field } of openComments(history?.comments ?? []))
@@ -1071,6 +1077,7 @@ export function ScriptEditor({
             disabled={!online || moving || changingStatus || !!reading}
           />
         ) : null}
+        <InterestSummary script={reviewed} unsaved={readingUnsaved} onShow={showPassage} />
         {hasDeliveryNotes ? (
           <div className="mt-3 -mb-3 flex justify-end">
             <DeliveryToggle shown={deliveryShown} onChange={setDeliveryShown} />
@@ -1254,7 +1261,7 @@ export function ScriptEditor({
                     onLeave={() => void saveTexts()}
                   />
                 </PhraseWithCamera>
-                <PassageNotes script={reviewed} at={`B${index + 1}`} unsaved={sharedTextUnsaved} jump={passageJump} />
+                <PassageNotes script={reviewed} at={`B${index + 1}`} unsaved={readingUnsaved} jump={passageJump} />
                 <DeliveryNote note={script.partes[index]?.como_decirlo} shown={deliveryShown} />
                 <PhraseReview
                   tools={reviewTools}
@@ -1289,7 +1296,7 @@ export function ScriptEditor({
                     onLeave={() => void saveTexts()}
                   />
                 </PhraseWithCamera>
-                <PassageNotes script={reviewed} at="C" unsaved={sharedTextUnsaved} jump={passageJump} />
+                <PassageNotes script={reviewed} at="C" unsaved={readingUnsaved} jump={passageJump} />
                 <DeliveryNote note={script.cierre_como_decirlo} shown={deliveryShown} />
                 <PhraseReview
                   tools={reviewTools}

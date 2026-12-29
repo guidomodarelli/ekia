@@ -15,6 +15,7 @@ import { useApi } from "../../api/api-context.tsx";
 import { scriptVerdictsQuery, type Script } from "../../api/queries/scripts.ts";
 import { askAboutObservation, type ObservationRequest } from "../../document-chat/selection-place.ts";
 import { historyQuery } from "../../history/history-queries.ts";
+import { Evidence } from "./interest-point.tsx";
 import { answersTo, fieldAt, KIND_LABELS, type PassagePlace } from "./reading-notes.ts";
 
 interface PassageNotesProps {
@@ -124,13 +125,36 @@ export function PassageNotes({ script, at, opening, unsaved, jump }: PassageNote
       passages.set(key, passage);
     }
   }
-  if (!passages.size && !observations.size) return null;
+  const interest = data.versions.flatMap((v) =>
+    opening && v.opening !== opening
+      ? []
+      : (v.verdict?.interest ?? [])
+          .filter((p) => p.at === at)
+          .map((point) => ({
+            point,
+            version: v.opening,
+            revision: v.verdict!.revision,
+            repeated: v.verdict!.observations.some(
+              (o) =>
+                o.at === at &&
+                o.reason === point.reason &&
+                o.quote === point.quote &&
+                "fix" in point &&
+                o.fix === point.fix,
+            ),
+          })),
+  );
+  if (!passages.size && !observations.size && !interest.length) return null;
   const everywhere = opening ? 1 : data.versions.length;
   const found = [...observations.values()];
   const kinds = (["error", "editorial", "estimate"] as const).filter((kind) =>
     found.some((observation) => observation.kind === kind),
   );
-  const names = [...kinds.map((kind) => KIND_LABELS[kind].one), ...(passages.size ? ["sugerencia para recortar"] : [])];
+  const names = [
+    ...(interest.length ? ["interés"] : []),
+    ...kinds.map((kind) => KIND_LABELS[kind].one),
+    ...(passages.size ? ["sugerencia para recortar"] : []),
+  ];
   const marks: ReactNode[] = kinds.map((kind) => {
     const Icon = KIND_ICONS[kind];
     return (
@@ -146,6 +170,7 @@ export function PassageNotes({ script, at, opening, unsaved, jump }: PassageNote
         label={
           <>
             {marks}
+            {interest.length ? <span>Interés</span> : null}
             {passages.size ? (
               <>
                 <Scissors aria-hidden />
@@ -158,6 +183,19 @@ export function PassageNotes({ script, at, opening, unsaved, jump }: PassageNote
         open={open}
         onOpenChange={setOpen}
       >
+        {interest.map(({ point, version, revision, repeated }, index) => (
+          <p key={index} className={LINE}>
+            V{revision} · G{version} · «{point.quote}»{" "}
+            {repeated && "effect" in point ? (
+              <>
+                {point.source === "prediction" ? "Predicción editorial" : "Medición citada en la lectura"} ·{" "}
+                {point.effect}
+              </>
+            ) : (
+              <Evidence point={point} />
+            )}
+          </p>
+        ))}
         {found.map((observation) => (
           <Finding
             key={observation.id}

@@ -4,6 +4,7 @@
  * The times come from the voice of the file, never from the script: a line that was meant for second 8 and is heard at
  * second 5 belongs to second 5. What was estimated stays next to it. A phrase nobody can find has no time at all.
  */
+import type { InterestPoint } from "./script-interest.ts";
 import { localDay } from "./local-day.ts";
 import type { Forecast } from "./forecasts.ts";
 import type { ObservationKind, ReadingObservation } from "./script-verdicts.ts";
@@ -22,6 +23,7 @@ export interface Span {
 
 /** Why somebody thought people could leave there, before looking at the numbers. `forecast` is who wrote the forecast. */
 export interface MomentRisk {
+  fix?: string;
   by: "forecast" | ObservationKind;
   reason: string;
 }
@@ -35,12 +37,19 @@ export interface Moment {
   /** Where it is heard. `whole` is false when some of its words are not there; `rough`, when it starts inside a stretch. */
   heard: (Span & { whole: boolean; rough: boolean }) | null;
   risks: MomentRisk[];
+  interest?: InterestPoint[];
 }
 
 /** What the server answers about the last forecast of a video. */
 export interface VideoMoments {
   /** The forecast they are measured against, or null when nobody wrote one. */
-  forecast: Pick<Forecast, "id" | "at" | "retrospective" | "hypothesis" | "script" | "opening"> | null;
+  forecast:
+    | (Pick<Forecast, "id" | "at" | "retrospective" | "hypothesis" | "script" | "opening" | "version" | "revision"> & {
+        blind?: boolean;
+        expects?: string;
+      })
+    | null;
+  choices?: Pick<Forecast, "id" | "revision" | "opening" | "at">[];
   moments: Moment[];
   /** Whether there is a voice to look the phrases up in. */
   transcript: "done" | "working" | "missing";
@@ -198,6 +207,7 @@ export function momentsOf(
   forecast: Pick<Forecast, "hook" | "lines" | "closing" | "pace" | "risk">,
   observations: readonly ReadingObservation[],
   stretches: readonly Stretch[],
+  interest: readonly InterestPoint[] = [],
 ): Moment[] {
   const phrases = phrasesOf(forecast);
   const spoken = heardWords(stretches);
@@ -227,8 +237,8 @@ export function momentsOf(
     const { risk } = forecast;
     const risks: MomentRisk[] = [
       ...(risk?.quote && touches(risk.quote, words) ? [{ by: "forecast" as const, reason: risk.reason }] : []),
-      ...observations.flatMap(({ at, field, quote, kind, reason }) =>
-        at === place && field === "text" && touches(quote, words) ? [{ by: kind, reason }] : [],
+      ...observations.flatMap(({ at, field, quote, kind, reason, fix }) =>
+        at === place && field === "text" && touches(quote, words) ? [{ by: kind, reason, fix }] : [],
       ),
     ];
     const heard = match && {
@@ -238,7 +248,13 @@ export function momentsOf(
       rough: !spoken[match.from]!.first,
     };
     if (heard) previous = heard.start;
-    return { at: previous, moment: { place, text, planned, heard: heard ?? null, risks } };
+    const notes = interest.filter(
+      (p) => p.at === place && (p.field === "text" ? touches(p.quote, words) : phrases[index - 1]?.place !== place),
+    );
+    return {
+      at: previous,
+      moment: { place, text, planned, heard: heard ?? null, risks, ...(notes.length ? { interest: notes } : {}) },
+    };
   });
   for (let from = 0; from < spoken.length; from++) {
     if (taken[from]) continue;

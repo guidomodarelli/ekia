@@ -13,6 +13,7 @@
  * script from it, «Guion: …» with a link that opens it. Until the scripts arrive it has neither: nobody knows yet if
  * it already has one.
  */
+import { LinkedInterest } from "../preproduction/interest-summary.tsx";
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { FileText, History, Pencil, Sparkles, Trash2 } from "lucide-react";
@@ -175,17 +176,20 @@ export function IdeaRow({
           <IdeaMergeNotes merges={idea.merges} />
           <IdeaRelationLines relations={relations} onGoTo={onGoTo} onUnlink={onUnlink} />
           {scripts?.map((script) => (
-            <p key={script.id} className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
-              <FileText aria-hidden className="size-3.5 shrink-0" />
-              <span>Guion:</span>
-              <Link
-                to="/preproduction"
-                hash={`/g/${script.id}`}
-                className="min-w-0 font-medium text-primary [overflow-wrap:anywhere] hover:underline"
-              >
-                {plainTextOf(script.titulo)}
-              </Link>
-            </p>
+            <div key={script.id}>
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+                <FileText aria-hidden className="size-3.5 shrink-0" />
+                <span>Guion:</span>
+                <Link
+                  to="/preproduction"
+                  hash={`/g/${script.id}`}
+                  className="min-w-0 font-medium text-primary [overflow-wrap:anywhere] hover:underline"
+                >
+                  {plainTextOf(script.titulo)}
+                </Link>
+              </p>
+              <LinkedInterest id={script.id} />
+            </div>
           ))}
         </>
       )}

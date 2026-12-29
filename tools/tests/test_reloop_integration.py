@@ -2418,6 +2418,10 @@ class ReloopRawIdeasTests(unittest.TestCase):
         def reading(script_id):
             version = self.server.request("GET", f"/api/preproduction/scripts/{script_id}/verdicts")[1]["versions"][0]
             kept = version["verdict"]
+            if kept:
+                self.assertEqual(kept["interest"], [{"at": "B1", "field": "text", "quote": "Buscá la hora",
+                                  "source": "progress", "change": "proof", "question": "¿Cómo la distingo?",
+                                  "reason": "La prueba está en la foto."}])
             return kept and [kept[field] for field in ("fingerprint", "evidence", "decision", "score", "pace")]
 
         for name, shape, purpose, decision in (("clase", "pasos", "educar", "candidate"), ("demo", "demo", "vender", "priority"),
@@ -2427,7 +2431,9 @@ class ReloopRawIdeasTests(unittest.TestCase):
             checked = command("save", f"{name}.json", "--check")
             self.assertTrue(checked.stdout, checked.stderr)
             write(f"{name}.review.json", {"fingerprint": json.loads(checked.stdout)["fingerprint"], "decision": decision,
-                                          "critique": {"best": {"at": "G1"}}})
+                                          "critique": {"best": {"at": "G1"}, "map": [{"at": "B1", "quote": "Buscá la hora",
+                                              "question": "¿Cómo la distingo?", "change": "proof",
+                                              "lost": "La prueba está en la foto."}]}})
         alone = {}
         for name in ("clase", "demo", "floja"):
             checked = command("save", f"{name}.json", "--review", f"{name}.review.json", "--check")

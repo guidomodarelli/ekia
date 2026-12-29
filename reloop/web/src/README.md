@@ -370,13 +370,19 @@ curl "http://127.0.0.1:8795/api/outcomes/$VID"
 
 La respuesta trae `history` de más reciente a más antigua y `comparable` con la última medición de hasta 20 videos de la biblioteca, primero los medidos hace menos. Si hay más, llega `truncated: true`. El orden no es un ranking: fijate cuánto llevaba publicado cada video al medirlo.
 
+### Interés por frase
+
+En Ideas, desplegá «Interés del guion» debajo del guion vinculado. En Guiones, «Interés por frase» muestra primero el motivo de la primera corrección y permite ir a la frase con Enter. En la tabla, «Original» abre el texto, la placa o la toma de esa versión y apertura. Otra pulsación lo cierra con el foco en el mismo lugar. Si editás el texto, la lectura anterior permanece en el historial y la nueva queda pendiente hasta que le corresponda un dictamen.
+
+La tabla separa la primera lectura independiente, la lectura informada, la predicción editorial y las devoluciones individuales autorizadas. Una pausa para comparar puede merecer una prueba en el celular. Una respuesta que permite decidir puede valer la pena conservarla. Ningún juicio individual se convierte en curva, puntaje ni permiso para grabar. El [contrato de envío](../../../tools/README.md) conserva en privado las respuestas sin resumir.
+
 ### Frase por frase
 
-Muestra en qué segundo del video se dice cada frase del guion, qué riesgo se había previsto y qué retención se midió. Sale de la última previsión, la transcripción del video y la medición elegida en el historial. Las reglas están en `comun/moments.ts` y `GET /api/forecasts/$VID/moments` da las frases sin los números.
+Muestra en qué segundo del video se dice cada frase del guion, qué riesgo se había previsto y qué retención se midió. Por defecto sale de la última previsión, la transcripción del video y la medición elegida en el historial. Las reglas están en `comun/moments.ts` y `GET /api/forecasts/$VID/moments` da las frases sin los números. Con más de una previsión podés elegir otra. Al pedir `?forecast=<id>`, un ID ausente en ese video devuelve 404. «Original» permite abrir la frase de la versión que se usó entonces aunque el guion haya cambiado.
 
-- **Tiempo real.** Una frase prevista a los 8 segundos que quedó a los 5 aparece a los 5, con su estimación al lado. Con «≈», el segundo se calcula dentro de un tramo de la transcripción. Lo que se cortó dice «No está en el video» y lo que se improvisó, «No está en el guion».
+- **Tiempo real.** Una frase prevista a los 8 segundos que quedó a los 5 aparece a los 5, con su estimación al lado. Con «≈», el segundo se calcula dentro de un tramo de la transcripción. Sin transcripción no se deduce que falte una frase. Lo que se cortó dice «No está en el video» y lo que se improvisó, «No está en el guion».
 - **Dos bandas.** «Riesgo editorial previsto» es una opinión y «Retención observada» es lo que midió la red. Se puede ocultar cada una. La tabla de abajo dice lo mismo y se recorre con el teclado.
-- **Medición por intervalos.** Se muestran los segundos medidos antes y después de la frase, nunca uno intermedio. Si abarcan más que la frase, lo aclara.
+- **Medición por intervalos.** Se muestran los segundos medidos antes y después de la frase, nunca uno intermedio. Si varias frases comparten las mismas dos muestras, el cambio se muestra una sola vez. La caída por sí sola no indica cuál fue la causa.
 - **Números de otro corte.** Un video sin medir muestra solo la lectura editorial. Si el archivo cambió (`replaced`), o la medición se leyó antes de subir el archivo que está ahora (`cutSince`), la retención no se muestra.
 - **Detalle.** Al elegir una frase se ven su cuadro, lo que esperabas, lo medido y otras explicaciones posibles. «Probar otra apertura» abre el guion con los otros ganchos desplegados (`#/g/<id>/hooks`). La nueva se escribe aparte. El gancho publicado y su previsión no cambian.
 

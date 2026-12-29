@@ -1,3 +1,4 @@
+import { forOpening } from "../../comun/script-interest.ts";
 /**
  * What was expected of each cut (`comun/forecasts.ts` says what it is): `forecasts/<video>.json`, the last one first.
  * Nothing here is replaced. The server, and not who writes, says whether the numbers were already known.
@@ -172,12 +173,20 @@ export async function saveForecast(
 }
 
 /** What the reading of that day found in the version of a forecast. A later reading was not known then. */
-async function foundBefore(env: Bindings, { script, version, reading }: Forecast) {
-  if (!reading) return [];
+async function foundBefore(env: Bindings, { script, version, reading, opening }: Forecast) {
+  if (!reading) return;
   const verdicts = await listVerdicts(env, script);
   const verdict = verdicts.find(({ at, versions }) => at === reading.at && versions.some(({ id }) => id === version));
-  const opening = verdict?.versions.find(({ id }) => id === version)?.opening;
-  return verdict?.observations.filter((observation) => (observation.opening ?? opening) === opening) ?? [];
+  if (!verdict) return;
+  const matches = verdict.versions.filter(({ id }) => id === version);
+  const original = (matches.length === 1 ? matches[0] : matches.find((item) => item.opening === opening))?.opening;
+  if (!original) return;
+  return {
+    observations: verdict.observations.filter((item) => (item.opening ?? original) === original),
+    interest: forOpening(verdict.interest ?? [], original, opening),
+    blind: verdict.blind,
+    expects: verdict.impressions[original]?.expects,
+  };
 }
 
 /** The mark of a file that was uploaded over another one, with the numbers and the forecasts of the earlier one kept. */
@@ -203,17 +212,40 @@ export async function readMoments(env: Bindings, vid: string, forecast?: string)
     getMeta(env, vid),
     env.VIDEOS.head(`v/${vid}`),
   ]);
-  const last = history.find((item) => item.id === forecast) ?? history[0];
+  const last = forecast === undefined ? history[0] : history.find((item) => item.id === forecast);
+  if (forecast !== undefined && !last) return fail(404, "Esa previsión no pertenece a este video.");
   const tx = meta?.tx;
   const stretches = tx?.segments ?? [];
   const seconds = meta?.duration ?? null;
   const transcript = stretches.length ? "done" : tx?.status === "working" ? "working" : "missing";
   const cutSince = file?.customMetadata?.[REPLACES_ANOTHER] ? file.uploaded.toISOString() : null;
   if (!last) return { forecast: null, moments: [], transcript, replaced: false, cutSince, seconds };
-  const { id, at, retrospective, hypothesis, script, opening } = last;
+  const { id, at, retrospective, hypothesis, script, opening, version, revision } = last;
+  const prior = await foundBefore(env, last);
   return {
-    forecast: { id, at, retrospective, hypothesis, script, opening },
-    moments: momentsOf(asRead(last), await foundBefore(env, last), stretches),
+    forecast: {
+      id,
+      at,
+      retrospective,
+      hypothesis,
+      script,
+      opening,
+      version,
+      revision,
+      ...(prior ? { blind: prior.blind } : {}),
+      ...(prior?.expects ? { expects: prior.expects } : {}),
+    },
+    ...(history.length > 1
+      ? {
+          choices: history.map((item) => ({
+            id: item.id,
+            at: item.at,
+            revision: item.revision,
+            opening: item.opening,
+          })),
+        }
+      : {}),
+    moments: momentsOf(asRead(last), prior?.observations ?? [], stretches, prior?.interest),
     transcript,
     replaced: file?.etag !== last.file.etag,
     cutSince,

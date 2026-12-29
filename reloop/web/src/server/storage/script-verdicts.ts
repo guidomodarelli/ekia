@@ -2,6 +2,8 @@
  * Where the verdicts of a script live (`comun/script-verdicts.ts` says what they are). Each one is an object written
  * once, `preproduction/verdicts/<script>/<instant>-<id>.json`: a later edit or a later reading never touches it.
  */
+import { checkedInterest } from "./script-interest.ts";
+import { forOpening } from "../../comun/script-interest.ts";
 import { canonical } from "../../comun/document-diff.ts";
 import {
   OBSERVATION_FIELDS,
@@ -24,7 +26,7 @@ import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
 import { openingsOf, readingBasisOf, type Hook, type Script } from "./preproduction.ts";
 import { readProtections } from "./protections.ts";
-import { listRevisions, readRevision, revisionOfDraft, withContent } from "./revisions.ts";
+import { contentOf, listRevisions, readRevision, revisionOfDraft, withContent } from "./revisions.ts";
 import { signalsOf } from "./script-signals.ts";
 import { measuredPace } from "./speaking-pace.ts";
 import { isShortText } from "./short-text.ts";
@@ -118,7 +120,7 @@ export async function readText(
   env: Bindings,
   script: Script,
   body: unknown,
-): Promise<{ versions: ScriptVersion[]; revision: RevisionSummary | null; lines: number }> {
+): Promise<{ versions: ScriptVersion[]; revision: RevisionSummary | null; text: Script }> {
   const live = await versionsOf(script);
   const named = isPlainObject(body) && Array.isArray(body.versions) ? body.versions.filter(isPlainObject) : [];
   const hasAll = (versions: readonly ScriptVersion[]) =>
@@ -128,16 +130,16 @@ export async function readText(
     !basis ||
     (known?.audience === basis.audience && JSON.stringify(known.references) === JSON.stringify(basis.references));
   const sameWords = hasAll(live);
-  if (sameWords && matches(script.readingBasis)) return { versions: live, revision: null, lines: script.partes.length };
+  if (sameWords && matches(script.readingBasis)) return { versions: live, revision: null, text: script };
   for (const summary of await listRevisions(env, "scripts", script.id)) {
     const revision = await readRevision(env, "scripts", script.id, summary.number);
     if (!revision) continue;
     const previous = withContent("scripts", script, revision.content);
     const versions = await versionsOf(previous);
     if (hasAll(versions) && (!sameWords || matches(revision.readingBasis)))
-      return { versions, revision: summary, lines: previous.partes.length };
+      return { versions, revision: summary, text: previous };
   }
-  return { versions: live, revision: null, lines: script.partes.length };
+  return { versions: live, revision: null, text: script };
 }
 
 /** What is not the same as when that version was read. What one of the two sides does not know is not compared. */
@@ -238,6 +240,9 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
           unchecked,
           verdict: {
             ...verdict,
+            ...(last.interest
+              ? { interest: forOpening(last.interest, opening, version.opening), originalOpening: opening }
+              : {}),
             impression: impressions[opening] ?? null,
             preferred: last.versions.length > 1 && last.best === opening,
             observations: observations.map((sent) => (sent.opening ? { ...sent, opening: version.opening } : sent)),
@@ -323,7 +328,7 @@ export function readAtOf(body: unknown): string | null {
 }
 
 /** The verdict as it was sent, over the versions of the text it read. @throws a 400 for a wrong field, a 409 for another version. */
-export function checkedVerdict(body: unknown, versions: readonly ScriptVersion[], lines: number): UnsavedVerdict {
+export function checkedVerdict(body: unknown, versions: readonly ScriptVersion[], text: Script): UnsavedVerdict {
   const sent = isPlainObject(body) ? body : {};
   const decision = VERDICT_DECISIONS.find((known) => known === sent.decision);
   const { fingerprint, score, best } = sent;
@@ -348,8 +353,8 @@ export function checkedVerdict(body: unknown, versions: readonly ScriptVersion[]
     return fail(400, "Indicá una vez cada apertura que se leyó.");
   if (best !== null && !read.some(({ opening }) => opening === best))
     return fail(400, "La mejor apertura tiene que ser una de las que se leyeron.");
-  const notes = checkedNotes(sent, read);
-  if (notes.observations.some(({ at }) => at.startsWith("B") && Number(at.slice(1)) > lines))
+  const notes = { ...checkedNotes(sent, read), ...checkedInterest(sent, read, contentOf("scripts", text)) };
+  if (notes.observations.some(({ at }) => at.startsWith("B") && Number(at.slice(1)) > text.partes.length))
     return fail(400, "La línea de la observación no existe en la versión que se leyó.");
   if ((score === null) !== notes.missing.length > 0)
     return fail(400, "Hay nota solo cuando se juzgaron todos los criterios. Si falta alguno, la nota queda en null.");

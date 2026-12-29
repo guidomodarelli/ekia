@@ -122,6 +122,11 @@ describe.each(Object.entries(BROWSERS))("Frase por frase en %s", (_name, engine)
           .toBe(true);
         if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/phrases-${viewport.width}.png` });
         expect(await phrase.evaluate((element) => element === document.activeElement), `${issue}`).toBe(true);
+        const original = row.locator("summary").filter({ hasText: "Original · V1 · G1 · B2" });
+        await original.press("Enter");
+        await row.getByRole("status").filter({ hasText: "Compará la hora de cada una." }).waitFor();
+        expect(await original.evaluate((el) => el === document.activeElement), `${issue}`).toBe(true);
+        await original.press("Enter");
         const boxes = await dialog.evaluate((element) => {
           const bar = element.querySelectorAll("[data-band=risk] button")[1]!.getBoundingClientRect();
           const band = element.querySelector("[data-band=risk]")!.getBoundingClientRect();

@@ -233,7 +233,7 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     if (!script) fail(404, MISSING_SCRIPT);
     const sent = parsedOrThrow(c.req.valid("json"));
     const read = await readText(c.env, script, sent);
-    const verdict = checkedVerdict(sent, read.versions, read.lines);
+    const verdict = checkedVerdict(sent, read.versions, read.text);
     const revision = read.revision ?? (await confirmRevision(c.env, "scripts", script, savedAt(script)));
     const saved = await saveVerdict(c.env, id, verdict, revision.number, readAtOf(sent) ?? read.revision?.at ?? null);
     return sendJson(c, { ...saved, late: read.revision !== null } satisfies KeptVerdict);

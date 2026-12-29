@@ -685,3 +685,33 @@ describe("Señales de un guion", () => {
     expect(quotes(await verdictsOf(id))).toEqual([[], []]);
   });
 });
+
+it("separa el mapa de la apertura y nunca acredita por una opinión", async () => {
+  const id = "20261229-092004";
+  await save(id);
+  const feedback = {
+    at: "B1",
+    field: "text",
+    opening: 2,
+    source: "participant",
+    authorized: true,
+    mode: "interrupted",
+    group: "target",
+    reason: "Preferí verificar la hora.",
+    quote: "Compará la hora.",
+    synthetic: true,
+  };
+  const base = await requestOver(id, { decision: "rewrite" });
+  const post = (point: object) => send(id, { ...base, interest: [point] });
+  expect((await post({ ...feedback, authorized: false }))[0]).toBe(400);
+  expect((await post({ ...feedback, opening: 3 }))[0]).toBe(400);
+  expect((await post({ ...feedback, at: "B3" }))[0]).toBe(400);
+  expect((await post({ ...feedback, quote: "Texto ajeno." }))[0]).toBe(400);
+  expect((await post({ ...feedback, code: "privado" }))[0]).toBe(200);
+  const result = await verdictsOf(id);
+  expect(JSON.stringify(result)).not.toContain("privado");
+  expect(result.versions.map(({ verdict }) => verdict?.interest)).toEqual([[], [feedback]]);
+  expect(decisions(result)).toEqual(["rewrite", "rewrite"]);
+  await edit(id, { partes: ["Otro texto."] });
+  expect(decisions(await verdictsOf(id))).toEqual([null, null]);
+});

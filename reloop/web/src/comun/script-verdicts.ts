@@ -5,6 +5,7 @@
  * those words and shots, so another opening, body or closing is another version and nobody has read it yet.
  */
 import { closingReviewId } from "./script-review.ts";
+import type { InterestPoint } from "./script-interest.ts";
 import type { Protection } from "./protections.ts";
 import type { ScriptSignal } from "./script-signals.ts";
 
@@ -52,6 +53,8 @@ export interface FirstImpression {
 
 /** What a reading leaves for the page. */
 export interface ReadingNotes {
+  interest?: InterestPoint[];
+  noRisk?: string;
   observations: ReadingObservation[];
   /** By the number of the opening. */
   impressions: Record<string, FirstImpression>;
@@ -140,6 +143,7 @@ export interface ScriptVersionStatus extends ScriptVersion {
   /** The last verdict over this exact version, its audience, sources and pace, or null when nobody read it like that. */
   verdict:
     | (Omit<ScriptVerdict, "versions" | "impressions" | "observations"> & {
+        originalOpening?: number;
         impression: FirstImpression | null;
         observations: FoundObservation[];
         /** The reader compared several openings and would keep this one. */

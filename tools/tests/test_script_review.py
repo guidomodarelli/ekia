@@ -639,3 +639,39 @@ time.strftime = fixed_second
     assert attempts[:2] == attempts[2:], reason
     assert {path: item["titulo"] for path, item in stored.items()} == {
         first_path: "Primero", second_path: "Segundo"}, reason
+
+
+def test_shared_interest_is_bound_to_reading_without_private_answers(tmp_path, service):
+    install_verifier(tmp_path, READ_CHECK.replace('review.get("critique")', '"lectura"'))
+    critique = {"best": {"at": "G1"}, "map": [
+        {"at": "B1", "quote": "Papelera", "question": "¿Dónde queda?", "change": "reading",
+         "lost": "Se pierde tiempo para leer.", "by": "Privado"}],
+        "risk": {"none": "Hay tiempo para comparar."}}
+    (tmp_path / "demo.review.json").write_text(json.dumps({"critique": critique}))
+    case = {"opening": "G1", "fingerprint": "huella", "cut": None, "account": "Privado", "synthetic": True}
+    participant = {"case": case, "source": "participant", "authorized": True, "mode": "free", "group": "target",
+                   "code": "Privado", "stop": "Privado", "share": {"at": "B1", "quote": "Papelera",
+                   "reason": "Me sirvió la pausa."}}
+    data = {"case": case, "critique": "lectura", "participants": [participant]}
+    boundary = ReadingReloop(dict(service.script), 13)
+    try:
+        for permitted, fingerprint, opening, quote, count in [
+                (True, "huella", "G1", "Papelera", 1), (False, "huella", "G1", "Papelera", 0),
+                (True, "otra", "G1", "Papelera", 0), (True, "huella", "G2", "Papelera", 0),
+                (True, "huella", "G1", "Privado", 0)]:
+            case["opening"] = opening
+            participant["share"]["quote"] = quote
+            participant["authorized"] = permitted
+            case["fingerprint"] = fingerprint
+            (tmp_path / "demo.calibration.json").write_text(json.dumps(data))
+            result = run_tool(tmp_path, boundary, "save", "script.json", "--review", "demo.review.json")
+            assert result.returncode == 0, result.stderr
+            body = writes(boundary)[-1][2]
+            reason = ("ERROR: se alteró el mapa de interés. POR QUÉ: solo se comparte la síntesis autorizada de esa apertura. "
+                      "CÓMO: revisá tools/script_interest.py y repetí tools/tests/test_script_review.py.")
+            assert "Privado" not in str(body), reason
+            assert body["interest"][0]["change"] == "reading", reason
+            assert body["noRisk"] == "Hay tiempo para comparar.", reason
+            assert len([p for p in body["interest"] if p["source"] == "participant"]) == count, reason
+    finally:
+        boundary.stop()
