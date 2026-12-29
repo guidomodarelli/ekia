@@ -795,9 +795,15 @@ describe("dictar", () => {
       await vi.waitFor(() => expect(mic.getAttribute("aria-pressed")).toBe("true"));
       fireEvent.click(mic);
 
-      expect(
-        await screen.findByText("No se pudo transcribir lo que dictaste. Probá de nuevo o escribilo."),
-      ).toBeTruthy();
+      const failure = await screen.findByText("No se pudo transcribir lo que dictaste. Probá de nuevo o escribilo.");
+      const misplaced =
+        "ERROR: el aviso de dictado tapa el editor o no se puede descartar. POR QUÉ: impide seguir escribiendo. " +
+        "CÓMO: revisá la posición y el cierre de los avisos de dictado en ui/toaster.tsx.";
+      const placement = failure.closest("[data-y-position]");
+      expect(placement?.getAttribute("data-y-position"), `${misplaced}`).toBe("top");
+      expect(placement?.getAttribute("data-x-position"), `${misplaced}`).toBe("right");
+      fireEvent.click(within(failure.closest("li")!).getByRole("button", { name: "Cerrar aviso" }));
+      await vi.waitFor(() => expect(failure.isConnected, `${misplaced}`).toBe(false));
       expect((await waitForRequest(reloop, "POST", "/api/dictate")).contentType).toContain("audio/webm");
     } finally {
       microphone.uninstall();

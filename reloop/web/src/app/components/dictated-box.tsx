@@ -10,13 +10,9 @@ import { cn } from "cn";
 import { Button, IconButton } from "../../ui/button.tsx";
 import { Kbd } from "../../ui/feedback.tsx";
 import { AutoGrowTextarea } from "../../ui/fields.tsx";
-import { notify } from "../../ui/toaster.tsx";
 import { useApi } from "../api/api-context.tsx";
 import { IS_PHONE } from "../lib/device.ts";
 import { useDictation, useDictationNotice, type DictationNotices } from "../lib/use-dictation.ts";
-
-/** How long a dictation notice (no microphone, not understood) stays. */
-const DICTATION_TOAST_MS = 6000;
 
 /** What the box says: its form, its text box, its buttons and the notices of the dictation. */
 export interface DictatedBoxTexts {
@@ -83,7 +79,6 @@ export function DictatedBox({
       onStart: () => undefined,
       transcribe: async (audio) =>
         (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
-      notify: (text) => notify.info(text, DICTATION_TOAST_MS),
     },
     controlKey,
   );
@@ -124,7 +119,7 @@ export function DictatedBox({
             event.preventDefault();
             if (canSend) onSend();
           }}
-          className={cn("w-full", compact && "min-w-0 flex-1", boxClassName)}
+          className={cn("w-full", compact && "min-h-10 min-w-0 flex-1 leading-5", boxClassName)}
         />
         <div className={cn("flex items-center justify-between gap-3", !compact && "mt-2.5", IS_PHONE && "justify-end")}>
           {IS_PHONE || compact ? null : (
@@ -137,7 +132,9 @@ export function DictatedBox({
               <Kbd>Enter</Kbd> {texts.enter}
             </p>
           )}
-          <div className="flex shrink-0 items-center gap-2">
+          <div
+            className={cn("flex shrink-0 items-center gap-2", compact && "[&_button]:h-10 [&_button[aria-label]]:w-10")}
+          >
             <IconButton
               label={dictation.recording ? "Terminar de dictar" : texts.dictate}
               variant={dictation.recording ? "destructive" : "outline"}

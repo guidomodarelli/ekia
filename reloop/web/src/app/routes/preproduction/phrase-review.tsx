@@ -68,7 +68,16 @@ function ReviewRow({
     void submit({ id, vote: vote === next ? null : next });
   }
   return (
-    <div className="mt-1 min-w-0">
+    <div
+      className={cn(
+        "mt-1 min-w-0",
+        !vote &&
+          !comments &&
+          !pending &&
+          !failed &&
+          "[@media(hover:hover)_and_(pointer:fine)]:group-[:not(:hover):not(:focus-within)]/phrase:opacity-0",
+      )}
+    >
       <div className="flex flex-wrap items-center gap-1 text-muted-foreground">
         <IconButton
           size="icon-sm"

@@ -25,7 +25,6 @@ function Composer({ controlKey = false }: { controlKey?: boolean }) {
       target: () => ({ read: () => text, write: setText }),
       onStart: () => undefined,
       transcribe: async () => "",
-      notify: () => undefined,
     },
     controlKey,
   );

@@ -86,7 +86,7 @@ it("elegir el asistente con teclado conserva la posición, el contraste y el foc
   const bar = page.locator("[data-atento-barra]");
   const panel = page.getByRole("region", { name: "Faro", exact: true });
   await page.locator("[data-atento-abrir]").click();
-  const codex = panel.getByRole("radio", { name: "ChatGPT (Codex)" });
+  const codex = panel.getByRole("radio", { name: "ChatGPT" });
   await codex.waitFor();
   await page.evaluate(() => document.fonts.ready);
   const placement = async () => ({

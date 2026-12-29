@@ -56,7 +56,7 @@ export const DOCK_CSS = `
   background:transparent;color:inherit;font:inherit;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;transition:background-color .15s}
 #${DOCK_ROOT_ID} .fa-caption{display:grid;gap:.0625rem;text-align:left;font-size:.8125rem;font-weight:600;line-height:1.25;white-space:nowrap}
 #${DOCK_ROOT_ID} .fa-status{font-size:.75rem;font-weight:400;color:var(--muted-foreground)}
-#${DOCK_ROOT_ID} .fa-engine:not(:empty){display:inline-block;min-inline-size:3.5em}
+#${DOCK_ROOT_ID} .fa-engine:not(:empty){display:inline-block;min-inline-size:4.5em}
 #${DOCK_ROOT_ID} .fa-btn::after{content:"";width:.375rem;height:.375rem;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:translateY(.1rem) rotate(-45deg)}
 #${DOCK_ROOT_ID} .fa-btn[aria-expanded=true]::after{transform:translateY(-.1rem) rotate(135deg)}
 #${DOCK_ROOT_ID} .fa-btn:hover{background:var(--muted)}
@@ -80,9 +80,10 @@ export const DOCK_CSS = `
 #${DOCK_ROOT_ID} .fa-providers{border:0;padding:0;min-width:0;margin:.625rem 0}
 #${DOCK_ROOT_ID} .fa-providers legend{font-size:.75rem;color:var(--muted-foreground);padding:0;margin-bottom:.375rem}
 #${DOCK_ROOT_ID} .fa-providers div{display:flex;gap:.25rem;background:var(--muted);border-radius:.625rem;padding:.1875rem}
-#${DOCK_ROOT_ID} .fa-providers label{flex:auto;position:relative;cursor:pointer}
+#${DOCK_ROOT_ID} .fa-providers label{flex:1;min-width:0;position:relative;cursor:pointer}
 #${DOCK_ROOT_ID} .fa-providers input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:inherit}
-#${DOCK_ROOT_ID} .fa-providers span{display:grid;place-items:center;padding:.375rem;min-height:2.125rem;border-radius:.5rem;font-size:.8125rem;font-weight:500;color:var(--muted-foreground)}
+#${DOCK_ROOT_ID} .fa-providers span{display:grid;height:100%;text-align:center;align-content:center;place-items:center;padding:.375rem;min-height:2.125rem;border-radius:.5rem;font-size:.8125rem;font-weight:500;color:var(--muted-foreground)}
+#${DOCK_ROOT_ID} .fa-providers small{font-size:.75rem;line-height:1.3;font-weight:400;text-wrap:balance}
 #${DOCK_ROOT_ID} .fa-providers input:checked+span{background:var(--popover);color:var(--popover-foreground);box-shadow:0 1px 3px #0002}
 #${DOCK_ROOT_ID} .fa-providers input:focus-visible+span{outline:2px solid var(--ring)}
 #${DOCK_ROOT_ID} .fa-providers input[aria-disabled=true]{cursor:progress}
@@ -118,7 +119,7 @@ export const DOCK_CSS = `
 #${DOCK_ROOT_ID}.fa-hidden .fa-barra{visibility:hidden}
 @media (max-width:640px){
   #${DOCK_ROOT_ID}{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 24px)}
-  #${DOCK_ROOT_ID} .fa-panel{width:calc(100vw - 24px);max-height:calc(100svh - 96px)}
+  #${DOCK_ROOT_ID} .fa-panel{position:relative;left:calc(var(--fa-right,12px) - 12px);width:calc(100vw - 24px);max-height:calc(100svh - 96px)}
 }
 @media (prefers-reduced-motion:reduce){
   #${DOCK_ROOT_ID} .fa-luz{-webkit-animation:none!important;animation:none!important}

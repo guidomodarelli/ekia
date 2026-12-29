@@ -333,7 +333,11 @@ describe("mountAttentiveDock", () => {
     const choice = (value: string) =>
       panel().querySelector<HTMLInputElement>('input[type=radio][value="' + value + '"]')!;
     expect(toggle().textContent, `${issue}`).toContain("Faro");
-    expect(panel().textContent, `${issue}`).toContain("ChatGPT (Codex)");
+    expect(
+      Array.from(panel().querySelectorAll(".fa-providers label"), (label) => label.textContent),
+      `${issue}`,
+    ).toEqual(["ChatGPT (GPT-6.3 Astra · esfuerzo medio)", "Claude"]);
+    expect(choice("claude").checked, `${issue}`).toBe(true);
     choice("codex").click();
     await vi.waitFor(() => expect(choice("codex").getAttribute("aria-disabled"), `${issue}`).toBe("false"));
     expect(reloop.response, `${issue}`).toMatchObject({ enabled: false, provider: "codex" });
@@ -369,8 +373,8 @@ describe("mountAttentiveDock", () => {
     expect(barSwitch().getAttribute("aria-checked"), `${issue}`).toBe("true");
     reloop.response = { enabled: false, provider: "codex", canChooseProvider: true };
     await store.refresh();
-    expect(toggle().textContent?.trim(), `${issue}`).toBe("FaroCodex");
-    expect(toggle().getAttribute("aria-label"), `${issue}`).toBe("Faro: Apagado · Codex");
+    expect(toggle().textContent?.trim(), `${issue}`).toBe("FaroChatGPT");
+    expect(toggle().getAttribute("aria-label"), `${issue}`).toBe("Faro: Apagado · ChatGPT");
     expect(panel().textContent, `${issue}`).not.toContain("Apagado");
     expect(barSwitch().getAttribute("aria-checked"), `${issue}`).toBe("false");
     expect(panel().hidden, `${issue}`).toBe(true);
