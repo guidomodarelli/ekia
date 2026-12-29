@@ -1,4 +1,5 @@
 """Run the real writing commands against a local HTTP boundary and a separate workspace."""
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -342,6 +343,8 @@ def test_a_finished_reading_is_kept_with_the_saved_version_without_its_notes(tmp
         method, path, body = writes(boundary)[-1]
         assert method == "POST" and path.endswith("/verdicts"), VERDICT
         assert len(body.pop("evidence")) == 64, VERDICT
+        written = (tmp_path / "review.json").stat().st_mtime
+        assert abs(datetime.fromisoformat(body.pop("readAt")).timestamp() - written) < 1, VERDICT
         basis = body.pop("basis")
         assert len(basis["audience"]) == 64 and basis["references"] == [], VERDICT
         assert writes(boundary)[-2][2]["readingBasis"] == basis, VERDICT
@@ -404,15 +407,46 @@ def test_a_save_without_a_reading_says_which_openings_lost_theirs(tmp_path, serv
 def test_the_basis_of_a_reading_changes_with_its_audience_or_its_sources():
     from script_review import reading_basis
     review = {"viewer": "Quien compara", "claims": [{"source": "a"}], "openings": [{"proofs": {"x": 1}}, {"proofs": {"x": 2}}]}
-    script, fields = {"profile": "tienda"}, ("profile", "audience")
-    basis = reading_basis(script, review, fields)
-    assert basis == reading_basis(script, {**review, "critique": {"author": "otra"}}, fields), VERDICT
-    assert reading_basis({"profile": "bar"}, review, fields)["audience"] != basis["audience"], VERDICT
-    assert reading_basis(script, {**review, "viewer": "Otra"}, fields)["audience"] != basis["audience"], VERDICT
-    other = reading_basis(script, {**review, "openings": [review["openings"][0], {"proofs": {"x": 3}}]}, fields)
+    audience = {"knows": ["tienda"]}
+    basis = reading_basis(audience, review)
+    assert basis == reading_basis(audience, {**review, "critique": {"author": "otra"}}), VERDICT
+    assert reading_basis({"knows": ["bar"]}, review)["audience"] != basis["audience"], VERDICT
+    assert reading_basis(audience, {**review, "viewer": "Otra"})["audience"] != basis["audience"], VERDICT
+    other = reading_basis(audience, {**review, "openings": [review["openings"][0], {"proofs": {"x": 3}}]})
     assert other["references"][0] == basis["references"][0] and other["references"][1] != basis["references"][1], VERDICT
-    assert reading_basis(script, None, fields) is None, VERDICT
+    assert reading_basis(audience, None) is None, VERDICT
     assert "tienda" not in str(basis), PRIVACY
+
+
+@pytest.mark.parametrize("links", [{"answer": "foto"}, {"answer": "foto", "next": [{"answer": "foto"}]}])
+def test_the_basis_changes_when_another_known_proof_answers_the_opening(links):
+    from script_review import reading_basis
+    proofs = {"foto": {"at": "B1"}, "nota": {"at": "B2"}}
+    another = {**links, **({"next": [{"answer": "nota"}]} if "next" in links else {"answer": "nota"})}
+    before, after = [reading_basis({}, {"proofs": proofs, "openings": [opening, {"answer": "foto"}]})["references"]
+                     for opening in (links, another)]
+    assert before[0] != after[0] and before[1] == after[1], VERDICT
+
+
+def test_the_basis_changes_when_the_profile_describes_another_audience(tmp_path, service):
+    install_verifier(tmp_path, READ_CHECK)
+    (tmp_path / "review.json").write_text(json.dumps({"critique": {"best": {"at": "G1"}}}), encoding="utf-8")
+    script = json.loads((tmp_path / "script.json").read_text(encoding="utf-8"))
+    script.pop("audience", None)
+    (tmp_path / "script.json").write_text(json.dumps({**script, "profile": "tienda"}), encoding="utf-8")
+    profile, sent = tmp_path / "Carpeta de trabajo/profiles/tienda.director.json", []
+    profile.parent.mkdir(exist_ok=True)
+    for known in ("factura", "planilla"):
+        profile.write_text(json.dumps({"preferences": {"audience": {"jargon": {"CRM": known}}}}), encoding="utf-8")
+        boundary = ReadingReloop(dict(service.script), 13)
+        try:
+            result = run_tool(tmp_path, boundary, *COMMANDS[0], "--review", "review.json")
+            assert result.returncode == 0, result.stderr
+            sent.append(writes(boundary)[-1][2]["basis"]["audience"])
+            assert "tienda" not in str(writes(boundary)) and known not in str(writes(boundary)), PRIVACY
+        finally:
+            boundary.stop()
+    assert sent[0] != sent[1], VERDICT
 
 
 @pytest.mark.parametrize("command", [COMMANDS[0], COMMANDS[2]])

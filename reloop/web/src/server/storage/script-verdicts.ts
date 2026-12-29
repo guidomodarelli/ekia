@@ -18,7 +18,7 @@ import {
   type ReadingChange,
   type StaleReading,
 } from "../../comun/script-verdicts.ts";
-import type { RevisionContent } from "../../comun/revisions.ts";
+import type { RevisionContent, RevisionSummary } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
 import {
@@ -95,6 +95,7 @@ async function verdictKeys(env: Bindings, script: string): Promise<string[]> {
 /** Whether it has what a reading keeps today. One without it cannot be shown: that version counts as not read. */
 const isWhole = (stored: unknown): stored is ScriptVerdict =>
   isPlainObject(stored) &&
+  typeof stored.readAt === "string" &&
   Array.isArray(stored.versions) &&
   Array.isArray(stored.observations) &&
   Array.isArray(stored.missing) &&
@@ -122,17 +123,17 @@ export async function readText(
   env: Bindings,
   script: Script,
   body: unknown,
-): Promise<{ versions: ScriptVersion[]; revision: number | null }> {
+): Promise<{ versions: ScriptVersion[]; revision: RevisionSummary | null }> {
   const live = await versionsOf(script);
   const named = isPlainObject(body) && Array.isArray(body.versions) ? body.versions.filter(isPlainObject) : [];
   const hasAll = (versions: readonly ScriptVersion[]) =>
     named.every((sent) => versions.some(({ id, opening }) => id === sent.id && opening === sent.opening));
   if (hasAll(live)) return { versions: live, revision: null };
-  for (const { number } of await listRevisions(env, "scripts", script.id)) {
-    const revision = await readRevision(env, "scripts", script.id, number);
+  for (const summary of await listRevisions(env, "scripts", script.id)) {
+    const revision = await readRevision(env, "scripts", script.id, summary.number);
     if (!revision) continue;
     const versions = await versionsOf(withContent("scripts", script, revision.content));
-    if (hasAll(versions)) return { versions, revision: number };
+    if (hasAll(versions)) return { versions, revision: summary };
   }
   return { versions: live, revision: null };
 }
@@ -186,6 +187,9 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
     env.VIDEOS.get(PACE_KEY),
     readProtections(env, "scripts", script.id),
   ]);
+  // a late report is of an older text: it does not take the place of a reading of a later one
+  const newest = [...verdicts];
+  newest.sort((first, second) => second.revision - first.revision);
   const pace = (stored ? (await stored.json<PaceRecord>()).valor : 0) || DEFAULT_PACE;
   return {
     editado: script.editado,
@@ -194,14 +198,14 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
         const signals = await signalsOf(env, script.id, version, versions);
         // the last reading of these words rules, also when it is older than one of other words
         const last =
-          verdicts.find((verdict) => verdict.versions.some((read) => read.id === version.id)) ??
-          verdicts.find((verdict) => ancestorOf(verdict, version));
+          newest.find((verdict) => verdict.versions.some((read) => read.id === version.id)) ??
+          newest.find((verdict) => ancestorOf(verdict, version));
         if (!last) return { ...version, signals, verdict: null, stale: null, unchecked: [] };
         const read = ancestorOf(last, version)!;
         const changed = changesSince(last, read, version, script, pace);
         const unchecked = protections.filter(
           ({ mode, part, at }) =>
-            mode === "meaning" && (at > last.at || changed.some((change) => PART_OF_CHANGE[change] === part)),
+            mode === "meaning" && (at > last.readAt || changed.some((change) => PART_OF_CHANGE[change] === part)),
         );
         if (changed.length) {
           const { at, revision, decision, score, missing, pace: paceThen } = last;
@@ -292,11 +296,19 @@ function checkedNotes(sent: Record<string, unknown>, read: readonly ScriptVersio
   };
 }
 
+/** What a reading says, before knowing when and over which revision. */
+type UnsavedVerdict = Omit<ScriptVerdict, "id" | "at" | "readAt" | "revision">;
+
+/** When it was read, as the page writes dates, or null when the kit did not say it. @throws a 400 for another thing. */
+export function readAtOf(body: unknown): string | null {
+  const sent = isPlainObject(body) ? body.readAt : undefined;
+  if (sent === undefined) return null;
+  const time = typeof sent === "string" ? Date.parse(sent) : Number.NaN;
+  return Number.isNaN(time) ? fail(400, "La fecha de la lectura no es válida.") : new Date(time).toISOString();
+}
+
 /** The verdict as it was sent, over the versions of the text it read. @throws a 400 for a wrong field, a 409 for another version. */
-export function checkedVerdict(
-  body: unknown,
-  versions: readonly ScriptVersion[],
-): Omit<ScriptVerdict, "id" | "at" | "revision"> {
+export function checkedVerdict(body: unknown, versions: readonly ScriptVersion[]): UnsavedVerdict {
   const sent = isPlainObject(body) ? body : {};
   const decision = VERDICT_DECISIONS.find((known) => known === sent.decision);
   const { fingerprint, score, best } = sent;
@@ -341,15 +353,16 @@ const readSet = (versions: readonly ScriptVersion[]) =>
   canonical(versions.map(({ opening, id }) => `${opening}:${id}`).sort());
 
 /**
- * Keeps a verdict. Sending the same one again, also late, gives the one that is there and it does not become the last.
+ * Keeps a verdict, with when it was read or, without it, when it arrived. Sending the same one again, also late, gives the one that is there and it does not become the last.
  *
  * @throws a 409 when that fingerprint already belongs to another set of versions of this script.
  */
 export async function saveVerdict(
   env: Bindings,
   script: string,
-  verdict: Omit<ScriptVerdict, "id" | "at" | "revision">,
+  verdict: UnsavedVerdict,
   revision: number,
+  readAt: string | null,
 ): Promise<ScriptVerdict> {
   const id = await contentId(verdict);
   const previous = await listVerdicts(env, script);
@@ -360,7 +373,7 @@ export async function saveVerdict(
   if (previous.some((known) => known.fingerprint === verdict.fingerprint && readSet(known.versions) !== read))
     return fail(409, ANOTHER_VERSION);
   const at = new Date().toISOString();
-  const saved: ScriptVerdict = { id, at, revision, ...verdict };
+  const saved: ScriptVerdict = { id, at, readAt: readAt && readAt < at ? readAt : at, revision, ...verdict };
   await env.VIDEOS.put(`${VERDICTS}${script}/${at}-${id}.json`, JSON.stringify(saved), {
     httpMetadata: { contentType: "application/json" },
   });

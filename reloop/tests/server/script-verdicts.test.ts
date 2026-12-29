@@ -446,6 +446,46 @@ describe("Lo que pierde vigencia después de una lectura", () => {
     expect((await reloop.json("GET", `${pathOf(id)}/verdicts?draft=aaaaaaaaaaaa`))[0]).toBe(409);
   });
 
+  it("un informe tardío no pisa el rechazo de una versión posterior en la apertura que no cambió", async () => {
+    const id = "20261229-211700";
+    await save(id);
+    const late = await requestOver(id, { decision: "candidate" });
+    await edit(id, { gancho: "¿Cuál abriste ayer?" });
+    await send(id, await requestOver(id, { fingerprint: "huella-2", decision: "blocked" }));
+    expect((await send(id, late))[1]).toMatchObject({ late: true, revision: 1 });
+    const after = await verdictsOf(id);
+    expect(decisions(after)).toEqual(["blocked", "blocked"]);
+    expect(after.verdicts).toHaveLength(2);
+    // back to what it read, that report is the one of its words
+    await edit(id, { gancho: script.ganchos[0]!.dice });
+    expect(decisions(await verdictsOf(id))).toEqual(["candidate", "blocked"]);
+  });
+
+  it("una idea protegida entre la lectura y su llegada figura sin comprobar", async () => {
+    const id = "20261229-211800";
+    await save(id);
+    const request = await requestOver(id);
+    const before = new Date(Date.now() - 60_000).toISOString();
+    const idea = { mode: "meaning", field: "body-1", quote: "la hora", condition: "Que se compara la hora" };
+    const protect = { json: { id: "dddddddd0003", ...idea } };
+    expect((await reloop.json("POST", `/api/history/scripts/${id}/protections`, protect))[0]).toBe(200);
+    const unchecked = async () => (await verdictsOf(id)).versions.map((version) => version.unchecked.length);
+    expect((await send(id, { ...request, readAt: before }))[1].readAt).toBe(before);
+    expect(await unchecked()).toEqual([1, 1]);
+    // the same report again keeps when it was read
+    expect((await send(id, { ...request, readAt: new Date().toISOString() }))[1].readAt).toBe(before);
+    // one that says it was read tomorrow counts from when it arrived
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+    const [, kept] = await send(id, { ...request, evidence: "otra-prueba", readAt: tomorrow });
+    expect(kept.readAt).toBe(kept.at);
+    expect(await unchecked()).toEqual([0, 0]);
+    // a late one that does not say when, from when its text was saved
+    await edit(id, { gancho: "¿Y ahora?" });
+    const [, late] = await send(id, { ...request, evidence: "tercera-prueba" });
+    expect(late.readAt < kept.at).toBe(true);
+    expect((await send(id, { ...request, evidence: "cuarta-prueba", readAt: "ayer" }))[0]).toBe(400);
+  });
+
   it("dice qué ideas protegidas nadie comprobó, sin invalidar una lectura por proteger", async () => {
     const id = "20261229-211400";
     await save(id);

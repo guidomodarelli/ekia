@@ -223,8 +223,9 @@ Convenciones:
     leer también el desarrollo y el cierre. Renombrar el guion o cambiar su estado no invalida nada.
   - El público y las fuentes no salen de la carpeta de trabajo: el kit manda solo sus huellas (`readingBasis`).
   - Un dictamen que llega cuando el guion ya cambió queda con la versión del historial que leyó (`readText`) y no aprueba
-    la de ahora.
-  - Proteger algo no invalida la lectura. Las ideas protegidas después, o en una parte que cambió, figuran como no
+    la de ahora. Tampoco reemplaza una lectura de una versión posterior, aunque llegue después.
+  - Proteger algo no invalida la lectura. Las ideas protegidas después de leer (`readAt`, la fecha en que se escribió la
+    revisión), o en una parte que cambió, figuran como no
     comprobadas (`unchecked`).
   - Si lo elegido está dentro de un solo texto (`data-chat-field`), aparecen Mejorar, Acortar, Alternativas, Preguntar y
     «Más» (`selection-actions.tsx`). Salen de un toque y no tocan el borrador. Lo que cruza varios textos es solo una cita.
