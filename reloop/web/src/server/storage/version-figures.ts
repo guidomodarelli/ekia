@@ -2,7 +2,8 @@
 import type { DocumentKind, RevisionContent } from "../../comun/revisions.ts";
 import type { VersionFigures } from "../../comun/version-figures.ts";
 import type { Bindings } from "../env.ts";
-import { readPace, type Script } from "./preproduction.ts";
+import { measuredPace } from "./speaking-pace.ts";
+import type { Script } from "./preproduction.ts";
 import { countWords, isShortText, readingSeconds } from "./short-text.ts";
 import { checkedSignalsOf } from "./script-signals.ts";
 import { changesSince, listVerdicts, versionsOf } from "./script-verdicts.ts";
@@ -18,7 +19,7 @@ export async function figuresOf(
   const script = { ...content, id } as unknown as Script;
   const phrases = [script.ganchos[0].dice, ...script.partes.map(({ texto }) => texto), script.cierre];
   const words = phrases.reduce((total, phrase) => total + countWords(phrase), 0);
-  const [versions, verdicts, pace] = await Promise.all([versionsOf(script), listVerdicts(env, id), readPace(env)]);
+  const [versions, verdicts, pace] = await Promise.all([versionsOf(script), listVerdicts(env, id), measuredPace(env)]);
   const [first] = versions;
   // A newer reading of identical words may belong to a different audience or source.
   const verdict = verdicts
@@ -26,7 +27,11 @@ export async function figuresOf(
     .find(
       (known) =>
         (revision === undefined || known.revision === revision) &&
-        known.versions.some((read) => read.id === first!.id && !changesSince(known, read, first!, script, pace).length),
+        known.versions.some(
+          (read) =>
+            read.id === first!.id &&
+            !changesSince(known, read, first!, script, revision === undefined ? pace : (known.pace ?? pace)).length,
+        ),
     );
   const signals = await checkedSignalsOf(env, id, first!, versions);
   return {

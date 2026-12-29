@@ -1,12 +1,12 @@
 /**
- * What Guiones shows, from its address: one script (`#/g/<id>`) or all of them with the composer (`#/all`). With neither,
+ * What Guiones shows, from its address: one script (`#/g/<id>`, with its other hooks unfolded in `#/g/<id>/hooks`) or all of them with the composer (`#/all`). With neither,
  * the page picks a script to open ({@link scriptToOpen}): the script is the first thing the person sees. Also, what of
  * the open script is unfolded, kept by the page so a newer version from Claude does not fold it.
  */
 import type { ScriptSummary } from "../../api/queries/scripts.ts";
 import type { ScriptPanelId } from "./script-panel-model.ts";
 
-const OPEN_SCRIPT_HASH = /^\/g\/([\d-]+)$/;
+const OPEN_SCRIPT_HASH = /^\/g\/([\d-]+)(\/hooks)?$/;
 /** The address (after the `#`) of «Tus guiones» with the composer. */
 export const ALL_SCRIPTS_HASH = "/all";
 
@@ -16,6 +16,20 @@ export const ALL_SCRIPTS_HASH = "/all";
  * @param id the script.
  */
 export const scriptHash = (id: string): string => `/g/${id}`;
+
+/**
+ * The address of a script with its other hooks unfolded, to write one next to the opening that was published.
+ *
+ * @param id the script.
+ */
+export const scriptHooksHash = (id: string): string => `${scriptHash(id)}/hooks`;
+
+/**
+ * Whether an address asks for the other hooks of its script.
+ *
+ * @param hash what comes after the `#`.
+ */
+export const opensHooks = (hash: string): boolean => !!OPEN_SCRIPT_HASH.exec(hash)?.[2];
 
 /**
  * The script an address opens.

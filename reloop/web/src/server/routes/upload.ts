@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import type { ReloopEnv } from "../env.ts";
 import { fail, isPlainObject, jsonBody, parsedOrThrow, queryOf, sendJson } from "../http.ts";
 import { requireOwner } from "../middleware.ts";
+import { REPLACES_ANOTHER } from "../storage/forecasts.ts";
 import { getFolders } from "../storage/folders.ts";
 import { isVideoId, newId, putMeta, videoTitle } from "../storage/video-meta.ts";
 
@@ -84,12 +85,14 @@ export const uploadRoutes = new Hono<ReloopEnv>()
     const kind = kindOf(c.req.query("kind"));
     const type = (c.req.query("type") || "video/mp4").toLowerCase().split(";")[0]!.trim();
     if (!UPLOADABLE.test(type)) fail(400, "Ese tipo de archivo no se puede subir");
-    if (type.startsWith("image/") && (await c.env.VIDEOS.head(`${kind}/${vid}`))) fail(409, "Ese archivo ya existe");
+    const taken = (await c.env.VIDEOS.head(`${kind}/${vid}`)) !== null;
+    if (type.startsWith("image/") && taken) fail(409, "Ese archivo ya existe");
     // hidden=1: work file (slides, plates) visible at /raw/<id> but never shown in the library
     const hidden = kind === "v" && c.req.query("hidden") === "1";
     const upload = await c.env.VIDEOS.createMultipartUpload(`${kind}/${vid}`, {
       httpMetadata: { contentType: type },
-      ...(hidden ? { customMetadata: { hidden: "1" } } : {}),
+      // what was measured of the file that was there is not of this one (storage/forecasts.ts)
+      customMetadata: { ...(hidden ? { hidden: "1" } : {}), ...(taken ? { [REPLACES_ANOTHER]: "1" } : {}) },
     });
     return sendJson(c, { uploadId: upload.uploadId });
   })
