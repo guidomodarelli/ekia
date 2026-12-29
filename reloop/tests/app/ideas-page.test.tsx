@@ -10,6 +10,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import type { Idea } from "../../web/src/app/api/queries/ideas.ts";
+import type { ChatMessageDraft } from "../../web/src/comun/document-chat.ts";
 import { ReloopApp } from "../../web/src/app/reloop-app.tsx";
 import { createAppRouter } from "../../web/src/app/router.tsx";
 import { notify } from "../../web/src/ui/toaster.tsx";
@@ -85,6 +86,7 @@ function ideasRoutes(ideas: Map<string, Idea>): FakeRoutes {
     },
   };
   for (const id of ideas.keys()) {
+    routes[`GET /api/history/ideas/${id}`] = { status: 200, body: { revisions: [], proposals: [], draft: null } };
     routes[`PATCH /api/ideas/${id}`] = (request: FakeRequest) =>
       one(id, (idea) => {
         const edited = { ...idea, ...(request.json as Partial<Idea>) };
@@ -93,11 +95,9 @@ function ideasRoutes(ideas: Map<string, Idea>): FakeRoutes {
       })();
     routes[`POST /api/ideas/${id}/messages`] = (request: FakeRequest) =>
       one(id, (idea) => {
-        const text = (request.json as { text: string }).text.trim();
         const message = {
-          id: `m${String(idea.messages.length + 1).padStart(11, "0")}`,
+          ...(request.json as ChatMessageDraft),
           author: "person" as const,
-          text,
           at: "2026-11-30T16:00:00.000Z",
         };
         const sent = { ...idea, messages: [...idea.messages, message] };
@@ -146,10 +146,16 @@ const rowTitles = () =>
     .getAllByRole("listitem")
     .map((row) => within(row).getByRole("heading").textContent);
 const rowOf = (title: string) => screen.getByRole("listitem", { name: title });
-/** «Editar con Faro»: the panel, its conversation and its box. */
-const panel = () => screen.getByRole("dialog", { name: "Editar con Faro" });
-const conversation = () => within(panel()).getByRole("list", { name: "Conversación con Faro" });
-const messageBox = () => within(panel()).getByRole("textbox", { name: "Tu mensaje para Faro" }) as HTMLTextAreaElement;
+/** Opens the chat about an idea from its row. */
+async function openChat(title: string) {
+  const row = await screen.findByRole("listitem", { name: title });
+  fireEvent.click(within(row).getByRole("button", { name: `Editar «${title}» con Faro` }));
+  await screen.findByRole("region", { name: "Chat con Faro" });
+}
+/** The chat about one idea at the bottom of the page. */
+const chat = () => screen.getByRole("region", { name: "Chat con Faro" });
+const conversation = () => within(chat()).getByRole("list", { name: "Conversación con Faro" });
+const messageBox = () => within(chat()).getByRole("textbox", { name: "Tu mensaje para Faro" }) as HTMLTextAreaElement;
 const requestsTo = (reloop: FakeReloop, method: string, pathStart: string) =>
   reloop.requests.filter((request) => request.method === method && request.path.startsWith(pathStart));
 
@@ -508,47 +514,44 @@ describe("the ideas page", () => {
     expect(screen.getByText(/No hay conexión con Reloop/)).toBeTruthy();
   });
 
-  describe("«Editar con Faro»", () => {
-    it("opens the conversation on an organized idea, sends what the person writes and says Faro is off", async () => {
+  describe("the chat about an idea", () => {
+    beforeEach(() => sessionStorage.clear());
+
+    it("says what it is about and who answers, sends what the person writes and says Faro is off", async () => {
       mountAt("/ideas", reloop.baseUrl);
-      const row = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
-
-      fireEvent.click(within(row).getByRole("button", { name: "Editar «Errores al grabar con el celu» con Faro" }));
-
-      expect(await screen.findByRole("dialog", { name: "Editar con Faro" })).toBeTruthy();
-      // the idea as it is now, above the conversation
-      expect(within(panel()).getByRole("heading", { name: "Errores al grabar con el celu" })).toBeTruthy();
-      expect(within(panel()).getByText(LONG_BODY)).toBeTruthy();
-      expect(within(panel()).getByText(/Pedile cambios/)).toBeTruthy();
+      await openChat("Errores al grabar con el celu");
+      expect(within(chat()).getByText("Errores al grabar con el celu")).toBeTruthy();
+      expect(await within(chat()).findByText(/· Claude$/)).toBeTruthy();
+      await waitFor(() => expect(document.activeElement).toBe(messageBox()));
 
       fireEvent.change(messageBox(), { target: { value: "que el vago esté comiendo papas fritas" } });
       fireEvent.keyDown(messageBox(), { key: "Enter" });
 
-      await within(panel()).findByRole("list", { name: "Conversación con Faro" });
-      expect(within(conversation()).getByText("que el vago esté comiendo papas fritas")).toBeTruthy();
+      expect(await within(chat()).findByText("Faro está apagado. Prendelo para que te responda.")).toBeTruthy();
       expect(requestsTo(reloop, "POST", "/api/ideas/aaaaaaaaaaaa/messages").map((request) => request.json)).toEqual([
-        { text: "que el vago esté comiendo papas fritas" },
+        {
+          id: expect.stringMatching(/^[a-f0-9]{12}$/),
+          text: "que el vago esté comiendo papas fritas",
+          provider: "claude",
+        },
       ]);
-      expect(within(conversation()).getByText("Vos")).toBeTruthy();
-      expect(messageBox().value).toBe("");
-      expect(within(panel()).getByText("Faro está apagado: prendelo para que te responda.")).toBeTruthy();
+      await waitFor(() => expect(messageBox().value).toBe(""));
+      fireEvent.click(within(chat()).getByRole("button", { name: "Conversación (1)" }));
+      expect(within(conversation()).getByText("que el vago esté comiendo papas fritas")).toBeTruthy();
     });
 
-    it("says Faro is editing while Faro listens, and shows its answer and the edited idea by itself", async () => {
+    it("says Faro is answering, and shows its answer and the edited idea by itself", async () => {
       reloop.routes["GET /api/watch"] = {
         status: 200,
         body: { enabled: true, listening: true, claude: "ready", videos: {} },
       };
       mountAt("/ideas", reloop.baseUrl);
-      const row = await screen.findByRole("listitem", { name: "Podcast con un cliente" });
-      fireEvent.click(within(row).getByRole("button", { name: "Editar «Podcast con un cliente» con Faro" }));
-      await screen.findByRole("dialog", { name: "Editar con Faro" });
-
+      await openChat("Podcast con un cliente");
+      await within(chat()).findByText(/· Claude$/);
       fireEvent.change(messageBox(), { target: { value: "con dos invitados" } });
-      fireEvent.click(within(panel()).getByRole("button", { name: "Mandar" }));
-      expect(await within(panel()).findByText("Faro está editando…")).toBeTruthy();
+      fireEvent.click(within(chat()).getByRole("button", { name: "Mandar" }));
+      expect(await within(chat()).findByText("Faro está contestando…")).toBeTruthy();
 
-      // Claude answers (ideas.py reply): the panel sees it without reloading
       const idea = ideas.get("bbbbbbbbbbbb")!;
       ideas.set("bbbbbbbbbbbb", {
         ...idea,
@@ -558,31 +561,47 @@ describe("the ideas page", () => {
           { id: "m00000000002", author: "claude", text: "Sumé un segundo invitado.", at: "2026-11-30T16:01:00.000Z" },
         ],
       });
-      expect(await within(panel()).findByText("Sumé un segundo invitado.", {}, { timeout: 8000 })).toBeTruthy();
-      expect(within(panel()).getByText("Dos invitados").tagName).toBe("STRONG");
-      expect(within(conversation()).getByText("Faro")).toBeTruthy();
-      expect(within(panel()).queryByText("Faro está editando…")).toBeNull();
+      expect(await within(chat()).findByText("Sumé un segundo invitado.", {}, { timeout: 8000 })).toBeTruthy();
+      expect(within(rowOf("Podcast con un cliente")).getByText("Dos invitados").tagName).toBe("STRONG");
+      expect(within(chat()).queryByText("Faro está contestando…")).toBeNull();
     }, 15_000);
 
-    it("keeps what the person wrote and says why when Reloop refuses the message", async () => {
+    it("keeps what the person wrote when Reloop refuses it, and sends it again as the same message", async () => {
+      const works = reloop.routes["POST /api/ideas/aaaaaaaaaaaa/messages"]!;
       reloop.routes["POST /api/ideas/aaaaaaaaaaaa/messages"] = { status: 500, body: { error: "No pude guardar" } };
       mountAt("/ideas", reloop.baseUrl);
-      const row = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
-      fireEvent.click(within(row).getByRole("button", { name: "Editar «Errores al grabar con el celu» con Faro" }));
-      await screen.findByRole("dialog", { name: "Editar con Faro" });
-
+      await openChat("Errores al grabar con el celu");
+      await within(chat()).findByText(/· Claude$/);
       fireEvent.change(messageBox(), { target: { value: "un mensaje que no se pierde" } });
-      fireEvent.click(within(panel()).getByRole("button", { name: "Mandar" }));
+      fireEvent.click(within(chat()).getByRole("button", { name: "Mandar" }));
 
-      expect(await screen.findByText(/No se pudo mandar el mensaje: No pude guardar/)).toBeTruthy();
+      expect((await within(chat()).findByRole("alert")).textContent).toBe(
+        "No se pudo mandar el mensaje: No pude guardar",
+      );
       expect(messageBox().value).toBe("un mensaje que no se pierde");
+
+      reloop.routes["POST /api/ideas/aaaaaaaaaaaa/messages"] = works;
+      fireEvent.click(within(chat()).getByRole("button", { name: "Mandar" }));
+      await waitFor(() => expect(messageBox().value).toBe(""));
+      const [first, second] = requestsTo(reloop, "POST", "/api/ideas/aaaaaaaaaaaa/messages");
+      expect(second!.json).toEqual(first!.json);
+    });
+
+    it("goes back to its button when it is closed", async () => {
+      mountAt("/ideas", reloop.baseUrl);
+      await openChat("Errores al grabar con el celu");
+      fireEvent.click(within(chat()).getByRole("button", { name: "Cerrar el chat" }));
+      expect(screen.queryByRole("region", { name: "Chat con Faro" })).toBeNull();
+      expect(document.activeElement?.getAttribute("aria-label")).toBe(
+        "Editar «Errores al grabar con el celu» con Faro",
+      );
     });
 
     it("is not offered on a raw idea (Faro organizes it first)", async () => {
       ideas.set("eeeeeeeeeeee", raw("eeeeeeeeeeee", "una idea cruda"));
       mountAt("/ideas", reloop.baseUrl);
       const row = await screen.findByRole("listitem", { name: /una idea cruda/ });
-      expect(within(row).queryByRole("button", { name: /con Claude/ })).toBeNull();
+      expect(within(row).queryByRole("button", { name: /con Faro/ })).toBeNull();
     });
   });
 

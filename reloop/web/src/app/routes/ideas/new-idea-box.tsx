@@ -2,7 +2,7 @@
  * The one box to write a new idea, as it comes: typed or dictated (the shared {@link DictatedBox}). It is saved as it is
  * (raw) and Claude atento organizes it: a title, more detail and tags.
  */
-import { DictatedBox, type DictatedBoxTexts } from "./dictated-box.tsx";
+import { DictatedBox, type DictatedBoxTexts } from "../../components/dictated-box.tsx";
 
 const NEW_IDEA_TEXTS: DictatedBoxTexts = {
   form: "Nueva idea",

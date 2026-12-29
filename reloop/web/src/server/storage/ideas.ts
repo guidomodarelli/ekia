@@ -9,7 +9,9 @@
  */
 import { isContentId as isIdeaId, newContentId as newIdeaId } from "../../comun/content-id.ts";
 import type { DraftStamp } from "../../comun/revisions.ts";
+import type { ChatMessage } from "../../comun/document-chat.ts";
 import type { Bindings } from "../env.ts";
+import { cleanMessage, withReply } from "./document-chat.ts";
 import { trackChange, type Signature } from "./revisions.ts";
 import { fail, isPlainObject } from "../http.ts";
 import {
@@ -47,10 +49,10 @@ export interface Idea {
   /** When it got its title (by Claude or by hand); null while it is raw, waiting for Claude atento. */
   organizedAt: string | null;
   /**
-   * The conversation with Claude about the idea («Editar con Claude»), oldest first. While the last message is the
-   * person's, the idea waits for Claude atento ({@link awaitsClaude}).
+   * The conversation with Claude about the idea («Editar con Faro»), oldest first. While the last message is the
+   * person's, the idea waits for Claude atento (`comun/document-chat.ts`).
    */
-  messages: IdeaMessage[];
+  messages: ChatMessage[];
   /** Its relations, kept on the idea that declared them (see `idea-links.ts`): the page shows them on both ideas. */
   links: IdeaLink[];
   /** What Claude merged into it (ideas the person said that were the same with something more), oldest first. */
@@ -61,30 +63,14 @@ export interface Idea {
   updatedAt: string;
 }
 
-/** Who wrote a message of the conversation. */
-export const MESSAGE_AUTHORS = ["person", "claude"] as const;
-export type MessageAuthor = (typeof MESSAGE_AUTHORS)[number];
-
-/** One message of the conversation about an idea: plain text from the person, plain text from Claude. */
-export interface IdeaMessage {
-  id: string;
-  author: MessageAuthor;
-  text: string;
-  /** When it was written, ISO UTC. */
-  at: string;
-}
-
-/** What `POST /api/ideas/:id/messages` takes (the page): what the person says about the idea. */
-export interface PersonMessageDraft {
-  text: string;
-}
-
 /**
  * What `POST /api/ideas/:id/reply` takes (Claude with `ideas.py reply`): its answer for the person and, optionally, the
  * idea's new title, detail and tags, applied in the same step.
  */
 export interface ClaudeReply extends Partial<Omit<IdeaDraft, "status">> {
   message: string;
+  /** The last message Claude had read. */
+  answers: string;
 }
 
 /** An organized idea for `POST /api/ideas` (Claude with `ideas.py add`): only the title is required. */
@@ -121,14 +107,7 @@ const RAW_OR_TITLE =
   "Mandá title (una idea ya ordenada) o raw (lo que dijo la persona, para que Claude la ordene), no los dos.";
 export const ALREADY_ORGANIZED = "Esa idea ya está ordenada: cambiala con ideas.py edit.";
 const TAGS_NOT_A_LIST = 'Las etiquetas (tags) van como una lista de textos: ["público", "reels"].';
-/** What a message of the person (or Claude's answer) has, at most. */
-export const MAX_MESSAGE_LENGTH = 4000;
-const EMPTY_MESSAGE = "El mensaje está vacío: escribí o dictá qué querés cambiar de la idea (text).";
-const EMPTY_REPLY = "A la respuesta le falta el mensaje para la persona (message): qué cambiaste o qué le preguntás.";
-export const NOT_A_MESSAGE = 'Mandá el mensaje como un objeto JSON: {"text": "…"}.';
 const STILL_RAW = "Esa idea todavía no está ordenada: Faro la ordena primero y después le podés pedir cambios.";
-export const ALREADY_ANSWERED =
-  "Esa conversación ya está respondida: no hay mensajes de la persona esperando a Claude.";
 
 export { isIdeaId, newIdeaId };
 
@@ -197,7 +176,7 @@ export function newIdea(body: unknown, now: string, existingIds: ReadonlySet<str
   const base = {
     id,
     status: cleanStatus(sent.status),
-    messages: [] as IdeaMessage[],
+    messages: [] as ChatMessage[],
     merges: [] as IdeaMerge[],
     createdAt: now,
     updatedAt: now,
@@ -320,54 +299,33 @@ export function editedIdea(idea: Idea, body: unknown, now: string): Idea {
   };
 }
 
-/** True while the last message of the conversation is the person's: Claude atento has to answer it. */
-export const awaitsClaude = (idea: Idea) => idea.messages[idea.messages.length - 1]?.author === "person";
-
-function cleanMessage(sent: unknown, empty: string): string {
-  const text = typeof sent === "string" ? sent.replace(/\r\n/g, "\n").trim() : "";
-  if (!text) fail(400, empty);
-  if (text.length > MAX_MESSAGE_LENGTH)
-    fail(400, `El mensaje tiene ${text.length} caracteres y van hasta ${MAX_MESSAGE_LENGTH}: mandalo en dos.`);
-  return text;
-}
-
-const messageOf = (author: MessageAuthor, text: string, at: string): IdeaMessage => ({
-  id: newIdeaId(),
-  author,
-  text,
-  at,
-});
-
 /**
- * The idea with a new message of the person at the end of its conversation: it waits for Claude atento. The idea itself
- * does not change until Claude answers.
+ * The idea with another conversation. The idea itself does not change until Claude answers.
  *
- * @throws an ApiFailure 409 for a raw idea (Claude atento organizes it first), 400 for an empty or long message.
+ * @throws an ApiFailure 409 for a raw idea (Claude atento organizes it first), and what the change throws.
  */
-export function withPersonMessage(idea: Idea, body: unknown, now: string): Idea {
-  if (!isPlainObject(body)) fail(400, NOT_A_MESSAGE);
+export function withConversation(idea: Idea, change: (messages: ChatMessage[]) => ChatMessage[], now: string): Idea {
   if (isRawIdea(idea)) fail(409, STILL_RAW);
-  const text = cleanMessage(body.text, EMPTY_MESSAGE);
-  return { ...idea, messages: [...idea.messages, messageOf("person", text, now)], updatedAt: now };
+  const messages = change(idea.messages);
+  return messages === idea.messages ? idea : { ...idea, messages, updatedAt: now };
 }
 
 /**
  * The idea with Claude's answer: the title, detail and tags that came (the others stay) and its message for the person
  * at the end of the conversation, in one step.
  *
- * @throws an ApiFailure 409 when no message of the person waits (another run of Claude already answered), 400 for a
- *   missing message or a wrong field (nothing changes).
+ * @throws an ApiFailure 409 when that message no longer waits, 400 for a missing message or a wrong field (nothing
+ *   changes).
  */
 export function withClaudeReply(idea: Idea, body: unknown, now: string): Idea {
   const sent = sentObject(body);
-  if (!awaitsClaude(idea)) fail(409, ALREADY_ANSWERED);
-  const message = cleanMessage(sent.message, EMPTY_REPLY);
+  const messages = withReply(idea.messages, sent, now);
   return {
     ...idea,
     ...(Object.hasOwn(sent, "title") ? { title: cleanTitle(sent.title) } : {}),
     ...(Object.hasOwn(sent, "body") ? { body: cleanBody(sent.body) } : {}),
     ...(Object.hasOwn(sent, "tags") ? { tags: cleanTags(sent.tags) } : {}),
-    messages: [...idea.messages, messageOf("claude", message, now)],
+    messages,
     updatedAt: now,
   };
 }
@@ -417,7 +375,7 @@ async function snapshot(env: Bindings) {
   const document = await stored.json<unknown>();
   if (!isPlainObject(document) || !Array.isArray(document.ideas))
     throw new Error(`ideas:readIdeas ${IDEAS_KEY} no tiene la forma {"ideas": [...]}: revisalo antes de guardar otra`);
-  // the ideas saved before «Editar con Claude» have no conversation yet: an absent one is an empty one
+  // the ideas saved before «Editar con Faro» have no conversation yet: an absent one is an empty one
   // the ideas saved before the conversation and the relations do not have those lists yet: an absent one is empty
   const ideas = (document.ideas as Idea[]).map((idea) => ({
     ...idea,

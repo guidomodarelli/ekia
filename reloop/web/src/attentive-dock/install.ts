@@ -95,6 +95,22 @@ export function rightBesidePanel(doc: Document, dock: AttentiveDock): number | n
   return isOnRightSide && boxesOverlap(panelBox, ownPlace) ? windowWidth - panelBox.left + GAP_BESIDE_PANEL_PX : null;
 }
 
+/** The attribute of the place a page keeps for the button: the chat about a document, which always takes its corner. */
+export const SEAT_ATTRIBUTE = "data-attentive-seat";
+
+const seatOf = (doc: Document): HTMLElement | null => doc.querySelector<HTMLElement>(`[${SEAT_ATTRIBUTE}]`);
+
+/** Puts the button, compact, in the place the page keeps for it. That place takes the button's size. */
+function sit(doc: Document, dock: AttentiveDock, seat: HTMLElement): void {
+  dock.setSize("light");
+  const bar = dock.bar.getBoundingClientRect();
+  seat.style.width = `${Math.ceil(bar.width)}px`;
+  seat.style.height = `${Math.ceil(bar.height)}px`;
+  const place = seat.getBoundingClientRect();
+  dock.moveLeftTo((doc.scrollingElement ?? doc.documentElement).clientWidth - place.right);
+  dock.liftTo(doc.defaultView!.innerHeight - place.bottom);
+}
+
 /** The attribute of the element that takes the button's room at the page's end (the content's column). */
 export const ROOM_HOST_ATTRIBUTE = "data-attentive-room";
 
@@ -230,7 +246,7 @@ function reserveRoomBelow(doc: Document, dock: AttentiveDock): { apply: () => vo
       host = target;
       previous = target.style.paddingBottom;
     }
-    const room = !dock.root.hidden && pageScrolls(doc) ? `${roomAtPageEnd()}px` : "";
+    const room = !dock.root.hidden && !seatOf(doc) && pageScrolls(doc) ? `${roomAtPageEnd()}px` : "";
     if (room === reserved) return;
     reserved = room;
     target.style.paddingBottom = room || previous;
@@ -264,8 +280,19 @@ export function mountDockOnPage(
     now: () => Date.now(),
   });
   const room = reserveRoomBelow(doc, dock);
+  // the chat grows with what the person writes and with the on-screen keyboard
+  const seatMoves = typeof ResizeObserver === "function" ? new ResizeObserver(() => scheduleFit()) : null;
+  let watched: Element | null = null;
   const fitToPage = (): void => {
     room.apply();
+    const seat = seatOf(doc);
+    const around = seat?.offsetParent ?? null;
+    if (around !== watched) {
+      seatMoves?.disconnect();
+      if (around) seatMoves?.observe(around);
+      watched = around;
+    }
+    if (seat && !dock.root.hidden) return sit(doc, dock, seat);
     dock.moveLeftTo(rightBesidePanel(doc, dock));
     dock.liftTo(bottomAboveBars(doc, dock));
     if (!dock.isOpen()) dock.setSize(sizeThatFits(doc, dock)); // open, the person is using it: it stays as it is
@@ -289,6 +316,7 @@ export function mountDockOnPage(
     stopWatchingPages?.();
     if (frame) win.cancelAnimationFrame(frame);
     win.clearInterval(fitTimer);
+    seatMoves?.disconnect();
     win.removeEventListener("resize", fitToPage);
     room.remove();
     dock.unmount();

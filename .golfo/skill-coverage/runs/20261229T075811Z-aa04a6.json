@@ -1,0 +1,76 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/document-chat",
+    "commit": "72d4c0583d64fb3fb98b3911f85f8d77d90bb825",
+    "fingerprint": "sha256:113d201a9046ca3f1296881e4908541ba3d963a7237faef9b791817a33cf3c3f",
+    "uncommittedFiles": [],
+    "fileCount": 254,
+    "inputCount": 269
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T07:58:11.874Z",
+      "source": "attested",
+      "summary": "Conversar pasa de abrir una hoja a escribir en la caja siempre visible. Se quitó la hoja y no hay dos caminos. El detalle se despliega a pedido."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/server/script-chat.test.ts tests/app/document-chat.test.ts",
+      "durationMs": 2806,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "3755711ab0dd4444c5640e5ba8b46062c34c0579ff010d51f59087be07cdc207",
+      "recordedAt": "2026-12-29T07:58:14.742Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T07:58:14.801Z",
+      "source": "attested",
+      "summary": "Celular, 320 px y computadora con teclado, sin red, recarga y reinicio, en Chromium y WebKit.",
+      "tool": "playwright"
+    }
+  ],
+  "limitations": [
+    "Sin lector de pantalla ni iPhone físico."
+  ],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T07:58:14.915Z",
+  "result": "verified",
+  "runId": "20261229T075811Z-aa04a6",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit documents.chat"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Conversar pasa de abrir una hoja a escribir en la caja siempre visible. Se quitó la hoja y no hay dos caminos. El detalle se despliega a pedido.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T07:58:11.814Z",
+  "unitId": "documents.chat"
+}

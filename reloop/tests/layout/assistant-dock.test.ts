@@ -43,7 +43,7 @@ it("Faro deja libre el guion apenas desaparece el campo de ideas del celular", a
     },
   });
   const message =
-    "ERROR: Faro quedó sobre las frases del guion. POR QUÉ: La caja de ideas ya no está y la esquina está libre. CÓMO: Recalculá la posición al cambiar de página, sin esperar la siguiente actualización periódica.";
+    "ERROR: Faro quedó sobre las frases del guion. POR QUÉ: La caja de ideas ya no está y el chat del guion le guarda su lugar. CÓMO: Recalculá la posición al cambiar de página, sin esperar la siguiente actualización periódica.";
   expect(response.ok(), `${message}`).toBe(true);
   await page.clock.install({ time: new Date("2026-12-26T14:20:04Z") });
   await page.goto(app.url + "/preproduction#/all");
@@ -59,11 +59,19 @@ it("Faro deja libre el guion apenas desaparece el campo de ideas del celular", a
   await page.getByText(title, { exact: true }).click();
   await loading;
   const hook = page.getByRole("textbox", { name: "Gancho", exact: true });
-  for (let frame = 0; frame < 15 && !(await hook.isVisible()); frame++) await page.clock.runFor(16);
+  // the page draws in real time and its clock is held, so each frame waits for it
+  for (let frame = 0; frame < 15 && !(await hook.isVisible()); frame++) {
+    await page.clock.runFor(16);
+    await hook.waitFor({ timeout: 1000 }).catch(() => undefined);
+  }
   expect(await hook.isVisible(), `${message}`).toBe(true);
   await page.clock.runFor(48);
-  const after = await dock.boundingBox();
-  expect(after!.y, `${message}`).toBeGreaterThan(660);
+  const chat = page.getByRole("region", { name: "Chat con Faro" });
+  const outside = async () => {
+    const [faro, place] = [(await dock.boundingBox())!, (await chat.boundingBox())!];
+    return Math.max(place.y - faro.y, faro.y + faro.height - place.y - place.height);
+  };
+  await expect.poll(outside, { message, timeout: 10_000 }).toBeLessThanOrEqual(0);
 });
 
 it("elegir el asistente con teclado conserva la posición, el contraste y el foco, sin carteles de éxito", async ({
