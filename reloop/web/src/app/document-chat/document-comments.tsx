@@ -2,7 +2,7 @@
  * The comments about the words of the open document: writing one over what is selected, the list with what each needs
  * and the ones that go to Faro together. A comment is resolved by what goes into the text, or by hand.
  */
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Ellipsis, MessageSquare, RotateCcw, Sparkles } from "lucide-react";
 import { newContentId } from "../../comun/content-id.ts";
@@ -117,7 +117,7 @@ export function CommentForm({
           event.preventDefault();
           submit();
         }
-        if (event.key !== "Escape") return;
+        if (event.key !== "Escape" || saving) return;
         event.stopPropagation();
         event.preventDefault();
         onCancel();
@@ -125,6 +125,7 @@ export function CommentForm({
     >
       <Label htmlFor={boxId}>{label}</Label>
       <AutoGrowTextarea
+        readOnly={saving}
         id={boxId}
         autoFocus
         value={value}
@@ -136,7 +137,7 @@ export function CommentForm({
         <Button type="submit" size="sm" disabled={!text || saving}>
           {saving ? "Guardando…" : save}
         </Button>
-        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+        <Button type="button" variant="outline" size="sm" disabled={saving} onClick={onCancel}>
           Cancelar
         </Button>
       </div>
@@ -172,6 +173,10 @@ export function DocumentComments({
 }) {
   const [shown, setShown] = useState(false);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const replyError = useRef<string | number | null>(null);
+  const resolvedSummary = useRef<HTMLElement>(null);
+  const focusReply = useRef<string | null>(null);
+  const replyAttempt = useRef<{ comment: string; text: string; id: string } | null>(null);
   const [writing, setWriting] = useState<{ id: string; what: "reply" | "edit" | "remove"; text: string } | null>(null);
   if (!comments.length) return null;
   const open = openComments(comments);
@@ -184,8 +189,18 @@ export function DocumentComments({
   const resolve = (comment: LocatedComment, isResolved: boolean) =>
     edit.mutate(
       { comment: comment.id, json: { resolved: isResolved } },
-      { onError: failed(isResolved ? "No se pudo resolver" : "No se pudo reabrir") },
+      {
+        onSuccess: () => {
+          if (isResolved && open.length === 1) requestAnimationFrame(() => resolvedSummary.current?.focus());
+        },
+        onError: failed(isResolved ? "No se pudo resolver" : "No se pudo reabrir"),
+      },
     );
+
+  function clearReplyError() {
+    if (replyError.current !== null) notify.dismiss(replyError.current);
+    replyError.current = null;
+  }
 
   function form({ id }: LocatedComment): ReactNode {
     if (writing?.id !== id) return null;
@@ -209,6 +224,23 @@ export function DocumentComments({
         </div>
       );
     const isReply = what === "reply";
+    function sendReply(next: string) {
+      const previous = replyAttempt.current;
+      const payload =
+        previous?.comment === id && previous.text === next ? previous : { comment: id, id: newContentId(), text: next };
+      replyAttempt.current = payload;
+      clearReplyError();
+      reply.mutate(payload, {
+        onSuccess: () => {
+          replyAttempt.current = null;
+          focusReply.current = id;
+          done.onSuccess();
+        },
+        onError: (error) => {
+          replyError.current = notify.error(`No se pudo responder: ${reasonForPerson(error)}`);
+        },
+      });
+    }
     return (
       <CommentForm
         label={isReply ? "Tu respuesta" : "Tu comentario"}
@@ -218,16 +250,20 @@ export function DocumentComments({
         saving={saving}
         onSave={(next) =>
           isReply
-            ? reply.mutate(
-                { comment: id, id: newContentId(), text: next },
-                { ...done, onError: failed("No se pudo responder") },
-              )
+            ? sendReply(next)
             : edit.mutate(
                 { comment: id, json: { text: next } },
                 { ...done, onError: failed("No se pudo guardar el comentario") },
               )
         }
-        onCancel={() => setWriting(null)}
+        onCancel={() => {
+          if (isReply) {
+            clearReplyError();
+            focusReply.current = id;
+          }
+          replyAttempt.current = null;
+          setWriting(null);
+        }}
       />
     );
   }
@@ -293,6 +329,12 @@ export function DocumentComments({
                       <Button
                         variant="outline"
                         size="xs"
+                        ref={(node) => {
+                          if (node && focusReply.current === comment.id) {
+                            focusReply.current = null;
+                            node.focus();
+                          }
+                        }}
                         onClick={() => setWriting({ id: comment.id, what: "reply", text: "" })}
                       >
                         Responder
@@ -343,7 +385,9 @@ export function DocumentComments({
         )}
         {resolved.length ? (
           <details>
-            <summary className="cursor-pointer text-sm text-muted-foreground">Resueltos ({resolved.length})</summary>
+            <summary ref={resolvedSummary} className="cursor-pointer text-sm text-muted-foreground">
+              Resueltos ({resolved.length})
+            </summary>
             <ul aria-label="Comentarios resueltos" className="m-0 mt-2 grid list-none gap-3 p-0">
               {resolved.map((comment) => (
                 <li key={comment.id} className="flex items-start gap-2">
