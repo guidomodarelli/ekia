@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "./button.tsx";
+import { Tooltip } from "./tooltip.tsx";
 import { Collapsible as ReuiCollapsible, CollapsibleContent, CollapsibleTrigger } from "./reui/collapsible.tsx";
 
 /**
@@ -18,7 +19,8 @@ import { Collapsible as ReuiCollapsible, CollapsibleContent, CollapsibleTrigger 
  *
  * @param props the button's text (`label`: say what is inside and how much), whether it is open, what to do when it
  *   changes, and `keepMounted` for content that has to stay in the page while closed (lines read from the DOM, a field
- *   half written): closed, it is `hidden` (from sight, the keyboard and screen readers) instead of removed.
+ *   half written): closed, it is `hidden` (from sight, the keyboard and screen readers) instead of removed. A label with
+ *   icons and no text in sight brings its `tooltip`.
  * @returns the button with its content under it.
  */
 export function Collapsible({
@@ -28,9 +30,11 @@ export function Collapsible({
   keepMounted = false,
   className,
   triggerClassName,
+  tooltip,
   children,
 }: {
   label: ReactNode;
+  tooltip?: string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   keepMounted?: boolean;
@@ -38,14 +42,17 @@ export function Collapsible({
   triggerClassName?: string;
   children: ReactNode;
 }) {
+  const trigger = (
+    <CollapsibleTrigger asChild>
+      <Button variant="ghost" size="sm" className={cn("-ml-2 text-muted-foreground", triggerClassName)}>
+        <ChevronRight aria-hidden="true" className={cn("transition-transform", open && "rotate-90")} />
+        {label}
+      </Button>
+    </CollapsibleTrigger>
+  );
   return (
     <ReuiCollapsible open={open} onOpenChange={onOpenChange} className={className}>
-      <CollapsibleTrigger asChild>
-        <Button variant="ghost" size="sm" className={cn("-ml-2 text-muted-foreground", triggerClassName)}>
-          <ChevronRight aria-hidden="true" className={cn("transition-transform", open && "rotate-90")} />
-          {label}
-        </Button>
-      </CollapsibleTrigger>
+      {tooltip ? <Tooltip label={tooltip}>{trigger}</Tooltip> : trigger}
       <CollapsibleContent {...(keepMounted ? { forceMount: true, hidden: !open } : {})}>{children}</CollapsibleContent>
     </ReuiCollapsible>
   );

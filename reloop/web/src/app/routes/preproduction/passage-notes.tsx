@@ -23,6 +23,8 @@ interface PassageNotesProps {
   jump: { place: PassagePlace | null; arrived: () => void };
 }
 
+const SPANISH_LIST = new Intl.ListFormat("es", { type: "conjunction" });
+const CUT_LABEL = "Sugerencia opcional para recortar";
 const KIND_ICONS: Record<ReadingObservation["kind"], LucideIcon> = {
   error: CircleAlert,
   editorial: MessageCircleWarning,
@@ -77,15 +79,18 @@ export function PassageNotes({ script, at, opening, unsaved, jump }: PassageNote
   if (!passages.size && !observations.size) return null;
   const everywhere = opening ? 1 : data.versions.length;
   const found = [...observations.values()];
-  const marks: ReactNode[] = (["error", "editorial", "estimate"] as const).flatMap((kind) => {
+  const kinds = (["error", "editorial", "estimate"] as const).filter((kind) =>
+    found.some((observation) => observation.kind === kind),
+  );
+  const names = [...kinds.map((kind) => KIND_LABELS[kind].one), ...(passages.size ? ["sugerencia para recortar"] : [])];
+  const marks: ReactNode[] = kinds.map((kind) => {
     const Icon = KIND_ICONS[kind];
-    if (!found.some((observation) => observation.kind === kind)) return [];
-    return [
+    return (
       <span key={kind} className={cn("inline-flex items-center gap-1", kind === "error" && "text-destructive")}>
         <Icon aria-hidden />
         <span className={kind === "error" ? undefined : "sr-only"}>{KIND_LABELS[kind].one}</span>
-      </span>,
-    ];
+      </span>
+    );
   });
   return (
     <div ref={container}>
@@ -96,11 +101,12 @@ export function PassageNotes({ script, at, opening, unsaved, jump }: PassageNote
             {passages.size ? (
               <>
                 <Scissors aria-hidden />
-                <span className="sr-only">Sugerencia opcional para recortar</span>
+                <span className="sr-only">{CUT_LABEL}</span>
               </>
             ) : null}
           </>
         }
+        tooltip={"Ver " + SPANISH_LIST.format(names)}
         open={open}
         onOpenChange={setOpen}
       >

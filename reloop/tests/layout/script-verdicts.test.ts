@@ -357,6 +357,9 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
       await page.goto(`${app.url}/preproduction#/g/${id}`);
       const shown = page.locator("p", { hasText: "Se podría recortar" });
       const mark = page.getByRole("button", { name: "Sugerencia opcional para recortar" });
+      // only icons are in sight: pointing at them says what is inside
+      await mark.hover();
+      await page.getByRole("tooltip", { name: "Ver sugerencia para recortar" }).waitFor();
       await mark.waitFor({ timeout: 30_000 });
       // only the mark until the person asks, also with the keyboard
       expect(await shown.isVisible(), `${hint}`).toBe(false);
