@@ -241,7 +241,7 @@ export function DocumentChat({
   const scroller = useRef<HTMLOListElement | null>(null);
   const mounted = useRef(false);
   /** The comment and the request being sent, to repeat them as the same ones when their answer was lost. */
-  const commentAttempt = useRef<string | null>(null);
+  const commentAttempt = useRef<{ key: string; id: string } | null>(null);
   const requestAttempt = useRef<{ key: string; id: string } | null>(null);
   const waiting = messages && provider ? waitingMessages(messages) : [];
   useChatDock(chat);
@@ -258,6 +258,11 @@ export function DocumentChat({
 
   /** Leaves the person writing about those words. */
   function openComment({ quote, place }: Selected, observation?: ChatDraft["observation"]): void {
+    if (draft.comment?.trim()) {
+      notify.info("Guardá o cancelá el comentario antes de elegir otra frase.");
+      window.document.getElementById(commentBoxId)?.focus();
+      return;
+    }
     flushSync(() => {
       setMeaning(false);
       change((current) => ({ ...current, quote, place, observation, comment: current.comment ?? "" }));
@@ -274,6 +279,7 @@ export function DocumentChat({
 
   // the words selected in the document stay while the person writes about them
   const onSelection = useEffectEvent(() => {
+    if (draft.comment?.trim()) return;
     const selected = selectedIn(regionId, { kind, ...openText });
     if (!selected) return;
     change((current) =>
@@ -428,8 +434,9 @@ export function DocumentChat({
   async function comment(text: string): Promise<void> {
     const { quote, place, observation } = draft;
     if (!place || pending) return;
-    const commentId = commentAttempt.current ?? newContentId();
-    commentAttempt.current = commentId;
+    const key = JSON.stringify([quote, place, text, observation?.id]);
+    const commentId = commentAttempt.current?.key === key ? commentAttempt.current.id : newContentId();
+    commentAttempt.current = { key, id: commentId };
     const done = await run("comment", async () => {
       await actions.settled?.();
       await comments.add.mutateAsync({
@@ -650,6 +657,7 @@ export function DocumentChat({
             ) : null}
             <IconButton
               label="Quitar el fragmento elegido"
+              disabled={!!draft.comment?.trim()}
               size="icon-xs"
               icon={<X className="size-3" />}
               onClick={() => change((current) => ({ ...current, quote: "", place: undefined, observation: undefined }))}
@@ -671,7 +679,10 @@ export function DocumentChat({
             save={draft.observation ? "Guardar respuesta" : "Guardar comentario"}
             saving={pending === "comment"}
             onSave={(text) => void comment(text)}
-            onCancel={() => change((current) => ({ ...current, comment: undefined, observation: undefined }))}
+            onCancel={() => {
+              commentAttempt.current = null;
+              change((current) => ({ ...current, comment: undefined, observation: undefined }));
+            }}
           />
         ) : draft.quote && draft.place && !draft.instructions ? (
           <SelectionActions
