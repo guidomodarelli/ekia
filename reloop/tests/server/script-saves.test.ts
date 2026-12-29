@@ -6,6 +6,8 @@
  * demand.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { IDEAS_KEY } from "../../web/src/server/storage/ideas.ts";
+import { app } from "../../web/src/server/app.ts";
 import { fail } from "../../web/src/server/http.ts";
 import { editScript, newScript, type Script } from "../../web/src/server/storage/preproduction.ts";
 import { changeScript, scriptKey } from "../../web/src/server/storage/script-documents.ts";
@@ -282,5 +284,99 @@ describe("saving a script that another save crosses", () => {
     ).catch((error: unknown) => error);
     expect(outcome).toMatchObject({ status: 404 });
     expect(await reloop.bucket.get(scriptKey(id))).toBeNull();
+  });
+});
+
+describe("La decisión de pasar a grabación", () => {
+  const headers = { "x-reloop-author": "claude" };
+  const issue =
+    "ERROR: el asistente habilitó la grabación. POR QUÉ: solo la persona puede aprobar el guion. CÓMO: comprobá el autor y el estado en cada intento de guardado.";
+
+  it.each(["POST", "PUT"] as const)("rechaza la aprobación por %s sin modificar el guion", async (method) => {
+    const id = method === "POST" ? "20261229-150001" : "20261229-150002";
+    const path = "/api/preproduction/scripts/" + id;
+    const original = await saveAsClaude(id);
+    const [blocked] = await reloop.json(method, path, {
+      headers,
+      json: { ...(method === "PUT" ? claudeScript : {}), estado: "por grabar" },
+    });
+    expect(blocked, `${issue}`).toBe(409);
+    expect((await reloop.json("GET", path))[1], `${issue}`).toEqual(original);
+    const [ok, approved] = await reloop.json<Script>("POST", path, {
+      json: { estado: "por grabar", editado_base: original.editado },
+    });
+    expect([ok, approved.estado], `${issue}`).toEqual([200, "por grabar"]);
+    const [, updated] = await reloop.json<Script>("PUT", path, {
+      headers,
+      json: { ...claudeScript, cierre: "Cambiá la última línea." },
+    });
+    expect(updated.estado, `${issue}`).toBe("en revisión");
+  });
+
+  it("un guion ya grabado tampoco vuelve a Por grabar por orden del asistente", async () => {
+    const id = "20261229-150005";
+    const path = "/api/preproduction/scripts/" + id;
+    const original = await saveAsClaude(id, { estado: "grabado" });
+    const [status] = await reloop.json("POST", path, { headers, json: { estado: "por grabar" } });
+    expect(status, `${issue}`).toBe(409);
+    expect((await reloop.json("GET", path))[1], `${issue}`).toEqual(original);
+  });
+
+  it("no empieza la idea si la persona devolvió el guion a revisión durante el guardado", async () => {
+    const id = "20261229-150006";
+    const path = "/api/preproduction/scripts/" + id;
+    const original = await saveAsClaude(id, { estado: "por grabar" });
+    const [, idea] = await reloop.json<{ id: string }>("POST", "/api/ideas", { json: { title: "Planillas" } });
+    const env = bucketWithWriteAfterRead(scriptKey(id), async () => {
+      const [status] = await reloop.json("POST", path, {
+        json: { estado: "en revisión", editado_base: original.editado },
+      });
+      expect(status, `${issue}`).toBe(200);
+    });
+    const response = await app.request(
+      "http://127.0.0.1" + path,
+      {
+        method: "PUT",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify({ ...claudeScript, estado: "por grabar", idea_id: idea.id }),
+      },
+      { ...reloop.bindings, ...env, LOCAL_MODE: "1" },
+    );
+    const [, list] = await reloop.json<{ ideas: { id: string; status: string }[] }>("GET", "/api/ideas");
+    const [, current] = await reloop.json<Script>("GET", path);
+    expect(
+      [response.status, current.estado, current.idea_id, list.ideas.find((row) => row.id === idea.id)?.status],
+      "ERROR: se empezó una idea sin guion. POR QUÉ: la persona volvió a revisión mientras se guardaba. CÓMO: iniciá la idea después de confirmar el guion.",
+    ).toEqual([409, "en revisión", "", "new"]);
+  });
+
+  it("avisa si la idea se borró después de validarla sin pedir que se guarde el guion dos veces", async () => {
+    const path = "/api/preproduction/scripts/20261229-150007";
+    const [, idea] = await reloop.json<{ id: string }>("POST", "/api/ideas", { json: { title: "Origen temporal" } });
+    const env = bucketWithWriteAfterRead(IDEAS_KEY, async () => {
+      const [status] = await reloop.json("DELETE", "/api/ideas/" + idea.id);
+      expect(status, `${issue}`).toBe(200);
+    });
+    const response = await app.request(
+      "http://127.0.0.1" + path,
+      {
+        method: "PUT",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify({ ...claudeScript, idea_id: idea.id }),
+      },
+      { ...reloop.bindings, ...env, LOCAL_MODE: "1" },
+    );
+    const [, current] = await reloop.json<Script>("GET", path);
+    expect(
+      [response.status, await response.json()],
+      "ERROR: no se informó el resultado parcial. POR QUÉ: reintentar puede duplicar el guion. CÓMO: devolvé el documento guardado y un aviso sobre la idea.",
+    ).toEqual([200, { ...current, aviso_idea: expect.stringContaining("Ideas") }]);
+  });
+
+  it.each(["por grabar", "grabado"])("un alta del asistente no puede empezar en %s", async (estado) => {
+    const path = "/api/preproduction/scripts/" + (estado === "grabado" ? "20261229-150003" : "20261229-150004");
+    const [status] = await reloop.json("PUT", path, { headers, json: { ...claudeScript, estado } });
+    expect(status, `${issue}`).toBe(409);
+    expect((await reloop.json("GET", path))[0], `${issue}`).toBe(404);
   });
 });

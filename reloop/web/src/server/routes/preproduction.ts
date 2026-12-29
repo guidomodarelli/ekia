@@ -21,12 +21,13 @@ import {
 } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
 import { signatureOf, confirmRevision, deleteHistory } from "../storage/revisions.ts";
-import { startIdeaForScript } from "../storage/ideas.ts";
+import { missingScriptIdea, readIdeas, startIdeaForScript } from "../storage/ideas.ts";
 import { episodeExists } from "../storage/series.ts";
 import {
   PRE_SCRIPTS,
   PRE_STYLES,
   PRE_TRASH,
+  checkAssistantSave,
   cleanPace,
   editScript,
   isScriptId,
@@ -276,7 +277,12 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     // a style is plain; a script is written only if no other save crossed it (see `changeScript`)
     const checkedStyle = kind === "styles" ? newStyle(body, id, existing as Style | null) : null;
     // a body that is wrong, or that lists a file that is not uploaded, answers 400 before any effect (the idea's)
-    if (kind === "scripts") await settleScriptFiles(c.env, newScript(body, id, existing as Script | null));
+    const signature = signatureOf(c.req);
+    if (kind === "scripts") {
+      const candidate = newScript(body, id, existing);
+      if (signature.author === "claude") checkAssistantSave(existing, candidate);
+      await settleScriptFiles(c.env, candidate);
+    }
     // «Crear guion» on Series: the episode it says it comes from must be there (one kept from an earlier save is not
     // checked again: its series may have been deleted since). Before the idea's effect: a script that is refused
     // leaves everything as it was
@@ -292,15 +298,28 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     // an earlier save is not checked again: the idea may have been deleted since)
     const sentIdea =
       kind === "scripts" && isPlainObject(body) && typeof body.idea_id === "string" ? body.idea_id.trim() : "";
-    if (sentIdea) await startIdeaForScript(c.env, sentIdea, new Date().toISOString());
+    if (sentIdea && !(await readIdeas(c.env)).some((idea) => idea.id === sentIdea)) {
+      fail(404, missingScriptIdea(sentIdea));
+    }
     if (checkedStyle) {
       await writeDocument(c.env, key, checkedStyle);
       return sendJson(c, checkedStyle);
     }
-    const signature = signatureOf(c.req);
     const saved = await changeScript(c.env, id, (current) => newScript(body, id, current), signature);
     // what Claude sends is a whole version; what the page saves by itself is still the person's draft
     if (signature.author === "claude") await confirmRevision(c.env, "scripts", saved, savedAt(saved));
+    // Un rechazo al reintentar la escritura no debe marcar una idea como empezada.
+    if (sentIdea) {
+      try {
+        await startIdeaForScript(c.env, sentIdea, new Date().toISOString());
+      } catch (error) {
+        console.error("preproduction:startIdeaForScript falló después de guardar el guion", error);
+        return sendJson(c, {
+          ...saved,
+          aviso_idea: "El guion se guardó, pero no se pudo actualizar la idea. Verificá su estado en Ideas.",
+        });
+      }
+    }
     return sendJson(c, saved);
   })
   // 28/11/2026: a script goes to the trash as it does from the page (restored with /api/preproduction/restore); a style is deleted

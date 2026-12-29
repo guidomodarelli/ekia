@@ -8,6 +8,7 @@ import { fail, jsonBody, objectOrEmpty, sendJson } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
 import { isScriptId, nextEdited, type Script } from "../storage/preproduction.ts";
 import { applyRecordingCommand, recordingView, type RecordingCommand } from "../storage/recording-session.ts";
+import { signatureOf } from "../storage/revisions.ts";
 import { changeScript, scriptKey } from "../storage/script-documents.ts";
 import { recordingTakes, recordingVideo } from "../storage/recording-takes.ts";
 import { isVideoId } from "../storage/video-meta.ts";
@@ -49,7 +50,7 @@ export const recordingRoutes = new Hono<ReloopEnv>()
         changed.editado = nextEdited(script.editado);
         return changed;
       },
-      { author: "person" },
+      signatureOf(context.req),
     );
     return sendJson(context, recordingView(saved));
   });

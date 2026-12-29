@@ -298,6 +298,11 @@ describe("shared recording progress", () => {
     expect(finished, `${progressError}`).toMatchObject({ currentBlock: null, state: "grabado" });
     const [, stored] = await server.json("GET", `/api/preproduction/scripts/${id}`);
     expect(stored.estado, `${progressError}`).toBe("grabado");
+    const [denied] = await server.json("POST", `/api/recording/${id}`, {
+      headers: { "x-reloop-author": "claude" },
+      json: { version: finished.version, action: "repeat", blockId: "body-1" },
+    });
+    expect(denied, `${progressError}`).toBe(409);
     const [, retake] = await change(id, finished.version, { action: "repeat", blockId: "body-1" });
     expect(retake, `${progressError}`).toMatchObject({
       currentBlock: "body-1",
@@ -305,6 +310,28 @@ describe("shared recording progress", () => {
       retakes: { "body-1": 1 },
     });
     expect([...retake.completedBlocks].sort(), `${progressError}`).toStrictEqual(["closing", "hook-1"]);
+  });
+
+  it.each(["PUT", "POST"] as const)("al corregir con %s una toma terminada vuelve a revisión", async (method) => {
+    const id = method === "PUT" ? "20261229-142301" : "20261229-142302";
+    await save(id, { variantes: [], partes: [{ texto: "Antes." }] });
+    let view = await viewOf(id);
+    for (const blockId of ["hook-1", "body-1", "closing"]) {
+      [, view] = await change(id, view.version, { action: "complete", blockId });
+    }
+    expect(view.state, `${progressError}`).toBe("grabado");
+    const json =
+      method === "PUT"
+        ? { titulo: script.titulo, ganchos: script.ganchos, partes: [{ texto: "Ahora." }], cierre: script.cierre }
+        : { partes: ["Ahora."] };
+    const [status, updated] = await server.json(method, `/api/preproduction/scripts/${id}`, {
+      headers: { "x-reloop-author": "claude" },
+      json,
+    });
+    expect([status, updated], `${progressError}`).toMatchObject([
+      200,
+      { estado: "en revisión", partes: [{ texto: "Ahora." }] },
+    ]);
   });
 
   it("rejects stale and simultaneous edits instead of counting a take twice", async () => {

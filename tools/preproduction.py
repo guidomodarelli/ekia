@@ -63,9 +63,10 @@ guion.json (lo escribe Claude). Usá el formato de la página Guiones con una ap
   "cierres_extra": ["otra opción del mismo pedido para elegir en la página", "…"],   (opcional, hasta 2)
   "descripcion": "una introducción al Reel con párrafos breves, emojis y hashtags si aportan (hasta 2200 caracteres)"
 }
-«En revisión» permite votar y comentar cada frase en Reloop. Conservá el
-estado al corregir el mismo guion. Si omitís «estado», el reemplazo mantiene
-el anterior y un guion nuevo queda «en revisión».
+«En revisión» permite votar y comentar cada frase en Reloop. Solo la persona
+puede pasar el guion a «Por grabar» en Reloop. Un guion nuevo queda en revisión.
+Si cambiás las palabras para grabar, vuelve a revisión. Si omitís «estado»
+y mantenés las palabras, se conserva el estado anterior.
 Los textos llevan solo <em> para la palabra clave.
 Ningún texto se corta: uno que pasa su límite frena el guardado y dice cuál es, cuánto tiene y cuánto se admite (hasta 80
 caracteres el título, 4000 la idea, 30 «palabra» y 200 «que»; el ángulo de un gancho extra, hasta 40).
@@ -1260,6 +1261,8 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     if isinstance(g.get("recursos"), dict) and isinstance(g["recursos"].get("archivos"), list):
         upload_resource_files(gid, g, files)
     saved = reloop.request("PUT", f"/api/preproduction/scripts/{gid}", g)
+    if saved.get("aviso_idea"):
+        warnings.append(saved.pop("aviso_idea"))
     remember_script(gid, saved, candidate, review)
     remember_owner(gid, candidate.get("profile"))
     decision = remember_verdict(gid, saved, verdict, pace, basis)
@@ -1626,7 +1629,7 @@ if __name__ == "__main__":
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMANDO")
     s = commands.add_parser("pace", help="mide tu ritmo de habla"); s.add_argument("files", nargs="*")
     s = commands.add_parser("save", allow_abbrev=False, help="revisa y guarda un guion en Reloop",
-                            description='Sin estado, un guion nuevo queda en revisión y un reemplazo conserva el estado anterior.')
+                            description='Un guion nuevo o con cambios en las palabras para grabar queda en revisión. Solo la persona puede pasarlo a Por grabar.')
     s.add_argument("file"); s.add_argument("--id"); s.add_argument("--open", action="store_true", help="abrirlo en Reloop")
     add_review_options(s)
     s = commands.add_parser("batch", allow_abbrev=False, formatter_class=CommandHelp, help="revisa y guarda varios guiones",

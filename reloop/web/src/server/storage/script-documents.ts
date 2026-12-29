@@ -4,7 +4,7 @@
  * Every save moves `editado` strictly forward (`storage/preproduction.ts`).
  */
 import type { Bindings } from "../env.ts";
-import { PRE_SCRIPTS, type Script } from "./preproduction.ts";
+import { checkAssistantSave, PRE_SCRIPTS, type Script } from "./preproduction.ts";
 import { trackChange, type Signature } from "./revisions.ts";
 import { settleScriptFiles } from "./script-files.ts";
 
@@ -48,7 +48,9 @@ export async function changeScript(
     const existing = stored ? await stored.json<Script>() : null;
     // `change` may edit the script it receives: the history compares with the one that was stored
     const before = existing && structuredClone(existing);
-    const changed = await trackChange(env, "scripts", before, change(existing), {
+    const next = change(existing);
+    if (signature.author === "claude") checkAssistantSave(before, next);
+    const changed = await trackChange(env, "scripts", before, next, {
       ...signature,
       at: new Date().toISOString(),
       previousSavedAt: savedAt(before),

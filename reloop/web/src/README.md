@@ -381,6 +381,8 @@ Convenciones:
 
 ## Páginas con barra lateral
 
+Solo la persona puede pasar un guion a «Por grabar». Si el asistente cambia las palabras que se van a grabar, el guion vuelve a revisión. Un cambio de título conserva el estado. El servidor verifica el autor declarado en cada intento de escritura y rechaza el pase automático incluso al crear el guion.
+
 En Guiones, el resumen del guion abierto reúne estado, tiempos por gancho, intención, formato e idea a la derecha.
 Con poco ancho, «Detalles del guion» permite consultarlos sin achicar las frases.
 
