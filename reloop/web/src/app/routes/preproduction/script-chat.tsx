@@ -26,7 +26,7 @@ export function useAskScriptVariant(id: string | null) {
       return false;
     }
     try {
-      const json = { id: newContentId(), text, variantOf, provider: providerOf(response) };
+      const json = { id: newContentId(), text, mode: "explore" as const, variantOf, provider: providerOf(response) };
       const { messages } = await api.call(api.rpc.api.preproduction.scripts[":id"].chat.$post({ param: { id }, json }));
       await queryClient.cancelQueries({ queryKey: scriptChatKey(id) });
       queryClient.setQueryData(scriptChatKey(id), messages);

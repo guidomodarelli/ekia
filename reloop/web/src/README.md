@@ -216,6 +216,14 @@ Convenciones:
   - En Guiones, conversar no cambia el guion ni crea una versión (`routes/preproduction/script-chat.tsx`,
     `tools/preproduction.py reply`). La conversación sigue al guion a la papelera y vuelve con él.
   - Las reglas de qué espera respuesta están en `comun/document-chat.ts`.
+  - Sobre la caja se elige el modo (`comun/chat-modes.ts`, `document-chat/chat-mode-line.tsx`) y se lee qué va a hacer Faro
+    y sobre qué parte. Vale para el próximo mensaje. Sin elegir es Automático, que interpreta el pedido y, si no queda
+    claro, pregunta con `reply … --clarify` y no propone nada.
+  - Conversar, Criticar y Revisar no admiten propuestas, y Explorar solo admite alternativas. El servidor rechaza lo demás
+    (`checkModes` en `server/storage/proposal-answers.ts`). Los pedidos sobre un fragmento ya mandan el suyo.
+  - Criticar es una opinión informal. Revisar pide una lectura independiente de todo el documento, y el dictamen de un
+    guion se guarda aparte (ver «Lecturas de un guion»). Nada de lo que se conversa lo cambia.
+  - Quien contesta lee qué hacer en cada modo en `MODE_GUIDES` (`tools/document_chats.py`).
   - Si lo elegido está dentro de un solo texto (`data-chat-field`), aparecen Mejorar, Acortar, Alternativas, Preguntar y
     «Más» (`selection-actions.tsx`). Salen de un toque y no tocan el borrador. Lo que cruza varios textos es solo una cita.
   - El fragmento viaja con las palabras de alrededor (`comun/document-selection.ts`). Reloop lo ubica al recibir el

@@ -186,7 +186,14 @@ export function IdeasPage() {
       return false;
     }
     try {
-      const json = { id: newContentId(), text, provider: providerOf(response), ...(variantOf ? { variantOf } : {}) };
+      const mode = variantOf ? ("explore" as const) : ("edit" as const);
+      const json = {
+        id: newContentId(),
+        text,
+        mode,
+        provider: providerOf(response),
+        ...(variantOf ? { variantOf } : {}),
+      };
       await talked(api.call(messagesRoute.$post({ param: { id: idea.id }, json })));
     } catch (sendError) {
       notify.error(`No se pudo mandar el mensaje: ${reasonForPerson(sendError)}`);

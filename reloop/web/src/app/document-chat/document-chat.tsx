@@ -13,6 +13,7 @@ import { cn } from "cn";
 import { SEAT_ATTRIBUTE } from "../../attentive-dock/install.ts";
 import { ASSISTANT_PROVIDERS, providerOf, type AssistantProvider } from "../../comun/assistant-provider.ts";
 import { describeNextAssistant, type AttentiveResponse } from "../../comun/attentive-status.ts";
+import { CHAT_MODES, type ChatMode } from "../../comun/chat-modes.ts";
 import { newContentId } from "../../comun/content-id.ts";
 import {
   cancelledMessages,
@@ -31,6 +32,7 @@ import { DictatedBox, type DictatedBoxTexts } from "../components/dictated-box.t
 import { IS_PHONE } from "../lib/device.ts";
 import { formatScriptDate } from "../routes/preproduction/script-text.ts";
 import { readDraft, saveDraft, withoutSent, type ChatDocument, type ChatDraft } from "./chat-draft.ts";
+import { ChatModeLine, readsEverything } from "./chat-mode-line.tsx";
 import { CommentForm, DocumentComments, useComments } from "./document-comments.tsx";
 import {
   MeaningForm,
@@ -40,7 +42,7 @@ import {
   type TimeLimit,
 } from "./protected-texts.tsx";
 import { SELECTION_REQUESTS, SelectionActions } from "./selection-actions.tsx";
-import { COMMENT_EVENT, selectedIn, selectedName, selectField, showWords, type OpenText } from "./selection-place.ts";
+import { COMMENT_EVENT, selectedIn, selectField, showWords, type OpenText } from "./selection-place.ts";
 import { useChatDock } from "./use-chat-dock.ts";
 
 /** Who wrote each message, as the person reads it. */
@@ -111,10 +113,13 @@ const formatMessageDate = (at: string) => formatScriptDate(Date.parse(at) / 1000
 
 function Message({
   message,
+  informal,
   proposals,
   short = false,
 }: {
   message: ChatMessage;
+  /** It answers a critique, which is never the formal reading. */
+  informal: boolean;
   proposals: ChatProposals;
   short?: boolean;
 }) {
@@ -129,6 +134,9 @@ function Message({
         </span>
         <time dateTime={message.at}>{formatMessageDate(message.at)}</time>
         {message.provider ? <span>· {ASSISTANT_PROVIDERS[message.provider]}</span> : null}
+        {message.mode ? <span>· {CHAT_MODES[message.mode].label}</span> : null}
+        {message.clarify ? <span>· necesita una precisión</span> : null}
+        {informal ? <span>· opinión informal</span> : null}
         {message.cancelled ? <span>· cancelado</span> : null}
       </p>
       {message.quote ? (
@@ -324,14 +332,17 @@ export function DocumentChat({
     hadSelection.current = selected;
   }, [selected]);
 
+  const changeMode = (mode: ChatMode | undefined) => change((current) => ({ ...current, mode }));
+
   /** Sends a message about what is selected: what the person wrote, or one of the usual requests. */
-  async function send(text: string): Promise<void> {
+  async function send(text: string, mode = draft.mode): Promise<void> {
     if (!provider || pending) return;
-    const { quote, place, attempt } = draft;
-    const same = attempt?.text === text && attempt.quote === quote;
-    const sending = { id: same ? attempt.id : newContentId(), text, quote };
+    const { attempt } = draft;
+    const { quote, place } = readsEverything(mode) ? { quote: "", place: undefined } : draft;
+    const same = attempt?.text === text && attempt.quote === quote && attempt.mode === mode;
+    const sending = { id: same ? attempt.id : newContentId(), text, quote, mode };
     change((current) => ({ ...current, attempt: sending }));
-    const about = { ...(quote ? { quote } : {}), ...(quote && place ? { place } : {}) };
+    const about = { ...(mode ? { mode } : {}), ...(quote ? { quote } : {}), ...(quote && place ? { place } : {}) };
     if (await run("send", () => actions.send({ id: sending.id, text, provider, ...about }))) {
       // also when the person changed of document meanwhile
       saveDraft({ kind, id }, withoutSent(readDraft({ kind, id })));
@@ -381,7 +392,7 @@ export function DocumentChat({
     if (resolveAttempt.current?.key !== key) resolveAttempt.current = { key, id: newContentId() };
     const { id: messageId } = resolveAttempt.current;
     const text = ids.length === 1 ? "Resolvé este comentario." : `Resolvé estos ${ids.length} comentarios.`;
-    const sent = await run("send", () => actions.send({ id: messageId, text, provider, comments: ids }));
+    const sent = await run("send", () => actions.send({ id: messageId, text, mode: "edit", provider, comments: ids }));
     if (sent) resolveAttempt.current = null;
     return sent;
   }
@@ -389,15 +400,19 @@ export function DocumentChat({
   async function askAlternatives({ text, quote, place }: LocatedComment): Promise<void> {
     if (!provider || pending) return;
     const { name: _name, ...about } = place;
-    const request = `${SELECTION_REQUESTS.alternatives} Mi comentario sobre esto: ${text}`;
-    await run("send", () => actions.send({ id: newContentId(), text: request, provider, quote, place: about }));
+    const { text: request, mode } = SELECTION_REQUESTS.alternatives;
+    const asked = `${request} Mi comentario sobre esto: ${text}`;
+    await run("send", () => actions.send({ id: newContentId(), text: asked, mode, provider, quote, place: about }));
   }
 
+  const fragment = readsEverything(draft.mode) ? "" : draft.quote;
   const waiting = messages && provider ? waitingMessages(messages) : [];
   // a message stays with the assistant it was sent to until the person asks the new one
   const elsewhere = waiting.filter((message) => (message.provider ?? provider) !== provider).at(-1)?.provider;
   const here = waiting.some((message) => (message.provider ?? provider) === provider);
   const cancelled = messages ? cancelledMessages(messages).length > 0 : false;
+  const critiques = new Set(messages?.flatMap(({ id: asked, mode }) => (mode === "critique" ? [asked] : [])));
+  const isInformal = ({ answers = [] }: ChatMessage) => answers.some((asked) => critiques.has(asked));
   const moved =
     elsewhere && provider
       ? `${here ? "Un mensaje anterior espera a" : "Se lo mandaste a"} ${ASSISTANT_PROVIDERS[elsewhere]} y ahora Faro usa ${ASSISTANT_PROVIDERS[provider]}.`
@@ -474,13 +489,13 @@ export function DocumentChat({
           >
             {messages?.map((message) => (
               <li key={message.id}>
-                <Message message={message} proposals={proposals} />
+                <Message message={message} informal={isInformal(message)} proposals={proposals} />
               </li>
             ))}
           </ol>
         ) : lastAnswer ? (
           <div aria-label="Última respuesta de Faro" role="group" className="mt-1 mb-2.5">
-            <Message message={lastAnswer} proposals={proposals} short />
+            <Message message={lastAnswer} informal={isInformal(lastAnswer)} proposals={proposals} short />
           </div>
         ) : null}
 
@@ -527,25 +542,20 @@ export function DocumentChat({
             {failure}
           </p>
         ) : null}
-        {draft.quote ? (
-          <p className="mb-1.5 flex items-center gap-1 text-[13px] text-muted-foreground">
-            <span className="shrink-0 text-foreground">{selectedName(kind, draft)}</span>
-            <span className="min-w-0 truncate">«{draft.quote}»</span>
-            <IconButton
-              label="Quitar el fragmento elegido"
-              size="icon-xs"
-              icon={<X className="size-3" />}
-              onClick={() => change((current) => ({ ...current, quote: "", place: undefined }))}
-            />
-          </p>
-        ) : null}
-        {draft.quote && draft.place && meaning ? (
+        <ChatModeLine
+          kind={kind}
+          mode={draft.mode}
+          onModeChange={changeMode}
+          selected={fragment ? draft : null}
+          onDropSelection={() => change((current) => ({ ...current, quote: "", place: undefined }))}
+        />
+        {fragment && draft.place && meaning ? (
           <MeaningForm
             saving={pending === "protect"}
             onSave={(condition) => void protect("meaning", condition)}
             onCancel={() => setMeaning(false)}
           />
-        ) : draft.quote && draft.place && draft.comment !== undefined ? (
+        ) : fragment && draft.place && draft.comment !== undefined ? (
           <CommentForm
             id={commentBoxId}
             label="¿Qué cambiarías?"
@@ -556,12 +566,16 @@ export function DocumentChat({
             onSave={(text) => void comment(text)}
             onCancel={() => change((current) => ({ ...current, comment: undefined }))}
           />
-        ) : draft.quote && draft.place ? (
+        ) : fragment && draft.place ? (
           <SelectionActions
             kind={kind}
             disabled={!provider || pending !== null}
-            onAsk={(request) => void send(request)}
+            onAsk={({ text, mode }) => void send(text, mode)}
             onWrite={focusBox}
+            onQuestion={() => {
+              changeMode("talk");
+              focusBox();
+            }}
             onComment={() => change((current) => ({ ...current, comment: current.comment ?? "" }))}
             onProtect={(mode) => (mode === "words" ? void protect(mode) : setMeaning(true))}
           />
