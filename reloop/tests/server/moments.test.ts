@@ -188,7 +188,13 @@ async function addCut(segments: object[]) {
 }
 const expected = (vid: string, script: Script) =>
   server.json<Forecast>("POST", "/api/forecasts/" + vid, {
-    json: { script: script.id, editado_base: script.editado, opening: 1, hypothesis: "Siguen hasta la hora." },
+    json: {
+      script: script.id,
+      editado_base: script.editado,
+      opening: 1,
+      hypothesis: "Siguen hasta la hora.",
+      seen: false,
+    },
   });
 const momentsAt = async (vid: string) => (await server.json<VideoMoments>("GET", `/api/forecasts/${vid}/moments`))[1];
 async function readAs(reason: string) {
