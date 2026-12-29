@@ -10,6 +10,7 @@ import { reasonForPerson } from "../../components/api-error-notice.tsx";
 import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { scriptChatKey, scriptChatQuery } from "../../api/queries/document-chat.ts";
+import type { ProposalRequest } from "../../history/creative-paths.tsx";
 import { historyKeys } from "../../history/history-queries.ts";
 import { CHAT_TEXTS, DocumentChat, type ChatProposals } from "../../document-chat/document-chat.tsx";
 import type { TimeLimit } from "../../document-chat/protected-texts.tsx";
@@ -20,13 +21,13 @@ export function useAskScriptVariant(id: string | null) {
   const api = useApi();
   const queryClient = useQueryClient();
   const response = useAttentiveResponse();
-  return async (text: string, variantOf: string): Promise<boolean> => {
+  return async (text: string, source: ProposalRequest): Promise<boolean> => {
     if (!id || !response) {
       notify.error(CHAT_TEXTS.unknown);
       return false;
     }
     try {
-      const json = { id: newContentId(), text, variantOf, provider: providerOf(response) };
+      const json = { id: newContentId(), text, ...source, provider: providerOf(response) };
       const { messages } = await api.call(api.rpc.api.preproduction.scripts[":id"].chat.$post({ param: { id }, json }));
       await queryClient.cancelQueries({ queryKey: scriptChatKey(id) });
       queryClient.setQueryData(scriptChatKey(id), messages);

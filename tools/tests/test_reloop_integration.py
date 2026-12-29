@@ -2208,6 +2208,21 @@ class ReloopRawIdeasTests(unittest.TestCase):
         _, candidate = self.server.request("GET", f"/api/history/scripts/{script_id}/candidates/{chat['messages'][-1]['proposal']}")
         self.assertEqual(candidate["content"]["partes"][0]["texto"], "Compará con el ticket.")
 
+    def test_exploring_a_past_revision_shows_its_text_to_the_writer(self):
+        script_id = "20261229-151001"
+        path = f"/api/preproduction/scripts/{script_id}"
+        history = f"/api/history/scripts/{script_id}"
+        source = {"titulo": "Los títulos", "ganchos": [{"dice": "¿Cuál abrirías?"}],
+                  "partes": [{"texto": "Compará dos títulos."}]}
+        self.assertEqual(self.server.request("PUT", path, source)[0], 200)
+        self.assertEqual(self.server.request("POST", history, {})[0], 200)
+        self.assertEqual(self.server.request("POST", path, {"partes": ["Solo queda uno."]})[0], 200)
+        query = {"id": "a1b2c3d4e151", "text": "Suena a tutorial", "provider": "claude", "exploreFrom": 1}
+        self.assertEqual(self.server.request("POST", f"{path}/chat", query)[0], 200)
+        shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
+        self.assertIn("Explorá desde V1", shown)
+        self.assertIn("Compará dos títulos.", shown)
+
     def test_alternatives_are_numbered_and_another_take_joins_them(self):
         """`--alternative` keeps each option whole. Asking for another take shows Claude the option and adds one more."""
         script_id, message = "20261229-130500", "a1b2c3d4e5a1"

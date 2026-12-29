@@ -216,6 +216,22 @@ Convenciones:
   - En Guiones, conversar no cambia el guion ni crea una versión (`routes/preproduction/script-chat.tsx`,
     `tools/preproduction.py reply`). La conversación sigue al guion a la papelera y vuelve con él.
   - Las reglas de qué espera respuesta están en `comun/document-chat.ts`.
+- **Explorar otra dirección** en Ideas y Guiones. En «Versiones», elegí en «Hasta» la versión desde la que querés
+  partir. Podés pedir dos desarrollos, otra forma de contar lo que suena a tutorial o cinco enfoques. La conversación
+  recibe la recomendación y su motivo. Si solo querés una opinión usá «Preguntar» sobre el fragmento. Para cambiar
+  esa frase usá «Mejorar» o «Alternativas». Ningún pedido reemplaza lo escrito.
+  - El chat manda `exploreFrom` con el número de una revisión guardada. `pending-chats` muestra su texto y
+    `--alternative` recibe el desarrollo entero en `partes` del guion o `body` de la idea. Las variantes conservan esa
+    base. El servidor rechaza cambiar otros campos en esa exploración o mezclarla con un pedido sobre otra base.
+  - Para conservar una frase de una opción sin aceptar el resto, entrá a «Combinar opciones», elegí sus cambios
+    y abrí «Ver la combinación». Marcá la estrella de esa nueva propuesta. «Descartar propuesta» deja intacto el
+    original. Cada combinación guarda en `origins` los identificadores de las opciones, sus nombres y las partes elegidas.
+    Revisá «Origen de los cambios» antes de aceptar o «Origen de la propuesta» al consultar la versión guardada.
+    Si aceptaste solo una parte, la comparación de versiones muestra qué entró.
+  - «Ver cómo queda» contrasta el texto con la versión abierta y las protecciones. Una alerta señala contradicciones
+    explícitas de cantidad entre apertura y desarrollo, por ejemplo dos títulos frente a uno solo. Verificá la prueba
+    en la toma y las conexiones con el cierre. Guardar crea otra versión. La lectura del texto anterior queda con él.
+    «Deshacer» recupera el contenido como una versión nueva, con su historial.
 - **Lecturas de un guion** (`comun/script-verdicts.ts`, `server/storage/script-verdicts.ts`): cada dictamen vale para
   una apertura con su desarrollo y su cierre, tal como se leyeron.
   - Si cambia el texto, para qué es, el público, las fuentes o el ritmo, la versión vuelve a borrador. La página dice qué

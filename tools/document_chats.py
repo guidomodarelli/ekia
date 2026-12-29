@@ -18,6 +18,12 @@ REPLACE_GUIDE = """\
   entre sí. Reloop las muestra de a una, numeradas, y puede combinar partes de varias. El archivo trae solo lo que cambia,
   entero: {"partes": […]} o {"ganchos": […]} en un guion, {"body": "…"} en una idea, siempre con el --version que figura
   arriba. Si eligió un fragmento, va {"replace": [{"message": "<mensaje>", "text": "…"}]}. También admite "keeps" y "breaks".
+· Al explorar desde una versión, usá --alternative solo con "partes" o "body". Respetá apertura, cierre, hechos y público.
+  Recomendá una opción en --message y explicá con qué escena se comprueba. Si suena a tutorial, cambiá el modo de
+  mostrar la decisión. Conservá las salvedades y comprobá los enlaces con el comienzo y el cierre. Si prometés dos
+  títulos y se ve uno, señalá dónde falta el segundo. No inventes una prueba ni conviertas un rechazo en preferencia.
+  Una tarea sin utilidad para quien mira vuelve a revisión. Si pertenece a la preparación, sacala del texto hablado.
+  Cuando pidan cinco enfoques, distinguí explicación, humor, animación, relato y oferta. Aclará si cambia la intención.
 · Si pide otra variante de una opción, mandá una sola --alternative. Se suma a las que ya tiene y no reemplaza ninguna.
 · Si sobre el fragmento pide una crítica o te hace una pregunta, contestá en --message, sin cambios.
 """
@@ -102,6 +108,11 @@ def print_conversation(messages, waiting, kind, document_id):
             place = message.get("place")
             where = f" ({place['name']}, mensaje {message['id']})" if place else ""
             print(f"    Había elegido este fragmento{where}: «{message['quote']}»")
+        if message.get("exploreFrom") and message["id"] in waiting:
+            number = message["exploreFrom"]
+            revision = reloop.request("GET", f"/api/history/{kind}/{document_id}/{number}")
+            print(f"    Explorá desde V{number}. Usá esta versión aunque haya otra más reciente:")
+            print("    " + json.dumps(revision["content"], ensure_ascii=False))
         if message.get("variantOf") and message["id"] in waiting:
             print_option(kind, document_id, message["variantOf"])
         if message.get("proposal"):

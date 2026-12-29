@@ -19,6 +19,8 @@ export interface ChatMessage {
   proposal?: string;
   /** The proposal the person wants another take on. The new one joins its set. */
   variantOf?: string;
+  /** The confirmed version whose development the person wants to explore. */
+  exploreFrom?: number;
   /** When it was written, ISO UTC. */
   at: string;
   /** Who it was sent to, or who answered. */
@@ -43,6 +45,8 @@ export interface ChatMessageDraft {
   quote?: string;
   place?: SelectedPlace;
   variantOf?: string;
+  /** The confirmed version whose development the person wants to explore. */
+  exploreFrom?: number;
   provider: AssistantProvider;
 }
 

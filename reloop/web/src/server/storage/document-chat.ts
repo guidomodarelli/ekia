@@ -99,7 +99,18 @@ export function withPersonMessage(
   const { variantOf } = body;
   if (variantOf !== undefined && !(typeof variantOf === "string" && isContentId(variantOf)))
     return fail(400, NOT_A_PROPOSAL);
-  const about = { ...(quote ? { quote } : {}), ...place, ...(variantOf ? { variantOf } : {}) };
+  const { exploreFrom } = body;
+  if (
+    exploreFrom !== undefined &&
+    (typeof exploreFrom !== "number" || !Number.isSafeInteger(exploreFrom) || exploreFrom < 1 || variantOf || quote)
+  )
+    return fail(400, "Elegí una sola versión para explorar sin seleccionar un fragmento.");
+  const about = {
+    ...(exploreFrom ? { exploreFrom } : {}),
+    ...(quote ? { quote } : {}),
+    ...place,
+    ...(variantOf ? { variantOf } : {}),
+  };
   return [...messages, { id, author: "person", text, ...about, at, provider }];
 }
 

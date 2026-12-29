@@ -64,6 +64,7 @@ import { PlaceField } from "./place-field.tsx";
 import { optionPicks, placedPicks, waitingPhrase, type WaitingPhrase } from "./proposal-picks.ts";
 import { NOTHING_DECIDED, ProposalReview, type ProposalDecisions } from "./proposal-review.tsx";
 import { VersionFiguresTable } from "./version-figures.tsx";
+import { AcceptedOrigin, ExploreVersion, Origins, PromiseCheck, type ProposalRequest } from "./creative-paths.tsx";
 import { FavoriteToggle, useChangeMark, VersionNotes } from "./version-marks.tsx";
 import { VersionComparison, Words, type ComparisonLayout } from "./version-comparison.tsx";
 
@@ -104,7 +105,7 @@ export interface DocumentHistoryProps {
   /** Asks Faro about the document and answers whether it was sent. Absent where nobody can be asked. */
   onAsk?: ((request: string) => Promise<boolean>) | undefined;
   /** Asks Faro for another take on a proposal and answers whether it was sent. */
-  onVariant?: ((request: string, candidate: string) => Promise<boolean>) | undefined;
+  onVariant?: ((request: string, source: ProposalRequest) => Promise<boolean>) | undefined;
   /** Opens on this proposal instead of the last changes. */
   proposal?: string | null;
   /** The button that opens it. Saving a version draws the page again, and the focus has to go back there. */
@@ -197,7 +198,7 @@ function HistoryBody({ target, approved, onChanged, onAsk, onVariant, proposal }
   const askVariant = useMutation({
     mutationKey: ["history", "variant"],
     mutationFn: ({ request, candidate }: { request: string; candidate: string }) =>
-      onVariant ? onVariant(request, candidate) : Promise.resolve(false),
+      onVariant ? onVariant(request, { variantOf: candidate }) : Promise.resolve(false),
     onSuccess: (sent) => {
       if (sent)
         setNotice(
@@ -284,6 +285,7 @@ function HistoryBody({ target, approved, onChanged, onAsk, onVariant, proposal }
   }
 
   // an answer with several is named after the first one, which may already be decided
+  const selected = data.revisions.find(({ number }) => number === pair.to);
   const requested = view.name === "proposal" ? view.candidate : null;
   const option =
     data.candidates.find(({ id }) => id === requested) ??
@@ -355,10 +357,16 @@ function HistoryBody({ target, approved, onChanged, onAsk, onVariant, proposal }
                 <VersionNotes
                   key={pair.to}
                   number={pair.to}
-                  mark={data.revisions.find(({ number }) => number === pair.to)?.mark}
+                  mark={selected?.mark}
                   onChange={(change) => changeMark.mutate({ number: Number(pair.to), change })}
                 />
               )}
+              {selected?.source?.candidate ? (
+                <AcceptedOrigin key={selected.source.candidate} id={selected.source.candidate} target={target} />
+              ) : null}
+              {pair.to !== "now" && onVariant ? (
+                <ExploreVersion key={pair.to} number={pair.to} ask={onVariant} />
+              ) : null}
               {pair.from === pair.to ? null : <VersionFiguresTable target={target} version={data.version} {...pair} />}
               <Comparison
                 key={`${pair.from}-${pair.to}`}
@@ -810,6 +818,7 @@ function Proposal({
       {title.endsWith(`V${candidate.data.base}`) ? null : (
         <p className="mt-1 mb-0 text-sm text-muted-foreground">Sale de V{candidate.data.base}</p>
       )}
+      <Origins origins={candidate.data.origins} />
       <ProposalReview
         {...review}
         original={original}
@@ -938,6 +947,7 @@ function RecoveryPreview({
             {history.draft ? ` Lo que tenés ahora queda como V${nextNumber(history) - 1}.` : null}
             {approved ? " Si cambian las palabras, el guion vuelve a «En revisión»." : null}
           </p>
+          <PromiseCheck result={result} />
           {recovery.split?.length ? (
             <Notice tone="warning" title="Sumás solo una parte de cambios que van juntos.">
               {recovery.split.map(({ names }) => names.join(" va con ")).join(". ")}. Leé cómo queda antes de guardar.

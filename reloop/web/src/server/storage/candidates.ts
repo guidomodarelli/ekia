@@ -87,7 +87,16 @@ export async function pendingCandidates(env: Bindings, kind: DocumentKind, id: s
   for (const one of all) if (one.number === 1) started.set(setOf(one), one.at);
   return all
     .filter(({ decision }) => !decision)
-    .map(({ content: _content, document: _document, applying: _applying, ...summary }) => summary)
+    .map(
+      ({
+        content: _content,
+        document: _document,
+        applying: _applying,
+        origins: _origins,
+        exploring: _exploring,
+        ...summary
+      }) => summary,
+    )
     .sort(
       (first, second) =>
         started.get(setOf(second))!.localeCompare(started.get(setOf(first))!) ||

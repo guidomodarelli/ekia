@@ -41,6 +41,12 @@ const ONLY_THE_FRAGMENT = "La persona eligió un fragmento: cada alternativa va 
 const LOST_WHILE_WRITING =
   "El fragmento cambió mientras lo preparabas. Contestá sin reemplazo y pedile que lo vuelva a elegir.";
 
+const ONLY_BODY =
+  "Para explorar otra dirección, mandá solo alternativas del desarrollo. Conservá el comienzo y el cierre.";
+
+const hasDirectChange = (sent: Record<string, unknown>) =>
+  ["replace", "title", "body", "tags"].some((field) => Object.hasOwn(sent, field));
+
 const approachOf = ({ approach }: Record<string, unknown>) => (typeof approach === "string" ? approach.trim() : "");
 
 /**
@@ -59,7 +65,17 @@ export async function answerWithProposal<Answer>(
 ): Promise<Answer> {
   const at = new Date().toISOString();
   const answer = withReply(messages, sent, at).at(-1)!;
-  const answered = answeredBy(messages, answer);
+  const answered = answeredBy(messages, answer).filter(({ cancelled }) => !cancelled);
+  const exploring = answered.filter(({ exploreFrom }) => exploreFrom !== undefined);
+  if (exploring.length) {
+    if (hasDirectChange(sent)) fail(400, ONLY_BODY);
+    if (
+      sent.alternatives !== undefined &&
+      (new Set(exploring.map((message) => message.exploreFrom)).size > 1 ||
+        answered.some(({ place, variantOf }) => place || variantOf))
+    )
+      fail(409, "Hay pedidos con orígenes distintos. Respondé primero al pedido anterior.");
+  }
   const made = sent.alternatives === undefined ? [] : await proposeAlternatives(env, live, answered, sent, author);
   if (!made.length) {
     const candidate =
@@ -77,6 +93,18 @@ export async function answerWithProposal<Answer>(
 
 /** A proposal the person wants another take on, with what its set has and the text it was written from. */
 async function variantBase(env: Bindings, { kind, document }: LiveDocument, answered: readonly ChatMessage[]) {
+  const from = answered.find(({ exploreFrom }) => exploreFrom !== undefined)?.exploreFrom;
+  if (from !== undefined) {
+    const revision =
+      (await readRevision(env, kind, document.id, from)) ??
+      fail(409, "No encontré esa versión. Volvé a abrir Versiones.");
+    return {
+      set: undefined,
+      base: { content: revision.content, number: () => Promise.resolve(revision.number) },
+      known: [],
+      exploring: true,
+    };
+  }
   const asked = answered.flatMap(({ variantOf }) => variantOf ?? []).at(-1);
   const all = asked ? await allCandidates(env, kind, document.id) : [];
   const original = all.find(({ id }) => id === asked);
@@ -85,6 +113,7 @@ async function variantBase(env: Bindings, { kind, document }: LiveDocument, answ
   const set = setOf(original);
   return {
     set,
+    exploring: !!original.exploring,
     base: { content: revision.content, number: () => Promise.resolve(revision.number) } satisfies ProposalBase,
     known: all.filter((one) => setOf(one) === set).map(({ content }) => content),
   };
@@ -104,7 +133,7 @@ async function proposeAlternatives(
   author: RevisionAuthor,
 ): Promise<Candidate[]> {
   const { kind, document } = live;
-  if (["replace", "title", "body", "tags"].some((field) => Object.hasOwn(rest, field))) fail(400, ONLY_ALTERNATIVES);
+  if (hasDirectChange(rest)) fail(400, ONLY_ALTERNATIVES);
   const sent = Array.isArray(alternatives) && alternatives.every(isPlainObject) ? alternatives : [];
   const named = sent.every((one) => approachOf(one) && approachOf(one).length <= MAX_APPROACH_LENGTH);
   if (!sent.length || sent.length > MAX_OPTIONS_PER_ANSWER || !named) fail(400, NOT_ALTERNATIVES);
@@ -113,6 +142,11 @@ async function proposeAlternatives(
   const selected = answered.some(({ place }) => place);
   const checked: Awaited<ReturnType<typeof checkedProposal>>[] = [];
   for (const { approach: _approach, keeps, breaks, replace, ...text } of sent) {
+    if (
+      variant?.exploring &&
+      (replace !== undefined || Object.keys(text).some((key) => key !== (kind === "scripts" ? "partes" : "body")))
+    )
+      fail(400, ONLY_BODY);
     if (selected && replace === undefined) fail(400, ONLY_THE_FRAGMENT);
     if (replace === undefined && !variant) {
       if (typeof version !== "string") fail(400, NO_VERSION);
@@ -132,7 +166,16 @@ async function proposeAlternatives(
     const option = { set: variant?.set ?? ids[0]!, order, approach: approachOf(sent[order]!) };
     const id = ids[order]!;
     made.push(
-      await saveCandidate(env, { id, document: { kind, id: document.id }, base: number, author, at, option, ...one }),
+      await saveCandidate(env, {
+        id,
+        document: { kind, id: document.id },
+        base: number,
+        author,
+        at,
+        option,
+        ...(variant?.exploring ? { exploring: true } : {}),
+        ...one,
+      }),
     );
   }
   return made;
