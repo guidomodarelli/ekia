@@ -65,12 +65,12 @@ it("links a script to the actual idea and refreshes a title without sending the 
       key: "script:" + scriptId,
       title: "Un tema",
       parents: ["idea:" + idea.id],
-      stage: "record",
+      stage: "review",
     }),
   );
   expect(JSON.stringify(first), `${scriptError}`).not.toContain("El diálogo de la pieza");
   expect((await server.json("PUT", path, { json: { ...script, titulo: "Un cambio" } }))[0], `${scriptError}`).toBe(200);
-  expect(await asset("script:" + scriptId), `${scriptError}`).toMatchObject({ title: "Un cambio" });
+  expect(await asset("script:" + scriptId), `${scriptError}`).toMatchObject({ title: "Un cambio", stage: "review" });
 });
 it("keeps approval separate from a reversible manual publication and ignores discarded and hidden assets", async () => {
   const vid = await addVideo(server, { status: "approved" });
