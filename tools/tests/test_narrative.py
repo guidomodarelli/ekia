@@ -253,3 +253,31 @@ def test_generated_headline_preserves_quantities_without_anchoring_an_unrelated_
 
     story = _story(Rephrasing(), [source], [6], {}, {}, "vertical", {})
     assert " ".join(story["hook"]) == headline, diagnostic("Una palabra vecina se confundió con la unidad de la cifra.")
+
+
+@pytest.mark.parametrize("figure", ["30 minutos", "treinta minutos", "media hora"])
+def test_the_same_figure_is_noticed_in_any_spelling(figure):
+    advice = warnings(script(f"¿Querés ahorrar {figure}?", ["Mirá este ejemplo con un auto.", "Es un Audi A3 2020."]))
+    assert advice.count("story.figure") == 1 and f"«{figure}»" in advice, diagnostic(
+        "Una cifra escrita con palabras pasó sin pedir respaldo, o un modelo se tomó por una cifra.")
+
+
+@pytest.mark.parametrize("headline, refused", [
+    ("Media hora por pedido", False), ("30 minutos por pedido", False), ("Tres pasos por pedido", False),
+    ("3 pasos por pedido", False), ("Cuarenta minutos por pedido", True), ("30 clientes por pedido", True),
+])
+def test_a_headline_can_respell_a_figure_and_never_change_it(headline, refused):
+    from director.direction import _story
+
+    class Respelled:
+        def ask(self, system, prompt, schema, **options):
+            return {"hook": headline, "summary": "El taller", "emotion": "neutral"}
+
+    def compose():
+        return _story(Respelled(), ["Son tres pasos y necesitaba treinta minutos para cada pedido."], [6], {}, {}, "vertical", {})
+
+    if refused:
+        with pytest.raises(RuntimeError, match="cifra"):
+            compose()
+    else:
+        assert " ".join(compose()["hook"]) == headline, diagnostic("Se rechazó la misma cifra escrita de otra forma.")
