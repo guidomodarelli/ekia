@@ -302,13 +302,21 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
 
       // Reloop gets it, but its answer never arrives
       const path = `**/api/preproduction/scripts/${id}/chat`;
-      let drop = true;
+      let drop = false;
+      const posted: string[] = [];
       await page.route(path, async (route) => {
-        if (route.request().method() !== "POST" || !drop) return route.continue();
+        const sending = route.request().method() === "POST";
+        if (sending) posted.push((route.request().postDataJSON() as { id: string }).id);
+        // until it is sent again, the page cannot find out that Reloop has it
+        if (!sending && posted.length === 1) return route.abort("connectionreset");
+        if (!sending || !drop) return route.continue();
         await route.fetch();
         await context.setOffline(true);
         await route.abort("connectionreset");
       });
+      await select(page.getByText(LINES[0]!, { exact: true }).first());
+      await chatOf(page).getByText(`Sobre «${LINES[0]}»`).waitFor();
+      drop = true;
       await boxOf(page).fill("Un solo mensaje");
       await send(page);
       await chatOf(page)
@@ -319,12 +327,13 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       await boxOf(page).fill("Un solo mensaje");
       drop = false;
       await context.setOffline(false);
-      await send(page).catch(() => undefined);
+      await send(page);
       await expect.poll(() => boxOf(page).inputValue(), { message: resent, timeout: 15_000 }).toBe("");
       expect(
-        (await scriptChat(page, id)).map(({ text }) => text),
+        (await scriptChat(page, id)).map(({ text, quote }) => [text, quote]),
         `${resent}`,
-      ).toEqual(["Un solo mensaje"]);
+      ).toEqual([["Un solo mensaje", LINES[0]]]);
+      expect(posted, `${resent}`).toEqual([posted[0], posted[0]]);
 
       // choosing another assistant does not hand it over
       await choose(page, "codex");

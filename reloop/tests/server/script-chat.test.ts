@@ -65,6 +65,21 @@ describe("the conversation about a script", () => {
     expect(history.revisions).toHaveLength(1);
   });
 
+  it("keeps every message when several devices write at once", async () => {
+    const id = "20261229-113000";
+    await reloop.json("PUT", `/api/preproduction/scripts/${id}`, {
+      json: { titulo: "Guion compartido", ganchos: [{ dice: "Mirá la hora." }], partes: [{ texto: "Compará." }] },
+      headers: { "x-reloop-author": "claude" },
+    });
+    const ids = ["dddddddddd01", "dddddddddd02", "dddddddddd03"];
+    const answers = await Promise.all(ids.map((message) => say(id, message, `Mensaje ${message}`)));
+    expect(answers.map(([status]) => status)).toEqual([200, 200, 200]);
+    const kept = await conversation(id);
+    expect(kept).toHaveLength(ids.length);
+    expect(new Set(kept.map((message) => message.id))).toEqual(new Set(ids));
+    await post(id, "/cancel");
+  });
+
   it("answers what Faro read, and what came in the middle keeps waiting", async () => {
     await say(FIRST, "aaaaaaaaaaab", "¿Y el cierre?");
     const [, answered] = await post(FIRST, "/reply", { answers: "aaaaaaaaaaaa", message: "Sí, se entiende." });
