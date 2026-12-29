@@ -40,6 +40,20 @@ Comprobalo con `auto_edit.py finish "primera.work/draft.json" --check`. Muestra 
 
 Si falta un valor, dejalo en `null` mientras lo pedís. «?» o «pendiente» también cuentan como ausentes. La edición se detiene y nombra el dato que falta. EKIA nunca lo completa por su cuenta.
 
+### El mismo auto en dos escenas
+
+Usá el mismo `case` en las dos y los valores no pueden diferir. Si la consulta y la ficha necesitan casos separados porque llevan datos distintos, EKIA compara los que tienen en común. Un año diferente detiene la edición e indica las dos frases.
+
+| Situación | Qué anotar en cada caso |
+| --- | --- |
+| Es el mismo auto y un dato quedó mal | Corregí el valor. |
+| Son dos autos que se comparan | Un `entity` distinto, como `"el A3"` y `"el Gol"`. |
+| Es el mismo y el dato cambia en la historia, como un estado | El mismo `entity`, y el dato en `changes` del segundo. Las escenas que siguen se comparan con el último valor. |
+
+Cada escena devuelve su `entity` y `continuity`, con la pausa y si el tema se conservó, cambió o quedó sin resolver. Entre dos escenas del mismo auto, el primer plano se estira para cubrir una pausa menor a 0,70 s. Una escena sin `case` queda sin resolver.
+
+Los tiempos salen de la voz. Si preparás otro corte con las mismas frases, EKIA vuelve a calcular las pausas y la continuidad.
+
 ## La escena
 
 | Campo | Qué va |
@@ -66,4 +80,4 @@ Las letras de una imagen ya están dibujadas y EKIA no las lee. Si la descripci�
 
 ## Pruebas
 
-Desde `tools/`, `python -m pytest -n 0 tests/test_director_concepts.py`.
+Desde `tools/`, `python -m pytest -n 0 tests/test_director_concepts.py tests/test_subject_continuity.py`.

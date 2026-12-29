@@ -64,6 +64,8 @@ def reviewed_group(folder, *, profile="estudio", scope="focused", subniche="Desc
         scripts.append(script)
         measured = video(vid, views)
         measured["result"]["values"].update(inquiries=(4, 8, 3, 4, 9)[index], reach=views,
+                                              origins={"inquiries": {"kind": "code", "reference": "MULTA",
+                                                                     "count": (4, 8, 3, 4, 9)[index]}},
                                               **{"from": "2026-12-01", "to": "2026-12-08"})
         assets.extend([measured, script_asset(script_id, vid)])
         review = dict(scope=scope, topic="Comprobantes", need="Comparar dos horas", subniche=subniche,
@@ -162,10 +164,19 @@ class ReelLearningsTests(unittest.TestCase):
                     self.assertEqual(results[scope][key], value, msg=diagnostic(*COMPARISON_ISSUE))
         text = printed(assets, scripts, workspace=self.folder, profile="estudio")
         self.assertIn("Hipótesis", text, msg=diagnostic(*COMPARISON_ISSUE))
-        self.assertIn("consultas cada 1.000 reproducciones", text, msg=diagnostic(*COMPARISON_ISSUE))
+        self.assertIn("consultas con origen comprobable cada 1.000 reproducciones", text, msg=diagnostic(*COMPARISON_ISSUE))
+
+    def test_an_inquiry_counts_for_a_video_only_with_its_origin(self):
+        origin = {"inquiries": {"kind": "code", "reference": "MULTA", "count": 2}}
+        for extra, note in (({}, "Consultas: 5 (sin atribución)"), ({"origins": origin}, "Consultas: 5 (2 con origen comprobable)"),
+                            ({"inquiries": 0}, "Consultas: 0 ·")):
+            with self.subTest(note=note):
+                measured = video("1", 120)
+                measured["result"]["values"].update({"inquiries": 5, "conversion": 1, **extra})
+                self.assertIn(note, printed([measured]), msg=diagnostic(*COMPARISON_ISSUE))
 
     def test_missing_incomparable_or_repeated_results_do_not_trigger_advice(self):
-        for field, value in (("views", 0), ("inquiries", None), ("campaign", "Especial"),
+        for field, value in (("views", 0), ("inquiries", None), ("origins", None), ("campaign", "Especial"),
                              ("platform", "tiktok"), ("account", "otra"), ("distribution", "paid"),
                              ("audience", "Otra"), ("to", "2026-12-02")):
             with self.subTest(field=field):

@@ -10,6 +10,8 @@ MIN_EXAMPLES = 2
 RATE_SCALE = 1000
 GOALS = {"vender": "inquiries", "educar": "saves", "inspirar": "comments", "entretener": "completion"}
 RATES = {"inquiries", "saves", "comments"}
+# they happen outside the network: without an origin nobody knows whether they came from the video
+ORIGIN_METRICS = {"inquiries", "conversions"}
 
 
 def measurement_window(values):
@@ -20,8 +22,15 @@ def measurement_window(values):
     return None if not start and not end else f"{start or ''}/{end or ''}"
 
 
+def attributed(values, metric):
+    """How many came from this video for sure: none needs no proof, and without an origin it is unknown."""
+    if metric not in ORIGIN_METRICS or not values.get(metric):
+        return values.get(metric)
+    return ((values.get("origins") or {}).get(metric) or {}).get("count")
+
+
 def _score(values, metric):
-    value = values.get(metric)
+    value = attributed(values, metric)
     if metric in RATES:
         views = values.get("views")
         return RATE_SCALE * value / views if views and value is not None else None

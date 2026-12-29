@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
 import { ApiProvider } from "../../web/src/app/api/api-context.tsx";
 import { ReferenceSection } from "../../web/src/app/components/outcomes/reference-section.tsx";
-import type { Reference } from "../../web/src/comun/references.ts";
+import type { Outcome } from "../../web/src/comun/outcomes.ts";
+import type { Reference, SalesState } from "../../web/src/comun/references.ts";
 import { startFakeReloop, type FakeReloop, type FakeRoutes } from "./fake-reloop.ts";
 
 const guide =
@@ -20,6 +21,8 @@ const empty: Reference = {
   videos: [],
   metrics: [],
   unmatched: [],
+  unattributed: [],
+  sales: null,
   leftOut: [],
   differences: { seconds: null, field: {}, untold: 0 },
 };
@@ -34,7 +37,7 @@ afterEach(async () => {
   cleanup();
   await server?.stop();
 });
-async function show(reference: Partial<Reference>, routes: FakeRoutes = {}) {
+async function show(reference: Partial<Reference>, routes: FakeRoutes = {}, measured: Outcome = {}) {
   server = await startFakeReloop({ [path]: { status: 200, body: { ...empty, ...reference } }, ...routes });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -42,7 +45,7 @@ async function show(reference: Partial<Reference>, routes: FakeRoutes = {}) {
         <ReferenceSection
           vid={VID}
           revision={1}
-          values={{ platform: "instagram", account: "planillas", distribution: "organic" }}
+          values={{ platform: "instagram", account: "planillas", distribution: "organic", ...measured }}
         />
       </ApiProvider>
     </QueryClientProvider>,
@@ -103,6 +106,32 @@ it("says where to complete what this video does not say", async () => {
   expect(note.textContent).toContain("Con «Corregir la última» completá «Distribución» y «Días publicado».");
   expect(note.textContent).toContain("«Para qué es» sale del guion");
   expect(screen.queryByText(/Todavía no hay referencia/)).toBeNull();
+});
+
+it.each<[SalesState, Outcome, string]>([
+  [
+    "met",
+    {
+      views: 120,
+      inquiries: 5,
+      conversions: 1,
+      origins: { inquiries: { kind: "code", reference: "PLANILLA", count: 3 } },
+    },
+    "Cumplió lo que buscaba, vender: 3 consultas con origen comprobable. Tuvo 120 reproducciones.",
+  ],
+  [
+    "unattributed",
+    { views: 9000, inquiries: 4 },
+    "No se sabe si vendió: 4 consultas sin atribución. Que hayan llegado después de publicar no prueba que vinieran de este video.",
+  ],
+  ["none", { inquiries: 0 }, "Es para vender y todavía no trajo consultas ni conversiones."],
+  ["unmeasured", { views: 9 }, "Es para vender y falta anotar si trajo consultas o conversiones."],
+])("says whether a video made to sell did it: %s", async (sales, measured, text) => {
+  await show({ intent: "vender", sales }, {}, measured);
+  expect(
+    await screen.findByText(text),
+    `ERROR: atribuyó una venta sin prueba o escondió una probada. ${guide}`,
+  ).toBeTruthy();
 });
 
 it("tries again after a failure", async () => {
