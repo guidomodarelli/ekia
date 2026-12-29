@@ -1,3 +1,4 @@
+import { AttentionMap } from "./attention-map.tsx";
 import { outcomeDecimal } from "./outcome-number.ts";
 import { RetentionCurve } from "./retention-curve.tsx";
 import { useState, type ReactNode } from "react";
@@ -7,6 +8,7 @@ import {
   bases,
   daysLive,
   distributions,
+  firstSavedAt,
   metrics,
   metricGroups,
   metricNames,
@@ -26,6 +28,7 @@ import {
 const show = (value: number | null | undefined, empty = "—") =>
   value == null ? empty : outcomeDecimal(value, "display");
 
+const listed = new Intl.ListFormat("es", { type: "conjunction" });
 const savedAt = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short" });
 
 const dateLabel = (day: string) => day.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
@@ -40,7 +43,8 @@ function attribution(values: Outcome, key: Metric) {
 /** What proves where the inquiries and the sales came from. */
 function Origins({ values }: { values: Outcome }) {
   const told = originMetrics.flatMap((key) => (values.origins?.[key] ? [{ key, ...values.origins[key] }] : []));
-  if (!told.length) return null;
+  const unproven = (["conversion", "costPerCustomer"] as const).filter((key) => values[key] !== undefined);
+  if (!told.length && !unproven.length) return null;
   return (
     <ul className="m-0 mt-2 list-none space-y-1 p-0 text-xs text-muted-foreground wrap-anywhere">
       {told.map(({ key, kind, reference }) => (
@@ -48,6 +52,9 @@ function Origins({ values }: { values: Outcome }) {
           {metrics[key]} · {originKinds[kind]}: {reference}
         </li>
       ))}
+      {unproven.length ? (
+        <li>{listed.format(unproven.map((key) => metrics[key]))}: como se anotó, sin comprobar de dónde vino.</li>
+      ) : null}
     </ul>
   );
 }
@@ -221,10 +228,12 @@ function Measurements({ values, peer }: { values: Outcome; peer: Results["compar
 
 /** Only the latest revision can be paired with the current results of other videos. */
 export function OutcomeView({
+  vid,
   results,
   current,
   children,
 }: {
+  vid: string;
   results: Results;
   current: Revision;
   /** What is said of the latest measurement. Another one in sight has other numbers. */
@@ -274,6 +283,12 @@ export function OutcomeView({
           </p>
         ) : null}
         <Measurements values={entry.values} peer={latest ? peer : undefined} />
+        <AttentionMap
+          vid={vid}
+          curve={entry.values.retentionBySecond}
+          origin={contextOf(entry.values)}
+          when={{ savedAt: firstSavedAt(results.history, entry), capturedAt: entry.values.capturedAt }}
+        />
       </div>
       {latest ? children : null}
     </>

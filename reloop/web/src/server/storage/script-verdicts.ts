@@ -21,18 +21,11 @@ import {
 import type { RevisionContent, RevisionSummary } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
-import {
-  DEFAULT_PACE,
-  openingsOf,
-  PACE_KEY,
-  readingBasisOf,
-  type Hook,
-  type PaceRecord,
-  type Script,
-} from "./preproduction.ts";
+import { openingsOf, readingBasisOf, type Hook, type Script } from "./preproduction.ts";
 import { readProtections } from "./protections.ts";
 import { listRevisions, readRevision, revisionOfDraft, withContent } from "./revisions.ts";
 import { signalsOf } from "./script-signals.ts";
+import { measuredPace } from "./speaking-pace.ts";
 import { isShortText } from "./short-text.ts";
 
 const VERDICTS = "preproduction/verdicts/";
@@ -181,16 +174,15 @@ const PART_OF_CHANGE: Partial<Record<ReadingChange, string>> = { opening: "hook"
 
 /** What the page shows when a script is opened: which versions were read as they are now, and with what result. */
 export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptVerdicts> {
-  const [versions, verdicts, stored, protections] = await Promise.all([
+  const [versions, verdicts, pace, protections] = await Promise.all([
     versionsOf(script),
     listVerdicts(env, script.id),
-    env.VIDEOS.get(PACE_KEY),
+    measuredPace(env),
     readProtections(env, "scripts", script.id),
   ]);
   // a late report is of an older text: it does not take the place of a reading of a later one
   const newest = [...verdicts];
   newest.sort((first, second) => second.revision - first.revision);
-  const pace = (stored ? (await stored.json<PaceRecord>()).valor : 0) || DEFAULT_PACE;
   return {
     editado: script.editado,
     versions: await Promise.all(

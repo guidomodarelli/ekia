@@ -212,9 +212,6 @@ export function readingBasisOf(sent: unknown): ReadingBasis | undefined {
 export const openingsOf = ({ ganchos, variantes }: Pick<Script, "ganchos" | "variantes">): string[] =>
   [ganchos[0], ...(variantes ?? [])].map(({ dice }) => dice);
 
-export const PACE_KEY = "preproduction/pace.json";
-/** Words per second while nobody measured a voice. */
-export const DEFAULT_PACE = 2.7;
 /** The speaking pace (`preproduction/pace.json`): words per second, where it was measured and when. */
 export interface PaceRecord {
   valor: number;
