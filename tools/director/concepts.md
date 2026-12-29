@@ -59,7 +59,7 @@ Los tiempos salen de la voz. Si preparás otro corte con las mismas frases, EKIA
 | Campo | Qué va |
 | --- | --- |
 | `phrase` | Las palabras como se dicen en el corte. Si se repiten, numerá `occurrence` desde 1. |
-| `component` | El `id` de `catalog.json` que se ve durante la frase. |
+| `component` | El `id` de `catalog.json` que se ve durante la frase, o una [pantalla](screens.md) con su contenido en `screen`. |
 | `purpose`, `action`, `result` | Para qué está, qué pasa en la imagen y qué tiene que entenderse. |
 | `case`, `shows` | El caso y, por cada dato, la palabra de la frase que lo nombra. Se omiten si la escena no muestra datos. |
 | `hold` | Opcional. Segundos que el plano sigue después de la frase, para terminar de leer. |
@@ -70,7 +70,8 @@ Los tiempos salen de la voz. Si preparás otro corte con las mismas frases, EKIA
 
 | Necesitás | Pedí | Cómo |
 | --- | --- | --- |
-| Una consulta, un formulario, un documento o un calendario con sus datos | Una imagen o un video propio que ya los muestre | Sumá la carpeta con `--assets` al preparar el borrador y usá su `id`. Ver [la biblioteca](library.md). |
+| Un comentario, un mensaje, una respuesta, un aviso o una publicación | `comment`, `message`, `reply`, `notice` o `post` | Escribí el contenido en `screen`. Ver [las pantallas](screens.md). |
+| Un formulario, un documento o un calendario con sus datos | Una imagen o un video propio que ya los muestre | Sumá la carpeta con `--assets` al preparar el borrador y usá su `id`. Ver [la biblioteca](library.md). |
 | Un objeto que cambia de estado, sin texto | Una plantilla 3D | Con `--graphics 3d` o `auto`. Ver [las plantillas](scenes.md). No admite `shows`. |
 | Destacar la palabra que se está diciendo | Una marca en `cues` | Ver [la guía de edición](../editorial/plan.md). |
 | El comentario al que responde el video, desde el primer segundo | `--comment "…"` | Necesita el estilo kinético. |
