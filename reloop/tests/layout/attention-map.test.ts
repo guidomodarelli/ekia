@@ -59,6 +59,7 @@ async function addMeasured({ request }: Page): Promise<string> {
       editado_base: script.editado,
       opening: 1,
       hypothesis: "Siguen hasta la hora.",
+      seen: false,
       risk: { quote: "la hora", reason: "Llega tarde." },
     },
   });
