@@ -56,9 +56,12 @@ def test_a_comment_is_read_whole_with_its_accents_and_signs():
 
 @pytest.mark.parametrize("component", MESSAGES)
 def test_a_long_name_and_text_never_cover_each_other_or_leave_the_screen(component):
-    quoted = {"quoted": {"name": LONG_NAME, "text": "¿Y el {modelo}?"}} if component == "reply" else {}
+    quoted = {"quoted": {"name": "Julia", "text": "¿Y el {modelo}?"}} if component == "reply" else {}
     sheet = compose(screen(component, name=LONG_NAME, text="¿Sale {precio} por un {marca} {modelo} {año} a las {hora}?", **quoted))
     pieces = list(boxes(sheet))
+    if component == "reply":
+        assert "Julia ¿Y el " in written(sheet), diagnostic(
+            "Falta el nombre de la cita.", "Se puede confundir con quien responde.", FIX)
     assert LONG_NAME in written(sheet), diagnostic(
         "El nombre quedó cortado.", "No se sabría quién escribe.", FIX)
     for index, (text, (left, top, right, bottom)) in enumerate(pieces):
