@@ -43,6 +43,7 @@ const job = (state: string, extra: object = {}) => ({
 
 let server: FakeReloop;
 let routes: FakeRoutes;
+let cache: QueryClient;
 beforeEach(async () => {
   routes = {
     ["GET " + path]: ok({ history: [], comparable: [] }),
@@ -63,10 +64,11 @@ function reading(state: string, extra: object = {}) {
 }
 async function openResults() {
   const client = createApiClient({ baseUrl: server.baseUrl });
+  cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const rootRoute = createRootRoute({ component: () => <OutcomeDialog vid={VID} close={() => {}} /> });
   const router = createRouter({ routeTree: rootRoute, history: createMemoryHistory() });
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={cache}>
       <ApiProvider client={client}>
         <ClaudeAttentiveProvider>
           <ConfirmProvider>
@@ -331,9 +333,13 @@ it("a capture already confirmed keeps its day when it is sent again", async () =
   routes["GET " + path] = ok({ history: [measured({}, { captures: [CAPTURE] })], comparable: [] });
   routes["PUT " + path] = (request) => ok({ ...measured({}), ...(request.json as object), revision: 1 });
   const dialog = await openResults();
+  const cuts = ["scripts", "cuts", "20261229-100000"];
+  cache.setQueryData(cuts, []);
   expect(await dialog.findByText(/Ya habías cargado esta captura/)).toBeTruthy();
   await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
   await dialog.findByText(/Resultados guardados/);
+  // the script says there whether what was expected came before the numbers
+  expect(cache.getQueryState(cuts)?.isInvalidated).toBe(true);
   expect(sentResult(), `ERROR: la misma captura quedó con otra fecha. ${guide}`).toMatchObject({
     corrects: 1,
     values: { capturedAt: "2026-12-04", views: 900 },
