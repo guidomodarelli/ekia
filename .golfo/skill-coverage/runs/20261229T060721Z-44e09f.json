@@ -1,0 +1,74 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/review-versions",
+    "commit": "0566324bd799095ca3221bdd5100ffd9af47b5dc",
+    "fingerprint": "sha256:ea7c6e645f288dd852f93ce3a293dd32c9dee7730c54df8c21344dcbe24f2c24",
+    "uncommittedFiles": [],
+    "fileCount": 102,
+    "inputCount": 109
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T06:07:21.162Z",
+      "source": "attested",
+      "summary": "Carga con el lugar reservado; sin lectura, borrador; leída, estado, puntaje y versión; error con reintento; al escribir vuelve a borrador en el momento."
+    },
+    {
+      "command": "sh -c 'cd reloop && node_modules/.bin/vitest run --maxWorkers=4 tests/layout/script-verdicts tests/server/script-verdicts'",
+      "durationMs": 12000,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "d9e15bd19a18e810b3a5956c75137b3d5d1c3895a6e10405498803f7ed9801ad",
+      "recordedAt": "2026-12-29T06:07:33.224Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T06:07:33.322Z",
+      "source": "attested",
+      "summary": "Celular y computadora: carga lenta, falla y reintento con teclado, edición, deshacer y recarga.",
+      "tool": "Playwright: Chromium y WebKit"
+    }
+  ],
+  "limitations": [
+    "Sin lector de pantalla real."
+  ],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T06:07:33.436Z",
+  "result": "verified",
+  "runId": "20261229T060721Z-44e09f",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit scripts.verdicts: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T06:07:21.098Z",
+  "unitId": "scripts.verdicts"
+}
