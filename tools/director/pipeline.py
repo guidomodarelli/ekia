@@ -13,6 +13,7 @@ from .profile_data import DEFAULT_STYLE, KINETIC, validate_preferences
 from .perspective import notices, review_direction
 from .project import PROJECT_FILE, REPORT_SUFFIX, orientation, project_settings, reserve, validate_output
 from .runtime import local_model
+from .screens import SCREEN
 
 
 def on_screen(options):
@@ -61,8 +62,9 @@ def check(options, console):
     """Read a draft and say what each phrase will show. No model, no picture and no file is touched."""
     draft = read_draft(options.workspace, options.draft_file.expanduser())
     for scene in draft.direction["scenes"]:
+        seen = [f"letras de {scene['layout']['text']:.0f} px"] if "layout" in scene else []
         console.status("ok", f"{scene['start']:.1f} a {scene['end']:.1f} s · «{scene['phrase']}» · {scene['component']}",
-                       " · ".join(f"{value['field']} {value['value']} ({value['origin']})" for value in scene["shows"]))
+                       " · ".join([*(f"{value['field']} {value['value']} ({value['origin']})" for value in scene["shows"]), *seen]))
     for case in draft.direction["cases"].values():
         if case.get("identified"):
             console.status("ok", f"{case['concept']} es un ejemplo", f"Quien mira lo reconoce porque: {case['identified']}")
@@ -172,6 +174,11 @@ def _render_and_review(model, draft, job, workspace, folder, report, progress, s
             engine = DEFAULT_STYLE
             continue
         checks, cuts = check_attempt(draft, candidate, issues, progress)
+        if engine != KINETIC and any(SCREEN in scene for scene in draft.direction.get("scenes", [])):
+            from .screen_export import compare_screens
+            progress("Comparando las pantallas del MP4 con el borrador")
+            attempt["screens"] = compare_screens(draft, job, candidate)
+            issues.extend(attempt["screens"]["issues"])
         current = {**draft.direction, "hook": job["hook"], "cues": job["editorial"]["cues"], "inserts": job["inserts"]}
         issues.extend(inspect_render(model, candidate, draft.words, current,
                                      {**draft.observations, "source": str(speech_reference(draft, candidate))},

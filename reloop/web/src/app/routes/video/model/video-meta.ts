@@ -96,6 +96,8 @@ export interface VideoMeta {
   tx?: Transcript | null;
   /** It was uploaded with its pauses: the «Pausas» tab asks for them. */
   hasPauses?: boolean;
+  /** It was uploaded with its scenes: the «Escenas» tab asks for them. */
+  hasScenes?: boolean;
 }
 
 /*

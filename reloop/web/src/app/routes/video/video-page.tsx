@@ -1,7 +1,7 @@
 /**
  * The page of one video, like Frame.io: tools | video | panel, without page scroll on the computer. Under the video,
  * the people's legend (two or more), the loop and the shortcuts; on the right «Para Claude» (owner) and the tabs
- * Comentarios · Transcripción · Pausas (owner, when the video was uploaded with its pauses) · Ajustes. It handles the
+ * Comentarios · Transcripción · Escenas and Pausas (owner, when the video was uploaded with them) · Ajustes. It handles the
  * keyboard. No cards: the panel is a column separated from the video by space and a thin line; the comments are rows.
  */
 import { useLocation, useNavigate } from "@tanstack/react-router";
@@ -23,6 +23,7 @@ import { cycleVerdict, markIn, markOut } from "./comments/draft-actions.ts";
 import { ToolRail, takeTool, undoDraft } from "./drawing/tool-rail.tsx";
 import { EditableTitle } from "./header/editable-title.tsx";
 import { VideoHeader } from "./header/video-header.tsx";
+import { ScenesPane } from "./scenes/scenes-pane.tsx";
 import { ShortcutsDialog } from "./help/shortcuts-dialog.tsx";
 import { shortcutFor } from "./model/shortcuts.ts";
 import { timecode } from "./model/time.ts";
@@ -145,9 +146,11 @@ function PanelTabs() {
   const pausesVisible = review.isOwner && waitingPauses != null;
   let current = tab;
   if (tab === "transcript" && !transcriptVisible) current = "comments";
+  const scenesVisible = review.isOwner && !!meta.hasScenes;
+  if (tab === "scenes" && !scenesVisible) current = "comments";
   if (tab === "pauses" && !pausesVisible) current = "comments";
   if (tab === "settings" && !review.isOwner) current = "comments";
-  const tabClass = "whitespace-nowrap";
+  const tabClass = "h-7 whitespace-nowrap";
 
   return (
     <Tabs
@@ -155,7 +158,10 @@ function PanelTabs() {
       onValueChange={(value) => review.setTab(value as PanelTab)}
       className="flex min-h-0 flex-1 flex-col"
     >
-      <TabsList aria-label="Panel del video" className="mt-4 flex-none gap-1">
+      <TabsList
+        aria-label="Panel del video"
+        className="mt-4 flex-none flex-wrap gap-1 gap-y-1.5 group-data-horizontal/tabs:h-auto"
+      >
         <TabsTrigger value="comments" className={tabClass}>
           Comentarios
           {count ? (
@@ -172,6 +178,11 @@ function PanelTabs() {
                 oculta
               </Badge>
             ) : null}
+          </TabsTrigger>
+        ) : null}
+        {scenesVisible ? (
+          <TabsTrigger value="scenes" className={tabClass}>
+            Escenas
           </TabsTrigger>
         ) : null}
         {pausesVisible ? (
@@ -205,6 +216,13 @@ function PanelTabs() {
       {transcriptVisible ? (
         <PanelPane value="transcript" shown={current === "transcript"}>
           <TranscriptPane active={current === "transcript"} />
+        </PanelPane>
+      ) : null}
+      {scenesVisible ? (
+        <PanelPane value="scenes" shown={current === "scenes"}>
+          <div className="min-h-[120px] overflow-y-auto max-lg:max-h-[80svh] lg:flex-1 lg:overscroll-contain">
+            <ScenesPane />
+          </div>
         </PanelPane>
       ) : null}
       {pausesVisible ? (

@@ -21,10 +21,11 @@ import {
 import type { RevisionContent, RevisionSummary } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
-import { openingsOf, readingBasisOf, readPace, type Hook, type Script } from "./preproduction.ts";
+import { openingsOf, readingBasisOf, type Hook, type Script } from "./preproduction.ts";
 import { readProtections } from "./protections.ts";
 import { listRevisions, readRevision, revisionOfDraft, withContent } from "./revisions.ts";
 import { signalsOf } from "./script-signals.ts";
+import { measuredPace } from "./speaking-pace.ts";
 import { isShortText } from "./short-text.ts";
 
 const VERDICTS = "preproduction/verdicts/";
@@ -181,7 +182,7 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
   const [versions, verdicts, pace, protections] = await Promise.all([
     versionsOf(script),
     listVerdicts(env, script.id),
-    readPace(env),
+    measuredPace(env),
     readProtections(env, "scripts", script.id),
   ]);
   // a late report is of an older text: it does not take the place of a reading of a later one

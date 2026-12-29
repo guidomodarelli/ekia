@@ -278,7 +278,9 @@ function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentH
                   onChange={(change) => changeMark.mutate({ number: Number(pair.to), change })}
                 />
               )}
-              {pair.from === pair.to ? null : <VersionFiguresTable target={target} version={data.version} {...pair} />}
+              {target.kind === "scenes" || pair.from === pair.to ? null : (
+                <VersionFiguresTable target={target} version={data.version} {...pair} />
+              )}
               <Comparison
                 key={`${pair.from}-${pair.to}`}
                 target={target}

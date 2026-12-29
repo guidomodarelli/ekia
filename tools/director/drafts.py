@@ -12,7 +12,8 @@ from editorial.review_copies import MODES_FIELD, review_modes
 from update import sha256_of
 from .animations import reserve_animations
 from .assembly import check_music
-from .concepts import CASES, SCENES, resolve, scene_notices, with_scenes
+from .composition import fit, reading_notices, settle
+from .concepts import CASES, SCENES, resolve, scene_notices, screen_catalog, source_notices, with_scenes
 from .direction import direct
 from .library import ASSETS, INDEX, index_assets, load_assets
 from .perception import observe
@@ -225,14 +226,17 @@ def plan_draft(model, project, clip, context, orientation, *, progress=None, exp
     return draft
 
 
-def read_draft(workspace, path):
-    """Finish an existing version under its original stem. Never replay an executable job from a JSON file."""
+def read_draft(workspace, path, *, exported=False):
+    """Finish an existing version under its original stem. Never replay an executable job from a JSON file.
+
+    `exported` only reads a version that already has its video.
+    """
     work = path.parent.resolve()
     project = Project(work.with_suffix(VIDEO_SUFFIX))
     if path.name != project.draft.name or work.suffix != WORK_SUFFIX:
         raise ValueError("Indicá el draft.json de una versión creada con --draft.")
     validate_output(project.output)
-    if project.occupied(workspace):
+    if not exported and project.occupied(workspace):
         raise ValueError("Esa versión ya tiene archivos de salida. Elegí otra versión con --output al preparar un borrador.")
     session = read_record(_private_file(work, SESSION))
     edited = read_record(_private_file(work, project.draft.name))
@@ -260,12 +264,17 @@ def read_draft(workspace, path):
         raise ValueError(f"Los datos de {SESSION} están incompletos. Recuperá la carpeta de trabajo.") from error
     # The draft keeps what the person wrote. The times and the pictures come out of it, never the other way round.
     catalog = {item["id"]: item for item in context["catalog"]}
-    resolved = resolve(cases, scenes, words, ff.duration(draft.video), catalog)
+    duration = ff.duration(draft.video)
+    resolved = resolve(cases, scenes, words, duration, catalog)
+    settle(resolved, direction["inserts"], words, duration)
     if isinstance(direction["inserts"], list):
         direction["inserts"] = with_scenes(direction["inserts"], resolved)
     direction.update({CASES: cases, SCENES: resolved})
-    context["warnings"].extend(scene_notices(resolved, catalog))
+    context["catalog"] = [*context["catalog"], *screen_catalog(resolved)]
+    context["warnings"].extend([*scene_notices(resolved, catalog), *source_notices(resolved, cases),
+                                *reading_notices(resolved, context["engine"])])
     _validate_draft(draft)
+    fit(draft)
     audience = context["preferences"].get("audience", {})
     roles = {}
     if original == captions and audience == session.get("audience"):

@@ -238,7 +238,7 @@ it.each([false, true])("ubica una lectura tardía por público aunque haya otro 
   const saved = await save(id, { readingBasis: audience("a") });
   const uri = pathOf(id) + "/verdicts";
   const original = (await reloop.json<ScriptVerdicts>("GET", uri + "?draft=" + saved.draft!.id))[1];
-  const versions = original.versions.map(({ opening, id }) => ({ opening, id }));
+  const versions = original.versions.map(({ opening, id: version }) => ({ opening, id: version }));
   await save(id, { titulo: "Otro título", readingBasis: audience("b") });
   if (changed) await save(id, { cierre: "Uno diferente.", readingBasis: audience("b") });
   await read(id, { fingerprint: "informe-tardio", basis: audience("a"), rubric: "Reglas-A", score: 5, versions });
