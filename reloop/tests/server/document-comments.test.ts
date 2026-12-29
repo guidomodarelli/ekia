@@ -446,6 +446,34 @@ describe("a batch of comments", () => {
     expect(byId(await commentsOf(id), third).resolved).toBeDefined();
   });
 
+  it("a reply can only address comments requested in its own conversation", async () => {
+    const id = await newScript();
+    const first = await comment(id, 1, "¿Qué planillas?");
+    const second = await comment(id, 2, "¿Qué hora?");
+    const original = await ask(id, [first]);
+    const message = newId();
+    const thread = newId();
+    await ok("POST", `${scriptPath(id)}/chat`, {
+      id: message,
+      thread,
+      text: "Resolvé esto",
+      provider: "claude",
+      comments: [second],
+    });
+    const diagnosis =
+      "ERROR: Faro cruzó comentarios. POR QUÉ: respondería otro pedido. CÓMO: revisá withReply en storage/document-chat.ts.";
+    const leave = [{ comment: second, reason: "¿De qué día?" }];
+    const mixed = [...leave, { comment: first, reason: "¿De qué mes?" }];
+    expect((await answer(id, message, { leave: mixed }))[0], `${diagnosis}`).toBe(400);
+    const [status, { messages }] = await answer(id, message, { leave });
+    expect(status, `${diagnosis}`).toBe(200);
+    expect(messages.at(-1), `${diagnosis}`).toMatchObject({ thread, answers: [message] });
+    const comments = await commentsOf(id);
+    expect(byId(comments, first).replies, `${diagnosis}`).toEqual([]);
+    expect(byId(comments, second).replies, `${diagnosis}`).toMatchObject([{ text: "¿De qué día?" }]);
+    expect((await answer(id, original, { leave: [mixed[1]] }))[0], `${diagnosis}`).toBe(200);
+  });
+
   it("asks for an answer to every comment, once, and only to those", async () => {
     const { id, first, message, resolve, leave } = await batch();
     const other = await comment(id, 4, "Otro", "equipo");

@@ -172,3 +172,97 @@ describe("what an answer can bring in each mode", () => {
     expect(await verdicts()).toEqual(before);
   });
 });
+
+const post = (url: string, json: object) =>
+  reloop.json<{ messages: ChatMessage[] }>("POST", url, { json, ...asClaude });
+const isolation =
+  "ERROR: Faro mezcló conversaciones. POR QUÉ: podría leer o responder otro pedido. CÓMO: revisá chatFor y withReply en storage/document-chat.ts.";
+
+describe.each(["ideas", "scripts"] as const)("separate conversations in %s", (kind) => {
+  async function setup() {
+    const idea = kind === "ideas";
+    const { id } = idea
+      ? await ok<Idea>("POST", "/api/ideas", { title: newId(), body: "Dos planillas." })
+      : await newScript();
+    const path = idea ? `/api/ideas/${id}/messages` : `${pathOf(id)}/chat`;
+    const replyPath = idea ? `/api/ideas/${id}/reply` : `${path}/reply`;
+    const pending = async () => {
+      type Chat = { id: string; messages: ChatMessage[]; waiting: string[]; answers: string };
+      const result = await ok<Record<typeof kind, Chat[]>>(
+        "GET",
+        idea ? "/api/ideas/pending-chats" : "/api/preproduction/chats",
+      );
+      return result[kind].filter((chat) => chat.id === id);
+    };
+    const answer = (answers: string) => post(replyPath, { answers, message: "Listo." });
+    const first = { id: newId(), text: "Primer tema", provider: "claude" };
+    const second = { id: newId(), text: "Otro tema", provider: "claude", thread: newId() };
+    await ok("POST", path, first);
+    await ok("POST", path, second);
+    return { path, answer, pending, first, second };
+  }
+
+  it("hands over only the oldest conversation, then the next with its own context", async () => {
+    const { path, answer, pending, first, second } = await setup();
+    const third = { ...first, id: newId(), text: "Sigo con el primero" };
+    await ok("POST", path, third);
+    expect((await post(path, second))[1].messages, `${isolation}`).toHaveLength(3);
+    expect((await post(path, { ...first, thread: second.thread }))[0], `${isolation}`).toBe(409);
+    expect(await pending(), `${isolation}`).toMatchObject([
+      { messages: [first, third], waiting: [first.id, third.id], answers: third.id },
+    ]);
+    const [status, { messages }] = await answer(third.id);
+    expect(status, `${isolation}`).toBe(200);
+    expect(messages.at(-1), `${isolation}`).toMatchObject({ answers: [first.id, third.id] });
+    expect(messages.at(-1), `${isolation}`).not.toHaveProperty("thread");
+    expect(await pending(), `${isolation}`).toMatchObject([
+      { messages: [second], waiting: [second.id], answers: second.id },
+    ]);
+    const [next, result] = await answer(second.id);
+    expect(next, `${isolation}`).toBe(200);
+    expect(result.messages.at(-1), `${isolation}`).toMatchObject({ answers: [second.id], thread: second.thread });
+    expect(await pending(), `${isolation}`).toEqual([]);
+  });
+
+  it("cancels and retries only the selected conversation and rejects late answers and malformed ids", async () => {
+    const { path, answer, pending, first, second } = await setup();
+    const query = `?thread=${second.thread}`;
+    for (const thread of ["", "ab", 42, null]) {
+      expect((await post(path, { ...first, id: newId(), thread }))[0], `${isolation}`).toBe(400);
+    }
+    for (const suffix of ["?thread=", "?thread=ab", query + "&thread=" + second.thread]) {
+      for (const action of ["cancel", "retry"]) {
+        expect((await post(`${path}/${action}${suffix}`, { provider: "claude" }))[0], `${isolation}`).toBe(400);
+      }
+    }
+    const cancelled = await ok<{ messages: ChatMessage[] }>("POST", path + "/cancel" + query);
+    expect(cancelled.messages[0], `${isolation}`).not.toHaveProperty("cancelled");
+    expect(cancelled.messages[1], `${isolation}`).toMatchObject({ ...second, cancelled: true });
+    await ok("POST", path + "/retry" + query, { provider: "claude" });
+    expect((await answer(second.id))[0], `${isolation}`).toBe(409);
+    expect(await pending(), `${isolation}`).toMatchObject([{ messages: [first], answers: first.id }]);
+    await ok("POST", path + "/cancel");
+    const [retried] = await pending();
+    expect(retried, `${isolation}`).toMatchObject({
+      messages: [second],
+      waiting: [second.id],
+      answers: expect.any(String),
+    });
+    expect((await answer(retried!.answers))[0], `${isolation}`).toBe(200);
+    await ok("POST", path + "/retry", { provider: "claude" });
+    expect(await pending(), `${isolation}`).toMatchObject([{ messages: [first], waiting: [first.id] }]);
+  });
+});
+
+it("a proposal can only replace a selection in the conversation it answers", async () => {
+  const script = await newScript();
+  const first = await ask(script, "edit");
+  const thread = newId();
+  const second = await ask(script, "edit", { thread });
+  expect((await reply(script, second.id, swap(first.id)))[0], `${isolation}`).toBe(400);
+  expect(await candidatesOf("scripts", script.id), `${isolation}`).toEqual([]);
+  const [status, { messages }] = await reply(script, second.id, swap(second.id));
+  expect(status, `${isolation}`).toBe(200);
+  expect(messages.at(-1), `${isolation}`).toMatchObject({ thread, answers: [second.id], proposal: expect.any(String) });
+  expect((await reply(script, first.id))[0], `${isolation}`).toBe(200);
+});

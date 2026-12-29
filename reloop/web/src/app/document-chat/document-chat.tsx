@@ -14,6 +14,7 @@ import {
   GitCompare,
   Info,
   MessageCircle,
+  MessageSquarePlus,
   RotateCcw,
   Sparkles,
   Square,
@@ -27,6 +28,7 @@ import { describeNextAssistant, type AttentiveResponse } from "../../comun/atten
 import { CHAT_MODES, type ChatMode } from "../../comun/chat-modes.ts";
 import { newContentId } from "../../comun/content-id.ts";
 import {
+  threadMessages,
   cancelledMessages,
   waitingMessages,
   type ChatMessage,
@@ -45,7 +47,7 @@ import { useAttentiveResponse } from "../components/claude-attentive-dock.tsx";
 import { DictatedBox, type DictatedBoxTexts } from "../components/dictated-box.tsx";
 import { IS_PHONE } from "../lib/device.ts";
 import { formatScriptDate } from "../routes/preproduction/script-text.ts";
-import { readDraft, saveDraft, withoutSent, type ChatDocument, type ChatDraft } from "./chat-draft.ts";
+import { activeThread, readDraft, saveDraft, withoutSent, type ChatDocument, type ChatDraft } from "./chat-draft.ts";
 import { ChatCommandList, commandOptionId } from "./chat-command-menu.tsx";
 import { commandsFor, REVIEW_COMMAND, withCommand, type ChatCommand } from "./chat-commands.ts";
 import { ChatModeLine, readsEverything } from "./chat-mode-line.tsx";
@@ -122,8 +124,8 @@ export interface ChatProposals {
 /** What the page does with the conversation. Each one answers the conversation as Reloop has it now. */
 export interface ChatActions {
   send: (message: ChatMessageDraft) => Promise<unknown>;
-  cancel: () => Promise<unknown>;
-  askAgain: (provider: AssistantProvider) => Promise<unknown>;
+  cancel: (thread?: string) => Promise<unknown>;
+  askAgain: (provider: AssistantProvider, thread?: string) => Promise<unknown>;
   /** Waits until Reloop has what the person has just written. */
   settled?: () => Promise<unknown>;
   /** Asks Reloop for the conversation again. */
@@ -241,7 +243,7 @@ export function DocumentChat({
   content,
   limit,
   proposals,
-  messages,
+  messages: allMessages,
   loadError,
   actions,
   controlKey,
@@ -279,6 +281,8 @@ export function DocumentChat({
   const [failure, setFailure] = useState<{ reason: string; requestId: string | undefined } | null>(null);
   const [meaning, setMeaning] = useState(false);
   const protections = useProtections(target);
+  const conversation = activeThread(draft, allMessages);
+  const messages = allMessages && threadMessages(allMessages, conversation.thread);
   const lastAnswer = messages?.filter(({ author }) => author === "claude").at(-1);
   const comments = useComments(target, lastAnswer?.id);
   const commentBoxId = `${boxId}-comment`;
@@ -378,6 +382,11 @@ export function DocumentChat({
   }, [failure, messages]);
 
   const count = messages?.length ?? 0;
+  const started = !!draft.newThread && count > 0;
+  const finishStart = useEffectEvent(() => change((current) => ({ ...current, newThread: undefined })));
+  useEffect(() => {
+    if (started) finishStart();
+  }, [started]);
   useEffect(() => {
     const element = scroller.current;
     if (element) element.scrollTop = element.scrollHeight;
@@ -408,6 +417,19 @@ export function DocumentChat({
   const focusBox = () => window.document.getElementById(boxId)?.focus();
 
   // the button that was pressed goes away with the selection: the keyboard stays in the chat
+  const fresh = !!draft.newThread && !count;
+  const threadLabel = fresh ? "Volver a la conversación anterior" : "Nueva conversación";
+  function switchConversation() {
+    if (messages && waitingMessages(messages).length) {
+      notify.info("Esperá la respuesta de Faro o cancelá el pedido antes de empezar otra conversación.");
+      return;
+    }
+    const newThread = fresh ? undefined : newContentId();
+    requestAttempt.current = null;
+    setFailure(null);
+    change((current) => ({ ...current, newThread, attempt: undefined, unfolded: false, minimizedAnswer: undefined }));
+    focusBox();
+  }
   const selected = !!draft.quote;
   const hadSelection = useRef(selected);
   const onSelectionGone = useEffectEvent(() => {
@@ -486,7 +508,7 @@ export function DocumentChat({
     };
     const sent = await run("send", async () => {
       await before?.();
-      await actions.send({ id: sending.id, text, provider, ...about });
+      await actions.send({ id: sending.id, text, provider, ...conversation, ...about });
     });
     // also when the person changed of document meanwhile
     if (sent) change(withoutSent);
@@ -581,7 +603,11 @@ export function DocumentChat({
     const key = JSON.stringify(request);
     if (requestAttempt.current?.key !== key) requestAttempt.current = { key, id: newContentId() };
     const { id: messageId } = requestAttempt.current;
-    const sent = await run("send", () => actions.send({ id: messageId, provider, ...request }), messageId);
+    const sent = await run(
+      "send",
+      () => actions.send({ id: messageId, provider, ...conversation, ...request }),
+      messageId,
+    );
     if (sent) requestAttempt.current = null;
     return sent;
   }
@@ -636,8 +662,13 @@ export function DocumentChat({
       : "";
   const stopInBox = waiting.length > 0 && !draft.text.trim() && !draft.instructions;
   const stopLabel = pending === "cancel" ? "Cancelando…" : "Cancelar";
-  const cancelRequest = () => void run("cancel", actions.cancel);
-  const status = [here ? chatWaitText(response) : "", moved, cancelled ? CHAT_TEXTS.cancelled : ""]
+  const cancelRequest = () => void run("cancel", () => actions.cancel(conversation.thread));
+  const status = [
+    fresh ? "Faro va a leer el documento sin los mensajes anteriores." : "",
+    here ? chatWaitText(response) : "",
+    moved,
+    cancelled ? CHAT_TEXTS.cancelled : "",
+  ]
     .filter(Boolean)
     .join(" ");
 
@@ -702,6 +733,27 @@ export function DocumentChat({
               )}
             </Button>
           ) : null}
+          {count || fresh ? (
+            compact ? (
+              <IconButton
+                label={threadLabel}
+                icon={fresh ? <RotateCcw /> : <MessageSquarePlus />}
+                disabled={!!pending}
+                onClick={switchConversation}
+              />
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="shrink-0 gap-1 px-1 text-xs"
+                onClick={switchConversation}
+                disabled={!!pending}
+              >
+                {fresh ? <RotateCcw aria-hidden /> : <MessageSquarePlus aria-hidden />}
+                {threadLabel}
+              </Button>
+            )
+          ) : null}
           {onClose ? (
             <IconButton label="Cerrar el chat" size="icon-sm" icon={<X className="size-4" />} onClick={onClose} />
           ) : null}
@@ -764,7 +816,7 @@ export function DocumentChat({
           </p>
         ) : null}
         <ChatModeLine
-          preferences={<DocumentPreferencesPanel target={target} seen={count} />}
+          preferences={<DocumentPreferencesPanel target={target} seen={allMessages?.length ?? 0} />}
           kind={kind}
           mode={draft.mode}
           onModeChange={changeMode}
@@ -922,7 +974,7 @@ export function DocumentChat({
                   size="sm"
                   className="h-7 shrink-0 px-0"
                   disabled={pending !== null}
-                  onClick={() => void run("again", () => actions.askAgain(provider))}
+                  onClick={() => void run("again", () => actions.askAgain(provider, conversation.thread))}
                 >
                   <RotateCcw aria-hidden />
                   {pending === "again"

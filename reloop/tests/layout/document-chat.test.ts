@@ -594,6 +594,55 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
     }
   }, 90_000);
 
+  it("empieza otra conversación en el mismo guion y permite volver antes de enviar", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: COMPUTER });
+      const id = `20261229-18${tag}000`;
+      await addScript(page, id, "Una pregunta nueva");
+      await choose(page, "codex");
+      const url = `${app.url}/api/preproduction/scripts/${id}/chat`;
+      const first = { id: "ca11ab1e1234", text: "Pregunta anterior", provider: "codex" };
+      expect((await page.request.post(url, { data: first })).status(), `${resent}`).toBe(200);
+      expect(
+        (
+          await page.request.post(url + "/reply", { data: { answers: first.id, message: "Respuesta anterior" } })
+        ).status(),
+        `${resent}`,
+      ).toBe(200);
+      await page.goto(`${app.url}/preproduction#/g/${id}`);
+      const chat = chatOf(page);
+      const start = chat.getByRole("button", { name: "Nueva conversación" });
+      const undo = chat.getByRole("button", { name: "Volver a la conversación anterior" });
+      const old = chat.getByText("Respuesta anterior");
+      await old.waitFor();
+      await boxOf(page).fill("Otra consulta");
+      await start.click();
+      await undo.waitFor();
+      expect(await old.count(), `${mixed}`).toBe(0);
+      expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Otra consulta");
+      await page.reload();
+      await undo.click();
+      await old.waitFor();
+      await page.setViewportSize(NARROW);
+      await start.click();
+      await undo.waitFor();
+      expect(await chat.evaluate((el) => el.scrollWidth <= el.clientWidth), `${crowded}`).toBe(true);
+      await send(page);
+      await chat.getByRole("button", { name: "Ver conversación (1)" }).waitFor();
+      await page.reload();
+      await chat.getByRole("button", { name: "Ver conversación (1)" }).click();
+      await chat.getByText("Otra consulta").waitFor();
+      expect(await old.count(), `${mixed}`).toBe(0);
+      expect(await undo.count(), `${mixed}`).toBe(0);
+      const { messages } = (await (await page.request.get(url)).json()) as { messages: ChatMessage[] };
+      expect(messages, `${mixed}`).toHaveLength(3);
+      expect(messages.at(-1)?.thread, `${mixed}`).toMatch(/^[a-f0-9]{12}$/);
+    } finally {
+      await browser.close();
+    }
+  }, 60000);
+
   it("muestra el modelo pedido en la respuesta de Codex y aclara qué falta confirmar", async () => {
     const browser = await engine.launch();
     try {
