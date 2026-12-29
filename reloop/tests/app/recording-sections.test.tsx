@@ -250,7 +250,8 @@ describe("«Descripción» y «Recursos para compartir»", () => {
     it("«Copiar guion» copia solo lo que se dice: ni «Descripción» ni los recursos", async () => {
       const user = userWithClipboard();
       openScript({ ...SHARING_SCRIPT, descripcion: "Texto para publicar" });
-      await user.click(await screen.findByRole("button", { name: "Copiar guion" }));
+      await user.click(await screen.findByRole("button", { name: "Más acciones" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Copiar guion" }));
       await waitFor(() => expect(copied).toHaveLength(1));
       for (const notSaid of ["Texto para publicar", "Acá está la guía", "GUIA"])
         expect(copied[0]).not.toContain(notSaid);
@@ -339,7 +340,8 @@ describe("«Descripción» y «Recursos para compartir»", () => {
       [
         "«Ya lo grabé»",
         async (user: ReturnType<typeof userWithClipboard>) => {
-          const recorded = await screen.findByRole("button", { name: /Ya lo grabé/ });
+          await user.click(await screen.findByRole("button", { name: "Más acciones" }));
+          const recorded = await screen.findByRole("menuitem", { name: /Ya lo grabé/ });
           failNextSaves(1);
           await user.click(recorded);
         },

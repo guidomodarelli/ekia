@@ -1,0 +1,90 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/cierre-paralelo-faro",
+    "commit": "16e4ff6f5ed59267235355a86e7eac9793010543",
+    "fingerprint": "sha256:21432f6b556317d24a14d5b7b82fb124ea99058f8b2d435d4d5067560c8767a6",
+    "uncommittedFiles": [
+      "reloop/web/src/app/components/dictated-box.tsx",
+      "reloop/web/src/app/document-chat/chat-draft.ts",
+      "reloop/web/src/app/document-chat/document-chat.tsx",
+      "reloop/web/src/app/document-chat/use-chat-dock.ts",
+      "reloop/web/src/app/routes/preproduction/script-actions.tsx",
+      "reloop/web/src/app/routes/preproduction/script-chat.tsx",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx",
+      "reloop/web/src/app/routes/preproduction/script-overview.tsx",
+      "reloop/web/src/comun/document-chat.ts",
+      "reloop/web/src/server/storage/document-chat.ts",
+      "reloop/web/src/ui/dialog.tsx"
+    ],
+    "fileCount": 286,
+    "inputCount": 301
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T18:15:40.761Z",
+      "source": "attested",
+      "summary": "El encabezado de Ideas muestra la versión y el proveedor juntos. Guiones mantiene el proveedor visible, su versión accesible y el título en pantallas angostas."
+    },
+    {
+      "command": "cd reloop && bun run test tests/layout/document-chat.test.ts -t \"dos ideas\"",
+      "durationMs": 39450,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "14c5a476ff111a9dc8e9474f9c7a62a98046c96d01fc4f5c287f6a45244fb9db",
+      "recordedAt": "2026-12-29T18:16:09.626Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T18:16:20.710Z",
+      "source": "attested",
+      "summary": "En Chromium y WebKit, a 375 px, abrí dos ideas, envié un mensaje y comprobé borradores, conversación y posición al cambiar de idea, recargar y volver a la lista.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T18:16:21.373Z",
+  "result": "verified",
+  "runId": "20261229T181529Z-0e8d60",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "1 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/document-chat/document-chat.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T18:15:29.708Z",
+  "unitId": "documents.chat"
+}

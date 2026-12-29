@@ -701,7 +701,7 @@ function ScriptWorkspace() {
           />
         </main>
       ) : (
-        <main className="mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-6 sm:px-6 sm:pt-8 xl:max-w-[70rem] [&>*]:w-full [&>*]:min-w-0">
+        <main className="mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-6 sm:px-6 sm:pt-8 xl:max-w-[70rem] [--summary-width:20rem] [--summary-gap:2.5rem] [&>*]:min-w-0">
           {offNotice}
           {aboutScript.status}
           {opened && shown ? (
