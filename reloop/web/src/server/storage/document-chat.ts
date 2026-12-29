@@ -10,6 +10,7 @@ import {
   cancelledMessages,
   MAX_QUOTE_LENGTH,
   requestOf,
+  threadMessages,
   unanswered,
   waitingFor,
   waitingMessages,
@@ -53,6 +54,19 @@ export function cleanMessage(sent: unknown, empty: string): string {
   return text;
 }
 
+/**
+ * Validates the same conversation identifier for sends, cancellation and retries.
+ * @param value - The untrusted JSON or query value.
+ * @returns The conversation identifier, absent only for the initial conversation.
+ * @throws A 400 when the supplied value is not a content id.
+ */
+export function checkedThread(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  return typeof value === "string" && isContentId(value)
+    ? value
+    : fail(400, "El identificador de la conversación no es válido (thread).");
+}
+
 function sentProvider(sent: Record<string, unknown>): AssistantProvider {
   return isAssistantProvider(sent.provider) ? sent.provider : fail(400, NO_PROVIDER);
 }
@@ -94,11 +108,14 @@ export function withPersonMessage(
   const text = cleanMessage(body.text, EMPTY_MESSAGE);
   const provider = sentProvider(body);
   const { id, mode } = body;
+  const thread = checkedThread(body.thread);
   if (typeof id !== "string" || !isContentId(id)) return fail(400, NO_ID);
   if (mode !== undefined && !isChatMode(mode)) return fail(400, NOT_A_MODE);
   const known = messages.find((message) => message.id === id);
   if (known)
-    return known.author === "person" && known.text === text && known.mode === mode ? messages : fail(409, ANOTHER_TEXT);
+    return known.author === "person" && known.thread === thread && known.text === text && known.mode === mode
+      ? messages
+      : fail(409, ANOTHER_TEXT);
   const quote = typeof body.quote === "string" ? body.quote.trim() : "";
   if (quote.length > MAX_QUOTE_LENGTH) return fail(400, LONG_QUOTE);
   const place = quote && body.place !== undefined ? { place: settledPlace(document, quote, body.place) } : {};
@@ -119,6 +136,7 @@ export function withPersonMessage(
   )
     return fail(400, "Elegí una sola versión para explorar sin seleccionar un fragmento.");
   const about = {
+    ...(thread ? { thread } : {}),
     ...(mode ? { mode } : {}),
     ...(exploreFrom ? { exploreFrom } : {}),
     ...(quote ? { quote } : {}),
@@ -139,8 +157,8 @@ function askedComments(sent: unknown): string[] {
 }
 
 /** The person takes back what still waits. A late answer finds nothing to answer. @throws a 409 when nothing waits. */
-export function withoutWaiting(messages: ChatMessage[]): ChatMessage[] {
-  const waiting = new Set(waitingMessages(messages).map(({ id }) => id));
+export function withoutWaiting(messages: ChatMessage[], thread?: string): ChatMessage[] {
+  const waiting = new Set(waitingMessages(threadMessages(messages, thread)).map(({ id }) => id));
   if (!waiting.size) return fail(409, NOTHING_WAITS);
   return messages.map((message) => (waiting.has(message.id) ? { ...message, cancelled: true } : message));
 }
@@ -152,13 +170,14 @@ export function withoutWaiting(messages: ChatMessage[]): ChatMessage[] {
  *
  * @throws a 409 when there is nothing to ask again.
  */
-export function askedAgain(messages: ChatMessage[], body: unknown): ChatMessage[] {
+export function askedAgain(messages: ChatMessage[], body: unknown, thread?: string): ChatMessage[] {
   const provider = sentProvider(isPlainObject(body) ? body : {});
-  const elsewhere = waitingMessages(messages).filter((message) => (message.provider ?? provider) !== provider);
-  const again = new Set([...elsewhere, ...cancelledMessages(messages)].map(({ id }) => id));
+  const conversation = threadMessages(messages, thread);
+  const elsewhere = waitingMessages(conversation).filter((message) => (message.provider ?? provider) !== provider);
+  const again = new Set([...elsewhere, ...cancelledMessages(conversation)].map(({ id }) => id));
   if (!again.size) return fail(409, NOTHING_CANCELLED);
-  const first = messages.findIndex(({ id }) => again.has(id));
-  const joined = new Set(waitingFor(messages.slice(first), provider));
+  const first = conversation.findIndex(({ id }) => again.has(id));
+  const joined = new Set(waitingFor(conversation.slice(first), provider));
   return messages.map((message) => {
     if (!again.has(message.id)) return joined.has(message) ? { ...message, request: newContentId() } : message;
     const { cancelled: _cancelled, ...asked } = message;
@@ -206,15 +225,16 @@ export function withReply(
   const read = waiting.find((message) => requestOf(message) === sent.answers);
   if (!read) return fail(409, ALREADY_ANSWERED);
   const text = cleanMessage(sent.message, EMPTY_REPLY);
-  const settled = messages
-    .slice(0, messages.indexOf(read) + 1)
-    .filter((message) => message.cancelled || (message.provider ?? read.provider) === read.provider);
+  const settled = threadMessages(messages.slice(0, messages.indexOf(read) + 1), read.thread).filter(
+    (message) => message.cancelled || (message.provider ?? read.provider) === read.provider,
+  );
   const answers = unanswered(messages)
     .filter((message) => settled.includes(message))
     .map(({ id }) => id);
   const answer: ChatMessage = {
     id: newContentId(),
     author: "claude",
+    ...(read.thread ? { thread: read.thread } : {}),
     text,
     at,
     answers,
@@ -243,20 +263,22 @@ export interface WaitingChat {
 
 /** The conversation for this assistant, or null when nothing waits for it. */
 export function chatFor(messages: readonly ChatMessage[], provider: AssistantProvider): WaitingChat | null {
-  const waiting = waitingFor(messages, provider);
-  const last = waiting.at(-1);
-  if (!last) return null;
-  const open = unanswered(messages);
-  const elsewhere = messages.filter(
+  const pending = waitingFor(messages, provider);
+  const first = pending[0];
+  if (!first) return null;
+  const waiting = pending.filter(({ thread }) => thread === first.thread);
+  const conversation = threadMessages(messages, first.thread);
+  const open = unanswered(conversation);
+  const elsewhere = conversation.filter(
     (message) =>
       message.author === "person" &&
       (message.provider ?? provider) !== provider &&
       (message.cancelled || open.includes(message)),
   );
   return {
-    messages: messages.filter((message) => !elsewhere.includes(message)),
+    messages: conversation.filter((message) => !elsewhere.includes(message)),
     waiting: waiting.map(({ id }) => id),
-    answers: requestOf(last),
+    answers: requestOf(waiting.at(-1)!),
   };
 }
 

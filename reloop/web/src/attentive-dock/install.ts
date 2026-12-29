@@ -286,6 +286,7 @@ export function mountDockOnPage(
   const fitToPage = (): void => {
     room.apply();
     const seat = seatOf(doc);
+    dock.setEmbedded(!!seat);
     const around = seat?.offsetParent ?? null;
     if (around !== watched) {
       seatMoves?.disconnect();

@@ -29,7 +29,7 @@ import type { ProposalRequest } from "../../history/creative-paths.tsx";
 import { DocumentHistoryDialog } from "../../history/document-history-dialog.tsx";
 import { historyLabel, pendingProposals } from "../../history/history-model.ts";
 import { historyKeys, historyQuery } from "../../history/history-queries.ts";
-import { readActiveIdea, saveActiveIdea } from "../../document-chat/chat-draft.ts";
+import { activeThread, readDraft, readActiveIdea, saveActiveIdea } from "../../document-chat/chat-draft.ts";
 import { CHAT_TEXTS, DocumentChat } from "../../document-chat/document-chat.tsx";
 import { useReadingPosition } from "../../document-chat/use-reading-position.ts";
 import { useApi } from "../../api/api-context.tsx";
@@ -188,7 +188,14 @@ export function IdeasPage() {
     }
     try {
       const mode = source ? ("explore" as const) : ("edit" as const);
-      const json = { id: newContentId(), text, mode, provider: providerOf(response), ...source };
+      const json = {
+        ...activeThread(readDraft({ kind: "ideas", id: idea.id }), idea.messages),
+        id: newContentId(),
+        text,
+        mode,
+        provider: providerOf(response),
+        ...source,
+      };
       await talked(api.call(messagesRoute.$post({ param: { id: idea.id }, json })));
     } catch (sendError) {
       notify.error(`No se pudo mandar el mensaje: ${reasonForPerson(sendError)}`);
@@ -423,9 +430,20 @@ export function IdeasPage() {
             onClose={() => closeChat(chatIdea.id)}
             actions={{
               send: (json) => talked(api.call(messagesRoute.$post({ param: { id: chatIdea.id }, json }))),
-              cancel: () => talked(api.call(messagesRoute.cancel.$post({ param: { id: chatIdea.id } }))),
-              askAgain: (provider) =>
-                talked(api.call(messagesRoute.retry.$post({ param: { id: chatIdea.id }, json: { provider } }))),
+              cancel: (thread) =>
+                talked(
+                  api.call(messagesRoute.cancel.$post({ query: thread ? { thread } : {}, param: { id: chatIdea.id } })),
+                ),
+              askAgain: (provider, thread) =>
+                talked(
+                  api.call(
+                    messagesRoute.retry.$post({
+                      query: thread ? { thread } : {},
+                      param: { id: chatIdea.id },
+                      json: { provider },
+                    }),
+                  ),
+                ),
               refresh: refreshList,
             }}
           />

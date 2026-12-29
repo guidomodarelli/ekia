@@ -187,8 +187,15 @@ export function DocumentComments({
     const frame = requestAnimationFrame(() => cancelRemoval.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [writing]);
-  if (!comments.length) return null;
   const open = openComments(comments);
+  // El resultado de la mutación puede llegar antes de que React monte el resumen.
+  const [focusResolved, setFocusResolved] = useState(false);
+  useEffect(() => {
+    if (!focusResolved || (shown && open.length)) return;
+    if (shown) resolvedSummary.current?.focus();
+    setFocusResolved(false);
+  }, [focusResolved, shown, open.length]);
+  if (!comments.length) return null;
   const resolved = comments.filter((comment) => comment.resolved);
   const canAsk = ({ id, field }: LocatedComment) => field !== null && !asked.has(id);
   // an answer to a reading asks for nothing until the person says so
@@ -202,7 +209,7 @@ export function DocumentComments({
       { comment: comment.id, json: { resolved: isResolved } },
       {
         onSuccess: () => {
-          if (isResolved && open.length === 1) requestAnimationFrame(() => resolvedSummary.current?.focus());
+          if (isResolved && open.length === 1) setFocusResolved(true);
         },
         onError: failed(isResolved ? "No se pudo resolver" : "No se pudo reabrir"),
       },

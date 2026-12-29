@@ -19,6 +19,7 @@
  */
 import type { Context } from "hono";
 import { Hono } from "hono";
+import { chatThread } from "./chat-thread.ts";
 import type { ReloopEnv } from "../env.ts";
 import { fail, isPlainObject, jsonBody, objectOrEmpty, sendJson, type ReceivedJson } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
@@ -135,6 +136,10 @@ async function converse(
   const idea = await replaceIdea(c, (current) =>
     withConversation(current, (messages) => change(messages, at, talked(current)), at),
   );
+  return conversationResult(c, idea);
+}
+
+async function conversationResult(c: Context<ReloopEnv>, idea: Idea) {
   // with the switch off nothing is recorded: turning it on hands the conversations still waiting
   const provider = await currentProvider(c.env);
   if (waitingFor(idea.messages, provider).length)
@@ -220,10 +225,12 @@ export const ideasRoutes = new Hono<ReloopEnv>()
     const sent = receivedBody(c.req.valid("json"), NOT_A_MESSAGE);
     return converse(c, (messages, at, document) => withPersonMessage(messages, sent, at, document));
   })
-  .post("/api/ideas/:id/messages/cancel", (c) => converse(c, withoutWaiting))
-  .post("/api/ideas/:id/messages/retry", jsonBody<{ provider: AssistantProvider }>(), (c) => {
+  .post("/api/ideas/:id/messages/cancel", chatThread, (c) =>
+    converse(c, (messages) => withoutWaiting(messages, c.req.valid("query").thread)),
+  )
+  .post("/api/ideas/:id/messages/retry", chatThread, jsonBody<{ provider: AssistantProvider }>(), (c) => {
     const sent = receivedBody(c.req.valid("json"));
-    return converse(c, (messages) => askedAgain(messages, sent));
+    return converse(c, (messages) => askedAgain(messages, sent, c.req.valid("query").thread));
   })
   .post("/api/ideas/:id/reply", jsonBody<ClaudeReply>(), async (c) => {
     const received = c.req.valid("json");
@@ -232,7 +239,7 @@ export const ideasRoutes = new Hono<ReloopEnv>()
     const idea = ideas[indexOfIdea(ideas, ideaIdParam(c))]!;
     const live = { kind: "ideas" as const, document: idea, at: idea.updatedAt };
     const author = signatureOf(c.req).author;
-    return sendJson(
+    return conversationResult(
       c,
       await answerWithProposal(c.env, live, idea.messages, objectOrEmpty(received), author, (proposal) =>
         replaceIdea(c, (current) => withClaudeReply(current, sent, now(), proposal)),
