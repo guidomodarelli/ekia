@@ -3,9 +3,9 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/comparable-references",
-      "commit": "58f15921e8bec2ee9ccd474620a493111e53247d",
+      "commit": "57167b433a53885e07f7c25ce5356bab7437ba6e",
       "files": {
-        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "f41c0ffb610cc906",
+        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "1a4433165241ce3c",
         "reloop/web/src/ui/dialog.tsx": "48ac5dbdf879d1de",
         "reloop/web/src/comun/outcomes.ts": "702c435a46296913",
         "reloop/web/src/app/lib/local-day.ts": "47e8c0f3a4ed9060",
@@ -21,7 +21,7 @@
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx": "f3cfedf4944d55fb",
         "reloop/web/src/app/components/outcomes/forecast-section.tsx": "a7d46f5e85304904",
         "reloop/web/src/app/components/outcomes/outcome-form.tsx": "5e3aeab5820f722d",
-        "reloop/web/src/app/components/outcomes/outcome-view.tsx": "abba5f02adf6c746",
+        "reloop/web/src/app/components/outcomes/outcome-view.tsx": "1a1e4e89ff021944",
         "reloop/web/src/app/components/outcomes/reference-section.tsx": "0d78bf5dee867acd",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
         "reloop/web/src/ui/reui/dialog.tsx": "bdfaca997185d511",
@@ -186,9 +186,9 @@
         "reloop/web/src/attentive-dock/view.ts": "87fd29f3c89d8990",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:7318fdf3338ac172cc8ed322282d667350cb943889ea7826533b783570069dcb",
+      "fingerprint": "sha256:685d5e6cb55997df6aa6d2e886c99a24a4791b599d58cce56d11a7d3175ae2fd",
       "inputs": {
-        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "f41c0ffb610cc906",
+        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "1a4433165241ce3c",
         "pkg:lucide-react": "c9f8c585b62b74c0",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
@@ -210,7 +210,7 @@
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx#*": "f3cfedf4944d55fb",
         "reloop/web/src/app/components/outcomes/forecast-section.tsx#*": "a7d46f5e85304904",
         "reloop/web/src/app/components/outcomes/outcome-form.tsx#*": "5e3aeab5820f722d",
-        "reloop/web/src/app/components/outcomes/outcome-view.tsx#*": "abba5f02adf6c746",
+        "reloop/web/src/app/components/outcomes/outcome-view.tsx#*": "1a1e4e89ff021944",
         "reloop/web/src/app/components/outcomes/reference-section.tsx#*": "0d78bf5dee867acd",
         "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
         "reloop/web/src/ui/reui/dialog.tsx#*": "bdfaca997185d511",
@@ -386,25 +386,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T12:34:20.309Z",
+        "recordedAt": "2026-12-29T12:39:55.982Z",
         "source": "attested",
-        "summary": "Referencia con videos comparables, integrada con la previsión de cada video."
+        "summary": "La comparación con otros videos se ve solo con la última medición elegida."
       },
       {
-        "command": "cd reloop && node_modules/.bin/vitest run tests/layout/outcomes.test.ts tests/server/references.test.ts tests/app/forecast-section.test.tsx",
-        "durationMs": 8507,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/app/outcome-capture.test.tsx tests/app/reference-section.test.tsx tests/layout/outcomes.test.ts",
+        "durationMs": 15947,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "8e970e18e665b3b9f599e72fb1413670f981d8c9e812e7ea245c2c4dcaafbcd7",
-        "recordedAt": "2026-12-29T12:34:28.878Z",
+        "outputSha256": "b523b6f05a6512e765c5cec698ca23bd901f7797d8cc559eb2c2e0a2c43f95de",
+        "recordedAt": "2026-12-29T12:40:12.026Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T12:34:28.943Z",
+        "recordedAt": "2026-12-29T12:40:12.157Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -415,9 +415,9 @@
     "pendingChecks": [
       "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
     ],
-    "recordedAt": "2026-12-29T12:34:29.059Z",
+    "recordedAt": "2026-12-29T12:40:12.434Z",
     "result": "partial",
-    "runId": "20261229T123420Z-69a312",
+    "runId": "20261229T123955Z-ba502b",
     "scope": {
       "decision": "full",
       "reasons": [
@@ -426,68 +426,13 @@
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/api/queries/scripts.ts#*",
+          "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
           "reason": "code modified"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/forecast-section.tsx#*",
+          "key": "reloop/web/src/app/components/outcomes/outcome-view.tsx#*",
           "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/document-chat.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/comun/document-selection.ts#*",
-          "reason": "code added"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/forecasts.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/forecasts.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/history.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/ideas.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/script-chat.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/document-chat.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/forecasts.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/ideas.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/storage/proposals.ts#*",
-          "reason": "code added"
         }
       ],
       "suggestedScope": [
@@ -510,8 +455,8 @@
       "name": "ui-simplification",
       "version": "2.0.0"
     },
-    "summary": "Referencia con videos comparables, integrada con la previsión de cada video.",
-    "report": "runs/20261229T123420Z-69a312.json"
+    "summary": "La comparación con otros videos se ve solo con la última medición elegida.",
+    "report": "runs/20261229T123955Z-ba502b.json"
   },
   "schemaVersion": 1,
   "skill": "ui-simplification",
