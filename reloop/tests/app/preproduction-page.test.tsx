@@ -127,6 +127,12 @@ function baseRoutes(): FakeRoutes {
     [`GET /api/preproduction/scripts/${SHOTS_ID}`]: { status: 200, body: SCRIPT_WITH_SHOTS },
     [`POST /api/preproduction/scripts/${SHOTS_ID}`]: { status: 200, body: { ...SCRIPT_WITH_SHOTS, editado: 101 } },
     [`GET /api/preproduction/scripts/${WHIP_ID}`]: { status: 200, body: SCRIPT_WITH_WHIP },
+    ...Object.fromEntries(
+      [OPEN_ID, SHOTS_ID, WHIP_ID].map((id) => [
+        `GET /api/preproduction/scripts/${id}/chat`,
+        { status: 200, body: { messages: [] } },
+      ]),
+    ),
   };
 }
 
