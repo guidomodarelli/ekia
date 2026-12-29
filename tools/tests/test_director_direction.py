@@ -1231,3 +1231,21 @@ def test_a_distant_reference_can_reuse_an_unchanged_template():
                   catalog=[asset("map", "Mapa de rutas.", "map", "template")], preferences={}, orientation="vertical")
     check([item["start"] for item in plan["inserts"]] == [0, words[5]["start"]],
           "Las repeticiones cercanas impidieron retomar una ilustración en otra parte del relato.")
+
+
+def test_visual_reviewer_challenges_the_suggestion_without_the_proposers_verdict():
+    class LocalJudge(RecordedReplies):
+        def ask(self, system, prompt, schema, **options):
+            if "clase" in schema["properties"]:
+                check("contraprueba" in system and "Frase marcada" in prompt,
+                      "El revisor de la propuesta no contrasta la frase con el apoyo.")
+                check("dictamen anterior" not in prompt, "La opinión del proponente sesga la revisión.")
+            return super().ask(system, prompt, schema, **options)
+
+    for label, accepted in (("literal", True), ("sin_relación", False)):
+        model = LocalJudge(story(), beats((2, "focus")), shots("notes"), {"clase": label})
+        words = transcript("Guardé mis notas.")
+        result = direct(model, words, words[-1]["end"], observations={}, catalog=[asset("notes", "Notas")],
+                        preferences={}, orientation="vertical")
+        check(bool(result["inserts"]) == accepted and not model.replies,
+              "La contraprueba tiene que permitir conservar y descartar sin otra consulta.")
