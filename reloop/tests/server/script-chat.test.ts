@@ -121,6 +121,23 @@ describe("the conversation about a script", () => {
     expect(await pending()).toEqual([SECOND]);
   });
 
+  it("goes with the script when the trash expires", async () => {
+    const id = "20261229-114000";
+    await reloop.json("PUT", `/api/preproduction/scripts/${id}`, {
+      json: { titulo: "Guion vencido", ganchos: [{ dice: "Mirá la hora." }], partes: [{ texto: "Compará." }] },
+      headers: { "x-reloop-author": "claude" },
+    });
+    await say(id, "eeeeeeeeeeee", "¿Se entiende?");
+    const kept = async () => (await reloop.bucket.list({ prefix: `preproduction/chats/${id}` })).objects.length;
+    await reloop.json("POST", "/api/preproduction/delete", { json: { ids: [id] } });
+    expect(await kept()).toBe(1);
+    const trashKey = `preproduction/trash/${id}.json`;
+    const trashed = await (await reloop.bucket.get(trashKey))!.json<object>();
+    await reloop.bucket.put(trashKey, JSON.stringify({ ...trashed, borrado: Date.now() / 1000 - 8 * 86400 }));
+    await reloop.json("POST", "/api/preproduction/delete", { json: { ids: ["20200101-000000"] } });
+    expect(await kept()).toBe(0);
+  });
+
   it("refuses an incomplete message without writing it", async () => {
     const saved = await conversation(FIRST);
     for (const message of [
