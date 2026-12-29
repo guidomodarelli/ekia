@@ -1,0 +1,223 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/editorial-moments",
+    "commit": "7b41c7b2fbb41661d02285b4d5e1f22737d78a3a",
+    "fingerprint": "sha256:840ce8eefb2df776f1e514ec05a6d5a5b519c039e67c6e80ecf15933bba5ea8f",
+    "uncommittedFiles": [],
+    "fileCount": 185,
+    "inputCount": 196
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T14:39:10.400Z",
+      "source": "attested",
+      "summary": "Con «Frase por frase» cada frase del guion se ubica en su segundo real, junto al riesgo previsto y la retención medida. Un video sin medir o con otro corte no muestra números ajenos."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/attention-map.test.tsx tests/server/moments.test.ts tests/app/outcome-capture.test.tsx",
+      "durationMs": 9299,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "f2d79c1a6b2cdcc144abd764362b1a23b5bf2f2e131469c38cfdc80cd29c8fdb",
+      "recordedAt": "2026-12-29T14:39:19.765Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T14:39:19.830Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T14:39:19.962Z",
+  "result": "verified",
+  "runId": "20261229T143910Z-8a360d",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "25 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/scripts.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/attention-map.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/forecast-section.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-form.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-view.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-text.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-view.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-chat.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/document-selection.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/forecasts.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/moments.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/protections.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/revisions.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/forecasts.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/history.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/ideas.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/script-chat.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/watch.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/document-chat.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/forecasts.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/ideas.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/proposals.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/protections.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/revisions.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/api/queries/scripts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/outcomes/attention-map.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/outcomes/forecast-section.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/outcomes/outcome-dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/outcomes/outcome-form.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/outcomes/outcome-view.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-text.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-view.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/document-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/document-selection.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/forecasts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/moments.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/protections.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/revisions.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/forecasts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/history.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/ideas.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/script-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/watch.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/document-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/forecasts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/ideas.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/proposals.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/protections.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/revisions.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Con «Frase por frase» cada frase del guion se ubica en su segundo real, junto al riesgo previsto y la retención medida. Un video sin medir o con otro corte no muestra números ajenos.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T14:39:10.333Z",
+  "unitId": "video.outcomes"
+}

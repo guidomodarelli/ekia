@@ -2,7 +2,7 @@ type Series = (number | null)[];
 const percentage = new Intl.NumberFormat("es-AR", { maximumSignificantDigits: 6 });
 
 /** Every missing second starts a fresh path. Never rank drops across gaps. */
-function trace(points: Series, length: number) {
+export function trace(points: Series, length: number) {
   const commands: string[] = [];
   let drop = 0;
   let second = 0;

@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import lru_cache
-from itertools import count
+from itertools import count, islice
 import math
 
 import numpy as np
@@ -29,6 +29,12 @@ MAX_TITLE_SECONDS = 4
 RED, GREEN = (229, 57, 53), (67, 190, 90)
 DEFAULTS = {"hook_y": 330, "hook_size": 64, "hook_tracking": -50, "hook_color": "green", "boxed": False,
             "sub_y": 1398, "sub_size": 78, "sub_tracking": -50, "sub_boxed": False, "crf": 17}
+LANDSCAPE_LAYOUT = {"hook_y": 172, "sub_y": 900}
+
+
+def layout_config(config):
+    """The settings of a piece over the defaults of its orientation."""
+    return {**DEFAULTS, **(LANDSCAPE_LAYOUT if config.get("format") == "horizontal" else {}), **config}
 
 
 @lru_cache(maxsize=16)
@@ -159,6 +165,11 @@ def _zoom_scale(event, seconds):
     return 1 + MAX_ZOOM * event["strength"] * envelope
 
 
+def closest_zoom(events):
+    """The most the camera comes closer during these events."""
+    return 1 + MAX_ZOOM * max((event["strength"] for event in events if event["layer"] == "camera"), default=0)
+
+
 def _zoom_inset(scale):
     """The part of each side left out of the crop."""
     return (1 - 1 / scale) * 0.5
@@ -178,7 +189,8 @@ def graphic_center_y(size, cfg):
     return cfg["sub_y"] - round(height * (0.16 if width > height else 0.10))
 
 
-def _overlay(event, words, cfg, size):
+def overlay(event, words, cfg, size):
+    """The picture of a title, a caption or a mark and the box it takes in the frame."""
     width, height = size
     layer = event["layer"]
     is_hook = layer == "hook"
@@ -303,7 +315,7 @@ def plan_frames(report, words, cfg, size, *, visual_only=False, keep_hook=False)
     report["overlay_engine"] = "hyperframes" if drawn and hyperframes.available() else "pillow"
     if report["overlay_engine"] == "pillow":
         return _plan_frames(report, words, cfg, size, events)
-    layers = [(event, *_overlay(event, words, cfg, size)) for event in drawn]
+    layers = [(event, *overlay(event, words, cfg, size)) for event in drawn]
     frames = web_layers.poses(report, words, cfg, layers, ENTER_SECONDS, EXIT_SECONDS)
     ready = {id(event): (images, box) for (event, _, box), images in zip(layers, frames)}
     return _plan_frames(report, words, cfg, size, events, ready)
@@ -330,7 +342,7 @@ def _plan_frames(report, words, cfg, size, events, ready=None):
                 elif upcoming.get("kind") == "underline":
                     focus, anchor, mark = upcoming, None, None
                 else:
-                    image, box = ready[id(upcoming)] if ready else _overlay(upcoming, words, cfg, size)
+                    image, box = ready[id(upcoming)] if ready else overlay(upcoming, words, cfg, size)
                     report["boxes"].append(box)
                     active.append((upcoming, image, box))
             upcoming = next(pending, None)
@@ -360,7 +372,7 @@ def _plan_frames(report, words, cfg, size, events, ready=None):
             if not mark or current and current is not anchor:
                 if current is None:
                     # El acento puede empezar antes de la última palabra para completar la salida.
-                    _, current = _overlay({**focus, "layer": target}, words, cfg, size)
+                    _, current = overlay({**focus, "layer": target}, words, cfg, size)
                 start = focus["start"]
                 if mark:
                     start = current["start"]
@@ -370,6 +382,13 @@ def _plan_frames(report, words, cfg, size, events, ready=None):
                 anchor = current
             underline = _underline(mark, focus, seconds)
         yield FramePlan(tuple(camera), tuple(layers), underline, color)
+
+
+def plans_at(report, words, cfg, size, indexes):
+    """The plan of some frames, by index. Pillow draws them, so looking at one frame never opens a browser."""
+    wanted = set(indexes)
+    frames = _plan_frames({**report, "boxes": []}, words, cfg, size, visual_events(report, words, cfg))
+    return {index: plan for index, plan in enumerate(islice(frames, max(wanted, default=-1) + 1)) if index in wanted}
 
 
 def draw(pixels, plan, find_pivot):

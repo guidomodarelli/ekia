@@ -4,13 +4,15 @@ The voice can list categories while the picture shows a case. The transcript is 
 find its time. Each value is written once, in its case, so the comment, the form and the closing cannot disagree.
 """
 from editorial.audience import normalized
+from .screen_records import COPIES
+from .screens import COMPONENTS, SCREEN, describe, resolve_screen, written_values
 from editorial.timing import CHANGED, KEPT, MIN_SCREEN_MS, REFERENCE_MS, UNRESOLVED, pause_ms
 
 CASES = "cases"
 SCENES = "scenes"
 EXAMPLE, DOCUMENTED = "example", "documented"
 CASE_FIELDS = {"concept", "values", "origin", "source", "identified", "illustrative", "entity", "changes"}
-SCENE_FIELDS = {"phrase", "occurrence", "case", "shows", "component", "purpose", "action", "result", "hold"}
+SCENE_FIELDS = {"phrase", "occurrence", "case", "shows", "component", "purpose", "action", "result", "hold", SCREEN}
 REQUIRED = ("phrase", "component", "purpose", "action", "result")
 # These draw an object with no letters: a value would be asked for and never seen.
 WITHOUT_DATA = {"template"}
@@ -77,6 +79,11 @@ def _values(scene, name, case, tokens, span):
     return shown
 
 
+def _component(scene, catalog):
+    """An approved resource, or a screen the kit draws with the data of the draft."""
+    return {"kind": SCREEN} if SCREEN in scene else catalog[scene["component"]]
+
+
 def _scene(index, scene, cases, tokens, duration, catalog):
     name = f"scenes[{index}]"
     if not isinstance(scene, dict) or set(scene) - SCENE_FIELDS or not all(_text(scene.get(field)) for field in REQUIRED):
@@ -85,23 +92,27 @@ def _scene(index, scene, cases, tokens, duration, catalog):
     if span is None:
         raise ValueError(f"{name} cita «{scene['phrase']}», que no está en la voz de este corte. Copiá la frase como se dice "
                          "y numerá occurrence desde 1 si se repite.")
-    if scene["component"] not in catalog:
-        raise ValueError(f"{name} pide «{scene['component']}», que no está en catalog.json. Sumalo con --assets o elegí otro.")
+    if SCREEN not in scene and scene["component"] not in catalog:
+        hint = "Describí la pantalla en screen." if scene["component"] in COMPONENTS else "Sumalo con --assets o elegí otro."
+        raise ValueError(f"{name} pide «{scene['component']}», que no está en catalog.json. {hint}")
     shows, hold = scene.get("shows", {}), scene.get("hold", 0)
     if type(hold) not in (int, float) or not 0 <= hold <= LONGEST_HOLD:
         raise ValueError(f"{name} necesita en hold los segundos que sigue después de la frase, hasta {LONGEST_HOLD}.")
     used = scene.get("case")
     if not isinstance(shows, dict) or ("case" in scene or shows) and (not isinstance(used, str) or used not in cases):
         raise ValueError(f"{name} necesita en case uno de los casos del borrador.")
-    if shows and catalog[scene["component"]]["kind"] in WITHOUT_DATA:
+    component = _component(scene, catalog)
+    if shows and component["kind"] in WITHOUT_DATA:
         raise ValueError(f"{name} pide datos a «{scene['component']}», que es un objeto sin texto. Usá una imagen o un video "
                          "que los muestre.")
-    start, end = tokens[span[0]][1]["start"], min(duration, tokens[span[1] - 1][1]["end"] + hold)
-    lasts = catalog[scene["component"]].get("duration")
+    start, said = tokens[span[0]][1]["start"], tokens[span[1] - 1][1]["end"]
+    end = min(duration, said + hold)
+    lasts = component.get("duration")
     if lasts is not None and end - start > lasts:
         raise ValueError(f"{name} dura {end - start:.1f} s y el video de «{scene['component']}» dura {lasts:.1f} s. Citá una "
                          "frase más corta, bajá hold o elegí otro.")
-    return {**scene, "start": start, "end": end,
+    drawn = {SCREEN: resolve_screen(name, scene["component"], scene[SCREEN], cases.get(used), shows, catalog)} if SCREEN in scene else {}
+    return {**scene, "start": start, "end": end, "said": said, "insert": f"{SCREEN}-{index}" if drawn else scene["component"], **drawn,
             "shows": _values({**scene, "shows": shows}, name, cases.get(used), tokens, span)}
 
 
@@ -150,7 +161,7 @@ def _follow(scenes, cases, catalog):
         pause = pause_ms(previous["end"], scene["start"])
         unknown = entity is None or previous["entity"] is None
         scene["continuity"] = {"decision": UNRESOLVED if unknown else KEPT if same else CHANGED, "pause_ms": pause}
-        component = catalog[previous["component"]]
+        component = _component(previous, catalog)
         fits = component["kind"] != "video" or pause_ms(previous["start"], scene["start"]) <= pause_ms(0, component["duration"])
         if 0 < pause < (REFERENCE_MS if same else MIN_SCREEN_MS) and fits:
             previous["end"] = scene["start"]
@@ -173,7 +184,7 @@ def resolve(cases, scenes, words, duration, catalog):
 
 def with_scenes(inserts, scenes):
     """The picture of each scene joins the ones the draft already had, in the same list the engine draws."""
-    planned = [{"id": scene["component"], "start": scene["start"], "end": scene["end"], "reason": scene["purpose"]}
+    planned = [{"id": scene["insert"], "start": scene["start"], "end": scene["end"], "reason": scene["purpose"]}
                for scene in scenes]
     for scene in planned:
         for other in [*inserts, *(item for item in planned if item is not scene)]:
@@ -188,9 +199,39 @@ def with_scenes(inserts, scenes):
     return sorted(joined, key=lambda item: item["start"])
 
 
+def screen_catalog(scenes):
+    """The screens of the draft as resources of its catalog, next to the approved ones."""
+    return [{"id": scene["insert"], "kind": SCREEN, "family": scene["entity"], "description": describe(scene[SCREEN])}
+            for scene in scenes if SCREEN in scene]
+
+
+def _read(scene, cases):
+    """What is read of a case during a scene: its own letters, or what an approved picture is said to show."""
+    fields = written_values(scene[SCREEN]) if SCREEN in scene else {value["field"] for value in scene["shows"]}
+    return {normalized(cases[scene["case"]]["values"][field]) for field in fields}
+
+
+def source_notices(scenes, cases):
+    """A form or a calendar copies what someone asked for. Say which data nobody read before."""
+    read = {}
+    for scene in scenes:
+        if "case" not in scene:
+            continue
+        known = read.setdefault(scene["entity"], set())
+        if SCREEN in scene and scene["component"] in COPIES:
+            unknown = [cases[scene["case"]]["values"][field] for field in sorted(written_values(scene[SCREEN]))
+                       if normalized(cases[scene["case"]]["values"][field]) not in known]
+            if unknown:
+                yield (f"[{scene['start']:.1f} s] {', '.join(unknown)} aparece en la pantalla sin haberse leído antes. Mostrá "
+                       "primero de dónde sale, por ejemplo el mensaje que lo pide.")
+        known |= _read(scene, cases)
+
+
 def scene_notices(scenes, catalog):
     """An image is already drawn, so the kit cannot read its letters. Say which values nobody described in it."""
     for scene in scenes:
+        if SCREEN in scene:
+            continue  # its letters come from the case
         described = f" {normalized(catalog[scene['component']]['description'])} "
         unseen = [value["value"] for value in scene["shows"] if f" {normalized(value['value'])} " not in described]
         if unseen:

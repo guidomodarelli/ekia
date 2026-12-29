@@ -366,6 +366,13 @@ describe("Lo que pierde vigencia después de una lectura", () => {
     expect(decisions(await verdictsOf(id))).toEqual(["candidate", "candidate"]);
   });
 
+  it("un guion con su propio ritmo sigue leído: se lee con el ritmo medido de la persona", async () => {
+    const id = "20261229-211150";
+    await save(id, { ritmo: 3.5 });
+    await send(id, await requestOver(id, { pace: 2.7 }));
+    expect(changed(await verdictsOf(id))).toEqual([null, null]);
+  });
+
   it("otro público invalida todas las aperturas y otra fuente solo la suya", async () => {
     const id = "20261229-211200";
     const basis = { audience: HASH("a"), references: [HASH("1"), HASH("2")] };

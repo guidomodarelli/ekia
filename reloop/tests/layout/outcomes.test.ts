@@ -233,7 +233,8 @@ describe.each(Object.entries(BROWSERS))("Resultados en %s", (name, engine) => {
       const spare = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
       expect(spare, `${referenceIssue}`).toBeLessThanOrEqual(0);
       await dialog.getByRole("button", { name: "Qué videos se compararon" }).press("Enter");
-      await dialog.getByRole("link", { name: "Con 300" }).waitFor();
+      const reference = dialog.getByRole("region", { name: "Contra tus propios videos" });
+      await reference.getByRole("link", { name: "Con 300" }).waitFor();
       if (process.env.SHOT) await dialog.screenshot({ path: `${process.env.SHOT}/reference-${name}.png` });
     } finally {
       await browser.close();

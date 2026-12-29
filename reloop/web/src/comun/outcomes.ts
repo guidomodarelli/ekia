@@ -302,6 +302,21 @@ export const replaces = (later: Revision, earlier: Revision) =>
   later.revision > earlier.revision &&
   (later.corrects === earlier.revision || sameWindow(later.values, earlier.values));
 
+/**
+ * When a measurement was saved for the first time. Correcting it later does not make it a measurement of another day, nor
+ * of another file.
+ *
+ * @param history every save, the last one first.
+ */
+export function firstSavedAt(history: readonly Revision[], entry: Revision): string {
+  const before = history.find(
+    (earlier) =>
+      earlier.revision < entry.revision &&
+      (entry.corrects === earlier.revision || (!!entry.values.capturedAt && sameWindow(entry.values, earlier.values))),
+  );
+  return before ? firstSavedAt(history, before) : entry.savedAt;
+}
+
 /** The last measurement that was read in these same files, if somebody already confirmed one. */
 export const readBefore = (history: readonly Revision[], captures: readonly string[] | undefined) =>
   captures?.length ? history.find((entry) => captures.every((id) => entry.captures?.includes(id))) : undefined;
