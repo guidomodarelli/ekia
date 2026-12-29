@@ -6,6 +6,7 @@
 import { chromium, webkit, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DocumentPreferences } from "../../web/src/comun/preferences.ts";
+import { PAGE_WAIT_MS } from "../setup/wait-times.ts";
 import { startApp, type TestApp } from "./real-browser.ts";
 
 const BROWSERS = process.env.RELOOP_TEST_WEBKIT === "1" ? { chromium, webkit } : { chromium };
@@ -31,9 +32,25 @@ const saved = (page: Page) => panel(page).getByRole("list", { name: "Lo que Faro
 const read = async (page: Page, id: string): Promise<DocumentPreferences> =>
   await (await page.request.get(`${app.url}/api/preferences/scripts/${id}`)).json();
 const textsOf = async (page: Page, id: string) => (await read(page, id)).preferences.map(({ text }) => text);
-/** The panel fades in: until it ends, nobody can read it. A picture before it opens stops the fade in WebKit. */
-const isShown = (page: Page) =>
-  expect.poll(() => panel(page).evaluate((root) => getComputedStyle(root).opacity), { message: issue }).toBe("1");
+/**
+ * Checks the live panel, including ancestors, within the page's normal wait.
+ * Narrow WebKit took 1173 ms to paint. Waiting on one animation failed when WebKit canceled it.
+ *
+ * @param page - Document with the preferences panel open.
+ * @returns A promise that resolves once the panel is fully visible.
+ */
+async function isShown(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        panel(page).evaluate((root) => ({
+          visible: root.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+          opacity: getComputedStyle(root).opacity,
+        })),
+      { message: issue, timeout: PAGE_WAIT_MS },
+    )
+    .toEqual({ visible: true, opacity: "1" });
+}
 const isInside = (page: Page) =>
   panel(page).evaluate((root) => {
     const { left, right } = root.getBoundingClientRect();
@@ -110,6 +127,53 @@ describe.each(Object.entries(BROWSERS))("Las preferencias en %s", (name, engine)
     90_000,
   );
 
+  it("una regla guardada desde Ideas llega una sola vez a los guiones del proyecto tras reiniciar", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
+      const title = `Taller de prueba ${name}`;
+      const owner = `luz${tag}`;
+      const south = `20261229-5${tag}6001`;
+      const north = `20261229-5${tag}6002`;
+      await writtenScript(page, south, `${owner}/sur`);
+      await writtenScript(page, north, `${owner}/norte`);
+      const idea = await page.request.post(`${app.url}/api/ideas`, { data: { title, body: "Un texto de prueba." } });
+      const { id } = await idea.json();
+      const assigned = await page.request.put(`${app.url}/api/preferences/ideas/${id}/owner`, {
+        data: { owner: `${owner}/sur` },
+      });
+      expect(assigned.status(), `${issue}`).toBe(200);
+
+      await page.goto(`${app.url}/ideas`);
+      await page.getByRole("button", { name: `Editar «${title}» con Faro` }).tap();
+      await button(page).tap();
+      await panel(page).getByRole("button", { name: "Escribir una" }).waitFor();
+      await isShown(page);
+      const write = async (text: string) => {
+        await panel(page).getByRole("button", { name: "Escribir una" }).tap();
+        const box = panel(page).getByRole("textbox", { name: "¿Qué tiene que tener en cuenta Faro?" });
+        await box.fill(text);
+        await panel(page).getByRole("button", { name: "Proyecto sur" }).tap();
+        await box.waitFor({ state: "detached" });
+      };
+      await write(RULE);
+      await saved(page).getByText(RULE, { exact: true }).waitFor();
+      await write(RULE.toLowerCase());
+      await page.getByText("Ya la tenías. Vale para: proyecto sur.").waitFor();
+      if (SHOT) await page.screenshot({ path: `${SHOT}/preferences-idea-${name}.png` });
+
+      await app.restart();
+      await open(page, south);
+      await button(page).tap();
+      await saved(page).getByText(RULE, { exact: true }).waitFor();
+      await isShown(page);
+      if (SHOT) await page.screenshot({ path: `${SHOT}/preferences-reopened-${name}.png` });
+      expect([await textsOf(page, south), await textsOf(page, north)], `${issue}`).toEqual([[RULE], []]);
+    } finally {
+      await browser.close();
+    }
+  }, 90_000);
+
   it("ignora y quita con vuelta atrás, y nada cambia hasta que la persona lo decide", async () => {
     const browser = await engine.launch();
     try {
@@ -119,6 +183,7 @@ describe.each(Object.entries(BROWSERS))("Las preferencias en %s", (name, engine)
       const [id] = ids as [string];
       await open(page, id);
       await button(page).click();
+      await isShown(page);
       await panel(page).getByRole("button", { name: "Ignorar" }).click();
       await panel(page)
         .getByText(/^Todavía no hay ninguna/)
@@ -155,6 +220,7 @@ describe.each(Object.entries(BROWSERS))("Las preferencias en %s", (name, engine)
       await panel(page)
         .getByText(/^Todavía no hay ninguna/)
         .waitFor();
+      await isShown(page);
       const write = panel(page).getByRole("button", { name: "Escribir una" });
       await write.click();
       const box = panel(page).getByRole("textbox", { name: "¿Qué tiene que tener en cuenta Faro?" });
@@ -196,6 +262,7 @@ describe.each(Object.entries(BROWSERS))("Las preferencias en %s", (name, engine)
         .getByRole("alert")
         .getByText(/^No se pudieron traer/)
         .waitFor();
+      await isShown(page);
       if (SHOT) await page.screenshot({ path: `${SHOT}/preferences-error-${name}.png` });
       await page.unroute(route);
       await panel(page).getByRole("button", { name: "Volver a intentar" }).click();
