@@ -281,23 +281,34 @@ describe("Historial de una idea", () => {
       json: { title: "Dos planillas", body: "Con hora.", links: [{ id: other.id, kind: "related" }] },
       ...asClaude,
     });
-    const { version } = await historyOf(`ideas/${raw.id}`);
+    const path = `ideas/${raw.id}`;
+    const { version } = await historyOf(path);
     await reloop.json("PATCH", `/api/ideas/${raw.id}`, { json: { body: "Con la hora a la vista.", version } });
     await reloop.json("PATCH", `/api/ideas/${raw.id}`, { json: { status: "doing" } });
     await reloop.json("POST", `/api/ideas/${raw.id}/messages`, {
       json: { id: "a1b2c3d4e5f6", text: "Acortala", provider: "claude" },
     });
-    await reloop.json("POST", `/api/ideas/${raw.id}/reply`, {
-      json: { answers: "a1b2c3d4e5f6", message: "Listo", body: "Hora a la vista." },
+    const expected = (await historyOf(path)).version;
+    const [, answered] = await reloop.json<Idea>("POST", `/api/ideas/${raw.id}/reply`, {
+      json: { answers: "a1b2c3d4e5f6", message: "Listo", body: "Hora a la vista.", version: expected },
       ...asClaude,
     });
-    const history = await historyOf(`ideas/${raw.id}`);
+    const source = { candidate: answered.messages.at(-1)!.proposal! };
+    const accepted = { request: "b1b2c3d4e5f6", expected, source };
+    // sent twice at once and once more later: one version
+    const answers = await Promise.all(
+      [1, 2].map(() => reloop.json("POST", `/api/history/${path}/apply`, { json: accepted })),
+    );
+    answers.push(await reloop.json("POST", `/api/history/${path}/apply`, { json: accepted }));
+    expect(answers.map(([status]) => status)).toEqual([200, 200, 200]);
+    const history = await historyOf(path);
     expect(outline(history)).toEqual([
       [1, null, "person"],
       [2, 1, "claude"],
       [3, 2, "person"],
-      [4, 3, "claude"],
+      [4, 3, "person"],
     ]);
+    expect(history.revisions[0]).toMatchObject({ origin: "proposal", source: { ...source, partial: false } });
     const bodies = [];
     for (const number of [1, 2, 3, 4]) bodies.push((await revisionOf(`ideas/${raw.id}`, number)).content.body);
     expect(bodies).toEqual(["", "Con hora.", "Con la hora a la vista.", "Hora a la vista."]);

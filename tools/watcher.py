@@ -6,7 +6,7 @@ cierra solo si Reloop se apaga; con un Reloop online, en la Mac lo deja launchd.
 SIN usar Claude, así que mientras espera no gasta nada del plan. Cuando la persona aprieta Hacer de nuevo, Renderizar o Aprobado,
 o arma un proyecto con el switch «atento» prendido, abre Claude Code sin ventana en la carpeta de trabajo para que lo haga.
 30-11: también cuando guarda una idea en la página Ideas (escrita o dictada): Claude la ordena con ideas.py organize; y
-cuando le escribe a Claude sobre una idea («Editar con Faro»): Claude la edita y le contesta con ideas.py reply.
+cuando le escribe a Claude sobre una idea («Editar con Faro»): Claude le contesta y le propone el cambio con ideas.py reply.
 Mientras pregunta, Reloop muestra «Atento» en verde; mientras Claude trabaja, «Trabajando en …».
 03-12 (1.7): las marcas de pausas del Reloop del kit llegan solas a su <crudo>.pause_marks.json, sin abrir a Claude: apenas
 se marca una (la línea del escucha trae «pauses:<ms>») y, de respaldo, cada PAUSE_SYNC_SECONDS (PauseMarksSync).
@@ -368,6 +368,7 @@ def preamble(f, lines, instructions):
     return "\n".join([
         f"Sos Faro de Reloop ({f['url']}) y estás trabajando solo en esta compu: nadie está mirando. "
         "La persona apretó un botón en Reloop y espera el resultado ahí.",
+        production_jobs.REVIEW_GUIDE,
         "", "Esto acaba de pasar en Reloop:", *lines, "", instructions.strip(), "",
         "Reglas de este trabajo automático:",
         "- Seguí las reglas del proyecto y la skill de cada video. " + how,
