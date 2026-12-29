@@ -70,7 +70,7 @@ def _placed(screen, room):
     return size, scale, {"x": left + (width - box["width"]) / 2, "y": top + (height - box["height"]) / 2, **box}
 
 
-def _closer(box, zoom, width, height):
+def closer(box, zoom, width, height):
     """The box as it is seen when the camera is closest: the picture grows from its center and the captions do not."""
     return {"x": width / 2 + (box["x"] - width / 2) * zoom, "y": height / 2 + (box["y"] - height / 2) * zoom,
             "width": box["width"] * zoom, "height": box["height"] * zoom}
@@ -90,7 +90,7 @@ def _problems(scene, events, words, cfg, size):
                f"{MIN_LABEL}. Acortá el texto, repartilo en dos escenas{wait}.")
     if pause_ms(scene["start"], scene["end"]) < MIN_SCREEN_MS:
         yield f"se ve {scene['end'] - scene['start']:.2f} s, menos de lo que tarda en reconocerse. Citá una frase más larga."
-    seen = _closer(box, closest_zoom(events), *size)
+    seen = closer(box, closest_zoom(events), *size)
     if not all(in_safe_area(placed, *size) for placed in (box, seen)):
         yield "queda debajo de los controles de la red. Revisá hook_y y sub_y del estilo."
     if any(boxes_overlap(placed, overlay(event, words, cfg, size)[1]) for event in events

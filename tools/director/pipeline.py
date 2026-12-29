@@ -13,6 +13,7 @@ from .profile_data import DEFAULT_STYLE, KINETIC, validate_preferences
 from .perspective import notices, review_direction
 from .project import PROJECT_FILE, REPORT_SUFFIX, orientation, project_settings, reserve, validate_output
 from .runtime import local_model
+from .screens import SCREEN
 
 
 def on_screen(options):
@@ -173,6 +174,11 @@ def _render_and_review(model, draft, job, workspace, folder, report, progress, s
             engine = DEFAULT_STYLE
             continue
         checks, cuts = check_attempt(draft, candidate, issues, progress)
+        if engine != KINETIC and any(SCREEN in scene for scene in draft.direction.get("scenes", [])):
+            from .screen_export import compare_screens
+            progress("Comparando las pantallas del MP4 con el borrador")
+            attempt["screens"] = compare_screens(draft, job, candidate)
+            issues.extend(attempt["screens"]["issues"])
         current = {**draft.direction, "hook": job["hook"], "cues": job["editorial"]["cues"], "inserts": job["inserts"]}
         issues.extend(inspect_render(model, candidate, draft.words, current,
                                      {**draft.observations, "source": str(speech_reference(draft, candidate))},

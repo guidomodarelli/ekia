@@ -106,3 +106,11 @@ Las [copias para revisión](usage.md#participar-antes-del-render) sin palabras s
 ## Pruebas
 
 Desde `tools/`, `python -m pytest -n 0 tests/test_director_screens.py tests/test_director_records.py tests/test_director_composition.py`.
+
+### Contraste con el MP4
+
+Al terminar cada intento de EKIA, el director vuelve a dibujar las pantallas desde los datos del borrador. Contrasta el primer cuadro estable, los destaques y el final de cada pantalla con los mismos instantes del MP4. En el archivo `.director.json`, cada intento con pantallas conserva en `screens` la huella SHA-256 del video, los cuadros inspeccionados y la mayor diferencia de luminancia por bloque de 4 × 4 píxeles.
+
+Una diferencia superior a 40 sobre 255 en un bloque impide entregar ese intento. Revisá la frase y el segundo indicados. Compará las cifras y los bordes con el pedido y exportá de nuevo. En las pruebas de turno y seguro, la compresión llegó a 15. Cambiar un dígito de la hora superó 160 y recortar un borde alcanzó 255.
+
+El muestreo puede pasar por alto un defecto entre dos cuadros inspeccionados. Mirá el montaje completo en tamaño de teléfono, primero sin sonido y después con la voz. Usá la copia sin palabras para diagnosticar qué se entiende por la acción. Conservá los subtítulos en la entrega.
