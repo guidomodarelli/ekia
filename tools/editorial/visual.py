@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import lru_cache
-from itertools import count
+from itertools import count, islice
 import math
 
 import numpy as np
@@ -382,6 +382,13 @@ def _plan_frames(report, words, cfg, size, events, ready=None):
                 anchor = current
             underline = _underline(mark, focus, seconds)
         yield FramePlan(tuple(camera), tuple(layers), underline, color)
+
+
+def plans_at(report, words, cfg, size, indexes):
+    """The plan of some frames, by index. Pillow draws them, so looking at one frame never opens a browser."""
+    wanted = set(indexes)
+    frames = _plan_frames({**report, "boxes": []}, words, cfg, size, visual_events(report, words, cfg))
+    return {index: plan for index, plan in enumerate(islice(frames, max(wanted, default=-1) + 1)) if index in wanted}
 
 
 def draw(pixels, plan, find_pivot):

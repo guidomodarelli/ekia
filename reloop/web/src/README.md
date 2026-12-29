@@ -263,6 +263,22 @@ Convenciones:
   «Está bien», «Respetar» y «Achicar» guardan la marca enseguida (vuelve atrás si Reloop no la guarda), y la pausa
   marcada queda en su lugar hasta cerrar el panel. «Escuchar» repite la pausa en el reel desde un segundo antes. Las
   marcas llegan al archivo de la compu con `tools/reloop.py pauses sync`.
+- **Escenas** (`routes/video/scenes/`, con las reglas en `comun/scenes.ts`): qué se ve mientras se dice cada frase
+  (`scenes/<vid>.json`, servidor en `server/routes/scenes.ts` y `server/storage/scenes.ts`). Es una pestaña del video, solo
+  para el dueño y si se subió con `--scenes`. Se llega también con «Ver escena», desde una frase de la transcripción o un
+  comentario.
+  - Una escena se une a su frase por las palabras y no por el segundo. Los tiempos los manda el kit, que tiene la voz.
+    La huella `rhythm` incluye el inicio y el fin de cada palabra de esa frase. Si cambia una pausa interna, se marca la
+    vista previa de esa escena y se avisa que el video conserva la voz anterior, aunque la frase dure lo mismo.
+  - El nombre de cada vista previa (`scene-previews/<vid>/<clave>.jpg`) resume aquello de lo que se dibujó: la pantalla,
+    sus datos, los tiempos y lo que la rodea (`basisOf`). Un cambio deja viejas solo las escenas que alcanza, y deshacer
+    vuelve a la imagen que ya estaba. Nadie marca una imagen como vieja a mano. Si sumás algo que cambia el dibujo, va en
+    `basisOf` o en `look_of` de `tools/director/scene_previews.py`.
+  - La forma y el canal se cambian en el lugar. Lo que está entre llaves es un dato: el texto lo conserva, y cambiar su
+    valor nombra antes todas las escenas donde se ve. Un dato protegido contesta 423.
+  - Cada cambio es una versión (`history/`, tipo `scenes`). El video subido no cambia: la escena avisa si todavía muestra
+    lo anterior o si la voz del borrador ya es otra.
+  - Reloop no dibuja ni escribe en la compu. Eso lo hace `tools/reloop.py scenes pull`.
 - **Confirmar**: `const confirm = useConfirm(); if (!(await confirm({ title, confirmLabel }))) return;`.
 - **Avisos**: `notify.info("Fijado arriba")`, `notify.undoable("Video en la papelera", deshacer)`, `notify.error(…)`.
 - **Celular y escritorio** usan las mismas rutas de `app-routes.json`. El QR entra por `/phone`. La instalación usa `/reloop.webmanifest`. La puerta del celular requiere el código de acceso y conserva el inicio de la sesión instalada. En las listas de Biblioteca, Guiones e Historias, tirá hacia abajo para actualizar sin recargar el documento.

@@ -1,5 +1,5 @@
 /**
- * The history of an idea or a script (`comun/revisions.ts`): the list of its confirmed revisions with the draft over
+ * The history of an idea, a script or the scenes of a video (`comun/revisions.ts`): the list of its confirmed revisions with the draft over
  * them, one revision with its text, and «Guardar versión», which confirms what is on the page.
  */
 import type { Context } from "hono";
@@ -29,10 +29,18 @@ import {
   pendingCandidates,
   readCandidate,
 } from "../storage/candidates.ts";
-import { changeIdeas, MISSING_IDEA, readIdeas, type Idea } from "../storage/ideas.ts";
+import { isVideoId } from "../../comun/video-id.ts";
+import { changeIdeas, MISSING_IDEA, readIdeas } from "../storage/ideas.ts";
 import { isScriptId, type Script } from "../storage/preproduction.ts";
 import { partOf, timesThere, wordsLost, type Protection, type ProtectionDraft } from "../../comun/protections.ts";
-import { checkCombined, liveBase, propose, type LiveDocument, type ProposalBase } from "../storage/proposals.ts";
+import {
+  checkCombined,
+  liveBase,
+  propose,
+  type LiveDocument,
+  type LiveText,
+  type ProposalBase,
+} from "../storage/proposals.ts";
 import {
   confirmRevision,
   contentOf,
@@ -47,6 +55,7 @@ import {
 } from "../storage/revisions.ts";
 import { changeScript, savedAt, scriptKey } from "../storage/script-documents.ts";
 import { addProtection, readProtections, refuseLocked, removeProtection, unlock } from "../storage/protections.ts";
+import { changeScenes, MISSING_SCENES, readScenes } from "../storage/scenes.ts";
 import { readingsLost } from "../storage/script-verdicts.ts";
 import { episodeExists } from "../storage/series.ts";
 
@@ -67,6 +76,10 @@ async function liveDocument(c: Context<ReloopEnv>): Promise<LiveDocument> {
   if (kind === "ideas") {
     const idea = (await readIdeas(c.env)).find((known) => known.id === id);
     return idea ? { kind, document: idea, at: idea.updatedAt } : fail(404, MISSING_IDEA);
+  }
+  if (kind === "scenes") {
+    const board = isVideoId(id) ? await readScenes(c.env, id) : null;
+    return board ? { kind, document: board, at: board.updatedAt } : fail(404, MISSING_SCENES);
   }
   if (kind !== "scripts") return fail(404, "No encontrado");
   const stored = isScriptId(id) ? await c.env.VIDEOS.get(scriptKey(id)) : null;
@@ -118,7 +131,7 @@ async function incomingOf(
 /** What the document would have. @throws a 409 with the texts to compare when it is not the one that was on screen. */
 function bring(
   kind: DocumentKind,
-  document: Idea | Script,
+  document: LiveText,
   incoming: Incoming,
   request: ApplyRequest,
   alive: Alive,
@@ -183,15 +196,17 @@ async function applyTo(
   kind: DocumentKind,
   id: string,
   signature: Signature,
-  change: (document: Idea | Script, ideas?: ReadonlySet<string>) => RevisionContent,
-): Promise<Idea | Script> {
+  change: (document: LiveText, ideas?: ReadonlySet<string>) => RevisionContent,
+): Promise<LiveText> {
   const now = new Date().toISOString();
-  const changed = <Doc extends Idea | Script>(document: Doc, ideas?: ReadonlySet<string>): Doc =>
+  const changed = <Doc extends LiveText>(document: Doc, ideas?: ReadonlySet<string>): Doc =>
     document.draft?.id === signature.draftId
       ? document
       : documentWithContent(kind, document, change(document, ideas), now);
   if (kind === "scripts")
     return await changeScript(c.env, id, (script) => changed(script ?? fail(404, MISSING_SCRIPT)), signature);
+  if (kind === "scenes")
+    return await changeScenes(c.env, id, (board) => changed(board ?? fail(404, MISSING_SCENES)), signature);
   const { ideas } = await changeIdeas(
     c.env,
     (all) => {
@@ -238,7 +253,7 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const { id } = document;
     const request = applyRequest(objectOrEmpty(c.req.valid("json")));
     if (request.unlock?.length && signatureOf(c.req).author === "claude") fail(403, ONLY_THE_PERSON);
-    const settle = async (revision: Revision, live: Idea | Script, lost: string[]) => {
+    const settle = async (revision: Revision, live: LiveText, lost: string[]) => {
       await unlock(c.env, kind, id, request.unlock ?? []);
       if ("candidate" in request.source)
         await decideCandidate(c.env, kind, id, request.source.candidate, {
@@ -262,7 +277,7 @@ export const historyRoutes = new Hono<ReloopEnv>()
     // only the episode that is brought back is checked, not the one the open document already names
     const episode = (episodio: string) => episodio !== episodeId || episodeAlive;
     const protections = await readProtections(c.env, kind, id);
-    const checked = (live: Idea | Script, known: ReadonlySet<string>) =>
+    const checked = (live: LiveText, known: ReadonlySet<string>) =>
       protectedIn(
         kind,
         protections,
@@ -287,7 +302,7 @@ export const historyRoutes = new Hono<ReloopEnv>()
       const claimed = await claimCandidate(c.env, kind, id, incoming.candidate.id, request.request);
       if (claimed?.applying?.request !== request.request) fail(409, DECIDED);
     }
-    let saved: Idea | Script;
+    let saved: LiveText;
     try {
       saved = await applyTo(c, kind, id, signature, (live, known) => {
         const result = checked(live, known ?? ideas);

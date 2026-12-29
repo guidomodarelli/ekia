@@ -16,7 +16,8 @@ RENDER_FILES = ("tests/test_director_scenes_render.py", "tests/test_hybrid_reel.
 #: Seconds of the slowest files on four cores (pytest --junitxml).
 SECONDS = {
     "tests/test_watcher_integration.py": 236, "tests/test_director_scenes_render.py": 160, "tests/test_reloop_integration.py": 70,
-    "tests/test_reel_render.py": 42, "tests/test_motion_render.py": 40, "tests/test_reloop_dev.py": 38, "tests/test_reloop_build.py": 23,
+    "tests/test_scene_board_integration.py": 54, "tests/test_reel_render.py": 42,
+    "tests/test_motion_render.py": 40, "tests/test_reloop_dev.py": 38, "tests/test_reloop_build.py": 23,
     "tests/test_director_composition.py": 14,
     "tests/test_compare_edits_integration.py": 12, "tests/test_director_inspection.py": 11, "tests/test_hyperframes.py": 10,
     "tests/test_install.py": 10, "tests/test_preproduction_recording_command.py": 10, "tests/test_auto_edit_graphics.py": 10,
