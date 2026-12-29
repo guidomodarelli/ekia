@@ -793,7 +793,7 @@ const forReview = {
   variantes: [{ dice: "Otra entrada" }, { dice: "Una más" }],
   cierres_extra: ["Otro cierre", "Una pregunta más"],
 };
-type ReviewedScript = Script & { phraseReviews?: Record<string, { vote?: string; comment?: string }> };
+type ReviewedScript = Script & { phraseReviews?: Record<string, { vote: string }> };
 
 describe("revisión por frase de un guion", () => {
   it.each([{ gancho: " " }, { partes: [""] }, { partes: ["<em> </em>"] }])(
@@ -841,39 +841,25 @@ describe("revisión por frase de un guion", () => {
   });
 
   it.each(["hook-1", "hook-2", "hook-3", "body-1", "closing", "closing-2", "closing-3"])(
-    "cambia y quita el pulgar de %s sin borrar su comentario",
+    "cambia y quita el pulgar de %s",
     async (id) => {
       const [, original] = await reloop.json<ReviewedScript>("PUT", reviewPath, { json: forReview });
-      const patch = async (current: Script, fields: object) =>
+      const patch = async (current: Script, vote: string | null) =>
         (
           await reloop.json<ReviewedScript>("POST", reviewPath, {
-            json: { editado_base: current.editado, phraseReview: { id, ...fields } },
+            json: { editado_base: current.editado, phraseReview: { id, vote } },
           })
         )[1];
 
-      const voted = await patch(original, { vote: "up" });
-      const noted = await patch(voted, { comment: "  Acortá esta frase.  " });
-      const changed = await patch(noted, { vote: "down" });
-      const cleared = await patch(changed, { vote: null });
+      const voted = await patch(original, "up");
+      const changed = await patch(voted, "down");
       const [, read] = await reloop.json<ReviewedScript>("GET", reviewPath);
-      const removed = await patch(cleared, { comment: "" });
+      const cleared = await patch(changed, null);
 
       expect(
-        [
-          voted.phraseReviews?.[id],
-          noted.phraseReviews?.[id],
-          changed.phraseReviews?.[id],
-          read.phraseReviews?.[id],
-          removed.phraseReviews,
-        ],
+        [voted.phraseReviews, changed.phraseReviews, read.phraseReviews, cleared.phraseReviews],
         `${reviewError}`,
-      ).toStrictEqual([
-        { vote: "up" },
-        { vote: "up", comment: "Acortá esta frase." },
-        { vote: "down", comment: "Acortá esta frase." },
-        { comment: "Acortá esta frase." },
-        undefined,
-      ]);
+      ).toStrictEqual([{ [id]: { vote: "up" } }, { [id]: { vote: "down" } }, { [id]: { vote: "down" } }, undefined]);
     },
   );
 
@@ -884,7 +870,7 @@ describe("revisión por frase de un guion", () => {
       json: { editado_base: original.editado, phraseReview: { id: "body-1", vote: "up" } },
     });
     const [, noted] = await reloop.json<ReviewedScript>("POST", path, {
-      json: { editado_base: marked.editado, phraseReview: { id: "closing-2", comment: "Mejor este." } },
+      json: { editado_base: marked.editado, phraseReview: { id: "closing-2", vote: "down" } },
     });
     const [, reordered] = await reloop.json<ReviewedScript>("PUT", path, {
       json: {
@@ -903,21 +889,21 @@ describe("revisión por frase de un guion", () => {
       },
     });
 
-    expect(noted.phraseReviews?.["closing-2"], `${reviewError}`).toStrictEqual({ comment: "Mejor este." });
+    expect(noted.phraseReviews?.["closing-2"], `${reviewError}`).toStrictEqual({ vote: "down" });
     expect(reordered.estado, `${reviewError}`).toBe("en revisión");
     expect(reordered.phraseReviews, `${reviewError}`).toStrictEqual({
       "body-2": { vote: "up" },
-      "closing-2": { comment: "Mejor este." },
+      "closing-2": { vote: "down" },
     });
-    expect(edited.phraseReviews, `${reviewError}`).toStrictEqual({ closing: { comment: "Mejor este." } });
+    expect(edited.phraseReviews, `${reviewError}`).toStrictEqual({ closing: { vote: "down" } });
   });
 
   it.each([
     { id: "body-0", vote: "up" },
     { id: "__proto__", vote: "down" },
     { id: "hook-3", vote: "meh" },
-    { id: "closing", comment: 42 },
-    { id: "body-1", comment: "x".repeat(2001) },
+    { id: "body-1", comment: "Va en los comentarios del documento." },
+    { id: "body-1", vote: "up", comment: "Las dos cosas." },
     { id: "hook-1" },
   ])("rechaza una marca inválida %# sin tocar el documento", async (phraseReview) => {
     const [, draft] = await reloop.json<ReviewedScript>("PUT", reviewPath, { json: forReview });

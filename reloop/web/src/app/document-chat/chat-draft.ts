@@ -14,6 +14,8 @@ export interface ChatDraft {
   quote: string;
   /** Where those words are, when they can be edited. */
   place?: Selected["place"];
+  /** What they were writing about those words, while its box is open. */
+  comment?: string | undefined;
   /** The conversation was unfolded. */
   unfolded: boolean;
   /** The last send, to repeat it as the same message when its answer was lost. */

@@ -78,6 +78,75 @@ export function selectedIn(regionId: string, open: OpenText): Selected | null {
   return { quote: quote.slice(0, MAX_QUOTE_LENGTH), place };
 }
 
+const fieldElement = (regionId: string, field: string): HTMLElement | null =>
+  document.getElementById(regionId)?.querySelector<HTMLElement>(`[${CHAT_FIELD_ATTRIBUTE}="${field}"]`) ?? null;
+
+/** Says that the person wants to comment on a whole text of the document. The chat selects it and opens the box. */
+export const COMMENT_EVENT = "reloop:comment-field";
+export const askToComment = (field: string): void => {
+  window.dispatchEvent(new CustomEvent(COMMENT_EVENT, { detail: field }));
+};
+
+/** Selects a whole text of the document, as the person would. */
+export function selectField(regionId: string, field: string): void {
+  const element = fieldElement(regionId, field);
+  if (element) window.getSelection()?.selectAllChildren(element);
+}
+
+/** The range of those letters of an element, counted as {@link readWords} reads them. */
+function lettersRange(element: HTMLElement, from: number, length: number): Range | null {
+  const range = document.createRange();
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  let read = 0;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent ?? "";
+    for (let index = 0; index < text.length; index++) {
+      if (!readWords(text[index]!)) continue;
+      if (read === from) range.setStart(node, index);
+      read++;
+      if (read !== from + length) continue;
+      range.setEnd(node, index + 1);
+      return range;
+    }
+  }
+  return null;
+}
+
+/** The name of the mark in `ui/theme.css`. */
+const MARK = "commented-words";
+const MARKED_MS = 4000;
+
+/**
+ * Takes the person to some words and marks them for a moment. It does not touch what they had selected.
+ *
+ * @returns whether the text is on the page.
+ */
+export function showWords(
+  regionId: string,
+  field: string,
+  quote: string,
+  { before, after }: Pick<SelectedPlace, "before" | "after">,
+): boolean {
+  const element = fieldElement(regionId, field);
+  if (!element?.checkVisibility()) return false;
+  const text = readWords(element.textContent ?? "");
+  const words = readWords(quote);
+  const places: number[] = [];
+  for (let at = text.indexOf(words); at >= 0; at = text.indexOf(words, at + 1)) places.push(at);
+  // the same words may be twice in the phrase: one of their sides says which ones they were
+  const from =
+    places.find((at) => text.slice(0, at).endsWith(before)) ??
+    places.find((at) => text.startsWith(after, at + words.length)) ??
+    places[0];
+  const range = from === undefined ? null : lettersRange(element, from, words.length);
+  element.scrollIntoView({ block: "center" });
+  if (range && "highlights" in CSS) {
+    CSS.highlights.set(MARK, new Highlight(range));
+    setTimeout(() => CSS.highlights.delete(MARK), MARKED_MS);
+  }
+  return true;
+}
+
 /** How the page names what is selected: «Gancho · 12 palabras». */
 export function selectedName(kind: DocumentKind, { quote, place }: Selected): string {
   const count = quote.split(/\s+/).filter(Boolean).length;

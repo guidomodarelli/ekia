@@ -4,11 +4,12 @@
  */
 import type { ReactNode } from "react";
 import { Link2, Sparkles } from "lucide-react";
-import { comparePieces, type FieldChange } from "../../comun/document-diff.ts";
+import { comparePieces, type FieldChange, type WordKind } from "../../comun/document-diff.ts";
 import type { DocumentPieces, Pick, PieceList, PiecePlace } from "../../comun/document-pieces.ts";
 import { Button } from "../../ui/button.tsx";
 import { Checkbox } from "../../ui/fields.tsx";
 import { Notice } from "../../ui/notice.tsx";
+import { commentsAbout, type AddressedText } from "./addressed-comments.ts";
 import { excerpt, fieldName, passageKey, valueText } from "./history-model.ts";
 import { linkedChanges, nameOf, splitChanges, type LinkedChanges } from "./linked-changes.ts";
 import { PlaceField } from "./place-field.tsx";
@@ -33,6 +34,7 @@ export function ProposalReview({
   original,
   proposal,
   current,
+  addressed = [],
   late,
   layout,
   onLayoutChange,
@@ -47,6 +49,8 @@ export function ProposalReview({
   original: DocumentPieces;
   proposal: DocumentPieces;
   current: DocumentPieces;
+  /** What each change answers, for a proposal that resolves comments. */
+  addressed?: readonly AddressedText[];
   late: boolean;
   layout: ComparisonLayout;
   onLayoutChange: (layout: ComparisonLayout) => void;
@@ -92,11 +96,18 @@ export function ProposalReview({
     });
   }
 
-  const choice = (key: string, name: string, proposed: string, list?: PieceList) => {
+  const choice = (key: string, name: string, before: string, proposed: string, list?: PieceList) => {
     const now = incoming.get(key)?.now ?? null;
     const partners = missingPartners(key);
+    const answers = commentsAbout(addressed, list ?? key, before, proposed);
     return (
       <div className="grid w-full gap-2">
+        {answers.length ? (
+          <p className="m-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+            {answers.length === 1 ? "Resuelve tu comentario" : "Resuelve tus comentarios"}{" "}
+            {answers.map((text) => `«${text}»`).join(" y ")}
+          </p>
+        ) : null}
         {now === null ? null : (
           <p className="m-0 border-l-2 border-warning pl-3 text-sm [overflow-wrap:anywhere]">
             <span className="font-medium">Ahora dice:</span> {now}
@@ -177,15 +188,23 @@ export function ProposalReview({
         actions={{
           passage: (list, change) => {
             if (change.kind === "same") return null;
+            const side = (left: WordKind) =>
+              change.words
+                .filter(({ kind }) => kind !== left)
+                .map((run) => run.text)
+                .join("");
+            const [before, after] = [side("added"), side("removed")];
             // a phrase that only leaves is called by its own words
-            const text = change.words
-              .filter(({ kind }) => change.kind === "removed" || kind !== "removed")
-              .map((run) => run.text)
-              .join("");
-            return choice(passageKey(list, change), `«${excerpt(text)}»`, text, list);
+            const text = change.kind === "removed" ? before : after;
+            return choice(passageKey(list, change), `«${excerpt(text)}»`, before, text, list);
           },
           field: (change: FieldChange) =>
-            choice(`field:${change.field}`, `«${fieldName(change.field)}»`, valueText(change.to)),
+            choice(
+              `field:${change.field}`,
+              `«${fieldName(change.field)}»`,
+              valueText(change.from),
+              valueText(change.to),
+            ),
         }}
       />
       <div className="sticky bottom-0 mt-6 flex flex-wrap items-center gap-2 border-t border-border bg-background py-3">

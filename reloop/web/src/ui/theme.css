@@ -18,6 +18,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Keep white button labels on the brand violet. Small violet text needs a lighter shade against dark surfaces. */
+/* The words of a comment, for the moment the person looks for them (`document-chat/selection-place.ts`). */
+::highlight(commented-words) {
+  background-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
+}
+
 @utility text-primary {
   &:is(.dark, .dark *) {
     color: var(--info);

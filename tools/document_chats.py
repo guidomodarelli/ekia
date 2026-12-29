@@ -19,6 +19,10 @@ REPLACE_GUIDE = """\
   entero: {"partes": […]} o {"ganchos": […]} en un guion, {"body": "…"} en una idea, siempre con el --version que figura
   arriba. Si eligió un fragmento, va {"replace": [{"message": "<mensaje>", "text": "…"}]}. También admite "keeps" y "breaks".
 · Si pide otra variante de una opción, mandá una sola --alternative. Se suma a las que ya tiene y no reemplaza ninguna.
+· Si pide resolver comentarios, figuran debajo de su mensaje. Contestá cada uno con --resolve <id> "<cómo queda>" o con
+  --leave <id> "<por qué lo dejás o qué te falta saber>". El texto reemplaza exactamente las palabras comentadas. Si varios
+  piden lo mismo sobre las mismas palabras, juntalos: --resolve <id>,<id> "…". Si se contradicen, no elijas por tu cuenta:
+  dejá los que no puedas cumplir y explicá el conflicto. Si las palabras ya no están, usá --leave.
 · Si sobre el fragmento pide una crítica o te hace una pregunta, contestá en --message, sin cambios.
 """
 
@@ -60,6 +64,20 @@ def protection_claims(keeps, breaks):
     return {**({"keeps": dict(keeps)} if keeps else {}), **({"breaks": breaks} if breaks else {})}
 
 
+def add_comment_options(command):
+    command.add_argument("--resolve", nargs=2, action="append", metavar=("COMENTARIOS", "TEXTO"),
+                         help="cómo quedan las palabras de ese comentario, o de varios separados por coma (repetilo para otros)")
+    command.add_argument("--leave", nargs=2, action="append", metavar=("COMENTARIO", "MOTIVO"),
+                         help="el comentario que dejás abierto y por qué (repetilo para otros)")
+
+
+def comment_answers(resolve, leave):
+    """What the reply sends about the comments the person wants resolved: nothing when there is none."""
+    resolved = [{"comments": [each.strip() for each in ids.split(",") if each.strip()], "text": text} for ids, text in resolve or []]
+    left = [{"comment": comment, "reason": reason} for comment, reason in leave or []]
+    return {**({"resolve": resolved} if resolved else {}), **({"leave": left} if left else {})}
+
+
 PART_LABELS = {"hook": "apertura", "body": "desarrollo", "closing": "cierre", "title": "título"}
 
 
@@ -93,6 +111,27 @@ def print_option(kind, document_id, candidate_id):
     print("    " + json.dumps(option["content"], ensure_ascii=False))
 
 
+def print_comments(ids, kind, document_id):
+    """The comments to resolve, with what limits each change. One may be gone since the person asked."""
+    comments = {comment["id"]: comment for comment in reloop.request("GET", f"/api/history/{kind}/{document_id}")["comments"]}
+    print("    Quiere resolver estos comentarios:")
+    for comment_id in ids:
+        comment = comments.get(comment_id)
+        if not comment or comment.get("resolved"):
+            print(f"    {comment_id} · {'ya está resuelto' if comment else 'lo borró'}: no lo contestes")
+            continue
+        where = comment["place"]["name"] if comment["field"] else f"{comment['place']['name']} de V{comment['revision']}"
+        print(f"    {comment_id} · {where} · «{comment['quote']}»: {comment['text']}")
+        for answer in comment["replies"]:
+            print(f"      {AUTHOR_LABELS[answer['author']]}: {answer['text']}")
+        if not comment["field"]:
+            print("      Esas palabras ya no están así en el texto: dejalo con --leave.")
+        if comment["overlaps"]:
+            print(f"      Comparte palabras con {', '.join(comment['overlaps'])}.")
+        if comment["protections"]:
+            print(f"      Toca lo protegido en {', '.join(comment['protections'])}.")
+
+
 def print_conversation(messages, waiting, kind, document_id):
     for message in messages:
         note = " (lo canceló, no lo respondas)" if message.get("cancelled") else (
@@ -104,5 +143,7 @@ def print_conversation(messages, waiting, kind, document_id):
             print(f"    Había elegido este fragmento{where}: «{message['quote']}»")
         if message.get("variantOf") and message["id"] in waiting:
             print_option(kind, document_id, message["variantOf"])
+        if message.get("comments") and message["id"] in waiting:
+            print_comments(message["comments"], kind, document_id)
         if message.get("proposal"):
             print("    Le propusiste un cambio.")

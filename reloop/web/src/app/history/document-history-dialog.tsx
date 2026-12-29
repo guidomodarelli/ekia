@@ -8,6 +8,7 @@ import { cn } from "cn";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, History } from "lucide-react";
 import { newContentId } from "../../comun/content-id.ts";
+import { openComments } from "../../comun/document-comments.ts";
 import { canonical, comparePieces, picksFor, type PassageChange, type WordRun } from "../../comun/document-diff.ts";
 import type { Pick, PiecePlace } from "../../comun/document-pieces.ts";
 import {
@@ -60,6 +61,7 @@ import {
   useFavoriteOption,
   type Combination,
 } from "./option-bar.tsx";
+import { addressedComments } from "./addressed-comments.ts";
 import { PlaceField } from "./place-field.tsx";
 import { optionPicks, placedPicks, waitingPhrase, type WaitingPhrase } from "./proposal-picks.ts";
 import { NOTHING_DECIDED, ProposalReview, type ProposalDecisions } from "./proposal-review.tsx";
@@ -107,6 +109,8 @@ export interface DocumentHistoryProps {
   onVariant?: ((request: string, candidate: string) => Promise<boolean>) | undefined;
   /** Opens on this proposal instead of the last changes. */
   proposal?: string | null;
+  /** Opens on what changed since this version. */
+  revision?: number | null;
   /** The button that opens it. Saving a version draws the page again, and the focus has to go back there. */
   openerId: string;
 }
@@ -139,12 +143,22 @@ export function DocumentHistoryDialog({
   );
 }
 
-function HistoryBody({ target, approved, onChanged, onAsk, onVariant, proposal }: DocumentHistoryProps) {
+function HistoryBody({
+  target,
+  approved,
+  onChanged,
+  onAsk,
+  onVariant,
+  proposal,
+  revision: opened,
+}: DocumentHistoryProps) {
   const api = useApi();
   const queryClient = useQueryClient();
   const compact = useCompactLayout();
   const history = useQuery({ ...historyQuery(api, target), refetchOnMount: "always" });
-  const [chosen, setChosen] = useState<{ from: VersionRef; to: VersionRef } | null>(null);
+  const [chosen, setChosen] = useState<{ from: VersionRef; to: VersionRef } | null>(
+    opened ? { from: opened, to: "now" } : null,
+  );
   const [view, setView] = useState<View>(proposal ? { name: "proposal", candidate: proposal } : { name: "compare" });
   const [layout, setLayout] = useState<ComparisonLayout>("inline");
   const [notice, setNotice] = useState<ReactNode>(null);
@@ -255,7 +269,7 @@ function HistoryBody({ target, approved, onChanged, onAsk, onVariant, proposal }
     setView({ name: "recover", recovery: { ...ask, expected, request: newContentId() }, back });
   }
 
-  async function onApplied(revision: Revision, lost: string[]): Promise<void> {
+  async function onApplied(revision: Revision, lost: string[], resolved: number): Promise<void> {
     await Promise.all([refresh(), onChanged()]);
     const before = revision.base;
     comparisonTop.current = 0;
@@ -265,6 +279,11 @@ function HistoryBody({ target, approved, onChanged, onAsk, onVariant, proposal }
       <SavedNotice
         number={revision.number}
         lost={lost}
+        comments={{
+          resolved,
+          open: openComments(queryClient.getQueryData<DocumentHistory>(historyKeys.list(target))?.comments ?? [])
+            .length,
+        }}
         {...(before
           ? {
               onUndo: () =>
@@ -447,7 +466,24 @@ function HistoryBody({ target, approved, onChanged, onAsk, onVariant, proposal }
   );
 }
 
-function SavedNotice({ number, lost = [], onUndo }: { number: number; lost?: string[]; onUndo?: () => void }) {
+function SavedNotice({
+  number,
+  lost = [],
+  comments = { resolved: 0, open: 0 },
+  onUndo,
+}: {
+  number: number;
+  lost?: string[];
+  /** The comments this version resolved and the ones that are left. */
+  comments?: { resolved: number; open: number };
+  onUndo?: () => void;
+}) {
+  const { resolved, open } = comments;
+  const said = [
+    ...(lost.length ? [`Quedó afuera: ${lost.join(". ")}.`] : []),
+    ...(resolved ? [resolved === 1 ? "Resolviste un comentario." : `Resolviste ${resolved} comentarios.`] : []),
+    ...(open ? [open === 1 ? "Queda uno abierto." : `Quedan ${open} abiertos.`] : []),
+  ];
   return (
     <Notice
       tone="success"
@@ -460,7 +496,7 @@ function SavedNotice({ number, lost = [], onUndo }: { number: number; lost?: str
         ) : undefined
       }
     >
-      {lost.length ? `Quedó afuera: ${lost.join(". ")}.` : null}
+      {lost.length || resolved ? said.join(" ") : null}
     </Notice>
   );
 }
@@ -816,6 +852,7 @@ function Proposal({
         proposal={proposal}
         // the parts of several options go over the text they all start from
         current={review.combination ? original : pieces(open.content)}
+        addressed={addressedComments(target.kind, candidate.data.addresses, history.comments)}
         late={!review.combination && canonical(base.data.content) !== canonical(open.content)}
         onDecide={(decided) => onDecide(decided, optionPicks(original, proposal, decided.choices))}
       />
@@ -844,7 +881,7 @@ function RecoveryPreview({
   layout: ComparisonLayout;
   onLayoutChange: (layout: ComparisonLayout) => void;
   onBack: () => void;
-  onApplied: (revision: Revision, lost: string[]) => Promise<void>;
+  onApplied: (revision: Revision, lost: string[], resolved: number) => Promise<void>;
   onOutdated: () => Promise<void>;
 }) {
   const api = useApi();
@@ -866,8 +903,8 @@ function RecoveryPreview({
           param: { kind: target.kind, id: target.id },
           json: { ...asked, request: recovery.request, ...(unlock.length ? { unlock } : {}) },
         }),
-      ) as Promise<{ revision: Revision; lost: string[] }>,
-    onSuccess: ({ revision, lost }) => onApplied(revision, lost),
+      ) as Promise<{ revision: Revision; lost: string[]; comments: { resolved: number } }>,
+    onSuccess: ({ revision, lost, comments }) => onApplied(revision, lost, comments.resolved),
     onError: async (error) => {
       if (isConflict(error)) await onOutdated();
       // protected in another tab meanwhile: the preview says what
