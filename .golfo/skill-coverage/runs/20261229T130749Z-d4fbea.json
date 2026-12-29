@@ -1,0 +1,79 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/outcome-origins",
+    "commit": "2e2a8b9f8287148977435fbd727133974433ccc1",
+    "fingerprint": "sha256:25b2220934c402929ea671185c5d6b9681308c4812113da1749f684b59a6994a",
+    "uncommittedFiles": [],
+    "fileCount": 180,
+    "inputCount": 191
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T13:07:49.642Z",
+      "source": "attested",
+      "summary": "Lo escrito en un número o en su origen se conserva al ocultarlo, y no se guarda mientras está oculto."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/outcome-capture.test.tsx",
+      "durationMs": 8711,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "e1f40a5250d75ea6bb2a6fee1812a72f0fdfdfbfdc979bae038884642289a41c",
+      "recordedAt": "2026-12-29T13:07:58.417Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T13:07:58.482Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T13:07:58.595Z",
+  "result": "verified",
+  "runId": "20261229T130749Z-d4fbea",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "1 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-form.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/components/outcomes/outcome-form.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Lo escrito en un número o en su origen se conserva al ocultarlo, y no se guarda mientras está oculto.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T13:07:49.578Z",
+  "unitId": "video.outcomes"
+}

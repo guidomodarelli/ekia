@@ -87,6 +87,25 @@ def test_another_car_never_reuses_the_picture_of_the_first(pause):
         "«Otra vez» se tomó por otro auto.", "La imagen se corta sin motivo.", FIX)
 
 
+def test_the_camera_stays_while_the_voice_is_on_the_second_one():
+    catalog = [*FORMS, asset("map", "Mapa del recorrido.", "mapa"), asset("map2", "Mapa terminado.", "mapa")]
+    for third, resource, start in (("La completás.", "filed", None), ("Mirá el mapa.", "map", 2.6)):
+        words = spoken("Abrís la consulta. Otra consulta.", third, 100)
+        shown = directed(words, catalog, ["open", "open", resource])["inserts"]
+        assert shown[0]["end"] == 1.5, diagnostic(
+            "La primera consulta tapó la frase de la segunda.", "Parecería que las dos son la misma.", FIX)
+        assert [item["start"] for item in shown[1:]] == ([start] if start else []), diagnostic(
+            f"«{third}» no quedó donde corresponde.", "Se mostraría la que no es o se perdería otro tema.", FIX)
+
+
+def test_a_new_subject_is_followed_after_a_second_query_without_a_picture():
+    catalog = [*FORMS, asset("map", "Mapa del recorrido.", "mapa"), asset("map2", "Mapa terminado.", "mapa")]
+    words = spoken("Abrís la consulta. Otra consulta. Mirá el mapa.", "Y listo el mapa.", 100)
+    shown = directed(words, catalog, ["open", "open", "map", "map2"])["inserts"]
+    assert [item["id"] for item in shown] == ["open", "map", "map2"], diagnostic(
+        "El segundo mapa se perdió por la consulta de antes.", "La duda queda pegada a un tema que ya cambió.", FIX)
+
+
 @pytest.mark.parametrize("second, kept", [
     ("Le agregás otro dato.", True), ("Sumás otra foto.", True), ("Le ponés otra fecha.", True),
     ("Mirá otra consulta.", False), ("Este otro es nuevo.", False), ("Ahora mirá otro pedido.", False),
@@ -171,6 +190,9 @@ def test_a_contradictory_year_names_both_scenes():
     ({"entity": "A3"}, {"entity": "A3", "changes": ["año"]}, True),
     ({"entity": "A3"}, {"entity": "A3", "changes": ["modelo"]}, False),
     ({}, {"changes": ["año"]}, False),
+    ({}, {"values": {"Modelo": "A3", "Año": "2019"}}, False),
+    ({"entity": "A3"}, {"entity": "A3", "values": {"modelo": "A3", "ano": "2019"}}, False),
+    ({"entity": "A3"}, {"entity": "A3", "values": {"modelo": "A3", "Año": "2019"}, "changes": ["Año"]}, True),
 ])
 def test_only_a_declared_difference_is_accepted(ours, theirs, accepted):
     cases = {"auto": {**CAR, **ours}, "ficha": {**FORM, **theirs}}
@@ -178,7 +200,7 @@ def test_only_a_declared_difference_is_accepted(ours, theirs, accepted):
         assert len(followed("y la pasás a la ficha", 450, case="ficha", cases=cases)) == 2, diagnostic(
             "Se rechazó una diferencia declarada.", "No se podría comparar.", FIX)
     else:
-        with pytest.raises(ValueError, match="año es 2020"):
+        with pytest.raises(ValueError, match="(?i)a[ñn]o es 2020"):
             followed("y la pasás a la ficha", 450, case="ficha", cases=cases)
 
 
@@ -196,6 +218,25 @@ def test_a_later_scene_follows_the_last_declared_change(last, accepted):
     else:
         with pytest.raises(ValueError, match="estado es completa en «la completás»"):
             resolve(cases, scenes, words, words[-1]["end"], CATALOG)
+
+
+def test_going_back_to_an_old_value_has_to_be_declared():
+    phrases = ("abrís la ficha", "la completás", "y la guardás")
+    words = transcript(" ".join(phrases))
+    cases = {"vacía": {**CAR, "entity": "la ficha", "values": {"estado": "vacía"}},
+             "completa": {**CAR, "entity": "la ficha", "values": {"estado": "completa"}, "changes": ["estado"]}}
+    scenes = [scene(phrase, "ficha", case) for phrase, case in zip(phrases, ("vacía", "completa", "vacía"))]
+    with pytest.raises(ValueError, match="estado es completa en «la completás».* y vacía en «y la guardás»"):
+        resolve(cases, scenes, words, words[-1]["end"], CATALOG)
+    cases["otra vez vacía"] = {**cases["vacía"], "changes": ["estado"]}
+    scenes[2]["case"] = "otra vez vacía"
+    assert len(resolve(cases, scenes, words, words[-1]["end"], CATALOG)) == 3, diagnostic(
+        "Se rechazó una vuelta declarada.", "No se podría contar que la ficha se borró.", FIX)
+
+
+def test_the_same_name_twice_in_a_case_is_refused():
+    with pytest.raises(ValueError, match="año y Año son el mismo dato"):
+        followed("y la pasás a la ficha", 450, cases={"auto": {**CAR, "values": {**CAR["values"], "Año": "2019"}}})
 
 
 @pytest.mark.parametrize("fields", [{"entity": ""}, {"entity": 3}, {"changes": "año"}, {"changes": ["precio"]}])

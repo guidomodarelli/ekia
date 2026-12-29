@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { afterAll, beforeAll, expect, it } from "vitest";
 import {
+  metricGroups,
+  metricNames,
   publicationOf,
   readBefore,
   replaces,
@@ -271,4 +273,49 @@ it("finds the measurement read in the same files, and only in all of them", () =
   expect(readBefore([entry], ["b"])).toBe(entry);
   for (const captures of [["a", "c"], [], undefined]) expect(readBefore([entry], captures)).toBeUndefined();
   expect(readBefore([{ revision: 1, savedAt: entry.savedAt, values: entry.values }], ["a"])).toBeUndefined();
+});
+
+it("accepts inquiries and sales with what proves where they came from, never more than there were", async () => {
+  const lost =
+    "POR QUÉ: una consulta sin prueba no se atribuye al video. CÓMO: revisá problemOfOrigins en comun/outcomes.ts.";
+  const vid = await addVideo(server);
+  const url = "/api/outcomes/" + vid;
+  const origin = { kind: "code", reference: "PLANILLA", count: 2 };
+  const send = (values: object) => server.json<{ error?: string }>("PUT", url, { json: { revision: 0, values } });
+  for (const [origins, problem] of [
+    [{ inquiries: { ...origin, count: 4 } }, "van de 1 a 3"],
+    [{ inquiries: { ...origin, count: 0 } }, "van de 1 a 3"],
+    [{ inquiries: { ...origin, count: 1.5 } }, "van de 1 a 3"],
+    [{ inquiries: { ...origin, reference: " " } }, "falta la referencia"],
+    [{ inquiries: { ...origin, reference: "x".repeat(201) } }, "200"],
+    [{ inquiries: { ...origin, kind: "after" } }, "elegí cómo sabés"],
+    [{ inquiries: { ...origin, person: "x" } }, "Revisá de dónde"],
+    [{ conversions: origin }, "anotá cuántas hubo"],
+    [{ views: origin }, "Revisá de dónde"],
+    [[], "Revisá de dónde"],
+    [null, "Revisá de dónde"],
+  ] as const) {
+    const [status, answer] = await send({ views: 9, inquiries: 3, origins });
+    expect(status, `${lost}`).toBe(400);
+    expect(answer.error, `${lost}`).toContain(problem);
+  }
+  expect((await send({ views: 9, inquiries: 3, origins: { inquiries: origin } }))[0]).toBe(200);
+  const [, results] = await server.json<Results>("GET", url);
+  expect(results.history[0]!.values.origins, `${lost}`).toEqual({ inquiries: origin });
+});
+
+it("keeps the origin of the inquiries when a new reading of those days does not lower them", () => {
+  const known: Outcome = { inquiries: 3, origins: { inquiries: { kind: "mention", reference: "Lo dijo", count: 2 } } };
+  expect(withReading(known, { views: 5 }).origins).toEqual(known.origins);
+  expect(withReading(known, { inquiries: 4 }).origins).toEqual(known.origins);
+  expect(withReading(known, { inquiries: 1 }).origins).toBeUndefined();
+  expect(withReading(known, { unavailable: { inquiries: "noAccess" } }).origins).toBeUndefined();
+  expect(
+    withReading({ ...known, capturedAt: "2026-12-01" }, { capturedAt: "2026-12-02", views: 5 }).origins,
+  ).toBeUndefined();
+});
+
+it("puts every number in one group", () => {
+  expect(Object.values(metricGroups).flat()).toHaveLength(metricNames.length);
+  expect(new Set(Object.values(metricGroups).flat())).toEqual(new Set(metricNames));
 });

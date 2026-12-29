@@ -51,7 +51,7 @@ def _voice_choices(words, groups, emphasis, levels, gap):
 def _decide(model, words, groups, story, emphasis, reserved, window):
     role = ("Elegí una marca con formato intención@índice por frase. Anclala a la palabra principal. "
             "Para los énfasis claros de la voz elegí la intención más fiel, focus ante cualquier duda. "
-            "Usá las funciones de cada frase si están disponibles. Reservá los movimientos para ideas nuevas, "
+            "Contrastá las funciones propuestas con las palabras. Si difieren, mandan las palabras. Reservá los movimientos para ideas nuevas, "
             "la demostración y la respuesta. Usá rest para dejar respirar reacciones y repeticiones. Elegí "
             "action para invitar a actuar, result para un logro confirmado, warning para un problema claro, "
             "focus para destacar una idea o cifra. Mirá las palabras enfatizadas por la voz. Nunca presentes "

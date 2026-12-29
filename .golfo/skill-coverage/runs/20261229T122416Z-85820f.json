@@ -1,0 +1,102 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/partial-acceptance",
+    "commit": "2d71821cf4de4bd49df72ec0fee4f14f10a697e1",
+    "fingerprint": "sha256:d59181e13b6307bdff538ba8e8bb5dd66a1f4d8dc672f4b741b6a8de95ef6643",
+    "uncommittedFiles": [],
+    "fileCount": 260,
+    "inputCount": 275
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T12:24:16.928Z",
+      "source": "attested",
+      "summary": "Integración con main; el teclado vuelve al cuadro del chat al pedir una acción o quitar el fragmento."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/layout/selection-actions.test.ts tests/server/selection-replies.test.ts",
+      "durationMs": 23378,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "b865cf28a217d5f95d44d6910936065c0475d779894a5de5a9586239801c5cfe",
+      "recordedAt": "2026-12-29T12:24:40.446Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T12:24:40.552Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T12:24:40.750Z",
+  "result": "verified",
+  "runId": "20261229T122416Z-85820f",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "5 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/outcomes.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/outcomes.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/outcome-captures.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/outcomes.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/document-chat/document-chat.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/outcomes.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/server/routes/outcomes.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/storage/outcome-captures.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/storage/outcomes.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "b27c2a155455a418",
+      "references/action-catalog.md": "559f6001b563cbca",
+      "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+      "references/framework-primitives.md": "16fc928cc9cc1f3c",
+      "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+      "references/optimistic-decision.md": "62c41b62a67ed97a"
+    },
+    "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+    "name": "optimistic-action-mutations",
+    "version": "1.3.0"
+  },
+  "summary": "Integración con main; el teclado vuelve al cuadro del chat al pedir una acción o quitar el fragmento.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T12:24:16.792Z",
+  "unitId": "documents.chat"
+}
