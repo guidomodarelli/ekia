@@ -10,7 +10,7 @@ from editorial.timing import CHANGED, KEPT, MIN_SCREEN_MS, REFERENCE_MS, UNRESOL
 
 CASES = "cases"
 SCENES = "scenes"
-EXAMPLE, DOCUMENTED = "ejemplo", "documentado"
+EXAMPLE, DOCUMENTED = "example", "documented"
 CASE_FIELDS = {"concept", "values", "origin", "source", "identified", "illustrative", "entity", "changes"}
 SCENE_FIELDS = {"phrase", "occurrence", "case", "shows", "component", "purpose", "action", "result", "hold"}
 REQUIRED = ("phrase", "component", "purpose", "action", "result")
