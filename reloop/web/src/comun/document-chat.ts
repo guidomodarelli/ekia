@@ -17,6 +17,8 @@ export interface ChatMessage {
   place?: ChatPlace;
   /** In an answer, the proposal it brings (`revisions.ts`). It changes nothing until the person accepts it. */
   proposal?: string;
+  /** The proposal the person wants another take on. The new one joins its set. */
+  variantOf?: string;
   /** When it was written, ISO UTC. */
   at: string;
   /** Who it was sent to, or who answered. */
@@ -40,6 +42,7 @@ export interface ChatMessageDraft {
   text: string;
   quote?: string;
   place?: SelectedPlace;
+  variantOf?: string;
   provider: AssistantProvider;
 }
 

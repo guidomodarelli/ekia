@@ -178,13 +178,13 @@ export function IdeasPage() {
   }
 
   /** «Pedir otra» from the versions of an idea: the conversation opens with what was asked. */
-  async function askFromVersions(idea: Idea, text: string): Promise<boolean> {
+  async function askFromVersions(idea: Idea, text: string, variantOf?: string): Promise<boolean> {
     if (!response) {
       notify.error(CHAT_TEXTS.unknown);
       return false;
     }
     try {
-      const json = { id: newContentId(), text, provider: providerOf(response) };
+      const json = { id: newContentId(), text, provider: providerOf(response), ...(variantOf ? { variantOf } : {}) };
       await talked(api.call(messagesRoute.$post({ param: { id: idea.id }, json })));
     } catch (sendError) {
       notify.error(`No se pudo mandar el mensaje: ${reasonForPerson(sendError)}`);
@@ -387,7 +387,12 @@ export function IdeasPage() {
             onChanged={async () => {
               await list.refetch();
             }}
-            {...(isRawIdea(versionsOf) ? {} : { onAsk: (request: string) => askFromVersions(versionsOf, request) })}
+            {...(isRawIdea(versionsOf)
+              ? {}
+              : {
+                  onAsk: (request: string) => askFromVersions(versionsOf, request),
+                  onVariant: (request: string, candidate: string) => askFromVersions(versionsOf, request, candidate),
+                })}
           />
         ) : null}
         {chatIdea ? (

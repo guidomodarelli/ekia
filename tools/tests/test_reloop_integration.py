@@ -2152,7 +2152,7 @@ class ReloopRawIdeasTests(unittest.TestCase):
                       "--body", "## 💡 La idea\n- El vago **come papas fritas**", "--tag", "humor", "--version")
             late = run_ideas(self, *change, "a" * 12)
             self.assertNotEqual(late.returncode, 0, late.stdout)
-            self.assertIn("La idea cambió mientras preparabas la respuesta", late.stdout + late.stderr)
+            self.assertIn("El texto cambió mientras preparabas la respuesta", late.stdout + late.stderr)
             replied = run_ideas(self, *change, version)
             self.assertEqual(replied.returncode, 0, replied.stdout + replied.stderr)
             self.assertIn("espera que lo acepte", replied.stdout)
@@ -2203,10 +2203,55 @@ class ReloopRawIdeasTests(unittest.TestCase):
                                "--replace", message, "el ticket")
         self.assertEqual(replied.returncode, 0, replied.stdout + replied.stderr)
         self.assertEqual(self.server.request("GET", path), before, "ERROR: la propuesta cambió el guion sin que la persona "
-                         "la acepte. CÓMO: storage/proposals.ts.")
+                         "la acepte. CÓMO: storage/proposal-answers.ts.")
         _, chat = self.server.request("GET", f"{path}/chat")
         _, candidate = self.server.request("GET", f"/api/history/scripts/{script_id}/candidates/{chat['messages'][-1]['proposal']}")
         self.assertEqual(candidate["content"]["partes"][0]["texto"], "Compará con el ticket.")
+
+    def test_alternatives_are_numbered_and_another_take_joins_them(self):
+        """`--alternative` keeps each option whole. Asking for another take shows Claude the option and adds one more."""
+        script_id, message = "20261229-130500", "a1b2c3d4e5a1"
+        path = f"/api/preproduction/scripts/{script_id}"
+        status, script = self.server.request("PUT", path, {"titulo": "La hora de la foto", "ganchos": [{"dice": "Mirá la hora."}],
+                                                           "partes": [{"texto": "Compará con tu comprobante."}]})
+        self.assertEqual(status, 200, script)
+        before = self.server.request("GET", path)
+        self.server.request("POST", f"{path}/chat", {"id": message, "text": "Dame dos opciones", "provider": "claude"})
+        shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
+        version = re.search(r"--version (\S+)\):", shown)
+        self.assertIsNotNone(version, "ERROR: pending-chats no muestra el texto del que parten las alternativas. CÓMO: tools/preproduction.py.")
+        with tempfile.TemporaryDirectory() as folder:
+            def option(name, text):
+                file = Path(folder, f"{name}.json")
+                file.write_text(json.dumps({"partes": [{"texto": text}]}, ensure_ascii=False), encoding="utf-8")
+                return "--alternative", name, str(file)
+            reply = ("reply", script_id, "--message", "Van.", "--answers")
+            first = run_kit_tool(self, "preproduction.py", *reply, message, "--version", version[1],
+                                 *option("Directo", "Mirá el comprobante."), *option("Desde el error", "Borraste la buena."))
+            self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+            history = f"/api/history/scripts/{script_id}"
+            options = self.server.request("GET", history)[1]["candidates"]
+            self.assertEqual([(one["number"], one["of"], one["option"]["approach"]) for one in options],
+                             [(1, 2, "Directo"), (2, 2, "Desde el error")], "ERROR: las opciones no quedaron numeradas. CÓMO: storage/candidates.ts.")
+            self.server.request("POST", f"{path}/chat", {"id": "a1b2c3d4e5a2", "text": "Otra variante", "provider": "claude",
+                                                         "variantOf": options[1]["id"]})
+            shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
+            for expected in ("otra variante de esta opción («Desde el error»)", "Borraste la buena."):
+                self.assertIn(expected, shown, "ERROR: Claude no sabe de qué opción le piden otra. CÓMO: tools/document_chats.py.")
+            another = run_kit_tool(self, "preproduction.py", *reply, "a1b2c3d4e5a2", *option("Más corto", "Era la otra."))
+            self.assertEqual(another.returncode, 0, another.stdout + another.stderr)
+            after = self.server.request("GET", history)[1]
+            self.assertEqual([one["id"] for one in after["candidates"][:2]], [one["id"] for one in options],
+                             "ERROR: pedir otra variante cambió las que estaban. CÓMO: storage/proposal-answers.ts.")
+            self.assertEqual((len(after["candidates"]), len(after["revisions"])), (3, 1),
+                             "ERROR: la variante no se sumó o creó una versión. CÓMO: storage/proposal-answers.ts.")
+            broken = Path(folder, "rota.json")
+            broken.write_text("{", encoding="utf-8")
+            refused = run_kit_tool(self, "preproduction.py", *reply, "a1b2c3d4e5a2", "--alternative", "Rota", str(broken))
+            self.assertEqual(refused.returncode, 1, refused.stdout + refused.stderr)
+            self.assertIn("No pude leer la alternativa «Rota»", refused.stdout + refused.stderr,
+                          "ERROR: el archivo roto no se explica. CÓMO: tools/document_chats.py.")
+        self.assertEqual(self.server.request("GET", path), before, "ERROR: las opciones cambiaron el guion. CÓMO: storage/proposal-answers.ts.")
 
     def test_a_shorter_script_keeps_what_the_person_protected(self):
         """Claude atento reads what is protected, cannot propose over it in silence, and says when a time is impossible."""

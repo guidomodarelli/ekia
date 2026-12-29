@@ -2,6 +2,7 @@
  * A proposal, change by change. When the document changed since it was written, each phrase that no longer matches says
  * what it says now and starts unchosen: nothing the person wrote is replaced unless they choose it.
  */
+import type { ReactNode } from "react";
 import { Link2, Sparkles } from "lucide-react";
 import { comparePieces, type FieldChange } from "../../comun/document-diff.ts";
 import type { DocumentPieces, Pick, PieceList, PiecePlace } from "../../comun/document-pieces.ts";
@@ -41,6 +42,7 @@ export function ProposalReview({
   discarding,
   decided,
   onDecide,
+  combination,
 }: {
   original: DocumentPieces;
   proposal: DocumentPieces;
@@ -55,6 +57,8 @@ export function ProposalReview({
   discarding: boolean;
   decided: ProposalDecisions;
   onDecide: (decided: ProposalDecisions) => void;
+  /** What to do with the parts of several options. With it, nothing is chosen until the person does it. */
+  combination?: ReactNode;
 }) {
   const diff = comparePieces(original, proposal);
   const { choices, places } = decided;
@@ -62,7 +66,7 @@ export function ProposalReview({
   const changes = incomingChanges(diff, original, proposal, current);
   const incoming = new Map(changes.map((one) => [one.key, one]));
   // over the text it was written from, a proposal goes in as it is unless the person leaves something out
-  const chosen = (key: string) => choices[key] ?? (!late || incoming.get(key)?.safe === true);
+  const chosen = (key: string) => choices[key] ?? (!combination && (!late || incoming.get(key)?.safe === true));
   const chosenKeys = [...incoming.keys()].filter(chosen);
   const whole = !late && chosenKeys.length === incoming.size;
   const picks = chosenPicks(changes, chosen, places);
@@ -173,8 +177,9 @@ export function ProposalReview({
         actions={{
           passage: (list, change) => {
             if (change.kind === "same") return null;
+            // a phrase that only leaves is called by its own words
             const text = change.words
-              .filter(({ kind }) => kind !== "removed")
+              .filter(({ kind }) => change.kind === "removed" || kind !== "removed")
               .map((run) => run.text)
               .join("");
             return choice(passageKey(list, change), `«${excerpt(text)}»`, text, list);
@@ -184,22 +189,26 @@ export function ProposalReview({
         }}
       />
       <div className="sticky bottom-0 mt-6 flex flex-wrap items-center gap-2 border-t border-border bg-background py-3">
-        <Button
-          disabled={!chosenKeys.length || missingPlace || needed.size > 0 || (!whole && !picks?.length)}
-          onClick={() => onPreview(whole ? undefined : (picks ?? []), split)}
-        >
-          Ver cómo queda
-        </Button>
-        <Button variant="outline" disabled={discarding} onClick={onDiscard}>
-          {discarding ? "Descartando…" : "Descartar propuesta"}
-        </Button>
-        <p role="status" className="m-0 text-sm text-muted-foreground">
-          {missingPlace
-            ? "Falta elegir dónde va una frase."
-            : needed.size
-              ? "Un cambio no puede entrar sin el que va con él."
-              : `${chosenKeys.length} de ${incoming.size} cambios elegidos`}
-        </p>
+        {combination ?? (
+          <>
+            <Button
+              disabled={!chosenKeys.length || missingPlace || needed.size > 0 || (!whole && !picks?.length)}
+              onClick={() => onPreview(whole ? undefined : (picks ?? []), split)}
+            >
+              Ver cómo queda
+            </Button>
+            <Button variant="outline" disabled={discarding} onClick={onDiscard}>
+              {discarding ? "Descartando…" : "Descartar propuesta"}
+            </Button>
+            <p role="status" className="m-0 text-sm text-muted-foreground">
+              {missingPlace
+                ? "Falta elegir dónde va una frase."
+                : needed.size
+                  ? "Un cambio no puede entrar sin el que va con él."
+                  : `${chosenKeys.length} de ${incoming.size} cambios elegidos`}
+            </p>
+          </>
+        )}
       </div>
     </>
   );

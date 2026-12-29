@@ -2,7 +2,14 @@
  * The proposals that wait for a decision (`history/candidates/<kind>/<id>/<candidate>.json`). The text of a proposal is
  * written once. Deciding only adds the decision, so what was proposed can still be read next to what was applied.
  */
-import type { Candidate, CandidateDecision, CandidateSummary, DocumentKind } from "../../comun/revisions.ts";
+import {
+  setOf,
+  type Candidate,
+  type CandidateDecision,
+  type CandidateSummary,
+  type DocumentKind,
+  type NumberedCandidate,
+} from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 
 const CANDIDATES = "history/candidates/";
@@ -43,17 +50,63 @@ export async function saveCandidate(env: Bindings, candidate: Candidate): Promis
   return written ? candidate : ((await readCandidate(env, kind, id, candidate.id)) ?? candidate);
 }
 
-/** The proposals without a decision and without their text, newest first. */
-export async function pendingCandidates(env: Bindings, kind: DocumentKind, id: string): Promise<CandidateSummary[]> {
-  const pending: CandidateSummary[] = [];
+/** Every proposal of a document, also the decided ones. */
+export async function allCandidates(env: Bindings, kind: DocumentKind, id: string): Promise<Candidate[]> {
+  const all: Candidate[] = [];
   for (const key of await candidateKeys(env, kind, id)) {
     const stored = await env.VIDEOS.get(key);
-    if (!stored) continue;
-    const { content: _content, document: _document, applying: _applying, ...summary } = await stored.json<Candidate>();
-    if (!summary.decision) pending.push(summary);
+    if (stored) all.push(await stored.json<Candidate>());
   }
-  return pending.sort((first, second) => second.at.localeCompare(first.at));
+  return all;
 }
+
+/** The proposals in the order they were made, each with its number in its set. */
+export function numbered<One extends CandidateSummary>(all: readonly One[]): (One & NumberedCandidate)[] {
+  const counted = new Map<string, number>();
+  for (const one of all) counted.set(setOf(one), (counted.get(setOf(one)) ?? 0) + 1);
+  const given = new Map<string, number>();
+  return [...all]
+    .sort(
+      (first, second) =>
+        first.at.localeCompare(second.at) ||
+        (first.option?.order ?? 0) - (second.option?.order ?? 0) ||
+        first.id.localeCompare(second.id),
+    )
+    .map((one) => {
+      const set = setOf(one);
+      const number = (given.get(set) ?? 0) + 1;
+      given.set(set, number);
+      return { ...one, number, of: counted.get(set)! };
+    });
+}
+
+/** The proposals without a decision and without their text: the newest set first, and inside it by number. */
+export async function pendingCandidates(env: Bindings, kind: DocumentKind, id: string): Promise<NumberedCandidate[]> {
+  const all = numbered(await allCandidates(env, kind, id));
+  const started = new Map<string, string>();
+  for (const one of all) if (one.number === 1) started.set(setOf(one), one.at);
+  return all
+    .filter(({ decision }) => !decision)
+    .map(({ content: _content, document: _document, applying: _applying, ...summary }) => summary)
+    .sort(
+      (first, second) =>
+        started.get(setOf(second))!.localeCompare(started.get(setOf(first))!) ||
+        setOf(first).localeCompare(setOf(second)) ||
+        first.number - second.number,
+    );
+}
+
+/** Keeps a proposal at hand, or stops doing it. */
+export const markCandidate = (
+  env: Bindings,
+  kind: DocumentKind,
+  id: string,
+  candidateId: string,
+  favorite: boolean,
+): Promise<Candidate | null> =>
+  changeCandidate(env, kind, id, candidateId, ({ favorite: _before, ...candidate }) =>
+    favorite ? { ...candidate, favorite } : candidate,
+  );
 
 /** How long a request that never came back keeps a proposal from being discarded. */
 const APPLYING_MS = 60_000;

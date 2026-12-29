@@ -342,7 +342,7 @@ describe("the conversation with Claude about an idea", () => {
       409,
       {
         error:
-          "La idea cambió mientras preparabas la respuesta. Volvé a mirar pending-chats y mandá el cambio sobre lo que dice ahora.",
+          "El texto cambió mientras preparabas la respuesta. Volvé a mirar pending-chats y mandá el cambio sobre lo que dice ahora.",
       },
     ]);
     expect((await answer(chat, idea.id, { message: "Listo", body: "Corta.", version: undefined }))[0]).toBe(400);

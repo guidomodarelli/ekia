@@ -10,7 +10,13 @@ import { ArrowLeftRight, History } from "lucide-react";
 import { newContentId } from "../../comun/content-id.ts";
 import { canonical, comparePieces, picksFor, type PassageChange, type WordRun } from "../../comun/document-diff.ts";
 import type { Pick, PiecePlace } from "../../comun/document-pieces.ts";
-import type { ApplyRequest, DocumentHistory, Revision, RevisionContent } from "../../comun/revisions.ts";
+import {
+  setOf,
+  type ApplyRequest,
+  type DocumentHistory,
+  type Revision,
+  type RevisionContent,
+} from "../../comun/revisions.ts";
 import { Button, IconButton } from "../../ui/button.tsx";
 import { Dialog } from "../../ui/dialog.tsx";
 import { Label, SelectField } from "../../ui/fields.tsx";
@@ -33,6 +39,7 @@ import {
   readablePieces,
   versionName,
   type VersionRef,
+  optionTitle,
 } from "./history-model.ts";
 import {
   candidateQuery,
@@ -44,8 +51,17 @@ import {
 } from "./history-queries.ts";
 import type { LinkedChanges } from "./linked-changes.ts";
 import { ProtectedReview } from "./protected-review.tsx";
+import {
+  CombinationFooter,
+  OptionBar,
+  optionsWith,
+  partsOf,
+  useCombineOptions,
+  useFavoriteOption,
+  type Combination,
+} from "./option-bar.tsx";
 import { PlaceField } from "./place-field.tsx";
-import { placedPicks, waitingPhrase, type WaitingPhrase } from "./proposal-picks.ts";
+import { optionPicks, placedPicks, waitingPhrase, type WaitingPhrase } from "./proposal-picks.ts";
 import { NOTHING_DECIDED, ProposalReview, type ProposalDecisions } from "./proposal-review.tsx";
 import { VersionFiguresTable } from "./version-figures.tsx";
 import { FavoriteToggle, useChangeMark, VersionNotes } from "./version-marks.tsx";
@@ -67,7 +83,9 @@ interface Recovery {
 }
 type RecoveryAsk = Omit<Recovery, "request" | "expected">;
 type View =
-  { name: "compare" } | { name: "proposal"; candidate: string } | { name: "recover"; recovery: Recovery; back: View };
+  | { name: "compare" }
+  | { name: "proposal"; candidate: string; /** From another option: the arrows keep the focus. */ passing?: boolean }
+  | { name: "recover"; recovery: Recovery; back: View };
 
 /** Fields of an idea that are a receipt of what happened: they are shown and never brought back. */
 const RECEIPTS: ReadonlySet<string> = new Set(["raw", "merges"]);
@@ -85,6 +103,8 @@ export interface DocumentHistoryProps {
   onChanged: () => void | Promise<void>;
   /** Asks Faro about the document and answers whether it was sent. Absent where nobody can be asked. */
   onAsk?: ((request: string) => Promise<boolean>) | undefined;
+  /** Asks Faro for another take on a proposal and answers whether it was sent. */
+  onVariant?: ((request: string, candidate: string) => Promise<boolean>) | undefined;
   /** Opens on this proposal instead of the last changes. */
   proposal?: string | null;
   /** The button that opens it. Saving a version draws the page again, and the focus has to go back there. */
@@ -119,7 +139,7 @@ export function DocumentHistoryDialog({
   );
 }
 
-function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentHistoryProps) {
+function HistoryBody({ target, approved, onChanged, onAsk, onVariant, proposal }: DocumentHistoryProps) {
   const api = useApi();
   const queryClient = useQueryClient();
   const compact = useCompactLayout();
@@ -130,11 +150,14 @@ function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentH
   const [notice, setNotice] = useState<ReactNode>(null);
   // what was decided about each proposal, over the document it was decided on
   const [decisions, setDecisions] = useState<Record<string, ProposalDecisions>>({});
+  // the parts of several options that are being put together
+  const [combination, setCombination] = useState<Combination | null>(null);
   const scroller = useRef<HTMLElement | null>(null);
   const comparisonTop = useRef(0);
   // a preview starts from its title, and going back returns to the row that was being read
   useLayoutEffect(() => {
     if (view.name === "compare") scroller.current?.scrollTo?.({ top: comparisonTop.current });
+    else if (view.name === "proposal" && view.passing) scroller.current?.scrollTo?.({ top: 0 });
     else scroller.current?.querySelector<HTMLElement>("[data-view-title]")?.focus();
   }, [view]);
 
@@ -170,6 +193,30 @@ function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentH
     onError: (error) => notify.error(`No se pudo guardar la versión: ${reasonForPerson(error)}`),
   });
   const changeMark = useChangeMark(target);
+  const markOption = useFavoriteOption(target);
+  const askVariant = useMutation({
+    mutationKey: ["history", "variant"],
+    mutationFn: ({ request, candidate }: { request: string; candidate: string }) =>
+      onVariant ? onVariant(request, candidate) : Promise.resolve(false),
+    onSuccess: (sent) => {
+      if (sent)
+        setNotice(
+          <Notice tone="success" title="Le pediste otra variante a Faro.">
+            Cuando esté, se suma a estas opciones.
+          </Notice>,
+        );
+    },
+  });
+  const combine = useCombineOptions(target, async (candidate) => {
+    await refresh();
+    setCombination(null);
+    setView({ name: "proposal", candidate: candidate.id });
+    setNotice(
+      <Notice tone="success" title="Armaste una opción nueva con esas partes.">
+        El texto y las otras opciones siguen como estaban.
+      </Notice>,
+    );
+  });
   const discard = useMutation({
     mutationKey: ["history", "discard"],
     mutationFn: (candidate: string) =>
@@ -178,9 +225,10 @@ function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentH
           param: { kind: target.kind, id: target.id, candidate },
         }),
       ),
-    onSuccess: async () => {
+    onSuccess: async (_discarded, candidate) => {
+      const next = data && optionsWith(data, candidate).find(({ id }) => id !== candidate);
       await refresh();
-      setView({ name: "compare" });
+      setView(next ? { name: "proposal", candidate: next.id } : { name: "compare" });
       setNotice(<Notice tone="success" title="Descartaste la propuesta. El texto quedó como estaba." />);
     },
     onError: (error) => notify.error(`No se pudo descartar: ${reasonForPerson(error)}`),
@@ -201,10 +249,10 @@ function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentH
       </div>
     );
 
-  function recover(asked: RecoveryAsk, back: View, expected = openedVersion): void {
+  function recover(ask: RecoveryAsk, back: View, expected = openedVersion): void {
     if (view.name === "compare") comparisonTop.current = scroller.current?.scrollTop ?? 0;
     setNotice(null);
-    setView({ name: "recover", recovery: { ...asked, expected, request: newContentId() }, back });
+    setView({ name: "recover", recovery: { ...ask, expected, request: newContentId() }, back });
   }
 
   async function onApplied(revision: Revision, lost: string[]): Promise<void> {
@@ -235,6 +283,16 @@ function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentH
     if (await ask(request)) setNotice(<Notice tone="success" title="Le pediste otra versión de esa parte a Faro." />);
   }
 
+  // an answer with several is named after the first one, which may already be decided
+  const requested = view.name === "proposal" ? view.candidate : null;
+  const option =
+    data.candidates.find(({ id }) => id === requested) ??
+    data.candidates.find((one) => setOf(one) === requested) ??
+    null;
+  const siblings = option ? optionsWith(data, option.id) : [];
+  const candidateId = option?.id ?? requested ?? "";
+  const choices = combination && (combination.parts[candidateId]?.choices ?? {});
+
   const options = [
     ...(data.draft ? [{ value: "now", label: "Ahora, sin guardar como versión" }] : []),
     ...data.revisions.map(({ number, at, mark }) => ({
@@ -249,19 +307,42 @@ function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentH
         history={data}
         folded={compact}
         shown={view.name === "compare" ? pair.to : null}
-        openProposal={view.name === "proposal" ? view.candidate : null}
+        openProposal={view.name === "proposal" ? candidateId : null}
         saving={confirm.isPending}
         onSave={() => confirm.mutate()}
         onFavorite={(number, favorite) => changeMark.mutate({ number, change: { favorite } })}
         onShow={(version) => compare(previousOf(data, version), version)}
         onProposal={(candidate) => {
           setNotice(null);
+          setCombination(null);
           setView({ name: "proposal", candidate });
         }}
       />
       <section ref={scroller} aria-label="Comparación" className="min-h-0 overflow-y-auto overscroll-contain pr-1">
         <div className="max-w-[52rem] pb-6">
           {notice}
+          {option && view.name === "proposal" ? (
+            <OptionBar
+              option={option}
+              options={siblings}
+              combining={!!combination}
+              asking={askVariant.isPending}
+              onShow={(candidate) => {
+                setNotice(null);
+                setView({ name: "proposal", candidate, passing: true });
+              }}
+              onFavorite={(favorite) => markOption.mutate({ id: option.id, favorite })}
+              onVariant={
+                onVariant &&
+                (() =>
+                  askVariant.mutate({
+                    request: `Dame otra variante de esta opción: «${optionTitle(option)}».`,
+                    candidate: option.id,
+                  }))
+              }
+              onCombining={() => setCombination({ id: newContentId(), parts: {} })}
+            />
+          ) : null}
           {view.name === "compare" ? (
             <>
               <PairPicker
@@ -292,23 +373,49 @@ function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentH
             </>
           ) : view.name === "proposal" ? (
             <Proposal
-              key={view.candidate}
+              key={candidateId}
               target={target}
               history={data}
-              candidateId={view.candidate}
+              candidateId={candidateId}
+              title={option ? optionTitle(option) : "Propuesta"}
               layout={layout}
               onLayoutChange={setLayout}
-              decided={decisions[`${view.candidate}:${openedVersion}`] ?? NOTHING_DECIDED}
-              onDecide={(decided) =>
-                setDecisions((all) => ({ ...all, [`${view.candidate}:${openedVersion}`]: decided }))
+              decided={
+                choices
+                  ? { choices, places: NOTHING_DECIDED.places }
+                  : (decisions[`${candidateId}:${openedVersion}`] ?? NOTHING_DECIDED)
+              }
+              onDecide={(decided, picks) => {
+                if (combination)
+                  setCombination({
+                    id: newContentId(),
+                    parts: { ...combination.parts, [candidateId]: { choices: decided.choices, picks } },
+                  });
+                else setDecisions((all) => ({ ...all, [`${candidateId}:${openedVersion}`]: decided }));
+              }}
+              combination={
+                combination ? (
+                  <CombinationFooter
+                    combination={combination}
+                    options={siblings}
+                    pending={combine.isPending}
+                    onCombine={() =>
+                      combine.mutate({
+                        id: combination.id,
+                        parts: partsOf(combination, siblings).map((part) => ({
+                          candidate: part.option.id,
+                          picks: part.picks,
+                        })),
+                      })
+                    }
+                    onCancel={() => setCombination(null)}
+                  />
+                ) : undefined
               }
               discarding={discard.isPending}
-              onDiscard={() => discard.mutate(view.candidate)}
+              onDiscard={() => discard.mutate(candidateId)}
               onPreview={(picks, split) =>
-                recover(
-                  { title: "Así queda con la propuesta", source: { candidate: view.candidate }, picks, split },
-                  view,
-                )
+                recover({ title: "Así queda con la propuesta", source: { candidate: candidateId }, picks, split }, view)
               }
               onAskAgain={onAsk && ((request) => void askAgain(onAsk, request))}
             />
@@ -407,12 +514,18 @@ function VersionList({
         <>
           <h3 className="m-0 px-2 text-xs text-muted-foreground">Propuestas sin resolver</h3>
           <ul className="m-0 mb-3 list-none p-0">
-            {candidates.map(({ id, author, at, base }) => (
-              <li key={id}>
-                <button type="button" className={ROW} aria-current={openProposal === id} onClick={() => onProposal(id)}>
-                  <span className="block text-sm font-medium">Propuesta sobre V{base}</span>
+            {candidates.map((one) => (
+              <li key={one.id}>
+                <button
+                  type="button"
+                  className={ROW}
+                  aria-current={openProposal === one.id}
+                  onClick={() => onProposal(one.id)}
+                >
+                  <span className="block text-sm font-medium">{optionTitle(one)}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {authorName(author)} · {when(at)}
+                    {one.favorite ? "Favorita · " : ""}
+                    {authorName(one.author)} · {when(one.at)}
                   </span>
                 </button>
               </li>
@@ -444,7 +557,7 @@ function VersionList({
               namedVersion(revision.number, revision.mark),
               `${authorName(revision.author)} · ${when(revision.at)}${revision.author ? ` · ${originText(revision)}` : ""}`,
               <FavoriteToggle
-                number={revision.number}
+                name={`la ${versionName(revision.number)}`}
                 favorite={!!revision.mark?.favorite}
                 onChange={(favorite) => onFavorite(revision.number, favorite)}
               />,
@@ -649,11 +762,14 @@ function Proposal({
   target,
   history,
   candidateId,
+  title,
+  onDecide,
   ...review
 }: {
   target: HistoryTarget;
   history: DocumentHistory;
   candidateId: string;
+  title: string;
   layout: ComparisonLayout;
   onLayoutChange: (layout: ComparisonLayout) => void;
   onPreview: (picks: Pick[] | undefined, split: LinkedChanges[]) => void;
@@ -661,7 +777,9 @@ function Proposal({
   onAskAgain?: ((request: string) => void) | undefined;
   discarding: boolean;
   decided: ProposalDecisions;
-  onDecide: (decided: ProposalDecisions) => void;
+  /** With what the chosen changes put in the text the proposal was written from. */
+  onDecide: (decided: ProposalDecisions, picks: Pick[]) => void;
+  combination?: ReactNode;
 }) {
   const api = useApi();
   const candidate = useQuery(candidateQuery(api, target, candidateId));
@@ -682,17 +800,24 @@ function Proposal({
       />
     );
   const pieces = (content: RevisionContent) => readablePieces(target.kind, content);
+  const original = pieces(base.data.content);
+  const proposal = pieces(candidate.data.content);
   return (
     <>
       <h3 data-view-title="" tabIndex={-1} className="m-0 text-lg font-medium outline-none">
-        Propuesta sobre V{candidate.data.base}
+        {title}
       </h3>
+      {title.endsWith(`V${candidate.data.base}`) ? null : (
+        <p className="mt-1 mb-0 text-sm text-muted-foreground">Sale de V{candidate.data.base}</p>
+      )}
       <ProposalReview
         {...review}
-        original={pieces(base.data.content)}
-        proposal={pieces(candidate.data.content)}
-        current={pieces(open.content)}
-        late={canonical(base.data.content) !== canonical(open.content)}
+        original={original}
+        proposal={proposal}
+        // the parts of several options go over the text they all start from
+        current={review.combination ? original : pieces(open.content)}
+        late={!review.combination && canonical(base.data.content) !== canonical(open.content)}
+        onDecide={(decided) => onDecide(decided, optionPicks(original, proposal, decided.choices))}
       />
     </>
   );

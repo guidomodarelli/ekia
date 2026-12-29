@@ -24,7 +24,7 @@ import {
   type TalkedDocument,
 } from "../storage/document-chat.ts";
 import { isScriptId, type Script } from "../storage/preproduction.ts";
-import { answerWithProposal } from "../storage/proposals.ts";
+import { answerWithProposal } from "../storage/proposal-answers.ts";
 import { contentOf, signatureOf } from "../storage/revisions.ts";
 import { savedAt, scriptKey } from "../storage/script-documents.ts";
 import { currentProvider, notifyWatch } from "../storage/watch-state.ts";

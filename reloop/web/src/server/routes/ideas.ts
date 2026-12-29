@@ -43,7 +43,7 @@ import {
   withClaudeReply,
   withConversation,
 } from "../storage/ideas.ts";
-import { answerWithProposal } from "../storage/proposals.ts";
+import { answerWithProposal } from "../storage/proposal-answers.ts";
 import { contentOf, signatureOf, confirmRevision, deleteHistory, versionOf } from "../storage/revisions.ts";
 import { NOT_LINKED, linksTo, withoutLinksTo, type IdeaMergeDraft } from "../storage/idea-links.ts";
 import type { AssistantProvider } from "../../comun/assistant-provider.ts";

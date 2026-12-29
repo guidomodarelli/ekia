@@ -10,6 +10,7 @@ import {
   DOCUMENT_KINDS,
   type ApplyPreview,
   type Candidate,
+  type CombineRequest,
   type ApplyRequest,
   type DocumentHistory,
   type DocumentKind,
@@ -26,12 +27,14 @@ import {
   claimCandidate,
   releaseCandidate,
   decideCandidate,
+  markCandidate,
   pendingCandidates,
   readCandidate,
 } from "../storage/candidates.ts";
 import { changeIdeas, MISSING_IDEA, readIdeas, type Idea } from "../storage/ideas.ts";
 import { isScriptId, type Script } from "../storage/preproduction.ts";
 import { wordsLost, type Protection, type ProtectionDraft } from "../../comun/protections.ts";
+import { combineCandidates } from "../storage/proposal-options.ts";
 import { checkCombined, liveBase, propose, type LiveDocument, type ProposalBase } from "../storage/proposals.ts";
 import {
   confirmRevision,
@@ -307,6 +310,22 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const id = typeof sentId === "string" && isContentId(sentId) ? sentId : undefined;
     const candidate = await propose(c.env, live, base, sent, { id, author: signatureOf(c.req).author });
     return sendJson(c, candidate);
+  })
+  .post("/api/history/:kind/:id/candidates/combine", jsonBody<CombineRequest>(), async (c) => {
+    const live = await liveDocument(c);
+    const { id, parts } = objectOrEmpty(c.req.valid("json"));
+    const chosen =
+      Array.isArray(parts) && parts.every((part) => isPlainObject(part) && isPicks(part.picks)) ? parts : [];
+    const request = { id: String(id), parts: chosen as CombineRequest["parts"] };
+    return sendJson(c, await combineCandidates(c.env, live, request, signatureOf(c.req).author));
+  })
+  .put("/api/history/:kind/:id/candidates/:candidate/favorite", jsonBody<{ favorite: boolean }>(), async (c) => {
+    const { kind, document } = await liveDocument(c);
+    const { favorite } = objectOrEmpty(c.req.valid("json"));
+    if (typeof favorite !== "boolean") fail(400, "Decí si es favorita (favorite): true o false.");
+    const id = c.req.param("candidate");
+    const marked = isContentId(id) ? await markCandidate(c.env, kind, document.id, id, favorite === true) : null;
+    return sendJson(c, marked ?? fail(404, MISSING_CANDIDATE));
   })
   .get("/api/history/:kind/:id/candidates/:candidate", async (c) => {
     const { kind, document } = await liveDocument(c);

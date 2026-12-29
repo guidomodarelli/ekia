@@ -16,11 +16,11 @@ import {
   type ChatMessageDraft,
   type ChatPlace,
 } from "../../comun/document-chat.ts";
-import { AROUND, findPlace, type SelectedPlace } from "../../comun/document-selection.ts";
+import { AROUND, findPlace, versionStamp, type SelectedPlace } from "../../comun/document-selection.ts";
 import type { DocumentKind, RevisionContent } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
-import { PRE_SCRIPTS } from "./preproduction.ts";
+import { PRE_SCRIPTS, type Script } from "./preproduction.ts";
 
 /** What a message of the person (or Faro's answer) has, at most. */
 export const MAX_MESSAGE_LENGTH = 4000;
@@ -31,6 +31,7 @@ const NO_PROVIDER = "Falta a quién se lo mandás (provider): claude o codex.";
 const LONG_QUOTE = `El fragmento elegido puede tener hasta ${MAX_QUOTE_LENGTH} caracteres. Elegí uno más corto.`;
 const NOT_A_PLACE = "No se entiende qué fragmento elegiste. Volvé a seleccionarlo en el texto.";
 const LOST_PLACE = "Ese fragmento cambió o ya no está. Volvé a seleccionarlo en el texto y mandalo de nuevo.";
+const NOT_A_PROPOSAL = "No se entiende de qué opción querés otra. Volvé a abrir las versiones.";
 const NO_ID = "Falta el identificador del mensaje (id).";
 const ANOTHER_TEXT = "Ya se mandó otro mensaje con este identificador. Volvé a mandarlo.";
 const NOTHING_WAITS = "No hay un mensaje esperando respuesta. Actualizá la conversación.";
@@ -95,7 +96,11 @@ export function withPersonMessage(
   const quote = typeof body.quote === "string" ? body.quote.trim() : "";
   if (quote.length > MAX_QUOTE_LENGTH) return fail(400, LONG_QUOTE);
   const place = quote && body.place !== undefined ? { place: settledPlace(document, quote, body.place) } : {};
-  return [...messages, { id, author: "person", text, ...(quote ? { quote } : {}), ...place, at, provider }];
+  const { variantOf } = body;
+  if (variantOf !== undefined && !(typeof variantOf === "string" && isContentId(variantOf)))
+    return fail(400, NOT_A_PROPOSAL);
+  const about = { ...(quote ? { quote } : {}), ...place, ...(variantOf ? { variantOf } : {}) };
+  return [...messages, { id, author: "person", text, ...about, at, provider }];
 }
 
 /** The person takes back what still waits. A late answer finds nothing to answer. @throws a 409 when nothing waits. */
@@ -133,6 +138,10 @@ export interface ChatReply {
   answers: string;
   /** Other words for the ones each of these messages selected. They become one proposal. */
   replace?: { message: string; text: string }[];
+  /** Several takes on what was asked, each with its approach and either `replace` or the whole parts it changes. */
+  alternatives?: Record<string, unknown>[];
+  /** The text the alternatives start from, when they do not replace a selection. */
+  version?: string;
 }
 
 /** The messages an answer settles. */
@@ -241,8 +250,8 @@ export const deleteScriptChat = (env: Bindings, script: string) => env.VIDEOS.de
 export async function scriptChatsWaiting(
   env: Bindings,
   provider: AssistantProvider,
-): Promise<({ id: string } & WaitingChat)[]> {
-  const waiting: ({ id: string } & WaitingChat)[] = [];
+): Promise<({ id: string; version: string } & WaitingChat)[]> {
+  const waiting: ({ id: string; version: string } & WaitingChat)[] = [];
   let cursor: string | undefined;
   do {
     const page = await env.VIDEOS.list({ prefix: SCRIPT_CHATS, ...(cursor ? { cursor } : {}) });
@@ -250,7 +259,8 @@ export async function scriptChatsWaiting(
       const id = key.slice(SCRIPT_CHATS.length, -".json".length);
       const chat = chatFor(await readScriptChat(env, id), provider);
       // the conversation of a script in the trash stays, and waits for it to come back
-      if (chat && (await env.VIDEOS.head(`${PRE_SCRIPTS}${id}.json`))) waiting.push({ id, ...chat });
+      const script = chat && (await env.VIDEOS.get(`${PRE_SCRIPTS}${id}.json`));
+      if (script) waiting.push({ id, version: versionStamp("scripts", await script.json<Script>()), ...chat });
     }
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
