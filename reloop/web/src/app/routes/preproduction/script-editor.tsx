@@ -51,6 +51,7 @@ import { CopyableText } from "./copyable-text.tsx";
 import { usePostDescription } from "./use-post-description.ts";
 import { ReadingTime, ScriptDurations } from "./script-durations.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
+import { VersionVerdict } from "./version-verdict.tsx";
 import { AskClaudeButton } from "./ask-claude-button.tsx";
 import { descriptionRequest, promisesResources, resourceRequest } from "./recording-model.ts";
 import {
@@ -739,6 +740,11 @@ export function ScriptEditor({
   const recorded = status === SCRIPT_STATE.recorded;
   const reviewing = status === SCRIPT_STATE.review;
   // Cada fila local ya conoce su cámara, incluso si todavía no se confirmó el guardado de un gancho nuevo.
+  // A verdict belongs to the saved words. While someone types, the version on screen is another one.
+  const hookUnsaved = plainTextOf(lineTexts.hook) !== plainTextOf(reviewed.ganchos[0]?.dice);
+  const sharedTextUnsaved =
+    plainTextOf(lineTexts.closing) !== plainTextOf(reviewed.cierre) ||
+    reviewed.partes.some((part, index) => plainTextOf(lineTexts.parts[index]) !== plainTextOf(part.texto));
   const reviewHooks = [reviewed.ganchos[0], ...variants.map((row) => row.saved)];
   const reviewTools: ReviewTools | undefined = reviewing
     ? {
@@ -1054,6 +1060,7 @@ export function ScriptEditor({
               ) : (
                 <PhraseLabel name="Gancho" />
               )}
+              <VersionVerdict script={reviewed} opening={1} unsaved={sharedTextUnsaved || hookUnsaved} />
               <PhraseWithCamera
                 phraseName="el gancho"
                 shotCount={hookShots.length}
@@ -1108,6 +1115,16 @@ export function ScriptEditor({
                           name={empty ? "Nuevo" : `G${number}`}
                           detail="Trial Reel"
                         />
+                        {!empty ? (
+                          <VersionVerdict
+                            script={reviewed}
+                            opening={number}
+                            unsaved={
+                              sharedTextUnsaved ||
+                              plainTextOf(variantTexts[index]) !== plainTextOf(reviewed.variantes?.[number - 2]?.dice)
+                            }
+                          />
+                        ) : null}
                         <PhraseWithCamera
                           phraseName={`el gancho ${label}`}
                           shotCount={row.saved.tomas?.length ?? 0}

@@ -277,3 +277,79 @@ def test_verified_edits_reuse_the_private_audience_only_on_the_original_server(t
         assert "tienda" not in (workspace / "packet.json").read_text(), PRIVACY
     finally:
         other.stop()
+
+
+VERDICT = diagnostic("El dictamen no quedó con la versión que se leyó.",
+                     "Al reabrir, un borrador podría verse como aprobado.",
+                     "Revisá remember_verdict en tools/preproduction.py y reading_verdict en tools/script_review.py.")
+READ_CHECK = """
+import json, sys
+request = json.load(sys.stdin)
+review = request.get("review") or {}
+print(json.dumps({"fingerprint": "huella", "errors": [], "warnings": [],
+                  "reading": {"decision": "rewrite", "score": 7.4, "approved": False,
+                              "critique": review.get("critique")}}))
+"""
+
+
+class ReadingReloop(FakeReloop):
+    """Also answers which versions the script has, as the real server does."""
+
+    def __init__(self, script, saved_at):
+        super().__init__(script, pace={"valor": 2.5})
+        versions = {"editado": saved_at, "versions": [{"opening": 1, "id": "v-uno"}, {"opening": 2, "id": "v-dos"}]}
+        handler = self.server.RequestHandlerClass
+        plain_get, plain_put = handler.do_GET, handler.do_PUT
+
+        def do_get(request):
+            if request.path.endswith("/verdicts"):
+                return request.answer(200, versions)
+            plain_get(request)
+
+        def do_put(request):
+            answer = request.answer
+            request.answer = lambda status, body: answer(status, {**body, "editado": 13})
+            plain_put(request)
+
+        handler.do_GET, handler.do_PUT = do_get, do_put
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_a_finished_reading_is_kept_with_the_saved_version_without_its_notes(tmp_path, service, command):
+    install_verifier(tmp_path, READ_CHECK)
+    review = {"proof": "Nota privada", "critique": {"best": {"at": "G1", "why": "Motivo privado"}}}
+    (tmp_path / "review.json").write_text(json.dumps(review), encoding="utf-8")
+    boundary = ReadingReloop(dict(service.script), 13)
+    try:
+        preview = run_tool(tmp_path, boundary, *command, "--review", "review.json", "--check")
+        assert preview.returncode == 0 and writes(boundary) == [], CHECK
+        result = run_tool(tmp_path, boundary, *command, "--review", "review.json")
+        assert result.returncode == 0, result.stderr
+        method, path, body = writes(boundary)[-1]
+        assert method == "POST" and path.endswith("/verdicts"), VERDICT
+        assert len(body.pop("evidence")) == 64, VERDICT
+        assert body == {"fingerprint": "huella", "decision": "rewrite", "score": 7.4, "best": 1, "pace": 2.5,
+                        "editado_base": 13,
+                        "versions": [{"opening": 1, "id": "v-uno"}, {"opening": 2, "id": "v-dos"}]}, VERDICT
+        assert "privad" not in str(writes(boundary)), PRIVACY
+    finally:
+        boundary.stop()
+
+
+def test_words_edited_right_after_the_save_do_not_receive_the_verdict(tmp_path, service):
+    install_verifier(tmp_path, READ_CHECK)
+    (tmp_path / "review.json").write_text(json.dumps({"critique": {"best": {"at": "G1"}}}), encoding="utf-8")
+    boundary = ReadingReloop(dict(service.script), 14)
+    try:
+        result = run_tool(tmp_path, boundary, *COMMANDS[1], "--review", "review.json")
+        assert result.returncode == 0 and "guardado sin su dictamen" in result.stderr, VERDICT
+        assert [method for method, _, _ in writes(boundary)] == ["POST", "PUT"], VERDICT
+    finally:
+        boundary.stop()
+
+
+def test_a_script_nobody_read_has_no_verdict(tmp_path, service):
+    install_verifier(tmp_path, READ_CHECK)
+    result = run_tool(tmp_path, service, *COMMANDS[1])
+    assert result.returncode == 0 and "dictamen" not in result.stderr, VERDICT
+    assert not any(path.endswith("/verdicts") for _, path, _ in service.requests), VERDICT

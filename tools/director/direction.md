@@ -71,9 +71,17 @@ Si la carpeta registrada en el kit incorpora `verification/lint_script.py`, el k
 
 1. Agregá `--check` al comando `save` o `hook`. Solo consulta los datos necesarios y devuelve el informe editorial en JSON. Si faltan pruebas, sale con código 1. Verificá cada apertura, su respuesta y los avisos de la versión.
 2. Guardá la revisión en un JSON privado separado. Repetí el comando con `--check --review archivo.json`. Si cambió el contenido, volvé a leerlo y a contrastarlo con la evidencia antes de actualizar la revisión.
-3. Al pasar, repetí sin `--check`. El kit vuelve a verificar antes de escribir o adjuntar archivos. La revisión nunca se envía al servidor. Las ediciones manuales en la página y los comandos de lectura quedan libres.
+3. Al pasar, repetí sin `--check`. El kit vuelve a verificar antes de escribir o adjuntar archivos. La revisión nunca se envía al servidor. Si el informe trae una lectura independiente terminada (`reading`), queda guardado su [dictamen](#dictamen-de-cada-versión). Las ediciones manuales en la página y los comandos de lectura quedan libres.
 
 El proceso recibe un objeto con `script` (guion normalizado), `openings` (orden de grabación), `pace` (palabras por segundo), `notices` (avisos narrativos) y `review` (objeto local o `null`). Devuelve un objeto con `fingerprint` de la versión y dos listas de textos, `errors` y `warnings`. Un fallo del proceso, una respuesta incompleta o cualquier error impiden guardar. El kit sin verificador instalado mantiene el guardado habitual. Si existe la carpeta `verification/script_lint` y falta el ejecutable, el kit pide restaurarlo.
+
+El informe puede sumar `reading`, con `decision` (`pending`, `blocked`, `replan`, `rewrite`, `candidate` o `priority`), `score` de 0 a 10 o `null` y `critique` con la lectura, o `null` si nadie leyó la versión.
+
+#### Dictamen de cada versión
+
+Una versión es una apertura con el desarrollo y el cierre elegidos. Al guardar con `--review` una lectura terminada, el kit adjunta el dictamen a cada apertura. A Reloop llegan solo la decisión, la nota, la mejor apertura, el ritmo y dos huellas, la del informe (que ata perfil, público e intención) y la de la evidencia. Los motivos, las fuentes y las notas quedan en la carpeta de trabajo.
+
+Al abrir el guion, cada apertura muestra si es una versión aprobada o un borrador, con su nota y la versión del historial que se leyó. Una nota alta nunca aprueba por sí sola. Si cambian la apertura, el desarrollo, el cierre, las tomas, la intención, el formato o el pedido final, esa versión vuelve a ser un borrador que nadie leyó. El dictamen anterior se conserva y nunca se renueva solo. Cambiar el título o el estado no lo afecta. La huella de otra apertura o de otra versión se rechaza. Si alguien edita el guion justo después de guardarlo, el kit avisa que quedó sin dictamen.
 
 El campo `segundos` es opcional. Si lo omitís, un guion nuevo queda con duración libre y `save --id` conserva la referencia del guion que reemplazás. Usá `"segundos": 0` para quitarla. Con duración libre se estiman los tiempos sin avisos de desvío.
 

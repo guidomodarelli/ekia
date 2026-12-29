@@ -1,6 +1,8 @@
 """Run private workspace checks on the exact recording candidates, before any upload."""
+import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -9,6 +11,7 @@ from director.profile_data import local_path
 
 VERIFIER = "lint_script.py"
 REVIEW_TIMEOUT_SECONDS = 15
+OPENING_NUMBER = re.compile(r"G([1-9]\d*)")
 SETUP_HINT = "Revisá la carpeta de trabajo registrada en el kit y su verificador de guiones."
 
 
@@ -56,12 +59,28 @@ def _report(verifier, packet):
     return report
 
 
+def reading_verdict(report, review):
+    """The outcome of a finished independent reading, without its notes or evidence. None when nobody read it."""
+    reading = report.get("reading")
+    if not isinstance(reading, dict) or not reading.get("critique"):
+        return None
+    critique = review.get("critique") if isinstance(review, dict) else None
+    best = OPENING_NUMBER.fullmatch(str((critique or {}).get("best", {}).get("at")))
+    score = reading.get("score")
+    evidence = hashlib.sha256(json.dumps(review, sort_keys=True).encode()).hexdigest()
+    return {"fingerprint": report["fingerprint"], "evidence": evidence, "decision": reading["decision"],
+            "score": None if score is None else float(score), "best": int(best[1]) if best else None}
+
+
 def verify_script(work_folder, script, openings, pace, notices, review_path, check_only):
-    """Check in memory, never reload the script from disk or append the review to the request body."""
+    """Check in memory, never reload the script from disk or append the review to the request body.
+
+    A preview returns the report. A write returns the local review and the verdict to keep with the saved version.
+    """
     try:
         verifier = _verifier(work_folder, check_only or review_path is not None)
         if verifier is None:
-            return
+            return None if check_only else (None, None)
         review = json.loads(Path(review_path).read_text(encoding="utf-8")) if review_path is not None else None
         report = _report(verifier, {"script": script, "openings": openings, "pace": pace,
                                     "notices": notices, "review": review})
@@ -75,4 +94,4 @@ def verify_script(work_folder, script, openings, pace, notices, review_path, che
     console = Console()
     for warning in report["warnings"]:
         console.status("warn", warning)
-    return review
+    return review, reading_verdict(report, review)

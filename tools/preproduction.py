@@ -1014,6 +1014,23 @@ def remember_script(gid, saved, candidate, review):
         Console().status("warn", f"Guion {gid} guardado. Revisá la ficha privada en .kit/reel-context. {error}")
 
 
+def remember_verdict(gid, saved, verdict, pace):
+    """Attach an independent reading to the version that was just saved. The script is already safe if this fails."""
+    if not verdict:
+        return
+    path = f"/api/preproduction/scripts/{gid}/verdicts"
+    try:
+        current = reloop.request("GET", path)
+        # Someone may have edited it meanwhile. That text was not read.
+        if current["editado"] != saved["editado"]:
+            raise ValueError("Cambió justo después de guardarlo.")
+        versions = [{"opening": version["opening"], "id": version["id"]} for version in current["versions"]]
+        reloop.request("POST", path, {**verdict, "pace": round(pace, 2), "versions": versions,
+                                      "editado_base": saved["editado"]})
+    except (SystemExit, KeyError, TypeError, ValueError) as error:
+        Console().status("warn", f"Guion {gid} guardado sin su dictamen. Volvé a leer la versión de ahora. {error}")
+
+
 def save(path, gid=None, open_browser=False, *, review_path=None, check_only=False):
     if gid and not ID_PATTERN.fullmatch(gid):
         sys.exit("El id tiene que ser como 20261108-153000")
@@ -1050,6 +1067,7 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     report = verify_script(work_folder(), candidate, recording_hooks(candidate), pace, notices, review_path, check_only)
     if check_only:
         return report
+    review, verdict = report
     for key in PRIVATE_FIELDS:
         g.pop(key, None)
     warnings.extend(notices)
@@ -1062,7 +1080,8 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     if isinstance(g.get("recursos"), dict) and isinstance(g["recursos"].get("archivos"), list):
         upload_resource_files(gid, g, files)
     saved = reloop.request("PUT", f"/api/preproduction/scripts/{gid}", g)
-    remember_script(gid, saved, candidate, report)
+    remember_script(gid, saved, candidate, review)
+    remember_verdict(gid, saved, verdict, pace)
     summary = f"✔ Guion guardado: «{re.sub('<[^>]+>', '', saved['titulo'])}»"
     print_script_times(saved, pace, source, summary)
     for a in warnings:
@@ -1224,8 +1243,10 @@ def add_hook(gid, says, card, angle, *, review_path=None, check_only=False):
     report = verify_script(work_folder(), candidate, recording_hooks(candidate), pace, notices, review_path, check_only)
     if check_only:
         return report
+    review, verdict = report
     saved = post_script_edit(gid, script, {"variantes": variants}, "hook")
-    remember_script(gid, saved, candidate, report)
+    remember_script(gid, saved, candidate, review)
+    remember_verdict(gid, saved, verdict, pace)
     title = re.sub("<[^>]+>", "", saved["titulo"])
     print_script_times(saved, pace, source, f"✔ G{len(variants) + 1} guardado en «{title}»")
     for warning in notices:

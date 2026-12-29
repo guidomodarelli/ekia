@@ -10,6 +10,7 @@ import type {
   ScriptVariant as StoredVariant,
   Style as StoredStyle,
 } from "../../../server/storage/preproduction.ts";
+import type { ScriptVerdicts } from "../../../comun/script-verdicts.ts";
 import type { ResourceFile } from "../../../server/storage/script-resources.ts";
 import type { ApiClient } from "../api-client.ts";
 
@@ -47,6 +48,7 @@ export const scriptKeys = {
   all: ["scripts"] as const,
   list: ["scripts", "list"] as const,
   one: (id: string) => ["scripts", "one", id] as const,
+  verdicts: (id: string, editado: number) => ["scripts", "verdicts", id, editado] as const,
   scaleProjects: ["scripts", "scale-projects"] as const,
 };
 
@@ -78,6 +80,17 @@ export function scriptQuery(api: ApiClient, id: string) {
     queryKey: scriptKeys.one(id),
     queryFn: async (): Promise<Script> =>
       scriptOf(await api.call(api.rpc.api.preproduction[":kind"][":id"].$get({ param: { kind: "scripts", id } }))),
+  });
+}
+
+/** Who read each version of a script. The key has its last save: a changed text never keeps the verdict of another. */
+export function scriptVerdictsQuery(api: ApiClient, id: string, editado: number) {
+  return queryOptions({
+    queryKey: scriptKeys.verdicts(id, editado),
+    queryFn: (): Promise<ScriptVerdicts> =>
+      api.call(api.rpc.api.preproduction.scripts[":id"].verdicts.$get({ param: { id } })),
+    // the ones of the text before stay while the new ones come: their `editado` tells them apart
+    placeholderData: (previous, query) => (query?.queryKey.includes(id) ? previous : undefined),
   });
 }
 
