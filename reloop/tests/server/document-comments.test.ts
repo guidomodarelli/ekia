@@ -234,6 +234,27 @@ describe("an answer to a reading", () => {
     expect(await ok("GET", `${scriptPath(id)}/verdicts`)).toEqual(before);
   });
 
+  it.each([
+    ["otro tramo", "hook-1", OPENING, "última"],
+    ["otras palabras del mismo tramo", "body-2", BODY[1]!, "la hora"],
+  ])("rechaza una respuesta sobre %s", async (_case, field, line, quote) => {
+    const id = await newScript();
+    const observation = await readScript(id);
+    const json = { ...(await answered(id, observation)), ...(await chosen(id, field, line, quote)) };
+    const [status] = await reloop.json("POST", `${pathOf(id)}/comments`, { json });
+    expect(status).toBe(409);
+    expect(await commentsOf(id)).toEqual([]);
+  });
+
+  it("rechaza una respuesta a una lectura que perdió vigencia aunque la frase siga igual", async () => {
+    const id = await newScript();
+    const observation = await readScript(id);
+    await ok("POST", scriptPath(id), { gancho: "¿Cuál abriste ayer?" });
+    const [status] = await reloop.json("POST", `${pathOf(id)}/comments`, { json: await answered(id, observation) });
+    expect(status).toBe(409);
+    expect(await commentsOf(id)).toEqual([]);
+  });
+
   it("is refused when no reading of that script said it", async () => {
     const id = await newScript();
     const other = await newScript();

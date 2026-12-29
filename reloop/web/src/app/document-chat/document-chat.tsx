@@ -296,29 +296,6 @@ export function DocumentChat({
     return () => window.removeEventListener(COMMENT_EVENT, listen);
   }, []);
 
-  const onObservation = useEffectEvent(({ what, field, observation }: ObservationRequest) => {
-    const { id: found, reason, fix, quote } = observation;
-    // a card or a shot is not in the words: they are only what the message talks about
-    const inWords = observation.field === "text";
-    const words = field ? wordsIn(regionId, field, inWords ? quote : "", { kind, ...openText }) : null;
-    if (what === "answer") {
-      if (words?.place) openComment(words, { id: found, reason });
-      else notify.error(LONG_PHRASE);
-      return;
-    }
-    const request =
-      what === "change"
-        ? "Proponeme el cambio que pide esta observación de la lectura."
-        : SELECTION_REQUESTS.alternatives.replace(".", " que resuelva esta observación de la lectura.");
-    const about = inWords && words?.place ? { quote: words.quote, place: words.place } : { quote };
-    void ask({ text: `${request} ${reason} ${fix}`, ...about });
-  });
-  useEffect(() => {
-    const listen = (event: Event) => onObservation((event as CustomEvent<ObservationRequest>).detail);
-    window.addEventListener(OBSERVATION_EVENT, listen);
-    return () => window.removeEventListener(OBSERVATION_EVENT, listen);
-  }, []);
-
   // the answer to a send was lost, but Reloop has the message
   const attemptId = draft.attempt?.id;
   const arrived = !!attemptId && !!messages?.some((message) => message.id === attemptId);
@@ -439,6 +416,29 @@ export function DocumentChat({
     if (sent) requestAttempt.current = null;
     return sent;
   }
+
+  const onObservation = useEffectEvent(({ what, field, observation }: ObservationRequest) => {
+    const { id: found, reason, fix, quote } = observation;
+    // a card or a shot is not in the words: they are only what the message talks about
+    const inWords = observation.field === "text";
+    const words = field ? wordsIn(regionId, field, inWords ? quote : "", { kind, ...openText }) : null;
+    if (what === "answer") {
+      if (words?.place) openComment(words, { id: found, reason });
+      else notify.error(LONG_PHRASE);
+      return;
+    }
+    const request =
+      what === "change"
+        ? "Proponeme el cambio que pide esta observación de la lectura."
+        : SELECTION_REQUESTS.alternatives.replace(".", " que resuelva esta observación de la lectura.");
+    const about = inWords && words?.place ? { quote: words.quote, place: words.place } : { quote };
+    void ask({ text: `${request} ${reason} ${fix}`, ...about });
+  });
+  useEffect(() => {
+    const listen = (event: Event) => onObservation((event as CustomEvent<ObservationRequest>).detail);
+    window.addEventListener(OBSERVATION_EVENT, listen);
+    return () => window.removeEventListener(OBSERVATION_EVENT, listen);
+  }, []);
 
   const resolveComments = (ids: string[]): Promise<boolean> =>
     ask({

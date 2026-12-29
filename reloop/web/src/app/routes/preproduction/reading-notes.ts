@@ -1,5 +1,5 @@
 /** How the page names what a reading found and where it is. */
-import { closingReviewId } from "../../../comun/script-review.ts";
+export { fieldAt } from "../../../comun/script-verdicts.ts";
 import type { LocatedComment } from "../../../comun/document-comments.ts";
 import { protectedText, type Protection } from "../../../comun/protections.ts";
 import {
@@ -21,10 +21,6 @@ export interface VersionAsk {
   revision: number;
   note?: PassageNote;
 }
-
-/** The text of the script a passage is, or null for the description: its words are not marked. */
-export const fieldAt = ({ at, opening }: PassagePlace): string | null =>
-  at === "G" ? `hook-${opening ?? 1}` : at === "C" ? closingReviewId(1) : at === "D" ? null : `body-${at.slice(1)}`;
 
 /** What a reading found, to show it on the version it read. */
 export function noteOn(revision: number, { at, opening, quote, reason, fix }: FoundObservation): VersionAsk {

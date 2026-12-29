@@ -2,6 +2,7 @@
 import { MAX_QUOTE_LENGTH } from "../../comun/document-chat.ts";
 import {
   aroundOf,
+  uniqueQuoteStart,
   placesIn,
   readWords,
   syntaxOf,
@@ -131,9 +132,8 @@ export function wordsIn(regionId: string, field: string, quote: string, open: Op
   if (!region || !element) return null;
   const words = readWords(quote);
   const text = readWords(element.textContent ?? "");
-  const from = words ? text.indexOf(words) : -1;
-  const once = from >= 0 && text.indexOf(words, from + 1) < 0;
-  const range = (once && lettersRange(element, from, words.length)) || document.createRange();
+  const from = uniqueQuoteStart(text, words);
+  const range = (from >= 0 && lettersRange(element, from, words.length)) || document.createRange();
   if (range.collapsed) range.selectNodeContents(element);
   const chosen = String(range).replace(/\s+/g, " ").trim();
   if (!chosen || chosen.length > MAX_QUOTE_LENGTH) return null;

@@ -1,4 +1,6 @@
 /** The comments about the words of a document (`history/comments/<kind>/<id>.json`), apart from its text. */
+import { readingOf, readWords, textFields, uniqueQuoteStart } from "../../comun/document-selection.ts";
+import { fieldAt, type FoundObservation } from "../../comun/script-verdicts.ts";
 import { isContentId } from "../../comun/content-id.ts";
 import { MAX_QUOTE_LENGTH } from "../../comun/document-chat.ts";
 import {
@@ -69,7 +71,7 @@ export async function addComment(
   document: TalkedDocument & { id: string },
   sent: Record<string, unknown>,
   author: RevisionAuthor,
-  observation: DocumentComment["observation"],
+  observation: FoundObservation | undefined,
   version: () => Promise<number>,
 ): Promise<DocumentComment[]> {
   const { kind, id: documentId } = document;
@@ -83,7 +85,15 @@ export async function addComment(
   if (quote.length > MAX_QUOTE_LENGTH) return fail(400, LONG_QUOTE);
   const place = settledPlace(document, quote, sent.place);
   const at = new Date().toISOString();
-  const about = observation ? { observation } : {};
+  if (observation) {
+    const target = textFields(kind, document.content).find((field) => field.id === fieldAt(observation));
+    const passage = readingOf("script", target?.text ?? "").text;
+    const words = observation.field === "text" ? readWords(observation.quote) : "";
+    const expected = uniqueQuoteStart(passage, words) >= 0 ? words : passage;
+    if (place.field !== target?.id || readWords(quote) !== expected)
+      return fail(409, "La respuesta no corresponde a esa frase. Volvé a abrir la observación.");
+  }
+  const about = observation ? { observation: { id: observation.id, reason: observation.reason } } : {};
   const comment = { id, author, text, at, quote, place, revision: await version(), replies: [], ...about };
   return await changeComments(env, kind, documentId, (comments) =>
     comments.some((one) => one.id === id) ? comments : [...comments, comment],

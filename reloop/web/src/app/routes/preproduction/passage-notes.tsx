@@ -112,15 +112,11 @@ export function PassageNotes({ script, at, opening, unsaved, jump }: PassageNote
     string,
     { quote: string; reason: string; alternative: string; costs: Map<string, number[]> }
   >();
-  const observations = new Map<string, FoundObservation & { ids: string[] }>();
+  const observations = new Map<string, FoundObservation>();
   for (const version of data.versions) {
     if (opening && version.opening !== opening) continue;
     for (const observation of version.verdict?.observations ?? [])
-      if (observation.at === at) {
-        const key = [observation.kind, observation.quote, observation.reason].join("\n");
-        const ids = observations.get(key)?.ids ?? [];
-        observations.set(key, { ...observation, ids: [...ids, observation.id] });
-      }
+      if (observation.at === at) observations.set(observation.id, observation);
     for (const { quote, reason, effect, alternative } of version.signals.filter((signal) => signal.at === at)) {
       const key = `${quote}\n${reason}`;
       const passage = passages.get(key) ?? { quote, reason, alternative, costs: new Map<string, number[]>() };
@@ -167,7 +163,7 @@ export function PassageNotes({ script, at, opening, unsaved, jump }: PassageNote
             key={observation.id}
             observation={observation}
             field={fieldAt(opening ? { at, opening } : { at })}
-            answers={answersTo(history.data?.comments ?? [], observation.ids)}
+            answers={answersTo(history.data?.comments ?? [], [observation.id])}
           />
         ))}
         {[...passages].map(([key, { quote, reason, alternative, costs }]) => (

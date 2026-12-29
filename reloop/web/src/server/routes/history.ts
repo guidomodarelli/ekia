@@ -429,8 +429,10 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const talked = { kind, id: document.id, content: contentOf(kind, document), stamp: versionStamp(kind, document) };
     const version = async () => (await confirmRevision(c.env, kind, document, at)).number;
     const sent = objectOrEmpty(c.req.valid("json"));
-    const found = sent.observation === undefined ? null : await observationOf(c.env, document.id, sent.observation);
-    const answered = found ? { id: found.id, reason: found.reason } : undefined;
+    const answered =
+      sent.observation === undefined
+        ? undefined
+        : await observationOf(c.env, "partes" in document ? document : null, sent.observation);
     await addComment(c.env, talked, sent, signatureOf(c.req).author, answered, version);
     return sendJson(c, await notedOn(c.env, kind, document));
   })

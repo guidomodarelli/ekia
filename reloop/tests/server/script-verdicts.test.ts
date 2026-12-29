@@ -227,6 +227,7 @@ describe("Dictámenes de un guion", () => {
     ["una aprobación con un criterio sin juzgar", { score: null, missing: ["credibility"] }],
     ["una aprobación con un error comprobado", { observations: [{ ...observation, kind: "error" }] }],
     ["una observación sin su motivo", { observations: [{ ...observation, reason: " " }] }],
+    ["una observación fuera del desarrollo", { observations: [{ ...observation, at: "B9" }] }],
     ["una observación de otro tipo", { observations: [{ ...observation, kind: "nota" }] }],
     ["una observación de una apertura que nadie leyó", { observations: [{ ...observation, at: "G", opening: 3 }] }],
     ["una apertura sin su primera impresión", { impressions: { 1: impression(1) } }],
@@ -420,6 +421,16 @@ describe("Lo que pierde vigencia después de una lectura", () => {
     };
     expect((await send(id, late))[1]).toMatchObject({ late: true, revision: 1 });
     expect(changed(await verdictsOf(id))).toEqual([["closing"], ["closing"]]);
+  });
+
+  it("valida la línea de una lectura tardía contra el desarrollo que leyó", async () => {
+    const id = "20261229-211301";
+    await save(id, { partes: [{ texto: "Abrí la planilla." }, ...script.partes] });
+    const late = await requestOver(id, { observations: [{ ...observation, at: "B2" }] });
+    await edit(id, { partes: ["Compará la hora."] });
+    const [status, kept] = await send(id, late);
+    expect({ status, kept }).toMatchObject({ status: 200, kept: { late: true, revision: 1 } });
+    expect(decisions(await verdictsOf(id))).toEqual([null, null]);
   });
 
   it("un informe tardío queda con lo que leyó y no aprueba lo nuevo", async () => {

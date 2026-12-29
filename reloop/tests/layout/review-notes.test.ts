@@ -116,6 +116,36 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
     if (SHOT) await page.screenshot({ path: `${SHOT}/notes-${shot}-${name}.png` });
   };
 
+  it("conserva cada cambio de la misma frase sin repetirlo por apertura", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+      const id = `20261230-6${tag}0000`;
+      const versions = await newScript(page, id, {
+        ...SCRIPT,
+        partes: [{ texto: "Compará la fecha.", pantalla: "Compará la fecha." }],
+      });
+      const fixes = ["Mostrá el día.", "Nombrá el mes.", "Escribí el día."];
+      await sendReading(
+        page,
+        id,
+        versions,
+        fixes.map((fix, index) => note("B1", "error", "la fecha", { field: index === 2 ? "card" : "text", fix })),
+      );
+      await open(page, id);
+      await verdictOf(page).press("Enter");
+      const links = first(page).getByRole("button", { name: "Línea 1" });
+      expect(await links.count(), `${issue}`).toBe(fixes.length);
+      await links.first().press("Enter");
+      const groups = about(page, "Motivo de la fecha");
+      await groups.first().waitFor();
+      expect(await groups.allTextContents(), `${issue}`).toEqual(fixes.map((fix) => expect.stringContaining(fix)));
+      await shoot(page, "same-words");
+    } finally {
+      await browser.close();
+    }
+  });
+
   it.each([
     [320, 700],
     [375, 812],
@@ -169,7 +199,10 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
 
         // an error that was answered still stops the script
         await error.getByRole("button", { name: "Responder" }).press("Enter");
-        await page.getByRole("textbox", { name: "Tu respuesta a «Motivo de vendiste.»" }).waitFor();
+        const reply = page.getByRole("textbox", { name: "Tu respuesta a «Motivo de vendiste.»" });
+        await expect
+          .poll(() => reply.evaluate((node) => node === document.activeElement), { message: issue })
+          .toBe(true);
         await page.keyboard.type("Fue así.");
         await page.keyboard.press("Control+Enter");
         await page.getByText("Tu respuesta: Fue así.").waitFor();
@@ -182,7 +215,7 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
             expect.stringMatching(/^Error comprobadoCierre/),
             expect.stringMatching(/^Para empezarLínea 1/),
           ]);
-        expect(await verdictOf(page).textContent(), `${issue}`).toContain("tiene un problema que la frena");
+        expect(await verdictOf(page).textContent(), `${issue}`).toContain("hay que corregir antes de grabar");
         // an answer is not a request: nothing is chosen for Faro
         await chatOf(page)
           .getByRole("button", { name: /Comentarios/ })
@@ -227,7 +260,7 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
       await page.keyboard.type(" Dale.");
       for (let index = 0; index < " Dale.".length; index++) await page.keyboard.press("Backspace");
       await third.blur();
-      const verdict = page.getByRole("button", { name: /tiene un problema que la frena/ }).first();
+      const verdict = page.getByRole("button", { name: /hay que corregir antes de grabar/ }).first();
       await verdict.press("Enter", { timeout: 15_000 });
       // writing asks nobody
       expect(requests, `${issue}`).toEqual([]);

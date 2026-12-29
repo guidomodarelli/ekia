@@ -17,7 +17,7 @@ const NOTES_ISSUE =
   "ERROR: una observación no se distingue o su enlace no llega a la frase. POR QUÉ: una estimación parece un error y " +
   "hay que buscar la frase a mano. CÓMO: revisá passage-notes.tsx, reading-notes.ts y version-verdict.tsx.";
 const UNREAD = "Borrador · nadie leyó esta versión";
-const REJECTED = "Borrador · tiene un problema que la frena · 10 de 10 · leída en la V1";
+const REJECTED = "Borrador · hay que corregir antes de grabar · 10 de 10 · leída en la V1";
 const APPROVED = "Versión aprobada · lista para grabar · 8,4 de 10 · leída en la V1";
 
 const readOver = (versions: readonly ScriptVersion[], observations: ReadingObservation[] = []) => ({
@@ -192,7 +192,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
         await expect
           .poll(() => verdict.allTextContents(), { message: NOTES_ISSUE, timeout: 10_000 })
           .toEqual([
-            "Borrador · tiene un problema que la frena · sin nota: falta evaluar credibilidad e interacción · leída en la V1",
+            "Borrador · hay que corregir antes de grabar · sin nota: falta evaluar credibilidad e interacción · leída en la V1",
           ]);
         await verdict.focus();
         await page.keyboard.press("Enter");

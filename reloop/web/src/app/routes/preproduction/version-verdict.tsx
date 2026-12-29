@@ -36,7 +36,7 @@ import {
 /** What a reading said, for a person. */
 export const DECISION_LABELS: Record<VerdictDecision, string> = {
   pending: "lectura incompleta",
-  blocked: "tiene un problema que la frena",
+  blocked: "hay que corregir antes de grabar",
   replan: "hay que replantearla",
   rewrite: "hay que reescribirla",
   candidate: "lista para grabar",

@@ -193,6 +193,12 @@ export function wordRanges(reading: Reading, shown: string): { from: number; to:
 /** Words as the page shows them, to look for them in a {@link Reading}. */
 export const readWords = (shown: string) => [...shown].filter((character) => !SILENT.test(character)).join("");
 
+/** Position of the quoted words in normalized text, or -1 when the whole field must be used. */
+export function uniqueQuoteStart(text: string, words: string): number {
+  const from = words ? text.indexOf(words) : -1;
+  return from >= 0 && text.indexOf(words, from + 1) < 0 ? from : -1;
+}
+
 /** The words around a slice of a reading. */
 export const aroundOf = (text: string, from: number, length: number) => ({
   before: text.slice(Math.max(0, from - AROUND), from),
