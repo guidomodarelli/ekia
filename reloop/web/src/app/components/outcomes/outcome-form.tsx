@@ -3,6 +3,7 @@ import { Save, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { AutoGrowTextarea, SelectField, TextInput } from "../../../ui/fields.tsx";
 import { Button } from "../../../ui/button.tsx";
+import { cn } from "cn";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import {
   basedMetrics,
@@ -15,6 +16,8 @@ import {
   metrics,
   metricNames,
   missingReasons,
+  originKinds,
+  originMetrics,
   platforms,
   publicationContext,
   publicationOf,
@@ -24,6 +27,8 @@ import {
   type ContextField,
   type Metric,
   type MissingReason,
+  type Origin,
+  type OriginMetric,
   type Outcome,
 } from "../../../comun/outcomes.ts";
 
@@ -55,6 +60,18 @@ function readForm(form: HTMLFormElement, unavailable: Missing) {
   for (const key of metricNames) if (read(key)) values[key] = numberFrom(read(key));
   for (const key of basedMetrics)
     if (read(key) && read("base." + key)) values.bases = { ...values.bases, [key]: read("base." + key) as Base };
+  for (const key of originMetrics) {
+    const [kind, reference, count] = [
+      read(`origin.${key}.kind`),
+      read(`origin.${key}.reference`),
+      read(`origin.${key}.count`),
+    ];
+    if (kind || reference || count)
+      values.origins = {
+        ...values.origins,
+        [key]: { kind: kind as Origin["kind"], reference, count: count ? numberFrom(count) : (values[key] ?? 0) },
+      };
+  }
   if (Object.keys(unavailable).length) values.unavailable = unavailable;
   if (read("currency")) values.currency = read("currency").toUpperCase();
   const curve = read("retentionBySecond");
@@ -97,16 +114,54 @@ function MetricFields({
   );
 }
 
+/** What happens outside the network counts for this video only with something that proves where it came from. */
+function OriginFields({ name, initial }: { name: OriginMetric; initial: Origin | undefined }) {
+  const label = metrics[name].toLowerCase();
+  return (
+    <>
+      <label className="grid min-w-0 gap-1.5">
+        Cómo sabés de dónde vinieron las {label}
+        <SelectField
+          className="w-full"
+          name={`origin.${name}.kind`}
+          defaultValue={initial?.kind ?? ""}
+          options={optionsOf(originKinds, "No lo sé")}
+        />
+      </label>
+      <label className="grid min-w-0 gap-1.5">
+        Referencia que lo prueba, sin datos personales
+        <TextInput
+          name={`origin.${name}.reference`}
+          placeholder="El enlace, el código o el informe"
+          defaultValue={initial?.reference}
+        />
+      </label>
+      <label className="grid min-w-0 gap-1.5">
+        Cuántas {label} tienen ese origen
+        <TextInput
+          name={`origin.${name}.count`}
+          inputMode="numeric"
+          placeholder="Todas"
+          defaultValue={initial?.count}
+        />
+      </label>
+    </>
+  );
+}
+
 /** A number and, in the percentages that need it, what it is a part of. */
 function MetricInput({ name, initial }: { name: Metric; initial: Outcome | undefined }) {
   const based = basedMetrics.find((key) => key === name);
+  const outside = originMetrics.find((key) => key === name);
+  const [some, setSome] = useState(!!initial?.[name]);
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <div className={cn("grid min-w-0 gap-1.5", outside && some && "col-span-2 gap-3")}>
       <label className="grid min-w-0 gap-1.5">
         {metrics[name]}
         <TextInput
           name={name}
           inputMode="decimal"
+          onChange={(event) => setSome(numberFrom(event.target.value.trim()) > 0)}
           defaultValue={initial?.[name] === undefined ? undefined : outcomeDecimal(initial[name])}
         />
       </label>
@@ -119,6 +174,7 @@ function MetricInput({ name, initial }: { name: Metric; initial: Outcome | undef
           options={[{ value: "", label: "¿Sobre qué?" }, ...baseOptions]}
         />
       ) : null}
+      {outside && some ? <OriginFields name={outside} initial={initial?.origins?.[outside]} /> : null}
     </div>
   );
 }

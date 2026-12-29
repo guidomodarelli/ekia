@@ -202,9 +202,11 @@ it("another measurement starts from the publication, and says why a number is mi
       .slice(1)
       .map((row) => row.textContent);
   expect(await cells(), `ERROR: se confundió cero con un dato que falta. ${guide}`).toEqual([
+    "Alcance y atención",
     "Reproducciones900",
-    "CompartidosSin permiso para verlo",
     "Cuentas alcanzadas0",
+    "Interacción",
+    "CompartidosSin permiso para verlo",
   ]);
   expect(dialog.getByText("Instagram · cuenta de ejemplo · 3 días publicado")).toBeTruthy();
   await userEvent.click(dialog.getByRole("button", { name: "Cargar otra medición" }));
