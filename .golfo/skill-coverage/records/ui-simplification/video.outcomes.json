@@ -3,7 +3,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/publication-forecasts",
-      "commit": "01884447f6810ae16e3ddf6d31befc1cc2104335",
+      "commit": "21e3ed710f470debcb07fd5226c9fa4f7dd547ae",
       "files": {
         "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "6ecc63a113318245",
         "reloop/web/src/ui/dialog.tsx": "48ac5dbdf879d1de",
@@ -42,7 +42,7 @@
         "reloop/web/src/app/lib/share.ts": "5bbe1b67e101521e",
         "reloop/web/src/app/routes/production/data.ts": "9c694b66d04527ba",
         "reloop/web/src/ui/file-drop-zone.tsx": "04a3a6c42af3cedc",
-        "reloop/web/src/comun/forecasts.ts": "b65237ce3be17f92",
+        "reloop/web/src/comun/forecasts.ts": "b9b4746d6dea9bd9",
         "reloop/web/src/app/api/queries/scripts.ts": "8edb70bebc7204ae",
         "reloop/web/src/app/routes/preproduction/script-text.ts": "81d0fdda1ffffb22",
         "reloop/web/src/app/routes/preproduction/script-view.ts": "6b744e48d99e70d4",
@@ -123,7 +123,7 @@
         "reloop/web/src/server/storage/document-chat.ts": "71c2256ba018c560",
         "reloop/web/src/server/storage/watch-state.ts": "5df2ef4da89ad9c1",
         "reloop/web/src/server/storage/folders.ts": "fe1c0a6bb35b320b",
-        "reloop/web/src/server/storage/forecasts.ts": "46addd62e6f839bd",
+        "reloop/web/src/server/storage/forecasts.ts": "324b8a9ecbd8b2ce",
         "reloop/web/src/server/production/job-store.ts": "16f9e377e751f6bc",
         "reloop/web/src/server/production/workspace.ts": "b37fae6edfae5680",
         "reloop/web/src/server/storage/outcomes.ts": "eb3c9ac60b0cf695",
@@ -183,7 +183,7 @@
         "reloop/web/src/ui/reui/popover.tsx": "205c41ae87e25cc8",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:415b11d6abf25ce6feef0d6902a8ca86f63e9a8feb397fda98fa095286b8ba23",
+      "fingerprint": "sha256:9d71507366c715c1a037708c4ee1f0a7a76670715b5411bc42870b252ef4189a",
       "inputs": {
         "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "6ecc63a113318245",
         "pkg:lucide-react": "c9f8c585b62b74c0",
@@ -231,7 +231,7 @@
         "reloop/web/src/app/lib/share.ts#*": "5bbe1b67e101521e",
         "reloop/web/src/app/routes/production/data.ts#*": "9c694b66d04527ba",
         "reloop/web/src/ui/file-drop-zone.tsx#*": "04a3a6c42af3cedc",
-        "reloop/web/src/comun/forecasts.ts#*": "b65237ce3be17f92",
+        "reloop/web/src/comun/forecasts.ts#*": "b9b4746d6dea9bd9",
         "reloop/web/src/app/api/queries/scripts.ts#*": "8edb70bebc7204ae",
         "reloop/web/src/app/routes/preproduction/script-text.ts#*": "81d0fdda1ffffb22",
         "reloop/web/src/app/routes/preproduction/script-view.ts#*": "6b744e48d99e70d4",
@@ -314,7 +314,7 @@
         "reloop/web/src/server/storage/document-chat.ts#*": "71c2256ba018c560",
         "reloop/web/src/server/storage/watch-state.ts#*": "5df2ef4da89ad9c1",
         "reloop/web/src/server/storage/folders.ts#*": "fe1c0a6bb35b320b",
-        "reloop/web/src/server/storage/forecasts.ts#*": "46addd62e6f839bd",
+        "reloop/web/src/server/storage/forecasts.ts#*": "324b8a9ecbd8b2ce",
         "reloop/web/src/server/production/job-store.ts#*": "16f9e377e751f6bc",
         "reloop/web/src/server/production/workspace.ts#*": "b37fae6edfae5680",
         "reloop/web/src/server/storage/outcomes.ts#*": "eb3c9ac60b0cf695",
@@ -380,25 +380,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T12:18:51.518Z",
+        "recordedAt": "2026-12-29T12:21:49.006Z",
         "source": "attested",
-        "summary": "Previsión que vuelve a una apertura anterior, pregunta por los números siempre a la vista, borrador que sobrevive a una recarga fallida y foco al cerrar."
+        "summary": "Una fecha corregida ya no vuelve retrospectiva la previsión; sin cambios de pantalla."
       },
       {
         "command": "cd reloop && node_modules/.bin/vitest run tests/app/forecast-section.test.tsx tests/server/forecasts.test.ts",
-        "durationMs": 6510,
+        "durationMs": 2986,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "420f60aa0c65347b9ccc5bf77cd0de86cc5370974fb45245d2390c2bf8b8c732",
-        "recordedAt": "2026-12-29T12:18:58.128Z",
+        "outputSha256": "dd3a5b38e4fd88aa6ef6f3f67536dab94147a6f978858fb23cf4b027852ba3f2",
+        "recordedAt": "2026-12-29T12:21:52.053Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T12:18:58.267Z",
+        "recordedAt": "2026-12-29T12:21:52.121Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -409,9 +409,9 @@
     "pendingChecks": [
       "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
     ],
-    "recordedAt": "2026-12-29T12:18:58.545Z",
+    "recordedAt": "2026-12-29T12:21:52.238Z",
     "result": "partial",
-    "runId": "20261229T121851Z-884987",
+    "runId": "20261229T122148Z-1220ab",
     "scope": {
       "decision": "full",
       "reasons": [
@@ -420,17 +420,7 @@
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/forecast-section.tsx#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
           "key": "reloop/web/src/comun/forecasts.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/forecasts.ts#*",
           "reason": "code modified"
         },
         {
@@ -459,8 +449,8 @@
       "name": "ui-simplification",
       "version": "2.0.0"
     },
-    "summary": "Previsión que vuelve a una apertura anterior, pregunta por los números siempre a la vista, borrador que sobrevive a una recarga fallida y foco al cerrar.",
-    "report": "runs/20261229T121851Z-884987.json"
+    "summary": "Una fecha corregida ya no vuelve retrospectiva la previsión; sin cambios de pantalla.",
+    "report": "runs/20261229T122148Z-1220ab.json"
   },
   "schemaVersion": 1,
   "skill": "ui-simplification",
