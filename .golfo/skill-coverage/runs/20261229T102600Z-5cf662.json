@@ -1,0 +1,123 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/comparable-references",
+    "commit": "ad6b18670c9706a532ef1f670e5571ab21a4b73b",
+    "fingerprint": "sha256:b5f93a62a7257c584528c70ce7a1212e2000ed44d983a053c8e76a1d140872e8",
+    "uncommittedFiles": [],
+    "fileCount": 178,
+    "inputCount": 189
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T10:26:00.829Z",
+      "source": "attested",
+      "summary": "Referencia propia: carga, error con reintento, datos faltantes, sin suficientes comparables, tabla con mediana; teclado y móvil en Chromium y WebKit"
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/reference-section.test.tsx tests/server/references.test.ts",
+      "durationMs": 2716,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "49956daf6d61ab624de4deaa40f266bf838f5d86b0392967276af660bc6e9efd",
+      "recordedAt": "2026-12-29T10:26:03.602Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T10:26:03.659Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [
+    "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
+  ],
+  "recordedAt": "2026-12-29T10:26:03.766Z",
+  "result": "partial",
+  "runId": "20261229T102600Z-5cf662",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "previous run was partial and there is no verified coverage: only a full analysis can accredit the unit"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/forecast-section.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-form.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-view.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/outcomes/reference-section.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/outcomes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/references.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/outcomes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/references.ts#*",
+        "reason": "code added"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis",
+      "whole unit video.outcomes"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Referencia propia: carga, error con reintento, datos faltantes, sin suficientes comparables, tabla con mediana; teclado y móvil en Chromium y WebKit",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T10:26:00.767Z",
+  "unitId": "video.outcomes"
+}

@@ -166,6 +166,7 @@ class ReelLearningsTests(unittest.TestCase):
 
     def test_missing_incomparable_or_repeated_results_do_not_trigger_advice(self):
         for field, value in (("views", 0), ("inquiries", None), ("campaign", "Especial"),
+                             ("platform", "tiktok"), ("account", "otra"), ("distribution", "paid"),
                              ("audience", "Otra"), ("to", "2026-12-02")):
             with self.subTest(field=field):
                 assets, scripts = reviewed_group(self.folder)
