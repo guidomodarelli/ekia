@@ -64,8 +64,11 @@ Para elegir antes de exportar, agregá `--draft`. El primer comando prepara el c
 
 ```bash
 python/bin/python tools/auto_edit.py "crudo.mp4" --draft --output "primera.mp4"
+python/bin/python tools/auto_edit.py finish "primera.work/draft.json" --check
 python/bin/python tools/auto_edit.py finish "primera.work/draft.json"
 ```
+
+Con `--check` ves qué se muestra en cada frase y qué falta, sin exportar ni preparar el modelo.
 
 Abrí `draft.json` y modificá solamente lo que te interese.
 
@@ -74,6 +77,7 @@ Abrí `draft.json` y modificá solamente lo que te interese.
 - `captions` admite una palabra por posición. Cada una hereda el tiempo del corte y conserva la transcripción original aparte.
 - `cues` usa `word_index` contando desde cero. Cada marca puede ser `focus`, `warning`, `action`, `result` o `rest`. La [guía de edición](../editorial/plan.md) detalla intensidad y separación.
 - `inserts` admite solo un `id` permitido por `catalog.json`, sus tiempos de inicio y fin en segundos (`start`, `end`) y el motivo opcional en `reason`. Se exige orden y se rechazan solapes y rutas ajenas al catálogo.
+- `cases` y `scenes` empiezan vacíos. Sirven para mostrar un caso con sus datos mientras la voz nombra las categorías. Ver [qué muestra cada frase](concepts.md).
 
 Para seguir el mismo objeto a través de varios planos, el motor recibe la familia de cada recurso desde el catálogo autorizado. Si un recurso no tiene familia, se usa su propio identificador. Las correcciones de continuidad conservan esa asociación. El borrador rechaza el campo `family` en `inserts`.
 

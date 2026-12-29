@@ -12,6 +12,7 @@ from editorial.review_copies import MODES_FIELD, review_modes
 from update import sha256_of
 from .animations import reserve_animations
 from .assembly import check_music
+from .concepts import CASES, SCENES, resolve, scene_notices, with_scenes
 from .direction import direct
 from .library import ASSETS, INDEX, index_assets, load_assets
 from .perception import observe
@@ -220,7 +221,7 @@ def plan_draft(model, project, clip, context, orientation, *, progress=None, exp
     save_json(work / SESSION, session)
     save_json(work / "catalog.json", context["catalog"])
     save_json(project.draft, {**{key: plan[key] for key in sorted(DIRECTION_FIELDS)},
-                              "captions": [word["word"] for word in words], MODES_FIELD: []})
+                              "captions": [word["word"] for word in words], MODES_FIELD: [], CASES: {}, SCENES: []})
     return draft
 
 
@@ -237,8 +238,8 @@ def read_draft(workspace, path):
     edited = read_record(_private_file(work, project.draft.name))
     modes = review_modes(edited)
     edited.pop(MODES_FIELD, None)
-    if set(edited) != DIRECTION_FIELDS | {"captions"}:
-        raise ValueError("El borrador solo admite hook, emotion, captions, cues, inserts y visual_reviews.")
+    if set(edited) != DIRECTION_FIELDS | {"captions", CASES, SCENES}:
+        raise ValueError("El borrador solo admite hook, emotion, captions, cues, inserts, cases, scenes y visual_reviews.")
     try:
         context = project_audience(_restore_context(workspace, work, session), project)
         context[MODES_FIELD] = modes
@@ -250,12 +251,20 @@ def read_draft(workspace, path):
             raise ValueError("Conservá una palabra en captions por cada tiempo del corte.")
         for word, caption in zip(words, captions):
             word["word"] = caption.strip()
+        cases, scenes = edited.pop(CASES), edited.pop(SCENES)
         direction = {**edited, "summary": session["summary"], "decisions": session["decisions"]}
         draft = Draft(project, _private_file(work, session["video"]), words, context, session["orientation"],
                       direction, session["observations"], session["cuts"], session["explicit_style"],
                       _private_file(work, session["music"]) if session["music"] else None, session["no_music"])
     except (KeyError, TypeError) as error:
         raise ValueError(f"Los datos de {SESSION} están incompletos. Recuperá la carpeta de trabajo.") from error
+    # The draft keeps what the person wrote. The times and the pictures come out of it, never the other way round.
+    catalog = {item["id"]: item for item in context["catalog"]}
+    resolved = resolve(cases, scenes, words, ff.duration(draft.video), catalog)
+    if isinstance(direction["inserts"], list):
+        direction["inserts"] = with_scenes(direction["inserts"], resolved)
+    direction.update({CASES: cases, SCENES: resolved})
+    context["warnings"].extend(scene_notices(resolved, catalog))
     _validate_draft(draft)
     audience = context["preferences"].get("audience", {})
     roles = {}

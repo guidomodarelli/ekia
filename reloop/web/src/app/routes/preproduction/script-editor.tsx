@@ -50,6 +50,7 @@ import { isShortText } from "../../../server/storage/short-text.ts";
 import { CopyableText } from "./copyable-text.tsx";
 import { usePostDescription } from "./use-post-description.ts";
 import { ReadingTime, ScriptDurations } from "./script-durations.tsx";
+import { ScriptCuts } from "./script-cuts.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
 import { PassageNotes } from "./passage-notes.tsx";
 import type { PassagePlace } from "./reading-notes.ts";
@@ -1008,6 +1009,7 @@ export function ScriptEditor({
           </div>
           <div className="mt-4 border-t border-border pt-4 text-foreground">
             <ScriptDecisions decisions={decisions} online={online} onChange={changeDecisions} />
+            <ScriptCuts scriptId={script.id} editado={reviewed.editado} />
             {script.idea ? (
               <div className="mt-4">
                 <h3 className="m-0 text-sm font-medium">Tu idea</h3>

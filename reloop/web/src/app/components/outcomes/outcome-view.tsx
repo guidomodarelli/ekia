@@ -1,11 +1,12 @@
 import { outcomeDecimal } from "./outcome-number.ts";
 import { RetentionCurve } from "./retention-curve.tsx";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { SelectField } from "../../../ui/fields.tsx";
 import {
   basedMetrics,
   bases,
   daysLive,
+  distributions,
   metrics,
   metricNames,
   missingReasons,
@@ -50,8 +51,11 @@ function windowOf(values: Outcome) {
 
 /** Where the numbers come from and what they cover, only what was filled in. */
 function contextOf(values: Outcome) {
-  const { platform, account, campaign, audience } = values;
-  return [platform && platforms[platform], account, campaign, audience, windowOf(values)].filter(Boolean).join(" · ");
+  const { platform, account, distribution, campaign, audience } = values;
+  const spread = distribution && distributions[distribution];
+  return [platform && platforms[platform], account, spread, campaign, audience, windowOf(values)]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** Who gave the numbers and when, and the publication itself when it is a link. */
@@ -171,50 +175,62 @@ function Measurements({ values, peer }: { values: Outcome; peer: Results["compar
 }
 
 /** Only the latest revision can be paired with the current results of other videos. */
-export function OutcomeView({ results, current }: { results: Results; current: Revision }) {
+export function OutcomeView({
+  results,
+  current,
+  children,
+}: {
+  results: Results;
+  current: Revision;
+  /** What is said of the latest measurement. Another one in sight has other numbers. */
+  children?: ReactNode;
+}) {
   const [selected, setSelected] = useState("");
   const [revision, setRevision] = useState("");
   const entry = results.history.find((item) => String(item.revision) === revision) ?? current;
   const peer = results.comparable.find((item) => item.vid === selected) ?? results.comparable[0];
   const latest = entry.revision === current.revision;
   return (
-    <div className="min-w-0 space-y-2">
-      <label className="grid gap-1 text-sm">
-        Historial
-        <SelectField
-          value={String(entry.revision)}
-          onValueChange={setRevision}
-          options={results.history.map((item) => ({
-            value: String(item.revision),
-            label: entryLabel(item, results.history),
-          }))}
-        />
-      </label>
-      {latest && peer ? (
+    <>
+      <div className="min-w-0 space-y-2">
         <label className="grid gap-1 text-sm">
-          Comparar con
+          Historial
           <SelectField
-            value={peer.vid}
-            onValueChange={setSelected}
-            options={results.comparable.map((item) => ({
-              value: item.vid,
-              label: [item.title, contextOf(item.values)].filter(Boolean).join(" · "),
+            value={String(entry.revision)}
+            onValueChange={setRevision}
+            options={results.history.map((item) => ({
+              value: String(item.revision),
+              label: entryLabel(item, results.history),
             }))}
           />
         </label>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {latest
-            ? "Cuando cargues los números de otro video, los vas a poder comparar."
-            : "Esta medición es anterior. Solo se compara la última."}
-        </p>
-      )}
-      {latest && results.truncated ? (
-        <p className="text-xs text-muted-foreground">
-          Se muestran {results.comparable.length} de las versiones comparables.
-        </p>
-      ) : null}
-      <Measurements values={entry.values} peer={latest ? peer : undefined} />
-    </div>
+        {latest && peer ? (
+          <label className="grid gap-1 text-sm">
+            Comparar con
+            <SelectField
+              value={peer.vid}
+              onValueChange={setSelected}
+              options={results.comparable.map((item) => ({
+                value: item.vid,
+                label: [item.title, contextOf(item.values)].filter(Boolean).join(" · "),
+              }))}
+            />
+          </label>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {latest
+              ? "Cuando cargues los números de otro video, los vas a poder comparar."
+              : "Esta medición es anterior. Solo se compara la última."}
+          </p>
+        )}
+        {latest && results.truncated ? (
+          <p className="text-xs text-muted-foreground">
+            Se muestran {results.comparable.length} de las versiones comparables.
+          </p>
+        ) : null}
+        <Measurements values={entry.values} peer={latest ? peer : undefined} />
+      </div>
+      {latest ? children : null}
+    </>
   );
 }

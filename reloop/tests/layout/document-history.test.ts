@@ -316,6 +316,41 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
     60_000,
   );
 
+  it("avisa si el título cambia un dato y el texto se queda con el anterior", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: PHONE });
+      page.setDefaultTimeout(10_000);
+      const title = `Dos planillas en ${name}`;
+      const idea = await (
+        await page.request.post(`${app.url}/api/ideas`, {
+          data: { title, body: "Abrí las dos planillas." },
+          headers: asClaude,
+        })
+      ).json();
+      const message = "b1b2c3d4e5f6";
+      await page.request.post(`${app.url}/api/ideas/${idea.id}/messages`, {
+        data: { id: message, text: "Son tres", provider: "claude" },
+      });
+      const proposal = { title: title.replace("Dos", "Tres"), body: "Abrí las tres planillas." };
+      const reply = await page.request.post(`${app.url}/api/ideas/${idea.id}/reply`, {
+        data: { answers: message, message: "Ahora son tres.", ...proposal, version: idea.draft.id },
+        headers: asClaude,
+      });
+      expect(reply.status(), `${issue}`).toBe(200);
+      await page.goto(`${app.url}/ideas`);
+      await page.getByRole("button", { name: `Versiones de «${title}»` }).press("Enter");
+      const dialog = dialogOf(page);
+      await dialog.getByRole("button", { name: /^Propuesta sobre V1/ }).press("Enter");
+      await dialog.getByRole("checkbox", { name: /Abrí las tres planillas/ }).press("Space");
+      await dialog.getByText("Va junto con").first().waitFor();
+      await dialog.getByRole("button", { name: "Ver cómo queda" }).press("Enter");
+      await dialog.getByText("Sumás solo una parte de cambios que van juntos.").waitFor();
+    } finally {
+      await browser.close();
+    }
+  });
+
   it("no saca el gancho elegido sin sumar el que ocupa su lugar", async () => {
     const browser = await engine.launch();
     try {
