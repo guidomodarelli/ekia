@@ -235,3 +235,35 @@ def test_an_accent_written_apart_is_drawn_as_one_letter():
     apart = "Soy I\u0301n\u0303igo Nu\u0301n\u0303ez, ¿cua\u0301nto sale?"
     assert "Soy Íñigo Núñez, ¿cuánto sale?" in written(compose(screen(text=apart))), diagnostic(
         "Una tilde quedó separada de su letra.", "Se vería una letra rota.", FIX)
+
+
+@pytest.mark.parametrize("separator", ["\n", "\r\n", "\r"])
+def test_an_explicit_line_break_keeps_the_data_on_the_requested_line(separator):
+    sheet = compose(screen(text=f"Hola.{separator}¿Cuánto sale?{separator}{{marca}} {{modelo}} {{año}}"))
+    rows = {}
+    for text, _, y, *_ in sheet.letters:
+        rows[y] = rows.get(y, "") + text
+    assert list(rows.values())[-3:] == ["Hola.", "¿Cuánto sale?", "Audi A3 2020"], diagnostic(
+        f"Se alteraron los renglones de la consulta {rows}.", "Se mezclarían la pregunta y los datos.", FIX)
+    assert {name for name, _ in sheet.marks} >= {"marca", "modelo", "año"}, diagnostic(
+        "Faltan datos destacados.", "El salto perdió la referencia al vehículo.", FIX)
+
+
+def test_an_instagram_story_reply_keeps_the_story_and_the_answer_apart():
+    sheet = compose(screen("message", quoted={"name": "Historia de ejemplo", "text": "¿Buscás seguro?"},
+                           text="Hola! cuánto me saldría asegurar un {marca} {modelo} {año}?"))
+    text = written(sheet)
+    assert "Historia de ejemplo" in text and "¿Buscás seguro?" in text and (
+        "Hola! cuánto me saldría asegurar un Audi A3 2020?" in text), diagnostic(
+        f"La respuesta se lee «{text}».", "Se perdería el origen de la consulta.", FIX)
+
+
+def test_blank_rows_take_space_and_a_long_number_still_blocks_the_screen():
+    normal = compose(screen(text="Hola\n{año}"))
+    spaced = compose(screen(text="Hola\n\n{año}"))
+    assert spaced.height > normal.height, diagnostic(
+        "Se perdió el renglón vacío.", "La separación pedida no se vería.", FIX)
+    with pytest.raises(ValueError, match="Acortalo"):
+        screen(text="Hola\n00012345678900012345678900012345678900")
+    with pytest.raises(ValueError, match="Acortalo"):
+        screen(text="Hola" + "\n" * 40 + "{año}")

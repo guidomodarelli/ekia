@@ -2,6 +2,8 @@
 
 Un comentario, un mensaje, un formulario o un calendario se escriben en `draft.json` y EKIA los dibuja con los datos del [caso](concepts.md#el-caso). Para probar otro canal, otro nombre u otro precio cambiás el texto. No hace falta preparar una imagen.
 
+Para separar renglones dentro de `text`, escribí `\n` en el JSON. Un renglón vacío también ocupa espacio. Si el mensaje completo no entra, repartilo en dos pantallas.
+
 ```json
 {
   "phrase": "le pedís la marca, el modelo y el año",

@@ -107,6 +107,24 @@ def _words(pieces):
 
 
 def _lines(pieces, weight, size, width):
+    """Wrap each requested row without losing fields or blank lines."""
+    rows = [[]]
+    for text, name in pieces:
+        for index, part in enumerate(re.split(r"\r\n?|\n", text)):
+            if index:
+                rows.append([])
+            if part:
+                rows[-1].append((part, name))
+    lines = []
+    for row in rows:
+        wrapped = _wrap(row, weight, size, width)
+        if wrapped is None:
+            return None
+        lines.extend(wrapped or [[]])
+    return lines
+
+
+def _wrap(pieces, weight, size, width):
     """Lines of (piece, field) that fit the width. A long word is split only when it has no figures."""
     lines, line, used = [], [], 0
     space = measure(" ", weight, size)
