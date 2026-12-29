@@ -448,3 +448,43 @@ it("recupera solo la previsión pedida y su revisión después de cambiar la fra
   expect(old.moments.map(({ text }) => text)).toContain("Primera frase.");
   expect((await server.json("GET", path + "inexistente"))[0]).toBe(404);
 });
+
+it.each([
+  ["Tenés dos con el mismo nombre. Abrís cualquiera.", "el mismo nombre. Abrís", [0, 1]],
+  ["Tenés dos con el mismo nombre. Abrís cualquiera.", "el mismo nombre.", [0]],
+  ["Mirá la hora en la planilla. Mirá la hora del correo.", "Mirá la hora", [0]],
+  ["Mirá la hora en la planilla. Mirá la hora del correo.", "Mirá la hora del correo", [1]],
+  ["Primera frase. Segunda completa. Tercera frase.", "frase. Segunda completa. Tercera", [0, 1, 2]],
+  ["Hay 2,7 segundos. Hay 7 segundos.", "7 segundos", [1]],
+] as const)("ubica en el bloque «%s» la primera cita «%s» y todas las frases que cruza", (line, quote, indices) => {
+  const note = { at: "B1", field: "text", quote, reason: "La prueba llega tarde." } as const;
+  const fix = "Mostrá los datos juntos.";
+  const moments = momentsOf(
+    { hook: "", lines: [line], closing: "", pace: 2, risk: { quote, reason: note.reason } },
+    [{ ...note, kind: "estimate", fix }],
+    [],
+    [
+      { ...note, source: "prediction", fix, effect: "Se ve el cambio." },
+      {
+        ...note,
+        source: "participant",
+        opening: 1,
+        authorized: true,
+        group: "target",
+        mode: "free",
+        synthetic: true,
+        reason: "Lo pude seguir.",
+      },
+    ],
+  );
+  expect(
+    moments.flatMap((moment, index) => (moment.risks.length ? [[index, ...moment.risks.map((risk) => risk.by)]] : [])),
+    `ERROR: se perdió o duplicó el riesgo. ${guide}`,
+  ).toEqual(indices.map((index) => [index, "forecast", "estimate"]));
+  expect(
+    moments.flatMap((moment, index) =>
+      moment.interest?.length ? [[index, ...moment.interest.map((point) => point.source)]] : [],
+    ),
+    `ERROR: la devolución quedó en otra frase. ${guide}`,
+  ).toEqual(indices.map((index) => [index, "prediction", "participant"]));
+});

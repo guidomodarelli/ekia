@@ -378,6 +378,8 @@ La tabla separa la primera lectura independiente, la lectura informada, la predi
 
 ### Frase por frase
 
+Cada cita del guion se ubica en su bloque. Si atraviesa un punto, la predicción y las devoluciones aparecen en todas las frases que abarca. Si las mismas palabras se repiten en el bloque, se toma la primera coincidencia completa, como en la revisión de Slate.
+
 Muestra en qué segundo del video se dice cada frase del guion, qué riesgo se había previsto y qué retención se midió. Por defecto sale de la última previsión, la transcripción del video y la medición elegida en el historial. Las reglas están en `comun/moments.ts` y `GET /api/forecasts/$VID/moments` da las frases sin los números. Con más de una previsión podés elegir otra. Al pedir `?forecast=<id>`, un ID ausente en ese video devuelve 404. «Original» permite abrir la frase de la versión que se usó entonces aunque el guion haya cambiado.
 
 - **Tiempo real.** Una frase prevista a los 8 segundos que quedó a los 5 aparece a los 5, con su estimación al lado. Con «≈», el segundo se calcula dentro de un tramo de la transcripción. Sin transcripción no se deduce que falte una frase. Lo que se cortó dice «No está en el video» y lo que se improvisó, «No está en el guion».
