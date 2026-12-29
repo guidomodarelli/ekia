@@ -7,7 +7,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/outcome-origins",
-      "commit": "366ca7dea2fcc054d063a40fd594a0a5a0012f7e",
+      "commit": "2e2a8b9f8287148977435fbd727133974433ccc1",
       "files": {
         "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "1a4433165241ce3c",
         "reloop/web/src/ui/dialog.tsx": "48ac5dbdf879d1de",
@@ -24,7 +24,7 @@
         "reloop/web/src/app/routes/production/job-panel.tsx": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx": "f3cfedf4944d55fb",
         "reloop/web/src/app/components/outcomes/forecast-section.tsx": "a7d46f5e85304904",
-        "reloop/web/src/app/components/outcomes/outcome-form.tsx": "ce14ee887bd53a65",
+        "reloop/web/src/app/components/outcomes/outcome-form.tsx": "19bdbf642a2e5f07",
         "reloop/web/src/app/components/outcomes/outcome-view.tsx": "59d058e910c171b4",
         "reloop/web/src/app/components/outcomes/reference-section.tsx": "fad082e0f46699bf",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
@@ -190,7 +190,7 @@
         "reloop/web/src/attentive-dock/view.ts": "87fd29f3c89d8990",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:e901e6f54d6c44e7c116779b3c099d408c31fd925b09be28de0dc8b1e85fc842",
+      "fingerprint": "sha256:25b2220934c402929ea671185c5d6b9681308c4812113da1749f684b59a6994a",
       "inputs": {
         "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "1a4433165241ce3c",
         "pkg:lucide-react": "c9f8c585b62b74c0",
@@ -213,7 +213,7 @@
         "reloop/web/src/app/routes/production/job-panel.tsx#*": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx#*": "f3cfedf4944d55fb",
         "reloop/web/src/app/components/outcomes/forecast-section.tsx#*": "a7d46f5e85304904",
-        "reloop/web/src/app/components/outcomes/outcome-form.tsx#*": "ce14ee887bd53a65",
+        "reloop/web/src/app/components/outcomes/outcome-form.tsx#*": "19bdbf642a2e5f07",
         "reloop/web/src/app/components/outcomes/outcome-view.tsx#*": "59d058e910c171b4",
         "reloop/web/src/app/components/outcomes/reference-section.tsx#*": "fad082e0f46699bf",
         "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
@@ -391,25 +391,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T13:00:25.331Z",
+        "recordedAt": "2026-12-29T13:08:07.954Z",
         "source": "attested",
-        "summary": "Los guardados, compartidos y acciones comerciales se leen por separado, y las consultas cuentan solo con su origen."
+        "summary": "Lo escrito en un número o en su origen se conserva al ocultarlo, y no se guarda mientras está oculto."
       },
       {
-        "command": "cd reloop && node_modules/.bin/vitest run tests/app/reference-section.test.tsx tests/app/outcome-capture.test.tsx tests/comun/references.test.ts tests/server/outcomes.test.ts",
-        "durationMs": 7906,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/app/outcome-capture.test.tsx",
+        "durationMs": 8552,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "6de844e47a92af8ee6ed4f95118e23b74182b3282b6c8fa3d78f7c71e81e00c2",
-        "recordedAt": "2026-12-29T13:00:33.297Z",
+        "outputSha256": "12cd35b512aca349d63d43fdd898dc619b621e3ae337b881a19688adf3b4c5ea",
+        "recordedAt": "2026-12-29T13:08:16.574Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T13:00:33.354Z",
+        "recordedAt": "2026-12-29T13:08:16.631Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -418,107 +418,23 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T13:00:33.461Z",
+    "recordedAt": "2026-12-29T13:08:16.741Z",
     "result": "verified",
-    "runId": "20261229T130025Z-db71e5",
+    "runId": "20261229T130807Z-c59598",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "15 relevant change(s) since the verified run"
+        "1 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/api/queries/scripts.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/forecast-section.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/outcome-view.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/document-chat.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/comun/document-selection.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/forecasts.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/forecasts.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/history.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/ideas.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/script-chat.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/document-chat.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/forecasts.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/ideas.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/storage/proposals.ts#*",
+          "key": "reloop/web/src/app/components/outcomes/outcome-form.tsx#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/app/api/queries/scripts.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/app/components/outcomes/forecast-section.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/components/outcomes/outcome-view.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/document-chat.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/document-selection.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/forecasts.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/server/routes/forecasts.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/history.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/ideas.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/script-chat.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/document-chat.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/forecasts.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/ideas.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/proposals.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections"
+        "reloop/web/src/app/components/outcomes/outcome-form.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
       ]
     },
     "skill": {
@@ -534,7 +450,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Los guardados, compartidos y acciones comerciales se leen por separado, y las consultas cuentan solo con su origen.",
-    "report": "runs/20261229T130025Z-db71e5.json"
+    "summary": "Lo escrito en un número o en su origen se conserva al ocultarlo, y no se guarda mientras está oculto.",
+    "report": "runs/20261229T130807Z-c59598.json"
   }
 }
