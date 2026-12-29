@@ -57,9 +57,28 @@ def _prepare(options, console):
     return project, context, selected
 
 
+def check(options, console):
+    """Read a draft and say what each phrase will show. No model, no picture and no file is touched."""
+    draft = read_draft(options.workspace, options.draft_file.expanduser())
+    for scene in draft.direction["scenes"]:
+        console.status("ok", f"{scene['start']:.1f} a {scene['end']:.1f} s · «{scene['phrase']}» · {scene['component']}",
+                       " · ".join(f"{value['field']} {value['value']} ({value['origin']})" for value in scene["shows"]))
+    for case in draft.direction["cases"].values():
+        if case.get("identified"):
+            console.status("ok", f"{case['concept']} es un ejemplo", f"Quien mira lo reconoce porque: {case['identified']}")
+    warnings = [*draft.context["warnings"], *notices(draft.direction["narrative"])]
+    for warning in warnings:
+        console.status("warn", warning)
+    console.summary("warn" if warnings else "ok", "El borrador se puede exportar", [str(draft.project.draft)])
+    return {"draft": str(draft.project.draft), "cases": draft.direction["cases"], "scenes": draft.direction["scenes"],
+            "inserts": draft.direction["inserts"], "warnings": warnings}
+
+
 def edit(options, console):
     """Plan once, or resume only the deliberate choices in an existing draft."""
     resume = options.command == "finish"
+    if resume and options.check:
+        return check(options, console)
     stop_before_render = not resume and options.draft
     total = (2 if resume else 4) + (0 if stop_before_render else 2)
     console.step(1, total, "Comprobar la edición")
@@ -94,6 +113,8 @@ def edit(options, console):
                     console.status("warn", warning)
             console.status("ok", f"Palabras ({len(draft.words)}) · Planos de apoyo ({len(draft.direction['inserts'])})")
         guidance = notices(draft.direction["narrative"])
+        if resume:
+            guidance = [*draft.context["warnings"], *guidance]
         for notice in guidance:
             console.status("warn", notice)
         if stop_before_render:
