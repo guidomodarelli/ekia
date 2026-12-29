@@ -29,7 +29,7 @@ def codes(versions):
 
 
 def test_the_same_filler_is_found_before_and_after_the_answer():
-    assert len(FILLER.split()) == 38
+    assert len(FILLER.split()) == 38, ISSUE
     assert codes(found(script())) == [[], []], ISSUE
     before = found(script(before=FILLER))
     assert codes(before) == [["B1 filler.delay"], ["B1 filler.delay"]], ISSUE
@@ -39,11 +39,11 @@ def test_the_same_filler_is_found_before_and_after_the_answer():
     assert codes(after) == [["B2 filler.delay"], ["B2 filler.delay"]], ISSUE
     assert after[0]["signals"][0]["effect"] == "Después de la respuesta suma 15,2 s sin algo nuevo.", ISSUE
     for version in (*before, *after):
-        assert all(signal["quote"] == FILLER and signal["reason"] and signal["alternative"] for signal in version["signals"])
+        assert all(signal["quote"] == FILLER and signal["reason"] and signal["alternative"] for signal in version["signals"]), ISSUE
 
 
 def test_a_passage_as_long_that_must_be_read_is_not_filler():
-    assert abs(len(READING.split()) - len(FILLER.split())) <= 2
+    assert abs(len(READING.split()) - len(FILLER.split())) <= 2, ISSUE
     for document in (script(before=READING), script(after=READING)):
         assert codes(found(document)) == [[], []], ISSUE
 
@@ -58,7 +58,7 @@ def test_the_shared_body_is_told_once_with_its_cost_in_each_opening():
 def test_a_deliberate_greeting_is_explained_without_silencing_the_rest():
     openings = [{"dice": f"Hola a todos, {OPENINGS[0]['dice']}"}, {"dice": f"Hola a todos, {OPENINGS[1]['dice']}"}]
     document = script(before=FILLER)
-    assert codes(found(document, openings)) == [["G1 filler.greeting", "B1 filler.delay"], ["G2 filler.greeting", "B1 filler.delay"]]
+    assert codes(found(document, openings)) == [["G1 filler.greeting", "B1 filler.delay"], ["G2 filler.greeting", "B1 filler.delay"]], ISSUE
     review = {**REVIEW, "decisions": {"G1 filler.greeting": "Es el saludo del personaje que habla siempre igual."}}
     assert codes(found(document, openings, review)) == [["B1 filler.delay"], ["G2 filler.greeting", "B1 filler.delay"]], ISSUE
     review["decisions"]["G2 filler.greeting"] = "OK"

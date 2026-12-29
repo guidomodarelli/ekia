@@ -28,6 +28,10 @@ MIXED = diagnostic("La medición no dice de dónde sale o mezcla dos relojes.",
                    "Una estimación presentada como voz real lleva a cortar o reescribir por un dato inventado.",
                    "Revisá opening_times en tools/editorial/opening_times.py.")
 
+SHOWN = diagnostic("El informe no muestra lo que se oye o se ve en ese segundo.",
+                   "Con otro momento u otra frase se corrige una parte del guion que estaba bien.",
+                   "Revisá opening_times en tools/editorial/opening_times.py y show_opening en tools/preproduction.py.")
+
 
 def spoken(text, *, start=0.0, each=0.25):
     return [{"word": word, "start": round(start + index * each, 3), "end": round(start + (index + 1) * each, 3)}
@@ -41,44 +45,44 @@ def first(**options):
 def test_it_says_what_is_heard_and_seen_at_one_three_and_six_seconds():
     timed = first(value="está en la foto")
     assert [moment["heard"] for moment in timed["moments"]] == [
-        "La hora", "La hora está en la foto.", "La hora está en la foto. Yo la busqué en el correo,"]
-    assert {(moment["card"], moment["action"]) for moment in timed["moments"]} == {("Está en la foto", "Señalá la hora.")}
+        "La hora", "La hora está en la foto.", "La hora está en la foto. Yo la busqué en el correo,"], SHOWN
+    assert {(moment["card"], moment["action"]) for moment in timed["moments"]} == {("Está en la foto", "Señalá la hora.")}, SHOWN
     assert (timed["source"], timed["value"]) == ("estimated", {"quote": "está en la foto", "at": 1.0}), MIXED
 
 
 def test_after_a_short_opening_the_body_is_already_heard_and_seen():
     moments = opening_times(SCRIPT, SCRIPT["variantes"][0], PACE)["moments"]
-    assert [moment["card"] for moment in moments] == ["¿Dónde?", "Detalles", "21:40"]
-    assert moments[1]["heard"] == "¿Dónde quedó la hora? Abrí los"
-    assert moments[1]["action"] == "Abrí el menú."
+    assert [moment["card"] for moment in moments] == ["¿Dónde?", "Detalles", "21:40"], SHOWN
+    assert moments[1]["heard"] == "¿Dónde quedó la hora? Abrí los", SHOWN
+    assert moments[1]["action"] == "Abrí el menú.", SHOWN
 
 
 def test_a_long_opening_that_gives_value_early_only_moves_with_the_place_of_the_value():
     early = first(value="La hora está en la foto")
     late = first(value="la tenía desde el primer día")
-    assert early["words"] == late["words"] > 30
-    assert (early["value"]["at"], early["seconds"]) == (0, 19.5)
-    assert late["value"]["at"] == 16.5
+    assert early["words"] == late["words"] > 30, SHOWN
+    assert (early["value"]["at"], early["seconds"]) == (0, 19.5), SHOWN
+    assert late["value"]["at"] == 16.5, SHOWN
 
 
 def test_a_take_measures_the_voice_from_the_first_word_of_that_opening():
     take = [*spoken("Probando sonido dale", start=0.4), *spoken(LONG, start=5, each=0.2)]
     timed = first(value="está en la foto", take=take)
     assert (timed["source"], timed["value"]["at"], timed["seconds"]) == ("measured", 0.4, 7.8), MIXED
-    assert timed["moments"][0]["heard"] == "La hora está en la"
+    assert timed["moments"][0]["heard"] == "La hora está en la", SHOWN
 
 
 def test_pauses_count_in_the_voice_and_not_in_the_estimate():
     take = [*spoken("La hora"), *spoken(LONG.removeprefix("La hora "), start=4)]
     timed = first(value="está en la foto", take=take)
-    assert timed["value"]["at"] == 4
-    assert timed["moments"][1]["heard"] == "La hora"
-    assert first(value="está en la foto")["value"]["at"] == 1
+    assert timed["value"]["at"] == 4, SHOWN
+    assert timed["moments"][1]["heard"] == "La hora", SHOWN
+    assert first(value="está en la foto")["value"]["at"] == 1, SHOWN
 
 
 def test_a_take_with_a_changed_word_still_matches_and_a_skipped_proposal_has_no_time():
     changed = first(value="está en la foto", take=spoken(LONG.replace("busqué", "miré")))
-    assert changed["value"]["at"] == 0.5
+    assert changed["value"]["at"] == 0.5, SHOWN
     skipped = first(value="en un cuaderno", take=spoken(LONG.replace(" y en un cuaderno", "")))
     assert skipped["value"] == {"quote": "en un cuaderno", "at": None}, MIXED
 
@@ -115,24 +119,24 @@ def test_the_command_names_its_clock_and_gives_each_opening_its_phrase(tmp_path,
     shown = run(tmp_path, service, "--value", "está en la foto", "--value", "Dónde quedó")
     assert shown.returncode == 0, shown.stderr
     assert "estimado sin pausas con 2,00 palabras por segundo, tu última toma" in shown.stdout, MIXED
-    assert "G1 · apertura ≈ 19,5 s · propuesta a los 1,0 s" in shown.stdout
-    assert "G2 · apertura ≈ 2,0 s · propuesta a los 0,0 s" in shown.stdout
-    assert "1 s · se oye «La hora» · se ve placa «Está en la foto» · Señalá la hora." in shown.stdout
+    assert "G1 · apertura ≈ 19,5 s · propuesta a los 1,0 s" in shown.stdout, SHOWN
+    assert "G2 · apertura ≈ 2,0 s · propuesta a los 0,0 s" in shown.stdout, SHOWN
+    assert "1 s · se oye «La hora» · se ve placa «Está en la foto» · Señalá la hora." in shown.stdout, SHOWN
 
 
 def test_the_command_measures_a_take_and_never_estimates_the_opening_it_lacks(tmp_path, service):
     (tmp_path / "toma.words.json").write_text(json.dumps(spoken(LONG)), encoding="utf-8")
     shown = run(tmp_path, service, "--take", "toma.words.json", "--value", "está en la foto")
     assert shown.returncode == 0, shown.stderr
-    assert "medido en la voz de toma.words.json" in shown.stdout
+    assert "medido en la voz de toma.words.json" in shown.stdout, SHOWN
     assert "G1 · apertura 9,8 s · propuesta a los 0,5 s" in shown.stdout, shown.stdout
     assert "G2 · La toma no dice esta apertura." in shown.stdout, MIXED
     report = json.loads(run(tmp_path, service, "--take", "toma.words.json", "--json").stdout)
-    assert report["take"] == "toma.words.json"
-    assert [opening.get("source") for opening in report["openings"]] == ["measured", None]
+    assert report["take"] == "toma.words.json", SHOWN
+    assert [opening.get("source") for opening in report["openings"]] == ["measured", None], SHOWN
 
 
 def test_the_command_refuses_a_phrase_that_no_opening_says(tmp_path, service):
     shown = run(tmp_path, service, "--value", "el mejor truco")
-    assert shown.returncode == 1
-    assert "«el mejor truco» no está en ninguna apertura" in shown.stderr
+    assert shown.returncode == 1, SHOWN
+    assert "«el mejor truco» no está en ninguna apertura" in shown.stderr, SHOWN
