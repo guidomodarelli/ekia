@@ -24,8 +24,6 @@ import { signatureOf, confirmRevision, deleteHistory } from "../storage/revision
 import { startIdeaForScript } from "../storage/ideas.ts";
 import { episodeExists } from "../storage/series.ts";
 import {
-  DEFAULT_PACE,
-  PACE_KEY,
   PRE_SCRIPTS,
   PRE_STYLES,
   PRE_TRASH,
