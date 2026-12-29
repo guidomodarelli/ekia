@@ -148,7 +148,7 @@ def compose(screen):
             sheet = _layout(screen, size)
         except TooBig:
             continue
-        if sheet.height <= MAX_HEIGHT:
+        if sheet.height + 2 * RISE <= MAX_HEIGHT:
             return sheet
     raise ValueError("el texto no entra completo a un tamaño que se lea en el celular. Acortalo o repartilo en dos escenas.")
 
@@ -202,17 +202,21 @@ def _eased(elapsed, duration):
 
 def frames(screen, shows, files, start, first, count, fps):
     """One picture per frame: it rises into place and lights each value when the voice names it."""
-    drawn = {}
+    drawn, stills = {}, {}
     for index in range(first, first + count):
         time = index / fps
         lit = tuple((value["field"], _eased(time - value["at"], HIGHLIGHT)) for value in shows)
         entered = _eased(time - start + 1 / fps, ENTER)
         if (lit, entered) not in drawn:
-            if (lit, 1) not in drawn:
-                drawn[lit, 1] = draw(screen, files, dict(lit))
-            if entered < 1:
-                still = drawn[lit, 1]
-                moved = Image.new("RGB", still.size, MATTE)
-                moved.paste(still, (0, round((1 - entered) * RISE * SHARPNESS)))
-                drawn[lit, entered] = moved
+            if lit not in stills:
+                stills[lit] = draw(screen, files, dict(lit))
+            drawn[lit, entered] = _risen(stills[lit], entered)
         yield drawn[lit, entered]
+
+
+def _risen(still, entered):
+    """The whole screen on its way up. The room around it never changes, so no edge is cut and it ends in the middle."""
+    room = RISE * SHARPNESS
+    picture = Image.new("RGB", (still.width, still.height + 2 * room), MATTE)
+    picture.paste(still, (0, round((2 - entered) * room)))
+    return picture
