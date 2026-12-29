@@ -402,10 +402,14 @@ function checked(
       (heard.start < OPENING_SECOND ? "opening" : "development") === topic &&
       risks.some(({ by }) => by === "forecast"),
   );
-  // people left somewhere else: that says nothing of the phrase somebody feared
-  const drop = steepestAfterOpening(measurement.values.retentionBySecond);
-  const elsewhere = topic === "development" && !(drop && feared.some((moment) => saidIn(moment, drop)));
-  if (feared.length && result === "unfavorable" && elsewhere) return null;
+  if (topic === "development" && result === "unfavorable" && feared.length) {
+    const drop = steepestAfterOpening(measurement.values.retentionBySecond);
+    if (!drop) return null;
+    const said = moments.filter((moment) => saidIn(moment, drop));
+    const only = said[0];
+    if (said.length !== 1 || !only?.heard || !feared.includes(only)) return null;
+    if (only.heard.start > drop.from.second || only.heard.end < drop.to.second) return null;
+  }
   if (feared.length) return result === "unfavorable" ? "right" : "wrong";
   if (!prediction.reading || prediction.reading.decision === "pending") return null;
   return isApproved(prediction.reading.decision) === (result === "favorable") ? "right" : "wrong";

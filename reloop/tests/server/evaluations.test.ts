@@ -195,6 +195,30 @@ describe("what comes after the start", () => {
     );
   });
 
+  it("deja sin calificar una previsión si la caída abarca otra frase o parte sin identificar", () => {
+    const measured = (...moments: ReturnType<typeof phrase>[]) =>
+      finding(
+        evidence(
+          { retentionBySecond: [95, null, 90, null, null, null, null, 40], completion: 35 },
+          {
+            ...withPhrases(...moments),
+            prediction: prediction("candidate"),
+            reference: { ...reference, metrics: [against("completion", 35)] },
+          },
+        ),
+        "development",
+      );
+    const first = phrase("Uno.", 3, 5, "forecast");
+    const split = measured(first, phrase("Dos.", 5, 8));
+    expect(split.observation).toContain("no se sabe en cuál");
+    expect(split.before, `ERROR: se atribuyó la caída a otra frase. ${guide}`).toBeNull();
+    expect(measured(first).before, `ERROR: se atribuyó la caída a otra frase. ${guide}`).toBeNull();
+    expect(
+      measured(phrase("Una sola frase.", 3, 8, "forecast")).before,
+      `ERROR: se atribuyó la caída a otra frase. ${guide}`,
+    ).toBe("right");
+  });
+
   it("is not known with the average time, with the curve of another file or when most left at the start", () => {
     const average = finding(evidence({ averageSeconds: 4 }), "development");
     expect([average.result, average.observation, average.conclusion]).toEqual([
