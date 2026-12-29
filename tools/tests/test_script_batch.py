@@ -36,10 +36,11 @@ def test_a_wrong_batch_saves_nothing(tmp_path, pieces, reason):
 def test_a_piece_that_fails_does_not_stop_the_others_and_keeps_no_id(tmp_path, capsys):
     decisions = {"a.json": "candidate", "c.json": "blocked", "d.json": None}
 
-    def save(path, script_id, review_path, check_only):
+    def save(path, script_id, review_path, check_only, on_id, reserved_ids):
         name = path.rsplit("/", 1)[-1]
         if name == "b.json":
             raise SystemExit("Falta el cierre")
+        on_id(script_id or f"2026-{name[0]}")
         return {"id": script_id or f"2026-{name[0]}", "decision": decisions[name]}
 
     path = write(tmp_path, [{"script": f"{name}.json"} for name in "abcd"])
@@ -54,17 +55,22 @@ def test_a_piece_that_fails_does_not_stop_the_others_and_keeps_no_id(tmp_path, c
     assert "b.json · Falta el cierre" in out, OWN
 
 
-def test_an_interrupted_batch_keeps_the_ids_of_what_it_saved(tmp_path):
-    def save(path, script_id, review_path, check_only):
-        if path.endswith("b.json"):
+def test_a_batch_cut_after_the_script_was_sent_repeats_on_the_same_id(tmp_path):
+    received = []
+
+    def save(path, script_id, review_path, check_only, on_id, reserved_ids):
+        on_id(script_id or f"2026-{len(received)}")
+        received.append(script_id or f"2026-{len(received)}")
+        if len(received) == 2:
             raise KeyboardInterrupt
-        return {"id": "2026-a", "decision": "candidate"}
+        return {"id": received[-1], "decision": "candidate"}
 
     path = write(tmp_path, [{"script": "a.json"}, {"script": "b.json"}])
     with pytest.raises(KeyboardInterrupt):
         save_batch(path, save, is_id)
-    with open(path, encoding="utf-8") as batch:
-        assert json.load(batch)[0]["id"] == "2026-a", OWN
+    assert save_batch(path, save, is_id) is True, OWN
+    assert received == ["2026-0", "2026-1", "2026-0", "2026-1"], diagnostic(
+        f"Se guardaron {received}.", "Repetir un lote cortado dejaría guiones duplicados.", "Revisá keep_id en tools/script_batch.py.")
 
 
 def test_a_check_reports_each_piece_and_writes_nothing(tmp_path):
