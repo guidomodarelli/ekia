@@ -693,7 +693,8 @@ it("reordena ganchos y cierres desde el texto, permite deshacer y conserva el or
 }) => {
   const issue =
     "ERROR: Se perdió el orden de los ganchos o cierres. POR QUÉ: El bloque completo debe mover la opción y conservar su contenido. CÓMO: Probá el arrastre, el menú y el guardado en ScriptEditor.";
-  const page = await browser.newPage({ viewport: { width: 1440, height: 995 } });
+  // tall enough for the last closing to be away from the edge: a drag that starts there scrolls the page
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
   onTestFinished(() => page.close());
   const id = "20261226-201027";
   const url = app.url + "/api/preproduction/scripts/" + id;
