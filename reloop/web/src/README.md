@@ -219,17 +219,6 @@ Convenciones:
   - En Guiones, conversar no cambia el guion ni crea una versión (`routes/preproduction/script-chat.tsx`,
     `tools/preproduction.py reply`). La conversación sigue al guion a la papelera y vuelve con él.
   - Las reglas de qué espera respuesta están en `comun/document-chat.ts`.
-- **Lecturas de un guion** (`comun/script-verdicts.ts`, `server/storage/script-verdicts.ts`): cada dictamen vale para
-  una apertura con su desarrollo y su cierre, tal como se leyeron.
-  - Si cambia el texto, para qué es, el público, las fuentes o el ritmo, la versión vuelve a borrador. La página dice qué
-    cambió, qué hay que volver a mirar (`checksAfter`) y conserva el resultado anterior. Otra apertura pide volver a
-    leer también el desarrollo y el cierre. Renombrar el guion o cambiar su estado no invalida nada.
-  - El público y las fuentes no salen de la carpeta de trabajo: el kit manda solo sus huellas (`readingBasis`).
-  - Un dictamen que llega cuando el guion ya cambió queda con la versión del historial que leyó (`readText`) y no aprueba
-    la de ahora. Tampoco reemplaza una lectura de una versión posterior, aunque llegue después.
-  - Proteger algo no invalida la lectura. Las ideas protegidas después de leer (`readAt`, la fecha en que se escribió la
-    revisión), o en una parte que cambió, figuran como no
-    comprobadas (`unchecked`).
   - Si lo elegido está dentro de un solo texto (`data-chat-field`), aparecen Mejorar, Acortar, Alternativas, Preguntar y
     «Más» (`selection-actions.tsx`). Salen de un toque y no tocan el borrador. Lo que cruza varios textos es solo una cita.
   - El fragmento viaja con las palabras de alrededor (`comun/document-selection.ts`). Reloop lo ubica al recibir el
@@ -244,6 +233,23 @@ Convenciones:
     un documento entero, ni quitar una protección. Quien escribe a mano no tiene límites.
   - Las protecciones son del documento y no de su texto: no crean versiones ni vuelven con una anterior. Si solo decir lo
     protegido ya pasa el tiempo elegido, el chat lo avisa y no recorta nada.
+  - Lo elegido también se comenta (`comun/document-comments.ts`, `server/storage/document-comments.ts`,
+    `document-chat/document-comments.tsx`). El comentario guarda la versión y las palabras de alrededor. Si esas palabras
+    cambian, queda en su versión y nunca pasa a otra frase. En Guiones, cada frase en revisión tiene además su botón.
+  - «Resolver N con Faro» manda los elegidos. Faro contesta cada uno con `reply … --resolve <id> "<texto>"` o
+    `--leave <id> "<motivo>"`. Si contradice otro comentario, algo protegido o una frase que cambió, sigue con el resto.
+  - Un comentario se resuelve cuando su cambio entra en una versión, o a mano. Los que quedan afuera siguen abiertos.
+    Volver a una versión anterior a ese cambio lo reabre.
+- **Lecturas de un guion** (`comun/script-verdicts.ts`, `server/storage/script-verdicts.ts`): cada dictamen vale para
+  una apertura con su desarrollo y su cierre, tal como se leyeron.
+  - Si cambia el texto, para qué es, el público, las fuentes o el ritmo, la versión vuelve a borrador. La página dice qué
+    cambió, qué hay que volver a mirar (`checksAfter`) y conserva el resultado anterior. Otra apertura pide volver a
+    leer también el desarrollo y el cierre. Renombrar el guion o cambiar su estado no invalida nada.
+  - El público y las fuentes no salen de la carpeta de trabajo: el kit manda solo sus huellas (`readingBasis`).
+  - Un dictamen que llega cuando el guion ya cambió queda con la versión del historial que leyó (`readText`) y no aprueba
+    la de ahora. Tampoco reemplaza una lectura de una versión posterior, aunque llegue después.
+  - Proteger algo no invalida la lectura. Las ideas protegidas después de leer (`readAt`, la fecha en que se escribió la
+    revisión), o en una parte que cambió, figuran como no comprobadas (`unchecked`).
 - **Ideas** (`routes/ideas/`): un solo cuadro (`new-idea-box.tsx`) para escribir o dictar (⌃ Control en la compu, el
   micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Faro con
   `tools/ideas.py organize`. Mientras haya una sin ordenar, la lista se vuelve a pedir cada 3 s y la fila dice

@@ -14,6 +14,8 @@ export interface ChatDraft {
   quote: string;
   /** Where those words are, when they can be edited. */
   place?: Selected["place"];
+  /** What they were writing about those words, while its box is open. */
+  comment?: string | undefined;
   /** The conversation was unfolded. */
   unfolded: boolean;
   /** Hiding one answer must not hide the next one. */
@@ -66,7 +68,7 @@ export function withoutSent(draft: ChatDraft): ChatDraft {
     ...draft,
     attempt: undefined,
     text: draft.text === attempt.text ? "" : draft.text,
-    ...(draft.quote === attempt.quote ? { quote: "", place: undefined } : {}),
+    ...(!draft.comment?.trim() && draft.quote === attempt.quote ? { quote: "", place: undefined } : {}),
   };
 }
 

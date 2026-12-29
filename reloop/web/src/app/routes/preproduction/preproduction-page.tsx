@@ -144,7 +144,6 @@ function savedSeconds(): number {
  * («Palabra clave», «Qué reciben»), which save on leaving. A refresh then does not replace them.
  */
 const isEditingOpenScript = () => {
-  if (document.querySelector('[data-script-comment][data-state="open"]')) return true;
   const focused = document.activeElement as HTMLElement | null;
   if (!focused) return false;
   if (focused.isContentEditable) return true;
@@ -231,6 +230,8 @@ function ScriptWorkspace() {
   const [versionsOpen, setVersionsOpen] = useState(false);
   /** The proposal the versions open on. */
   const [openProposal, setOpenProposal] = useState<string | null>(null);
+  /** The version they open on, when it is not the last one. */
+  const [openRevision, setOpenRevision] = useState<number | null>(null);
   const scriptSettled = useRef<(() => Promise<unknown>) | null>(null);
   const projects = useQuery(scaleProjectsQuery(api));
 
@@ -708,11 +709,6 @@ function ScriptWorkspace() {
               online={online}
               projectId={projectIdOf(opened.id)}
               send={(id, edit) => saveScript.mutateAsync({ id, edit })}
-              onCommentClosed={() => {
-                // Esperá el cierre real. Pasar del campo a Guardar o Cancelar todavía es parte de la edición.
-                if (onScreen.current.id === opened.id)
-                  showIfNewer(opened.id, queryClient.getQueryData<Script>(scriptKeys.one(opened.id)));
-              }}
               onSaved={(saved) => {
                 onScreen.current.editado = saved.editado;
                 void queryClient.cancelQueries({ queryKey: scriptKeys.one(saved.id), exact: true });
@@ -724,6 +720,7 @@ function ScriptWorkspace() {
               versionsLabel={historyLabel(versions.data)}
               onVersions={() => {
                 setOpenProposal(null);
+                setOpenRevision(null);
                 setVersionsOpen(true);
               }}
               settledRef={scriptSettled}
@@ -773,6 +770,12 @@ function ScriptWorkspace() {
                 pending: pendingProposals(versions),
                 onOpen: (proposal) => {
                   setOpenProposal(proposal);
+                  setOpenRevision(null);
+                  setVersionsOpen(true);
+                },
+                onVersion: (revision) => {
+                  setOpenProposal(null);
+                  setOpenRevision(revision);
                   setVersionsOpen(true);
                 },
               }}
@@ -785,6 +788,7 @@ function ScriptWorkspace() {
           open={versionsOpen}
           onOpenChange={setVersionsOpen}
           proposal={openProposal}
+          revision={openRevision}
           target={{ kind: "scripts", id: opened.id }}
           documentName={plainTextOf(opened.titulo)}
           approved={(script.data ?? opened).estado !== SCRIPT_STATE.review}

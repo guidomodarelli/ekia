@@ -1019,7 +1019,7 @@ class ReloopPromisesTests(unittest.TestCase):
         update = {"editado_base": draft["editado"], "phraseReview": {"id": "body-1", "vote": "up"}}
         status, voted = self.server.request("POST", path, update)
         self.assertEqual(status, 200, issue)
-        update["phraseReview"] = {"id": "body-1", "comment": "Mostrá la tarjeta."}
+        update["phraseReview"] = {"id": "body-1", "vote": "down"}
         self.assertEqual(self.server.request("POST", path, update)[0], 409, issue)
         update["editado_base"] = voted["editado"]
         self.assertEqual(self.server.request("POST", path, update)[0], 200, issue)
@@ -1027,7 +1027,7 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(shown.returncode, 0, shown.stderr)
         self.assertIn("en revisión", shown.stdout.splitlines()[0], issue)
         document = json.loads(shown.stdout[shown.stdout.index("\n{"):])
-        self.assertEqual(document["phraseReviews"], {"body-1": {"vote": "up", "comment": "Mostrá la tarjeta."}}, issue)
+        self.assertEqual(document["phraseReviews"], {"body-1": {"vote": "down"}}, issue)
         self.assertNotIn("review", document, issue)
 
     def test_commands_follow_the_saved_duration_when_replacing_a_script(self):
@@ -2331,6 +2331,54 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.assertEqual(impossible.returncode, 1, impossible.stdout)
         self.assertIn("No entra en 1,0 s sin tocar lo protegido", impossible.stderr)
         self.assertEqual(self.server.request("GET", path), before, "ERROR: el guion cambió sin que la persona lo acepte.")
+
+    def test_comments_are_resolved_one_by_one_from_the_kit(self):
+        """In a script and in an idea, Claude reads what was asked about which words, answers each comment and changes nothing."""
+        help_text = "ERROR: Faro no puede contestar un comentario. CÓMO: revisá los comentarios en tools/document_chats.py."
+        lines = ["Compará la hora de cada foto.", "Borrá la vieja.", "Avisale a tu equipo."]
+        script_id = "20261229-132000"
+        status, script = self.server.request("PUT", f"/api/preproduction/scripts/{script_id}", {
+            "titulo": "Dos fotos", "ganchos": [{"dice": "¿Cuál es la última?"}], "partes": [{"texto": line} for line in lines]})
+        self.assertEqual(status, 200, script)
+        added = run_kit_tool(self, "ideas.py", "add", "Dos fotos", "--body", "\n".join(lines))
+        self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+        idea = next(each for each in self.server.request("GET", "/api/ideas")[1]["ideas"] if each["title"] == "Dos fotos")
+        documents = (("scripts", script_id, "preproduction.py", f"/api/preproduction/scripts/{script_id}/chat",
+                      ("body-1", "body-2", "body-3")),
+                     ("ideas", idea["id"], "ideas.py", f"/api/ideas/{idea['id']}/messages", ("body",) * 3))
+        for kind, document_id, tool, chat, fields in documents:
+            with self.subTest(kind):
+                history = f"/api/history/{kind}/{document_id}"
+                ids = [f"e1b2c3d4e5f{number}" for number in range(3)]
+                stamp = self.server.request("GET", history)[1]["version"]
+                for comment, line, field, asked in zip(ids, lines, fields, ("Sumá el nombre", "Decí cuál", "¿Hace falta?")):
+                    beside = "".join(lines).replace(" ", "").split(line.replace(" ", ""))
+                    status, noted = self.server.request("POST", f"{history}/comments", {
+                        "id": comment, "text": asked, "quote": line,
+                        "place": {"field": field, "before": beside[0][-40:] if kind == "ideas" else "",
+                                  "after": beside[1][:40] if kind == "ideas" else "", "alone": True, "version": stamp}})
+                    self.assertEqual(status, 200, noted)
+                self.server.request("PUT", f"{history}/comments/{ids[2]}", {"text": "¿Hace falta avisar?"})
+                message = "e1b2c3d4e5fa"
+                status, sent = self.server.request("POST", chat, {"id": message, "text": "Resolvé estos comentarios",
+                                                                  "provider": "claude", "comments": ids})
+                self.assertEqual(status, 200, sent)
+                before = self.server.request("GET", history)[1]["version"]
+                shown = run_kit_tool(self, tool, "pending-chats").stdout
+                for expected in (f"{ids[0]} · ", "«Borrá la vieja.»: Decí cuál", "¿Hace falta avisar?", "--resolve", "--leave"):
+                    self.assertIn(expected, shown, help_text)
+
+                answer = ("reply", document_id, "--answers", message, "--message", "Dos listos y una pregunta.",
+                          "--resolve", ids[0], "Compará la hora y el nombre.", "--resolve", ids[1], "Borrá la de menos filas.")
+                partial = run_kit_tool(self, tool, *answer)
+                self.assertNotEqual(partial.returncode, 0, help_text)
+                self.assertIn(ids[2], partial.stdout + partial.stderr, help_text)
+                complete = run_kit_tool(self, tool, *answer, "--leave", ids[2], "¿Quiénes lo usan?")
+                self.assertEqual(complete.returncode, 0, complete.stdout + complete.stderr)
+                after = self.server.request("GET", history)[1]
+                self.assertEqual(after["version"], before, "ERROR: el texto cambió sin que la persona lo acepte.")
+                self.assertEqual([bool(comment.get("resolved")) for comment in after["comments"]], [False] * 3, help_text)
+                self.assertEqual(after["comments"][2]["replies"][-1]["text"], "¿Quiénes lo usan?", help_text)
 
     def test_the_same_script_keeps_its_verdict_checked_alone_saved_or_in_a_batch(self):
         """An educational piece, a demo and one the reader rejected. The batch approves only what was approved on its own,

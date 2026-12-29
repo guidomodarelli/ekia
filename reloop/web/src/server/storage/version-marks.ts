@@ -9,21 +9,16 @@ import {
 } from "../../comun/version-marks.ts";
 import type { Bindings } from "../env.ts";
 import { fail } from "../http.ts";
+import { changeJson, readJson } from "./stored-json.ts";
 
 const MARKS = "history/marks/";
-const WRITE_ATTEMPTS = 12;
 
 export type VersionMarks = Record<string, VersionMark>;
 
 const keyOf = (kind: DocumentKind, id: string) => `${MARKS}${kind}/${id}.json`;
 
-async function snapshot(env: Bindings, kind: DocumentKind, id: string) {
-  const stored = await env.VIDEOS.get(keyOf(kind, id));
-  return { marks: stored ? await stored.json<VersionMarks>() : {}, etag: stored?.etag };
-}
-
-export const readMarks = async (env: Bindings, kind: DocumentKind, id: string): Promise<VersionMarks> =>
-  (await snapshot(env, kind, id)).marks;
+export const readMarks = (env: Bindings, kind: DocumentKind, id: string): Promise<VersionMarks> =>
+  readJson(env, keyOf(kind, id), {});
 
 /** The change as it was sent. @throws a 400 that says what is wrong. */
 export function checkedMark({ name, favorite, note }: Record<string, unknown>): VersionMarkChange {
@@ -53,18 +48,11 @@ export async function changeMark(
   number: number,
   change: VersionMarkChange,
 ): Promise<VersionMark> {
-  for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
-    const { marks, etag } = await snapshot(env, kind, id);
-    const mark = markWith(marks[number], change);
-    const written = await env.VIDEOS.put(keyOf(kind, id), JSON.stringify({ ...marks, [number]: mark }), {
-      httpMetadata: { contentType: "application/json" },
-      onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: "*" },
-    });
-    if (written) return mark;
-  }
-  throw new Error(
-    `changeMark: no se pudo guardar ${keyOf(kind, id)} V${number} después de ${WRITE_ATTEMPTS} intentos (demasiados cambios a la vez)`,
-  );
+  const marks = await changeJson<VersionMarks>(env, keyOf(kind, id), {}, (known) => ({
+    ...known,
+    [number]: markWith(known[number], change),
+  }));
+  return marks[number]!;
 }
 
 export const deleteMarks = (env: Bindings, kind: DocumentKind, id: string) => env.VIDEOS.delete(keyOf(kind, id));

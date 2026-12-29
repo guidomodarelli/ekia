@@ -1577,9 +1577,9 @@ def show_protected(gid, seconds=None):
                  "Contáselo con estos números y no propongas el recorte. Puede desbloquear algo o aceptar más tiempo.")
 
 
-def reply(gid, answers, message, replace=None, keeps=None, breaks=None, alternative=None, version=None):
+def reply(gid, answers, message, replace=None, keeps=None, breaks=None, alternative=None, version=None, resolve=None, leave=None):
     reloop.ensure_running()
-    sent = document_chats.reply_payload(answers, message, replace, keeps, breaks, alternative, version)
+    sent = document_chats.reply_payload(answers, message, replace, keeps, breaks, alternative, version, resolve, leave)
     reloop.request("POST", f"/api/preproduction/scripts/{gid}/chat/reply", sent)
     print("✔ Respondiste sobre el guion")
 
@@ -1627,6 +1627,7 @@ if __name__ == "__main__":
     document_chats.add_alternative_option(s)
     s.add_argument("--version", help="el texto del que partiste (lo muestra pending-chats). Va con --alternative")
     document_chats.add_protection_options(s)
+    document_chats.add_comment_options(s)
     s = commands.add_parser("protected", allow_abbrev=False, help="qué protegió la persona y si entra en un tiempo")
     s.add_argument("id")
     s.add_argument("--seconds", type=float, metavar="N", help="sale con 1 si lo protegido no entra en ese tiempo")
@@ -1684,7 +1685,7 @@ if __name__ == "__main__":
     elif a.command == "pending-chats":
         pending_chats()
     elif a.command == "reply":
-        reply(a.id, a.answers, a.message, a.replace, a.keeps, a.breaks, a.alternative, a.version)
+        reply(a.id, a.answers, a.message, a.replace, a.keeps, a.breaks, a.alternative, a.version, a.resolve, a.leave)
     elif a.command == "protected":
         reloop.ensure_running()
         show_protected(a.id, a.seconds)

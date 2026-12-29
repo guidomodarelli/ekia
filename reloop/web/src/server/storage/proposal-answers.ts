@@ -2,11 +2,13 @@
  * The proposals Faro answers with: other words for a selection, a whole idea written again or several takes on the same
  * request. One about the words a person selected can only change those words.
  */
+import { piecesOf, type PieceList } from "../../comun/document-pieces.ts";
 import { newContentId } from "../../comun/content-id.ts";
 import type { ChatMessage } from "../../comun/document-chat.ts";
 import {
   findPlace,
   replacedText,
+  textFields,
   versionStamp,
   withFieldText,
   type FoundPlace,
@@ -17,12 +19,17 @@ import {
   setOf,
   type Candidate,
   type RevisionAuthor,
+  type DocumentKind,
   type RevisionContent,
 } from "../../comun/revisions.ts";
+import { commentPlace, openComments, type CommentReply } from "../../comun/document-comments.ts";
+import { partOf, timesThere } from "../../comun/protections.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
 import { allCandidates, decideCandidate, saveCandidate } from "./candidates.ts";
 import { answeredBy, cleanMessage, withReply } from "./document-chat.ts";
+import { visibleText } from "./document-text.ts";
+import { readComments, replyToComments } from "./document-comments.ts";
 import { checkedProposal, liveBase, propose, type LiveDocument, type ProposalBase } from "./proposals.ts";
 import { contentOf, readRevision, sameContent } from "./revisions.ts";
 
@@ -40,6 +47,15 @@ const SAME_ALTERNATIVE = "Hay dos alternativas que dejan el mismo texto. Mandá 
 const ONLY_THE_FRAGMENT = "La persona eligió un fragmento: cada alternativa va con replace y cambia solo eso.";
 const LOST_WHILE_WRITING =
   "El fragmento cambió mientras lo preparabas. Contestá sin reemplazo y pedile que lo vuelva a elegir.";
+
+const NOT_RESOLUTIONS =
+  'Mandá cada cambio (resolve) con sus comentarios y el texto nuevo: [{"comments": ["…"], "text": "…"}], y los que quedan (leave) con el motivo: [{"comment": "…", "reason": "…"}].';
+const NOT_ASKED = "Ese comentario no está entre los que pidió resolver:";
+const UNANSWERED = "Falta decir qué pasa con cada comentario. Resolvelo (resolve) o dejalo con su motivo (leave):";
+const TWICE = "Cada comentario va una sola vez, resuelto o pendiente:";
+const APART = "Esos comentarios son sobre palabras distintas: mandá un cambio para cada uno.";
+const ONLY_COMMENTS = "Mandá los cambios de los comentarios solos, sin otro reemplazo, texto entero ni alternativas.";
+const MOVED_ON = "Cambiaste esa frase mientras lo preparaba y no la toqué. Mirá si todavía hace falta.";
 
 const approachOf = ({ approach }: Record<string, unknown>) => (typeof approach === "string" ? approach.trim() : "");
 
@@ -60,15 +76,19 @@ export async function answerWithProposal<Answer>(
   const at = new Date().toISOString();
   const answer = withReply(messages, sent, at).at(-1)!;
   const answered = answeredBy(messages, answer);
+  const comments = await answeredComments(env, live, answered, sent, at, author);
   const made = sent.alternatives === undefined ? [] : await proposeAlternatives(env, live, answered, sent, author);
   if (!made.length) {
     const candidate =
+      (comments.changes.length ? await proposeForComments(env, live, comments.changes, sent, author) : null) ??
       (await proposeReplacements(env, live, answered, sent, author)) ??
       (answered.some(({ place }) => place) ? null : await proposeRewrite(env, live, sent, author));
     if (candidate) made.push(candidate);
   }
   try {
-    return await write(made[0]?.id);
+    const written = await write(made[0]?.id);
+    await replyToComments(env, live.kind, live.document.id, comments.left);
+    return written;
   } catch (caughtError) {
     for (const { id } of made) await decideCandidate(env, live.kind, live.document.id, id, { result: "discarded", at });
     throw caughtError;
@@ -189,13 +209,23 @@ function replacedContent(
 ): RevisionContent {
   if (!Array.isArray(replace) || !replace.length || !replace.every(isPlainObject)) return fail(400, NOT_REPLACEMENTS);
   const content = contentOf(kind, document);
-  const changes = replace.map((change): { place: FoundPlace; text: string } => {
+  const changes = replace.map((change): PlacedText => {
     const message = answered.find(({ id }) => id === change.message);
     if (!message?.place || !message.quote) return fail(400, NO_SELECTION);
     const text = cleanMessage(change.text, EMPTY_REPLACEMENT);
     const place = findPlace(kind, content, message.quote, message.place, versionStamp(kind, document));
     return { place: place ?? fail(409, LOST_WHILE_WRITING), text };
   });
+  return withTexts(kind, content, changes);
+}
+
+interface PlacedText {
+  place: FoundPlace;
+  text: string;
+}
+
+/** The content with those texts in their places. @throws a 400 when two of them are about the same words. */
+function withTexts(kind: DocumentKind, content: RevisionContent, changes: readonly PlacedText[]): RevisionContent {
   // from the end of each text, so no place moves while the others are written
   // oxlint-disable-next-line unicorn/no-array-sort -- a copy of its own; ES2022 has no toSorted
   const fromTheEnd = [...changes].sort((first, second) => second.place.from - first.place.from);
@@ -207,4 +237,149 @@ function replacedContent(
     written.set(field.id, { text: replacedText(kind, { ...place, field }, text), from: place.from });
   }
   return [...written].reduce((next, [field, { text }]) => withFieldText(kind, next, field, text), content);
+}
+
+interface CommentAnswer {
+  changes: (PlacedText & { comments: string[]; quote: string })[];
+  /** What to say in the ones that stay open. */
+  left: ReadonlyMap<string, CommentReply>;
+}
+
+/**
+ * What an answer does with each comment the person asked about: other words for what it is about, or a reason to leave
+ * it. One whose phrase changed meanwhile is left alone and the others go on.
+ *
+ * @throws a 400 when one has no answer or two, or a 409 when every phrase changed.
+ */
+async function answeredComments(
+  env: Bindings,
+  { kind, document }: LiveDocument,
+  answered: readonly ChatMessage[],
+  sent: Record<string, unknown>,
+  at: string,
+  author: RevisionAuthor,
+): Promise<CommentAnswer> {
+  const { resolve = [], leave = [] } = sent;
+  const wanted = answered.flatMap(({ comments = [] }) => comments);
+  const nothing = { changes: [], left: new Map<string, CommentReply>() };
+  if (!wanted.length && sent.resolve === undefined && sent.leave === undefined) return nothing;
+  if (!Array.isArray(resolve) || !Array.isArray(leave) || ![...resolve, ...leave].every(isPlainObject))
+    return fail(400, NOT_RESOLUTIONS);
+  if (["replace", "alternatives", "title", "body", "tags"].some((field) => sent[field] !== undefined))
+    return fail(400, ONLY_COMMENTS);
+  const asked = new Map(
+    openComments(await readComments(env, kind, document.id)).flatMap((one) =>
+      wanted.includes(one.id) ? [[one.id, one] as const] : [],
+    ),
+  );
+  const groups = (resolve as Record<string, unknown>[]).map(({ comments, text }) => {
+    if (!Array.isArray(comments) || !comments.length) return fail(400, NOT_RESOLUTIONS);
+    return { ids: comments.map(String), text: cleanMessage(text, EMPTY_REPLACEMENT) };
+  });
+  const kept = (leave as Record<string, unknown>[]).map(({ comment, reason }) => ({
+    id: String(comment),
+    reason: cleanMessage(reason, NOT_RESOLUTIONS),
+  }));
+  const named = [...groups.flatMap(({ ids }) => ids), ...kept.map(({ id }) => id)];
+  // one that was resolved or deleted meanwhile needs no answer
+  const strange = named.find((id) => !wanted.includes(id));
+  if (strange !== undefined) return fail(400, `${NOT_ASKED} ${strange}`);
+  const twice = named.find((id, index) => named.indexOf(id) !== index);
+  if (twice !== undefined) return fail(400, `${TWICE} ${twice}`);
+  const missing = [...asked.keys()].filter((id) => !named.includes(id));
+  if (missing.length) return fail(400, `${UNANSWERED} ${missing.join(", ")}`);
+
+  const content = contentOf(kind, document);
+  const reply = (text: string): CommentReply => ({ id: newContentId(), author, text, at });
+  const left = new Map(kept.flatMap(({ id, reason }) => (asked.has(id) ? [[id, reply(reason)] as const] : [])));
+  const changes: CommentAnswer["changes"] = [];
+  for (const { ids, text } of groups) {
+    const placed = ids.flatMap((id) => {
+      const comment = asked.get(id);
+      const place = comment && commentPlace(kind, content, comment, versionStamp(kind, document));
+      if (comment && !place) left.set(id, reply(MOVED_ON));
+      return place ? [{ id, place }] : [];
+    });
+    if (placed.length)
+      changes.push({ comments: placed.map(({ id }) => id), text, ...joined(placed.map((one) => one.place)) });
+  }
+  return groups.length && asked.size && !changes.length && !kept.length
+    ? fail(409, LOST_WHILE_WRITING)
+    : { changes, left };
+}
+
+/** The words of several comments that share some, as one place. @throws a 400 when they are apart. */
+function joined(places: readonly FoundPlace[]): { place: FoundPlace; quote: string } {
+  // oxlint-disable-next-line unicorn/no-array-sort -- a copy of its own; ES2022 has no toSorted
+  const [first, ...others] = [...places].sort((one, other) => one.from - other.from);
+  const place = { ...first! };
+  for (const { field, from, to } of others) {
+    if (field.id !== place.field.id || from >= place.to) return fail(400, APART);
+    place.to = Math.max(place.to, to);
+  }
+  return { place, quote: place.field.text.slice(place.from, place.to) };
+}
+
+/** Scripts are picked one field at a time. In the body of an idea each sentence can be picked separately. */
+function passageOf(kind: DocumentKind, place: FoundPlace) {
+  const { field, from, to } = place;
+  if (kind === "ideas" && field.id === "body") {
+    let start = 0;
+    for (const [index, sentence] of (piecesOf(kind, { body: field.text }).lists.body ?? []).entries()) {
+      const end = start + sentence.text.length;
+      if (start <= from && to <= end) return { start, end, unit: { list: "body" as const, from: index } };
+      start = end;
+    }
+  }
+  const [part, number = "1"] = field.id.split("-");
+  const list: PieceList = part === "hook" ? "openings" : part === "body" ? "lines" : "closings";
+  const unit = kind === "scripts" ? ({ list, from: Number(number) - 1 } as const) : undefined;
+  return { start: 0, end: field.text.length, unit };
+}
+
+/** One proposal with what answers the comments. Each change keeps which ones it is for. */
+async function proposeForComments(
+  env: Bindings,
+  live: LiveDocument,
+  changes: CommentAnswer["changes"],
+  { keeps, breaks }: Record<string, unknown>,
+  author: RevisionAuthor,
+): Promise<Candidate> {
+  const { kind, document } = live;
+  const base = contentOf(kind, document);
+  const changed = withTexts(kind, base, changes);
+  const addresses = (content: RevisionContent) =>
+    changes.map(({ comments, place, quote, text }) => {
+      const { field } = place;
+      const part = partOf(field.id);
+      const { start, end, unit } = passageOf(kind, place);
+      const together = changes.filter(
+        ({ place: other }) => other.field.id === field.id && start <= other.from && other.to <= end,
+      );
+      const alone = together.length === changes.length ? content : withTexts(kind, base, together);
+      const count = (words: string, inText = alone) => timesThere(kind, inText, { part, quote: words });
+      // Another passage may add the same words, or take away the ones this change adds.
+      // In that case use the surrounding phrase to tell which replacement went in.
+      let from = quote;
+      let to = text;
+      if (alone !== content && (count(text) !== count(text, content) || count(quote) < count(quote, content))) {
+        const written = textFields(kind, alone).find((item) => item.id === field.id)!.text;
+        const phrase = (value: string) => {
+          const words = value.slice(start, end + value.length - field.text.length).trim();
+          return kind === "scripts" ? visibleText(words) : words;
+        };
+        from = phrase(field.text);
+        to = phrase(written);
+      }
+      const there = count(to);
+      const repeated = unit && alone !== content && count(to, content) > there;
+      return { comments, change: { part, from, to, left: count(from), there, ...(repeated ? { unit } : {}) } };
+    });
+  return await propose(
+    env,
+    live,
+    liveBase(env, live),
+    { ...changed, keeps, breaks },
+    { author, claiming: true, addresses },
+  );
 }

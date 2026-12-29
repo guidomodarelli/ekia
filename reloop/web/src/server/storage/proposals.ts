@@ -3,6 +3,7 @@
  * (`candidates.ts`). `proposal-answers.ts` makes the ones Faro answers with and `proposal-options.ts` joins several.
  */
 import { newContentId } from "../../comun/content-id.ts";
+import type { AddressedComments } from "../../comun/document-comments.ts";
 import type { Candidate, DocumentKind, RevisionAuthor, RevisionContent } from "../../comun/revisions.ts";
 import type { SceneBoard } from "../../comun/scenes.ts";
 import type { Bindings } from "../env.ts";
@@ -95,7 +96,7 @@ export const liveBase = (env: Bindings, { kind, document, at }: LiveDocument): P
  * Keeps a proposal over a revision.
  *
  * @param sent the text it proposes and what it says about what is protected (`ProtectionClaims`).
- * @param options `claiming` when it has to say what happens with each protected meaning.
+ * @param options `addresses` says which comments its text answers, and `claiming` when it has to say what happens with each protected meaning.
  * @throws a 400 when it leaves the text as it was, or what `checkedClaims` throws.
  */
 export async function propose(
@@ -103,9 +104,14 @@ export async function propose(
   { kind, document }: LiveDocument,
   base: ProposalBase,
   sent: Record<string, unknown>,
-  options: { id?: string | undefined; author: RevisionAuthor; claiming?: boolean },
+  options: {
+    id?: string | undefined;
+    author: RevisionAuthor;
+    claiming?: boolean;
+    addresses?: (content: RevisionContent) => AddressedComments[];
+  },
 ): Promise<Candidate> {
-  const { id = newContentId(), author, claiming = false } = options;
+  const { id = newContentId(), author, claiming = false, addresses } = options;
   const checked = await checkedProposal(env, { kind, document }, base.content, sent, claiming);
   return await saveCandidate(env, {
     id,
@@ -114,6 +120,7 @@ export async function propose(
     author,
     at: new Date().toISOString(),
     ...checked,
+    ...(addresses ? { addresses: addresses(checked.content) } : {}),
   });
 }
 

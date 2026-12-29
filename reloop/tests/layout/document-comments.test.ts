@@ -1,0 +1,256 @@
+// @vitest-environment node
+/**
+ * Commenting some words, resolving several comments with one proposal and what happens with the ones that stay.
+ * `RELOOP_TEST_WEBKIT=1` repeats it in WebKit.
+ */
+import { chromium, webkit, type Locator, type Page } from "playwright-core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startApp, type TestApp } from "./real-browser.ts";
+
+const BROWSERS = process.env.RELOOP_TEST_WEBKIT === "1" ? { chromium, webkit } : { chromium };
+const issue =
+  "ERROR: un comentario se perdió, cambió de frase o se dio por resuelto sin estarlo. POR QUÉ: la persona cuenta con " +
+  "encontrar cada pedido donde lo dejó. CÓMO: revisá app/document-chat/document-comments.tsx y server/storage/document-comments.ts.";
+const SHOT = process.env.SHOT;
+
+let app: TestApp;
+beforeAll(async () => {
+  app = await startApp();
+}, 120_000);
+afterAll(async () => {
+  await app.stop();
+});
+
+const asClaude = { "x-reloop-author": "claude" };
+const LINES = [
+  "Abrí las dos planillas.",
+  "Compará la hora y el nombre.",
+  "Borrá la vieja.",
+  "Avisale al equipo.",
+  "Guardá la nueva.",
+];
+const chatOf = (page: Page) => page.getByRole("region", { name: "Chat con Faro" });
+const listButton = (page: Page) => chatOf(page).getByRole("button", { name: /Comentarios/ });
+const openList = (page: Page) => page.getByRole("list", { name: "Comentarios abiertos" });
+const box = (page: Page) => page.getByRole("textbox", { name: "¿Qué cambiarías?" });
+const select = (element: Locator) => element.evaluate((root) => window.getSelection()!.selectAllChildren(root));
+const isFocused = (element: Locator) => element.evaluate((node) => node === document.activeElement);
+interface Kept {
+  id: string;
+  text: string;
+  resolved?: object;
+  field: string | null;
+  revision: number;
+}
+const commentsOf = async (page: Page, kind: string, id: string): Promise<Kept[]> =>
+  (await (await page.request.get(`${app.url}/api/history/${kind}/${id}`)).json()).comments;
+
+async function openScript(page: Page, id: string, extra: object = {}): Promise<void> {
+  await page.request.put(`${app.url}/api/watch`, { data: { provider: "claude" } });
+  const saved = await page.request.put(`${app.url}/api/preproduction/scripts/${id}`, {
+    data: {
+      titulo: "Dos planillas",
+      ganchos: [{ dice: "¿Cuál es la última?" }],
+      partes: LINES.map((texto) => ({ texto })),
+      ...extra,
+    },
+    headers: asClaude,
+  });
+  expect(saved.status(), `${issue}`).toBe(200);
+  await page.goto(`${app.url}/preproduction#/g/${id}`);
+  await page.getByRole("textbox", { name: "Tu mensaje para Faro" }).waitFor();
+}
+/** Comments a whole line with the keyboard. */
+async function commentLine(page: Page, line: number, text: string): Promise<void> {
+  await select(page.getByRole("textbox", { name: `Línea ${line}`, exact: true }));
+  await chatOf(page).getByRole("button", { name: "Comentar", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => isFocused(box(page)), { message: issue }).toBe(true);
+  await page.keyboard.type(text);
+  await page.keyboard.press("Control+Enter");
+  await box(page).waitFor({ state: "detached" });
+}
+
+describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) => {
+  const tag = name === "chromium" ? "0" : "1";
+  const shoot = async (page: Page, shot: string) => {
+    if (SHOT) await page.screenshot({ path: `${SHOT}/comments-${shot}-${name}.png` });
+  };
+
+  it("resuelve juntos los que entran y deja a la vista el conflicto y el que quedó afuera", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      const id = `20261229-5${tag}0000`;
+      await openScript(page, id);
+      const asked = ["Más corto", "Falta el tamaño", "Decí cuál", "Nombrá a quién", "Dónde"];
+      for (const [index, text] of asked.entries()) await commentLine(page, index + 1, text);
+      await expect.poll(async () => (await commentsOf(page, "scripts", id)).length, { message: issue }).toBe(5);
+
+      await listButton(page).focus();
+      await page.keyboard.press("Enter");
+      await openList(page).getByText("Falta el tamaño").waitFor();
+      await shoot(page, "list");
+      await page.getByRole("button", { name: "Resolver 5 con Faro" }).click();
+      await chatOf(page)
+        .getByText("Faro está contestando…")
+        .or(chatOf(page).getByText(/Faro está apagado/))
+        .waitFor();
+      const kept = await commentsOf(page, "scripts", id);
+      const chat = `${app.url}/api/preproduction/scripts/${id}/chat`;
+      const { messages } = await (await page.request.get(chat)).json();
+      expect(messages.at(-1).comments, `${issue}`).toEqual(kept.map((one) => one.id));
+      await listButton(page).click();
+      expect(await openList(page).getByText("Faro lo está viendo.").count(), `${issue}`).toBe(5);
+      await page.keyboard.press("Escape");
+
+      // the person rewrites one of the phrases before the answer
+      const fourth = page.getByRole("textbox", { name: "Línea 4", exact: true });
+      await fourth.fill("Contale al equipo por mensaje.");
+      await fourth.blur();
+      await expect.poll(async () => (await commentsOf(page, "scripts", id))[3]!.field, { message: issue }).toBeNull();
+      const answered = await page.request.post(`${chat}/reply`, {
+        data: {
+          answers: messages.at(-1).id,
+          message: "Resolví tres. Uno cambió mientras tanto y el otro lo decidís vos.",
+          resolve: [
+            { comments: [kept[0]!.id], text: "Abrí las dos." },
+            { comments: [kept[1]!.id], text: "Compará la hora, el nombre y el tamaño." },
+            { comments: [kept[2]!.id], text: "Borrá la que tiene menos filas." },
+            { comments: [kept[3]!.id], text: "Avisale a Ana." },
+          ],
+          leave: [{ comment: kept[4]!.id, reason: "¿En qué carpeta la guardás?" }],
+        },
+        headers: asClaude,
+      });
+      expect(answered.status(), `${issue}`).toBe(200);
+      await page.reload();
+      await chatOf(page).getByRole("button", { name: "Ver el cambio" }).click();
+      const versions = page.getByRole("dialog", { name: "Versiones" });
+      await versions.getByText("Resuelve tu comentario «Falta el tamaño»").waitFor();
+      await shoot(page, "proposal");
+      // the first one stays out
+      await versions.getByRole("checkbox", { name: "Sumar el cambio de «Abrí las dos.»" }).click();
+      await versions.getByRole("button", { name: "Ver cómo queda" }).click();
+      await versions.getByRole("button", { name: /^Guardar/ }).click();
+      await versions.getByText("Resolviste 2 comentarios. Quedan 3 abiertos.").waitFor();
+      await shoot(page, "saved");
+      await page.keyboard.press("Escape");
+
+      const after = await commentsOf(page, "scripts", id);
+      expect(
+        after.map((one) => !!one.resolved),
+        `${issue}`,
+      ).toEqual([false, true, true, false, false]);
+      await listButton(page).click();
+      await openList(page).getByText("¿En qué carpeta la guardás?").waitFor();
+      await openList(page)
+        .getByRole("button", { name: `Ver V${kept[3]!.revision}` })
+        .waitFor();
+      await openList(page)
+        .getByText(`Esas palabras cambiaron. El comentario quedó en V${kept[3]!.revision}.`)
+        .waitFor();
+      await shoot(page, "left");
+    } finally {
+      await browser.close();
+    }
+  }, 120_000);
+
+  it("en el celu, responde, edita, resuelve, reabre y borra", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 320, height: 640 } });
+      const id = `20261229-5${tag}0100`;
+      await openScript(page, id, { estado: "en revisión" });
+      await page.getByRole("button", { name: "Comentar la línea 2", exact: true }).click();
+      await expect.poll(() => isFocused(box(page)), { message: issue }).toBe(true);
+      await box(page).fill("Falta el tamaño");
+      await shoot(page, "form");
+      await page.getByRole("button", { name: "Comentar la línea 4", exact: true }).click();
+      expect(await chatOf(page).innerText(), `${issue}`).toContain(LINES[1]);
+      expect(await box(page).inputValue(), `${issue}`).toBe("Falta el tamaño");
+      await page.keyboard.press("Escape");
+      await box(page).waitFor({ state: "detached" });
+      await chatOf(page).getByRole("button", { name: "Comentar", exact: true }).click();
+      await box(page).fill("Falta el tamaño");
+      await page.getByRole("button", { name: "Guardar comentario" }).click();
+      await listButton(page).click();
+      const list = openList(page);
+      await list.getByRole("button", { name: "Responder" }).click();
+      await page.getByRole("textbox", { name: "Tu respuesta" }).press("Escape");
+      await expect
+        .poll(() => isFocused(list.getByRole("button", { name: "Responder" })), { message: issue })
+        .toBe(true);
+      await list.getByRole("button", { name: "Responder" }).click();
+      await page.getByRole("textbox", { name: "Tu respuesta" }).fill("Y la fecha");
+      await page.getByRole("button", { name: "Responder", exact: true }).click();
+      await list.getByText("Y la fecha").waitFor();
+      await expect
+        .poll(() => isFocused(list.getByRole("button", { name: "Responder" })), { message: issue })
+        .toBe(true);
+      await shoot(page, "phone");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${issue}`).toBeLessThanOrEqual(320);
+
+      const more = () => list.getByRole("button", { name: /^Más para el comentario/ }).click();
+      await more();
+      await page.getByRole("menuitem", { name: "Editar" }).click();
+      await page.getByRole("textbox", { name: "Tu comentario" }).fill("Falta el tamaño del archivo");
+      await page.getByRole("button", { name: "Guardar", exact: true }).click();
+      await list.getByText("Falta el tamaño del archivo").waitFor();
+      await list.getByRole("button", { name: "Resolver" }).click();
+      await page.getByText("No quedan comentarios abiertos.").waitFor();
+      await expect.poll(() => isFocused(page.getByText("Resueltos (1)")), { message: issue }).toBe(true);
+      await page.getByText("Resueltos (1)").click();
+      await page.getByRole("button", { name: /^Reabrir/ }).click();
+      await list.getByText("Falta el tamaño del archivo").waitFor();
+
+      // the words are marked where they are
+      await list.getByRole("button", { name: "Ver en el texto" }).click();
+      await expect
+        .poll(() => page.evaluate(() => CSS.highlights.has("commented-words")), { message: issue })
+        .toBe(true);
+      await page.reload();
+      await listButton(page).click();
+      await more();
+      await page.getByRole("menuitem", { name: "Borrar" }).click();
+      const cancel = page
+        .getByRole("group", { name: "Borrar el comentario" })
+        .getByRole("button", { name: "Cancelar" });
+      await expect.poll(() => isFocused(cancel), { message: issue }).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect
+        .poll(() => isFocused(list.getByRole("button", { name: /^Más para el comentario/ })), { message: issue })
+        .toBe(true);
+      await more();
+      await page.getByRole("menuitem", { name: "Borrar" }).click();
+      await page.getByRole("button", { name: "Borrar", exact: true }).click();
+      await expect.poll(async () => (await commentsOf(page, "scripts", id)).length, { message: issue }).toBe(0);
+    } finally {
+      await browser.close();
+    }
+  }, 120_000);
+
+  it("si la frase se borra, el comentario sigue en su versión y no pasa a la que quedó en su lugar", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      const id = `20261229-5${tag}0200`;
+      await openScript(page, id);
+      await commentLine(page, 3, "Decí cuál");
+      const partes = LINES.filter((_, index) => index !== 2).map((texto) => ({ texto }));
+      await openScript(page, id, { partes });
+      await page.reload();
+      await listButton(page).click();
+      await openList(page).getByRole("button", { name: "Ver V1" }).click();
+      const versions = page.getByRole("dialog", { name: "Versiones" });
+      await versions.getByText("Borrá la vieja.").first().waitFor();
+      await shoot(page, "gone");
+      expect(
+        (await commentsOf(page, "scripts", id)).map(({ field, revision }) => ({ field, revision })),
+        `${issue}`,
+      ).toEqual([{ field: null, revision: 1 }]);
+    } finally {
+      await browser.close();
+    }
+  }, 90_000);
+});

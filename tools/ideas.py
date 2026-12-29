@@ -256,9 +256,9 @@ def pending_chats():
 
 
 def reply(idea_id, answers, message, title, body, tags, replace=None, version=None, keeps=None, breaks=None,
-          alternative=None):
+          alternative=None, resolve=None, leave=None):
     reloop.ensure_running()
-    sent = document_chats.reply_payload(answers, message, replace, keeps, breaks, alternative, version)
+    sent = document_chats.reply_payload(answers, message, replace, keeps, breaks, alternative, version, resolve, leave)
     sent.update({field: value for field, value in (("title", title), ("body", body), ("tags", tags)) if value is not None})
     idea = reloop.request("POST", f"{IDEAS_PATH}/{idea_id}/reply", sent)
     proposed = " y tu cambio espera que lo acepte" if idea["messages"][-1].get("proposal") else ""
@@ -371,6 +371,7 @@ def build_parser():
     document_chats.add_replace_option(command)
     document_chats.add_alternative_option(command)
     document_chats.add_protection_options(command)
+    document_chats.add_comment_options(command)
     command.add_argument("--version", help="el texto del que partiste (lo muestra pending-chats). Va con --title, --body, --tag o --alternative")
     command.add_argument("--title", help="el título nuevo (si cambia)")
     command.add_argument("--body", help="el detalle nuevo, entero (si cambia)")
@@ -401,7 +402,7 @@ def main(argv=None):
         pending_chats()
     elif args.command == "reply":
         reply(args.id, args.answers, args.message, args.title, args.body, args.tag, args.replace, args.version, args.keeps, args.breaks,
-              args.alternative)
+              args.alternative, args.resolve, args.leave)
     elif args.command == "show":
         show(args.id)
     elif args.command == "status":

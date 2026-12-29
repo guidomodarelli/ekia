@@ -24,7 +24,6 @@ import { Button, IconButton } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import { closingReviewId, SCRIPT_STATE } from "../../../comun/script-review.ts";
 import type { ScriptOptionMove } from "../../../server/storage/script-options.ts";
-import { movePhraseDrafts } from "./review-drafts.ts";
 import { ScriptProposals } from "./script-proposals.tsx";
 import { suggestedEdit, type Suggestion } from "./script-agent.ts";
 import { OptionBlock, OptionLabel, useOptionOrder } from "./option-order.tsx";
@@ -34,6 +33,10 @@ import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import type { Script, ScriptEdit, ScriptStatus, ScriptVariant } from "../../api/queries/scripts.ts";
 import { reasonForPerson } from "../../components/api-error-notice.tsx";
+import { useQuery } from "@tanstack/react-query";
+import { openComments } from "../../../comun/document-comments.ts";
+import { useApi } from "../../api/api-context.tsx";
+import { historyQuery } from "../../history/history-queries.ts";
 import { DeliveryNote, DeliveryToggle, useDeliveryNotes } from "../../components/delivery-notes.tsx";
 import { useProjectDialogs } from "../../components/project-dialogs.tsx";
 import { copyText } from "../../lib/share.ts";
@@ -92,7 +95,6 @@ const CONFLICT_TOAST_MS = 9000;
 export interface ScriptEditorEvents {
   /** The server saved a change: the new version (to keep the cache and the list in step). */
   onSaved: (saved: Script) => void;
-  onCommentClosed: () => void;
   /** The server answered 409: show the version it has now. */
   onConflict: () => Promise<void>;
   /** Revalidate with the server even when the page already shows a cached script. */
@@ -194,7 +196,6 @@ export function ScriptEditor({
   online,
   projectId,
   onSaved,
-  onCommentClosed,
   onConflict,
   send,
   verifyForReading,
@@ -515,8 +516,6 @@ export function ScriptEditor({
   function applyMoved(saved: Script, movement: ScriptOptionMove): void {
     const hooks = movement.group === "hook";
     const rows = hooks ? saved.variantes.map(variantRow) : variants;
-    const words = hooks ? [lineTexts.hook, ...variantTexts] : [reviewed.cierre, ...closings.others];
-    movePhraseDrafts(script.id, words, movement, reviewHooks);
     flushSync(() => {
       if (hooks) {
         setOpening({ hook: saved.ganchos[0], key: opening.key + 1 });
@@ -761,13 +760,14 @@ export function ScriptEditor({
     // a short text is read in the description too
     (isShortText(reviewed.forma) && postDescription.text.trim() !== reviewed.descripcion.trim()) ||
     reviewed.partes.some((part, index) => plainTextOf(lineTexts.parts[index]) !== plainTextOf(part.texto));
-  const reviewHooks = [reviewed.ganchos[0], ...variants.map((row) => row.saved)];
+  const { data: history } = useQuery(historyQuery(useApi(), { kind: "scripts", id: script.id }));
+  const commentsByField = new Map<string, number>();
+  for (const { field } of openComments(history?.comments ?? []))
+    if (field) commentsByField.set(field, (commentsByField.get(field) ?? 0) + 1);
   const reviewTools: ReviewTools | undefined = reviewing
     ? {
-        scriptId: script.id,
-        onClosed: onCommentClosed,
-        hooks: reviewHooks,
         values: reviewed.phraseReviews,
+        comments: commentsByField,
         disabled: !online || changingStatus || moving,
         async save(phraseReview) {
           // Flush pending text first. The queue checks the result before it sends any feedback.
@@ -1203,7 +1203,6 @@ export function ScriptEditor({
                             name={`el gancho ${number}`}
                             text={variantTexts[index] ?? ""}
                             savedText={reviewed.variantes?.[number - 2]?.dice ?? ""}
-                            previousOptions={[lineTexts.hook, ...variantTexts.slice(0, index)]}
                           />
                         ) : null}
                       </div>
@@ -1333,7 +1332,6 @@ export function ScriptEditor({
                           name={`el cierre ${index + 2}`}
                           text={other}
                           savedText={reviewed.cierres_extra?.[index] ?? ""}
-                          previousOptions={[reviewed.cierre, ...closings.others.slice(0, index)]}
                         />
                       </div>
                       <Button variant="outline" size="sm" onClick={() => chooseClosing(index)}>

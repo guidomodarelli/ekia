@@ -90,7 +90,7 @@ describe("Reordenar las opciones de un guion", () => {
       ],
     });
     const [, reviewed] = await reloop.json<Script>("POST", path, {
-      json: { editado_base: initial.editado, phraseReview: { id: "hook-3", comment: "Este primero" } },
+      json: { editado_base: initial.editado, phraseReview: { id: "hook-3", vote: "up" } },
     });
     const [status, saved] = await reloop.json<Script>("POST", path, {
       json: { editado_base: reviewed.editado, moveOption: { group: "hook", from: 2, to: 0 } },
@@ -98,7 +98,7 @@ describe("Reordenar las opciones de un guion", () => {
     expect(status, `${issue}`).toBe(200);
     expect(saved.ganchos[0], `${issue}`).toStrictEqual(initial.variantes[1]);
     expect(saved.variantes, `${issue}`).toStrictEqual([{ ...initial.ganchos[0], angulo: "" }, initial.variantes[0]]);
-    expect(saved.phraseReviews, `${issue}`).toStrictEqual({ "hook-1": { comment: "Este primero" } });
+    expect(saved.phraseReviews, `${issue}`).toStrictEqual({ "hook-1": { vote: "up" } });
     expect(saved.partes, `${issue}`).toStrictEqual(initial.partes);
     const [, again] = await reloop.json<Script>("GET", path);
     expect(again, `${issue}`).toStrictEqual(saved);
