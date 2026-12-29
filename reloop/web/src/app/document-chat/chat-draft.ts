@@ -2,6 +2,8 @@
  * What the person left half done in the conversation about each document, for as long as the tab lives: the text, the
  * words they had selected, whether the conversation was unfolded and where they were reading. Each document has its own.
  */
+import { instructionsMessage } from "../../comun/spoken-instructions.ts";
+import { chosenOf, type DraftInstruction } from "./instruction-list.tsx";
 import type { Selected } from "./selection-place.ts";
 
 export interface ChatDocument {
@@ -16,6 +18,8 @@ export interface ChatDraft {
   place?: Selected["place"];
   /** What they were writing about those words, while its box is open. */
   comment?: string | undefined;
+  /** What they were writing, told apart to choose what to send. It takes the place of the box. */
+  instructions?: DraftInstruction[] | undefined;
   /** The conversation was unfolded. */
   unfolded: boolean;
   /** The last send, to repeat it as the same message when its answer was lost. */
@@ -60,12 +64,14 @@ export const saveDraft = (document: ChatDocument, draft: ChatDraft): void =>
 
 /** The draft once Reloop has its last send: what was written after it stays. */
 export function withoutSent(draft: ChatDraft): ChatDraft {
-  const { attempt } = draft;
+  const { attempt, instructions } = draft;
   if (!attempt) return draft;
+  const listed = instructions && instructionsMessage(chosenOf(instructions).map(({ text }) => text)) === attempt.text;
   return {
     ...draft,
     attempt: undefined,
     text: draft.text === attempt.text ? "" : draft.text,
+    ...(listed ? { instructions: undefined } : {}),
     ...(draft.quote === attempt.quote ? { quote: "", place: undefined } : {}),
   };
 }

@@ -23,6 +23,7 @@ import {
 import type { LocatedComment } from "../../comun/document-comments.ts";
 import type { ProtectionMode } from "../../comun/protections.ts";
 import type { RevisionContent } from "../../comun/revisions.ts";
+import { instructionsMessage, readInstruction } from "../../comun/spoken-instructions.ts";
 import { Button, IconButton } from "../../ui/button.tsx";
 import { notify } from "../../ui/toaster.tsx";
 import { reasonForPerson } from "../components/api-error-notice.tsx";
@@ -32,6 +33,7 @@ import { IS_PHONE } from "../lib/device.ts";
 import { formatScriptDate } from "../routes/preproduction/script-text.ts";
 import { readDraft, saveDraft, withoutSent, type ChatDocument, type ChatDraft } from "./chat-draft.ts";
 import { CommentForm, DocumentComments, useComments } from "./document-comments.tsx";
+import { chosenOf, InstructionList, SplitOffer } from "./instruction-list.tsx";
 import {
   MeaningForm,
   ProtectedTexts,
@@ -56,7 +58,7 @@ const MESSAGE_TEXTS: DictatedBoxTexts = {
   sending: "Mandando…",
   notices: {
     listening: "Te escucho…",
-    holding: "Decile a Faro qué necesitás. Soltá ⌃ Control cuando termines.",
+    holding: "Decile a Faro qué necesitás. Soltá cuando termines.",
     transcribing: "Pasando a texto…",
     review: "Revisá el mensaje y mandalo.",
   },
@@ -227,6 +229,8 @@ export function DocumentChat({
   useChatDock(chat);
 
   function change(next: (draft: ChatDraft) => ChatDraft): void {
+    // what was dictated can arrive when the person is already in another document
+    if (!mounted.current) return saveDraft({ kind, id }, next(readDraft({ kind, id })));
     setDraft((current) => {
       const changed = next(current);
       if (changed !== current) saveDraft({ kind, id }, changed);
@@ -324,19 +328,61 @@ export function DocumentChat({
     hadSelection.current = selected;
   }, [selected]);
 
-  /** Sends a message about what is selected: what the person wrote, or one of the usual requests. */
-  async function send(text: string): Promise<void> {
-    if (!provider || pending) return;
+  /**
+   * Sends a message about what is selected: what the person wrote, or one of the usual requests.
+   *
+   * @param before what has to be done first. The message does not go without it.
+   * @param elsewhere it also asks for something out of the selection, which is then only what the message talks about.
+   * @returns whether Reloop has it.
+   */
+  async function send(text: string, before?: () => Promise<unknown>, elsewhere = false): Promise<boolean> {
+    if (!provider || pending) return false;
     const { quote, place, attempt } = draft;
     const same = attempt?.text === text && attempt.quote === quote;
     const sending = { id: same ? attempt.id : newContentId(), text, quote };
     change((current) => ({ ...current, attempt: sending }));
-    const about = { ...(quote ? { quote } : {}), ...(quote && place ? { place } : {}) };
-    if (await run("send", () => actions.send({ id: sending.id, text, provider, ...about }))) {
-      // also when the person changed of document meanwhile
-      saveDraft({ kind, id }, withoutSent(readDraft({ kind, id })));
-      change(withoutSent);
-    }
+    const about = { ...(quote ? { quote } : {}), ...(quote && place && !elsewhere ? { place } : {}) };
+    const sent = await run("send", async () => {
+      await before?.();
+      await actions.send({ id: sending.id, text, provider, ...about });
+    });
+    // also when the person changed of document meanwhile
+    if (sent) change(withoutSent);
+    return sent;
+  }
+
+  const selection = draft.quote && draft.place ? { field: draft.place.field, quote: draft.quote } : undefined;
+
+  /** Sends the instructions the person chose, once what they want to keep as it is cannot be lost. */
+  async function sendInstructions(): Promise<void> {
+    const instructions = draft.instructions ?? [];
+    const chosen = chosenOf(instructions);
+    const left = instructions.filter((one) => !chosen.includes(one) && one.text.trim());
+    const read = chosen.map(({ text }) => readInstruction(kind, content, text, selection));
+    const locks = read.flatMap((instruction) => instruction.locks);
+    const protectFirst = async () => {
+      await actions.settled?.();
+      // the ones that are already there stay as they are
+      for (const lock of locks) await protections.add.mutateAsync({ id: newContentId(), mode: "words", ...lock });
+    };
+    const elsewhere = read.some(({ keep, fields }) => !keep && fields.some((field) => field !== selection?.field));
+    const text = instructionsMessage(chosen.map((one) => one.text));
+    if (!(await send(text, locks.length ? protectFirst : undefined, elsewhere)) || !left.length) return;
+    notify.undoable(left.length === 1 ? "Quedó 1 sin mandar." : `Quedaron ${left.length} sin mandar.`, () =>
+      change((current) => ({ ...current, instructions: [...(current.instructions ?? []), ...left] })),
+    );
+  }
+
+  /** The list as a single text again, after what was in the box. */
+  function joinInstructions(): void {
+    flushSync(() =>
+      change((current) => ({
+        ...current,
+        text: [current.text, ...(current.instructions ?? []).map(({ text }) => text)].filter(Boolean).join("\n"),
+        instructions: undefined,
+      })),
+    );
+    if (!IS_PHONE) focusBox();
   }
 
   /** Protects what is selected. The words stay selected when it could not be done. */
@@ -556,7 +602,7 @@ export function DocumentChat({
             onSave={(text) => void comment(text)}
             onCancel={() => change((current) => ({ ...current, comment: undefined }))}
           />
-        ) : draft.quote && draft.place ? (
+        ) : draft.quote && draft.place && !draft.instructions ? (
           <SelectionActions
             kind={kind}
             disabled={!provider || pending !== null}
@@ -566,19 +612,39 @@ export function DocumentChat({
             onProtect={(mode) => (mode === "words" ? void protect(mode) : setMeaning(true))}
           />
         ) : null}
-        <DictatedBox
-          value={draft.text}
-          onChange={(text) => change((current) => ({ ...current, text }))}
-          sending={pending === "send"}
-          blocked={!provider || pending !== null}
-          onSend={() => void send(draft.text)}
-          texts={MESSAGE_TEXTS}
-          controlKey={controlKey}
-          boxId={boxId}
-          autoFocus={autoFocus && !IS_PHONE}
-          compact
-          boxClassName="max-h-[calc(var(--visible-height,100svh)*0.25)] min-h-9"
-        />
+        {draft.instructions ? (
+          <InstructionList
+            kind={kind}
+            content={content}
+            selected={selection}
+            instructions={draft.instructions}
+            sending={pending === "send"}
+            blocked={!provider || pending !== null}
+            onChange={(instructions) => change((current) => ({ ...current, instructions }))}
+            onSend={() => void sendInstructions()}
+            onJoin={joinInstructions}
+          />
+        ) : (
+          <DictatedBox
+            value={draft.text}
+            onChange={(text) => change((current) => ({ ...current, text }))}
+            sending={pending === "send"}
+            blocked={!provider || pending !== null}
+            onSend={() => void send(draft.text)}
+            texts={MESSAGE_TEXTS}
+            controlKey={controlKey}
+            boxId={boxId}
+            autoFocus={autoFocus && !IS_PHONE}
+            compact
+            offer={
+              <SplitOffer
+                text={draft.text}
+                onSplit={(instructions) => change((current) => ({ ...current, text: "", instructions }))}
+              />
+            }
+            boxClassName="max-h-[calc(var(--visible-height,100svh)*0.25)] min-h-9"
+          />
+        )}
       </section>
     </>
   );

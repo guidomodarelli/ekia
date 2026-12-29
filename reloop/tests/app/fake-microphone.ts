@@ -22,6 +22,10 @@ export interface FakeMicrophone {
 export interface FakeMicrophoneOptions {
   /** Whether the person allows the microphone (by default, yes). */
   allowed?: boolean;
+  /** How long the browser takes to ask the person for it (by default, nothing). */
+  asking?: Promise<void>;
+  /** Whether there is a microphone (by default, yes). */
+  connected?: boolean;
   /** Whether the browser writes live (by default, yes); Firefox has no SpeechRecognition. */
   liveRecognition?: boolean;
   /** The recording types the browser has (by default, Chromium's webm; the iPhone only has mp4). */
@@ -112,6 +116,8 @@ export class FakeMediaRecorder {
 export function installFakeMicrophone(options: FakeMicrophoneOptions = {}): FakeMicrophone {
   const {
     allowed = true,
+    connected = true,
+    asking,
     liveRecognition = true,
     recordingTypes = ["audio/webm;codecs=opus"],
     secureContext = true,
@@ -134,6 +140,8 @@ export function installFakeMicrophone(options: FakeMicrophoneOptions = {}): Fake
     configurable: true,
     value: {
       getUserMedia: async () => {
+        await asking;
+        if (!connected) throw new DOMException("Requested device not found", "NotFoundError");
         if (!allowed) throw new DOMException("Permission denied", "NotAllowedError");
         return { getTracks: () => [{ stop: () => void (stoppedTracks += 1) }] };
       },

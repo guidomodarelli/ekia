@@ -76,6 +76,17 @@ describe("what stays with each document", () => {
     expect([readPosition(idea), readPosition(script)]).toEqual([0, 420]);
   });
 
+  it("closes the list whose chosen instructions were sent, and keeps one that changed meanwhile", () => {
+    const instructions = [
+      { id: "1", text: "uno", chosen: true },
+      { id: "2", text: "dos", chosen: false },
+    ];
+    const draft = { text: "", quote: "", unfolded: false, attempt: { id: "a", text: "uno", quote: "" }, instructions };
+    expect(withoutSent(draft).instructions).toBeUndefined();
+    const changed = instructions.map((one) => ({ ...one, chosen: true }));
+    expect(withoutSent({ ...draft, instructions: changed }).instructions).toEqual(changed);
+  });
+
   it("empties what was sent and keeps what was written after", () => {
     const attempt = { id: "a", text: "uno", quote: "cita" };
     const draft = { text: "uno", quote: "cita", unfolded: true, attempt };

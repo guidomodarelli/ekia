@@ -591,6 +591,67 @@ describe("the ideas page", () => {
       expect(second!.json).toEqual(first!.json);
     });
 
+    it("keeps the instructions when they could not be sent, and sends only the chosen ones as the same message", async () => {
+      const microphone = installFakeMicrophone();
+      const path = "/api/ideas/aaaaaaaaaaaa/messages";
+      const works = reloop.routes[`POST ${path}`]!;
+      try {
+        reloop.routes[`POST ${path}`] = { status: 500, body: { error: "No pude guardar" } };
+        mountAt("/ideas", reloop.baseUrl);
+        await openChat("Errores al grabar con el celu");
+        await within(chat()).findByText(/· Claude$/);
+        fireEvent.click(within(chat()).getByRole("button", { name: "Dictar el mensaje" }));
+        await waitFor(() => expect(microphone.recognitions.length).toBe(1));
+        expect(within(chat()).getByText(/^El audio va al servicio de voz de tu navegador\./)).toBeTruthy();
+        act(() => microphone.recognitions[0]!.hear("acortá el título sumá un ejemplo y poné una pregunta"));
+        // nothing is offered while the person is still talking
+        expect(within(chat()).queryByRole("button", { name: /^Separar/ })).toBeNull();
+        fireEvent.click(within(chat()).getByRole("button", { name: "Terminar de dictar" }));
+
+        fireEvent.click(await within(chat()).findByRole("button", { name: "Separar en 3 indicaciones" }));
+        const list = within(chat()).getByRole("form", { name: "Indicaciones para Faro" });
+        fireEvent.click(within(list).getByRole("checkbox", { name: "Mandar la indicación 1" }));
+        fireEvent.click(within(list).getByRole("button", { name: "Mandar 2" }));
+        await within(chat()).findByRole("alert");
+        expect(within(list).getAllByRole("textbox")).toHaveLength(3);
+
+        reloop.routes[`POST ${path}`] = works;
+        fireEvent.click(within(list).getByRole("button", { name: "Mandar 2" }));
+        await waitFor(() => expect(messageBox().value).toBe(""));
+        const [first, second] = requestsTo(reloop, "POST", path);
+        expect(second!.json).toEqual(first!.json);
+        expect(second!.json).toMatchObject({
+          text: "Hacé estas indicaciones:\n1. sumá un ejemplo\n2. poné una pregunta",
+        });
+        expect(requestsTo(reloop, "POST", "/api/dictate")).toEqual([]);
+      } finally {
+        microphone.uninstall();
+      }
+    });
+
+    it("leaves what was dictated in its own idea when the transcription arrives after leaving it", async () => {
+      const microphone = installFakeMicrophone({ liveRecognition: false });
+      const answers: ((text: string) => void)[] = [];
+      reloop.routes["POST /api/dictate"] = () =>
+        new Promise((resolve) => void answers.push((text) => resolve({ status: 200, body: { text } })));
+      try {
+        mountAt("/ideas", reloop.baseUrl);
+        await openChat("Errores al grabar con el celu");
+        fireEvent.click(within(chat()).getByRole("button", { name: "Dictar el mensaje" }));
+        fireEvent.click(await within(chat()).findByRole("button", { name: "Terminar de dictar" }));
+        await waitFor(() => expect(answers).toHaveLength(1));
+        fireEvent.click(within(chat()).getByRole("button", { name: "Cerrar el chat" }));
+        answers[0]!("con más luz");
+        await waitFor(() =>
+          expect(sessionStorage.getItem("document-chat:ideas:aaaaaaaaaaaa:draft")).toContain("con más luz"),
+        );
+        await openChat("Errores al grabar con el celu");
+        expect(messageBox().value).toBe("con más luz");
+      } finally {
+        microphone.uninstall();
+      }
+    });
+
     it("goes back to its button when it is closed", async () => {
       mountAt("/ideas", reloop.baseUrl);
       await openChat("Errores al grabar con el celu");
