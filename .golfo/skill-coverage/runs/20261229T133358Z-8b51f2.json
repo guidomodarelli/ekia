@@ -1,0 +1,236 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/named-versions",
+    "commit": "87bca10a866bc11da407c492ba39acc56af5d22f",
+    "fingerprint": "sha256:d5fe083e8169e878878b68f4af752ea568ae080883d7eac9db3c396444b492ca",
+    "uncommittedFiles": [],
+    "fileCount": 168,
+    "inputCount": 178
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T13:33:58.788Z",
+      "source": "attested",
+      "summary": "Nombre, estrella y notas de cada versión con cambio inmediato y vuelta atrás, filtro de favoritas y tabla de números"
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/server/version-marks.test.ts tests/layout/document-history.test.ts -t vuelve",
+      "durationMs": 7997,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "0c03c01657fd1a2d090eb183af988ea5c07974f2bc271875310f13bd36a71465",
+      "recordedAt": "2026-12-29T13:34:06.844Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T13:34:06.903Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T13:34:07.009Z",
+  "result": "verified",
+  "runId": "20261229T133358Z-8b51f2",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "27 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/api/queries/scripts.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/document-history-dialog.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/history-model.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/history-queries.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/history/protected-review.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/history/version-figures.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/history/version-marks.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/reading-notes.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-text.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/protections.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/revisions.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/script-verdicts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/version-figures.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/version-marks.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/history.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/preproduction.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/preproduction.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/proposals.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/protections.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/revisions.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-signals.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/version-figures.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/version-marks.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/collapsible.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/collapsible.tsx#*",
+        "reason": "code added"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/api/queries/scripts.ts (whole file)",
+      "reloop/web/src/app/history/document-history-dialog.tsx (whole file)",
+      "reloop/web/src/app/history/history-model.ts (whole file)",
+      "reloop/web/src/app/history/history-queries.ts (whole file)",
+      "reloop/web/src/app/history/protected-review.tsx (whole file)",
+      "reloop/web/src/app/history/version-figures.tsx (whole file)",
+      "reloop/web/src/app/history/version-marks.tsx (whole file)",
+      "reloop/web/src/app/routes/preproduction/reading-notes.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/script-text.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file)",
+      "reloop/web/src/comun/protections.ts (whole file)",
+      "reloop/web/src/comun/revisions.ts (whole file)",
+      "reloop/web/src/comun/script-verdicts.ts (whole file)",
+      "reloop/web/src/comun/version-figures.ts (whole file)",
+      "reloop/web/src/comun/version-marks.ts (whole file)",
+      "reloop/web/src/server/routes/history.ts (whole file)",
+      "reloop/web/src/server/routes/preproduction.ts (whole file)",
+      "reloop/web/src/server/storage/preproduction.ts (whole file)",
+      "reloop/web/src/server/storage/proposals.ts (whole file)",
+      "reloop/web/src/server/storage/protections.ts (whole file)",
+      "reloop/web/src/server/storage/revisions.ts (whole file)",
+      "reloop/web/src/server/storage/script-signals.ts (whole file)",
+      "reloop/web/src/server/storage/script-verdicts.ts (whole file)",
+      "reloop/web/src/server/storage/version-figures.ts (whole file)",
+      "reloop/web/src/server/storage/version-marks.ts (whole file)",
+      "reloop/web/src/ui/collapsible.tsx (whole file)",
+      "reloop/web/src/ui/reui/collapsible.tsx (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Nombre, estrella y notas de cada versión con cambio inmediato y vuelta atrás, filtro de favoritas y tabla de números",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T13:33:58.727Z",
+  "unitId": "documents.versions"
+}
