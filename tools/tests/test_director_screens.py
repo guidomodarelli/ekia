@@ -269,10 +269,18 @@ def test_blank_rows_take_space_and_a_long_number_still_blocks_the_screen():
         screen(text="Hola" + "\n" * 40 + "{año}")
 
 
-@pytest.mark.parametrize("broken", ["$\n45.000", "16\nh", "45\nmil", "1\n250\n000"])
+@pytest.mark.parametrize("broken", ["$\n45.000", "16\nh", "45\nmil", "1\n250\n000", "¿16\nh?", "¡45\nmil!", "(20\n%)", "¿1\n250?", "ARS\n100"])
 def test_a_requested_break_cannot_split_a_figure(broken):
     with pytest.raises(ValueError, match="Mové el salto"):
         screen(text=broken)
     case = {"values": {"importe": broken}}
     with pytest.raises(ValueError, match="Mové el salto"):
         resolve_screen("scenes[0]", "comment", {**SCREEN, "text": "{importe}"}, case, (), PICTURES)
+
+
+@pytest.mark.parametrize("label, value", [("HOY", "16 h"), ("IVA", "21 %"), ("DNI", "12345678")])
+def test_a_capitalized_label_is_not_a_currency(label, value):
+    sheet = compose(screen(text=f"{label}\n{value}"))
+    rows = {y for text, _, y, *_ in sheet.letters if text in (label, value)}
+    assert len(rows) == 2, diagnostic(
+        "El rótulo quedó unido al valor.", "Se interpretó una sigla como moneda.", FIX)

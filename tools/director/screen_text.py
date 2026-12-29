@@ -18,7 +18,8 @@ INK, SOFT = "#111820", "#4B5563"
 
 PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
 # «$ 45.000», «1 250 000», «45 mil» or «16 horas» are read as one thing: a line never ends in the middle.
-SYMBOL = re.compile(r"[+\-−]?(?:[$€£]|[Uu]\$[SsDd]|[A-Z]{2,3}\$?)")
+SYMBOL = re.compile(r"[+\-−]?(?:[$€£]|[Uu]\$[SsDd]|[A-Z]{1,3}\$|ARS|USD|EUR|GBP|BRL|CLP|COP|MXN|UYU|PEN|BOB|PYG|CAD|AUD|JPY|CHF|CNY)")
+OPENING_SIGNS = "¿¡(«[“"
 NUMBER = re.compile(r"[+\-−]?[\d.,:/]*\d")
 LEADING_GROUP, NEXT_GROUP = re.compile(r"[+\-−$]?[1-9]\d{0,2}"), re.compile(r"\d{3}(?P<end>[.,;:!?)»]*)")
 MOST_GROUPS = 4   # «1 250 000 000». A longer run is a list or an account, not a figure
@@ -70,7 +71,7 @@ def _thousands(texts):
     follows, index = set(), 0
     while index < len(texts):
         end = index + 1
-        if LEADING_GROUP.fullmatch(texts[index]):
+        if LEADING_GROUP.fullmatch(texts[index].lstrip(OPENING_SIGNS)):
             while end < len(texts) and (group := NEXT_GROUP.fullmatch(texts[end])):
                 end += 1
                 if group["end"]:
@@ -99,8 +100,8 @@ def _rows(pieces):
         words.append(current)
     rows, joined, thousands = [], [], _thousands([plain(word) for word in words])
     for index, word in enumerate(words):
-        text, before = plain(word), plain(joined[-1]).split(" ")[-1] if joined else ""
-        if (SYMBOL.fullmatch(before.lstrip("¿¡(«")) and NUMBER.match(text)) or (
+        text, before = plain(word), plain(joined[-1]).split(" ")[-1].lstrip(OPENING_SIGNS) if joined else ""
+        if (SYMBOL.fullmatch(before) and NUMBER.match(text)) or (
                 NUMBER.fullmatch(before) and UNIT.fullmatch(text)) or index in thousands:
             if index in breaks:
                 raise ValueError("Mové el salto de línea antes o después de la cifra completa, con su moneda y unidad.")
