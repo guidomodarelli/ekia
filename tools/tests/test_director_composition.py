@@ -265,3 +265,17 @@ def test_the_check_measures_where_the_renderer_draws(piece):
     report = json.loads((project.work / "reel_v1.editorial.json").read_text(encoding="utf-8"))
     assert in_safe_area(box, *VERTICAL) and not any(boxes_overlap(box, entry) for entry in report["boxes"]), diagnostic(
         "Una letra pisa la pantalla.", "La consulta no se leería.", FIX)
+
+
+def test_reading_includes_the_contact_when_the_voice_points_to_it():
+    contact = "María de los Ángeles Fernández González"
+    case = {**CASE, "values": {"nombre": contact}}
+    request = scene(phrase="nombre", component="message", shows={"nombre": "nombre"},
+                    screen={"channel": "instagram", "name": "{nombre}", "text": "¿Turno?"})
+    words = [{"word": "nombre", "start": 0., "end": .56}]
+    ready = resolve({"auto": case}, [request], words, .56, {})
+    settle(ready, [], words, .56)
+    assert ready[0]["reading"]["needs"] >= len(contact) / composition.READING_SPEED, diagnostic(
+        "Se contó solo la pregunta.", "El nombre se iría antes de poder leerlo.", FIX)
+    assert list(reading_notices(ready, "ekia")), diagnostic(
+        "Falta el aviso de lectura.", "El turno no deja tiempo para identificar al contacto.", FIX)

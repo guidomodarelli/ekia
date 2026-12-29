@@ -142,12 +142,15 @@ class Sheet:
     height: float = PADDING
     shapes: list = attribute(default_factory=list)
     letters: list = attribute(default_factory=list)
+    caption_fields: set = attribute(default_factory=set)  # Data in names or labels outside the body.
     marks: list = attribute(default_factory=list)   # (field, box) of each value, to light it when the voice names it
 
     def write(self, pieces, *, x=PADDING, width=WIDTH - 2 * PADDING, size, weight="Medium", color=INK):
         lines = _lines(pieces, weight, size, width)
         if lines is None:
             raise TooBig
+        if size not in BODY_SIZES:
+            self.caption_fields.update(field for _, field in pieces if field is not None)
         step = round(size * LEADING)
         for line in lines:
             left = x
