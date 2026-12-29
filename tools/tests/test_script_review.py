@@ -384,9 +384,19 @@ def test_a_batch_does_not_call_approved_a_script_that_changed_while_it_was_saved
             plain_post(request)
 
         handler.do_POST = do_post
+        plain_put, noted = handler.do_PUT, []
+
+        def do_put(request, plain_put=plain_put, noted=noted):
+            noted += [(json.loads((tmp_path / "lote.json").read_text(encoding="utf-8"))[0].get("id"), request.path)]
+            plain_put(request)
+
+        handler.do_PUT = do_put
         try:
             result = run_tool(tmp_path, boundary, "batch", "lote.json")
             assert result.returncode == 0 and title in result.stdout, VERDICT + result.stdout + result.stderr
+            assert all(script_id and path.endswith(script_id) for script_id, path in noted) and noted, diagnostic(
+                f"Al enviar el guion el lote decía {noted}.", "Un corte en ese momento dejaría un duplicado.",
+                "Avisá el id con on_id antes de escribir, en save de tools/preproduction.py.")
             assert late == ("Aprobados" not in result.stdout), VERDICT
         finally:
             boundary.stop()
@@ -584,3 +594,60 @@ def test_prior_exposure_cannot_be_published_as_a_positive_verdict(tmp_path, serv
     (tmp_path / "review.json").write_text(json.dumps({"critique": {"best": {"at": "G1"}}}), encoding="utf-8")
     result = run_tool(tmp_path, service, *COMMANDS[0], "--review", "review.json")
     assert result.returncode == 1 and "a ciegas" in result.stderr and not writes(service), VERDICT
+
+
+def test_retry_after_a_failed_put_preserves_each_script_destination(tmp_path, service, monkeypatch):
+    """A rejected write is invisible to the next GET, but its id is already in the batch."""
+    # Fix only the subprocess wall clock used for identifiers, preserving timestamps and timeouts.
+    (tmp_path / "sitecustomize.py").write_text("""
+import time
+original = time.strftime
+def fixed_second(pattern, *args):
+    if pattern == "%Y%m%d-%H%M%S" and not args:
+        return "20261229-125158"
+    return original(pattern, *args)
+time.strftime = fixed_second
+""", encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    install_verifier(tmp_path, LOCAL_CHECK)
+    source = json.loads((tmp_path / "script.json").read_text(encoding="utf-8"))
+    source.pop("recursos")
+    pieces = []
+    for title in ("Primero", "Segundo"):
+        piece = {"script": f"{title}.json", "review": f"{title}.review.json"}
+        (tmp_path / piece["script"]).write_text(json.dumps({**source, "titulo": title}), encoding="utf-8")
+        (tmp_path / piece["review"]).write_text(json.dumps({"proof": "Nota privada"}), encoding="utf-8")
+        pieces.append(piece)
+    batch = tmp_path / "lote.json"
+    batch.write_text(json.dumps(pieces), encoding="utf-8")
+    attempts, stored = [], {}
+    handler = service.server.RequestHandlerClass
+    original_get = handler.do_GET
+
+    def read(request):
+        if request.path in stored:
+            return request.answer(200, stored[request.path])
+        return original_get(request)
+
+    def write(request):
+        body = json.loads(request.rfile.read(int(request.headers["content-length"])))
+        attempts.append((request.path, body["titulo"]))
+        if len(attempts) == 1:
+            return request.answer(503, {"error": "Escritura interrumpida"})
+        stored[request.path] = {**body, "id": request.path.split("/")[-1], "editado": 1}
+        request.answer(200, stored[request.path])
+
+    handler.do_GET, handler.do_PUT = read, write
+    first = run_tool(tmp_path, service, "batch", batch.name)
+    reason = diagnostic("Se mezclaron los destinos del lote.", "El reintento puede pisar otro guion.",
+                        "Revisá las reservas de save_batch y free_id.")
+    assert first.returncode == 1 and len(attempts) == 2, reason + first.stdout + first.stderr
+    pending = batch.read_bytes()
+    first_path, second_path = (path for path, title in attempts)
+    assert first_path == "/api/preproduction/scripts/20261229-125158", reason
+    assert second_path == first_path + "-2" and list(stored) == [second_path], reason
+    retry = run_tool(tmp_path, service, "batch", batch.name)
+    assert retry.returncode == 0 and batch.read_bytes() == pending, reason + retry.stdout + retry.stderr
+    assert attempts[:2] == attempts[2:], reason
+    assert {path: item["titulo"] for path, item in stored.items()} == {
+        first_path: "Primero", second_path: "Segundo"}, reason
