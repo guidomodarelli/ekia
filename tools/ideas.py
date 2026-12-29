@@ -262,11 +262,8 @@ def pending_chats():
 def reply(idea_id, answers, message, title, body, tags, replace=None, version=None, keeps=None, breaks=None,
           alternative=None, resolve=None, leave=None, clarify=False):
     reloop.ensure_running()
-    sent = {"answers": answers, "message": message, **{field: value for field, value in (("title", title), ("body", body), ("tags", tags),
-                                                                                     ("version", version))
-                                   if value is not None}, **document_chats.replacements(replace),
-            **document_chats.protection_claims(keeps, breaks), **document_chats.alternatives(alternative),
-            **document_chats.comment_answers(resolve, leave), **document_chats.clarification(clarify)}
+    sent = document_chats.reply_payload(answers, message, replace, keeps, breaks, alternative, version, resolve, leave, clarify)
+    sent.update({field: value for field, value in (("title", title), ("body", body), ("tags", tags)) if value is not None})
     idea = reloop.request("POST", f"{IDEAS_PATH}/{idea_id}/reply", sent)
     proposed = " y tu cambio espera que lo acepte" if idea["messages"][-1].get("proposal") else ""
     print(f"✔ Respondiste sobre «{idea['title']}»{proposed}")

@@ -27,6 +27,8 @@ export interface ChatDraft {
   instructions?: DraftInstruction[] | undefined;
   /** The conversation was unfolded. */
   unfolded: boolean;
+  /** Hiding one answer must not hide the next one. */
+  minimizedAnswer?: string | undefined;
   /** The last send, to repeat it as the same message when its answer was lost. */
   attempt?: { id: string; text: string; quote: string; mode?: ChatMode | undefined } | undefined;
 }

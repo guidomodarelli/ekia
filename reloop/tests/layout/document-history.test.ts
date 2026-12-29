@@ -130,10 +130,19 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
         await dialog.getByText("Todavía no se guardó nada.").waitFor();
         await dialog.getByRole("button", { name: "Guardar como V10" }).press("Enter");
         await dialog.getByText("Guardaste V10.").waitFor();
+        // El cierre puede demorar más de lo habitual antes de que Radix libere el foco.
+        await page.addStyleTag({
+          content: '[role="dialog"][data-state="closed"] { animation-duration: 600ms !important }',
+        });
         await page.keyboard.press("Escape");
         const reopened = page.getByRole("button", { name: "Versiones, V10", exact: true });
         await reopened.waitFor();
-        await expect.poll(() => reopened.evaluate((button) => button === document.activeElement)).toBe(true);
+        await expect
+          .poll(() => reopened.evaluate((button) => button === document.activeElement), {
+            message:
+              "ERROR: Versiones perdió el foco después de guardar. POR QUÉ: impide seguir con el teclado. CÓMO: revisá onCloseAutoFocus en document-history-dialog.tsx.",
+          })
+          .toBe(true);
 
         await app.restart();
         await page.reload();

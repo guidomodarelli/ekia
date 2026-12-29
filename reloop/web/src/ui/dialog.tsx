@@ -123,6 +123,7 @@ export function Dialog({
   footer,
   hideCloseButton = false,
   onOpenAutoFocus = focusFirstControl,
+  onCloseAutoFocus,
   onEscapeKeyDown,
   onKeyDown,
   size = "default",
@@ -130,13 +131,19 @@ export function Dialog({
   className,
   titleClassName,
   children,
-}: FloatingPanelProps & { size?: keyof typeof DIALOG_SIZES; eyebrow?: ReactNode }) {
+}: FloatingPanelProps & {
+  size?: keyof typeof DIALOG_SIZES;
+  eyebrow?: ReactNode;
+  /** Restores focus after the exit animation when the original trigger has been replaced. */
+  onCloseAutoFocus?: (event: Event) => void;
+}) {
   return (
     <ReuiDialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         data-modal-open=""
         showCloseButton={false}
         onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
         onEscapeKeyDown={onEscapeKeyDown}
         onKeyDown={onKeyDown}
         {...(description ? {} : { "aria-describedby": undefined })}

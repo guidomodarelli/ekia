@@ -8,7 +8,20 @@
  */
 import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
-import { ChevronDown, ChevronUp, GitCompare, Sparkles, Volume2, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  GitCompare,
+  Info,
+  MessageCircle,
+  Minus,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Square,
+  Volume2,
+  X,
+} from "lucide-react";
 import { cn } from "cn";
 import { SEAT_ATTRIBUTE } from "../../attentive-dock/install.ts";
 import { ASSISTANT_PROVIDERS, providerOf, type AssistantProvider } from "../../comun/assistant-provider.ts";
@@ -26,6 +39,8 @@ import type { ProtectionMode } from "../../comun/protections.ts";
 import type { RevisionContent } from "../../comun/revisions.ts";
 import { instructionsMessage, readInstruction } from "../../comun/spoken-instructions.ts";
 import { Button, IconButton } from "../../ui/button.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "../../ui/popover.tsx";
+import { useCompactLayout } from "../../ui/responsive.ts";
 import { notify } from "../../ui/toaster.tsx";
 import { reasonForPerson } from "../components/api-error-notice.tsx";
 import { useAttentiveResponse } from "../components/claude-attentive-dock.tsx";
@@ -157,6 +172,24 @@ function Message({
         {message.mode ? <span>· {CHAT_MODES[message.mode].label}</span> : null}
         {message.clarify ? <span>· necesita una precisión</span> : null}
         {informal ? <span>· opinión informal</span> : null}
+        {byFaro && message.provider === "codex" && message.requestedModel ? (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size="xs"
+                className="h-auto min-h-6 max-w-full gap-1 px-0.5 text-left font-normal whitespace-normal [overflow-wrap:anywhere]"
+              >
+                {message.requestedModel} solicitado
+                <Info aria-hidden />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent aria-label="Modelo solicitado" side="top" className="[overflow-wrap:anywhere]">
+              {message.requestedEffort ? <p>Esfuerzo solicitado: {message.requestedEffort}.</p> : null}
+              <p>Codex no confirmó qué modelo respondió.</p>
+            </PopoverContent>
+          </Popover>
+        ) : null}
         {message.cancelled ? <span>· cancelado</span> : null}
       </p>
       {message.quote ? (
@@ -249,6 +282,8 @@ export function DocumentChat({
   const commentBoxId = `${boxId}-comment`;
   const response = useAttentiveResponse();
   const provider = response ? providerOf(response) : null;
+  const compact = useCompactLayout();
+  const providerLabel = provider ? ASSISTANT_PROVIDERS[provider] : "sin conexión";
   const chat = useRef<HTMLElement | null>(null);
   const scroller = useRef<HTMLOListElement | null>(null);
   const mounted = useRef(false);
@@ -580,6 +615,7 @@ export function DocumentChat({
   const cancelled = messages ? cancelledMessages(messages).length > 0 : false;
   const critiques = new Set(messages?.flatMap(({ id: asked, mode }) => (mode === "critique" ? [asked] : [])));
   const isInformal = ({ answers = [] }: ChatMessage) => answers.some((asked) => critiques.has(asked));
+  const minimized = !!lastAnswer && draft.minimizedAnswer === lastAnswer.id;
   const moved =
     elsewhere && provider
       ? `${here ? "Un mensaje anterior espera a" : "Se lo mandaste a"} ${ASSISTANT_PROVIDERS[elsewhere]} y ahora Faro usa ${ASSISTANT_PROVIDERS[provider]}.`
@@ -602,10 +638,17 @@ export function DocumentChat({
         )}
       >
         <div className="flex min-h-11 items-center gap-2 text-xs text-muted-foreground">
-          <p className="flex min-w-0 flex-1 gap-x-1">
-            <span className="min-w-0 truncate text-foreground">{title}</span>
-            <span className="shrink-0">
-              · {version} · {provider ? ASSISTANT_PROVIDERS[provider] : "sin conexión"}
+          <p className="flex min-w-0 flex-1 flex-col gap-x-1 md:flex-row">
+            <span className={cn("min-w-0 truncate text-foreground", kind === "scripts" && "xl:sr-only")}>{title}</span>
+            <span className="min-w-0 leading-snug md:shrink-0">
+              {kind === "scripts" ? (
+                <>
+                  <span className="sr-only">{version} · </span>
+                  <span>{compact && provider === "codex" ? "Codex" : providerLabel}</span>
+                </>
+              ) : (
+                `${compact ? version.split(" ")[0] : "· " + version} · ${providerLabel}`
+              )}
             </span>
           </p>
           <DocumentComments
@@ -624,22 +667,38 @@ export function DocumentChat({
           />
           <ProtectedTexts kind={kind} protections={protections} content={content} />
           <DocumentPreferencesPanel target={target} seen={count} />
+          {lastAnswer && !draft.unfolded ? (
+            <IconButton
+              label={minimized ? "Mostrar la última respuesta" : "Minimizar la última respuesta"}
+              icon={minimized ? <Plus /> : <Minus />}
+              size="icon-sm"
+              className="max-sm:size-10"
+              aria-expanded={!minimized}
+              aria-controls={`${boxId}-answer`}
+              onClick={() =>
+                change((current) => ({ ...current, minimizedAnswer: minimized ? undefined : lastAnswer.id }))
+              }
+            />
+          ) : null}
           {count > 0 ? (
             <Button
               variant="ghost"
               size="sm"
-              className="shrink-0 text-xs"
+              className="shrink-0 text-xs max-sm:h-10"
               aria-expanded={draft.unfolded}
               onClick={() => change((current) => ({ ...current, unfolded: !current.unfolded }))}
             >
               {draft.unfolded ? (
                 "Plegar"
               ) : (
-                <span>
-                  <span className="max-[420px]:sr-only">Conversación</span> ({count})
-                </span>
+                <>
+                  <MessageCircle aria-hidden className="min-[421px]:hidden" />
+                  <span>
+                    <span className="max-[420px]:sr-only">Conversación</span> ({count})
+                  </span>
+                </>
               )}
-              {draft.unfolded ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden />}
+              {draft.unfolded ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden className="max-[420px]:hidden" />}
             </Button>
           ) : null}
           <span aria-hidden className="shrink-0" {...{ [SEAT_ATTRIBUTE]: "" }} />
@@ -662,7 +721,13 @@ export function DocumentChat({
             ))}
           </ol>
         ) : lastAnswer ? (
-          <div aria-label="Última respuesta de Faro" role="group" className="mt-1 mb-2.5">
+          <div
+            id={`${boxId}-answer`}
+            hidden={minimized}
+            aria-label="Última respuesta de Faro"
+            role="group"
+            className="mt-1 mb-2.5"
+          >
             <Message message={lastAnswer} informal={isInformal(lastAnswer)} proposals={proposals} short />
           </div>
         ) : null}
@@ -673,37 +738,31 @@ export function DocumentChat({
           {!provider ? <p className="mb-1.5">{CHAT_TEXTS.unknown}</p> : null}
           {messages === undefined && !loadError ? <p className="mb-1.5">Trayendo la conversación…</p> : null}
         </div>
-        {messages === undefined && loadError ? (
+        {loadError ? (
           <div role="alert" className="mb-1.5 flex flex-wrap items-center gap-x-2 text-[13.5px]">
-            <p>No se pudo traer la conversación: {reasonForPerson(loadError)}</p>
+            <p className="[overflow-wrap:anywhere]">
+              {messages === undefined
+                ? "No se pudo traer la conversación"
+                : "La conversación puede estar desactualizada"}
+              : {reasonForPerson(loadError)}
+            </p>
             <Button variant="link" size="sm" className="px-0" onClick={actions.refresh}>
+              <RotateCcw aria-hidden />
               Volver a intentar
             </Button>
           </div>
         ) : null}
-        {waiting.length || cancelled ? (
-          <div className="mb-2 flex flex-wrap gap-2">
-            {waiting.length ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pending !== null}
-                onClick={() => void run("cancel", actions.cancel)}
-              >
-                {pending === "cancel" ? "Cancelando…" : "Cancelar"}
-              </Button>
-            ) : null}
-            {provider && (elsewhere || cancelled) ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pending !== null}
-                onClick={() => void run("again", () => actions.askAgain(provider))}
-              >
-                {pending === "again" ? "Pidiendo…" : `Pedírselo a ${ASSISTANT_PROVIDERS[provider]}`}
-              </Button>
-            ) : null}
-          </div>
+        {provider && (elsewhere || cancelled) ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mb-2"
+            disabled={pending !== null}
+            onClick={() => void run("again", () => actions.askAgain(provider))}
+          >
+            <RotateCcw aria-hidden />
+            {pending === "again" ? "Pidiendo…" : `Pedírselo a ${ASSISTANT_PROVIDERS[provider]}`}
+          </Button>
         ) : null}
         {failure ? (
           <p role="alert" className="mb-1.5 text-[13.5px] leading-snug [overflow-wrap:anywhere]">
@@ -797,6 +856,17 @@ export function DocumentChat({
               sending={pending === "send"}
               blocked={!provider || pending !== null}
               onSend={() => void send(draft.text)}
+              cancelAction={
+                waiting.length ? (
+                  <IconButton
+                    label={pending === "cancel" ? "Cancelando…" : "Cancelar"}
+                    icon={<Square className="size-3 fill-current" />}
+                    variant="outline"
+                    disabled={pending !== null}
+                    onClick={() => void run("cancel", actions.cancel)}
+                  />
+                ) : null
+              }
               texts={MESSAGE_TEXTS}
               controlKey={controlKey}
               boxId={boxId}
