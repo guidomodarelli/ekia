@@ -23,7 +23,7 @@ export const SELECTION_REQUESTS = {
 } as const satisfies Record<string, SelectionRequest>;
 
 const edit = (text: string): SelectionRequest => ({ text, mode: "edit" });
-const MORE: readonly { label: string; request: SelectionRequest; only?: DocumentKind }[] = [
+export const MORE_REQUESTS: readonly { label: string; request: SelectionRequest; only?: DocumentKind }[] = [
   { label: "Más atrapante", request: edit("Hacé más atrapante este fragmento.") },
   { label: "Más simple", request: edit("Decí este fragmento de forma más simple.") },
   { label: "Más natural", request: edit("Hacé que este fragmento suene más natural al decirlo."), only: "scripts" },
@@ -94,7 +94,7 @@ export function SelectionActions({
             onWrite();
           }}
         >
-          {MORE.filter(({ only }) => !only || only === kind).map(({ label, request }) => (
+          {MORE_REQUESTS.filter(({ only }) => !only || only === kind).map(({ label, request }) => (
             <MenuItem key={label} disabled={disabled} onSelect={ask(request)}>
               {label}
             </MenuItem>

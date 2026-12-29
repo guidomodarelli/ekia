@@ -247,6 +247,16 @@ def test_installations_without_a_workspace_remain_usable_for_ordinary_saves(tmp_
         "En script_review.py conservá el funcionamiento sin una carpeta registrada.")
 
 
+def assert_private_audience(sent, private_text):
+    """Only the separate preference owner request can carry the profile identifier."""
+    script_paths = [path for method, path, _ in sent if method == "PUT" and path.startswith("/api/preproduction/scripts/")]
+    assert len(script_paths) == 1, PRIVACY
+    script_id = script_paths[0].rsplit("/", 1)[1]
+    owner = ("PUT", f"/api/preferences/scripts/{script_id}/owner", {"owner": "tienda"})
+    assert [request for request in sent if "tienda" in str(request)] == [owner], PRIVACY
+    assert private_text not in str(sent), PRIVACY
+
+
 @pytest.mark.parametrize("edit", [
     ("hook", SCRIPT_ID, "--says", "Abrí tu CRM."),
     ("save", "revised.json", "--id", SCRIPT_ID),
@@ -263,14 +273,16 @@ def test_verified_edits_reuse_the_private_audience_only_on_the_original_server(t
     saved = run_tool(tmp_path, service, "save", "original.json", "--id", SCRIPT_ID, "--review", "review.json")
     assert saved.returncode == 0, saved.stderr
     service.script.update(writes(service)[0][2])
-    assert "tienda" not in str(writes(service)) and "agenda de clientes" not in str(writes(service)), PRIVACY
+    before_check = writes(service)
+    assert_private_audience(before_check, "agenda de clientes")
+    assert len(before_check) == 2, CHECK
     checked = run_tool(tmp_path, service, *edit, "--check", "--review", "review.json")
     assert checked.returncode == 0, checked.stderr
     packet = json.loads((workspace / "packet.json").read_text())
     preserved = diagnostic("La edición perdió la audiencia del guion.", "Se omiten tecnicismos al revisar otro gancho.",
                            "Recuperá el perfil privado antes de story_warnings en tools/preproduction.py.")
     assert "story.jargon" in str(packet["notices"]) and packet["script"].get("profile") == "tienda", preserved
-    assert len(writes(service)) == 1, CHECK
+    assert writes(service) == before_check, CHECK
     other = FakeReloop(dict(service.script), pace={"valor": 2.5})
     try:
         result = run_tool(tmp_path, other, *edit, "--check", "--review", "review.json")
@@ -477,7 +489,7 @@ def test_the_basis_changes_when_the_profile_describes_another_audience(tmp_path,
             result = run_tool(tmp_path, boundary, *COMMANDS[0], "--review", "review.json")
             assert result.returncode == 0, result.stderr
             sent.append(writes(boundary)[-1][2]["basis"]["audience"])
-            assert "tienda" not in str(writes(boundary)) and known not in str(writes(boundary)), PRIVACY
+            assert_private_audience(writes(boundary), known)
         finally:
             boundary.stop()
     assert sent[0] != sent[1], VERDICT

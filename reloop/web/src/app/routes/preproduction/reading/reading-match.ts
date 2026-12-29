@@ -289,8 +289,12 @@ export function sentenceWords(html: string): SentenceWords {
 export function speakableText(html: string): string {
   const field = document.createElement("textarea");
   field.innerHTML = html.replace(/<[^>]+>/g, "");
-  return field.value.replace(
+  return capitalsAsWords(field.value);
+}
+
+/** «CLAUDE» → «Claude»: a voice spells a word in capitals. Every letter stays in its place. */
+export const capitalsAsWords = (text: string): string =>
+  text.replace(
     /\b([A-ZÁÉÍÓÚÑ])([A-ZÁÉÍÓÚÑ]{2,})\b/g,
     (_match, first: string, rest: string) => first + rest.toLowerCase(),
   );
-}

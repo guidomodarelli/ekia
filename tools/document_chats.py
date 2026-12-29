@@ -16,6 +16,9 @@ REPLACE_GUIDE = """\
   todo. De cada condición, decí cómo se sigue cumpliendo con --keeps <id> "…". No se quita una protección por tu cuenta.
 · Si el pedido contradice una protección, explicá el conflicto en --message y no lo resuelvas en silencio: contestá sin
   propuesta o proponé el cambio aparte con --breaks <id>. La persona decide si la desbloquea.
+· Tené en cuenta las preferencias que figuran junto al texto, solo en ese texto. Lo que pide el mensaje y lo protegido van
+  primero. Si dos se contradicen, vale la de alcance más chico. En --message decí cuál aplicaste si cambió tu propuesta.
+  Las guarda solo la persona. Si ves que repite una corrección, no la des por regla: contáselo en --message.
 · Si pide alternativas, mandá hasta cinco con --alternative "<enfoque>" <archivo.json>, una por enfoque y bien distintas
   entre sí. Reloop las muestra de a una, numeradas, y puede combinar partes de varias. El archivo trae solo lo que cambia,
   entero: {"partes": […]} o {"ganchos": […]} en un guion, {"body": "…"} en una idea, siempre con el --version que figura
@@ -25,7 +28,10 @@ REPLACE_GUIDE = """\
   --leave <id> "<por qué lo dejás o qué te falta saber>". El texto reemplaza exactamente las palabras comentadas. Si varios
   piden lo mismo sobre las mismas palabras, juntalos: --resolve <id>,<id> "…". Si se contradicen, no elijas por tu cuenta:
   dejá los que no puedas cumplir y explicá el conflicto. Si las palabras ya no están, usá --leave.
-· Si sobre el fragmento pide una crítica o te hace una pregunta, contestá en --message, sin cambios.
+· Si sobre el fragmento pide una crítica o te hace una pregunta, contestá en --message, sin cambios. Es tu opinión en la
+  conversación: no cuenta como lectura independiente, no aprueba el texto ni levanta un error que encontró una lectura.
+· Si pide el cambio de una observación de la lectura, resolvé el motivo aunque uses otras palabras que las sugeridas. Si el
+  motivo no se sostiene, decilo en --message y no propongas nada.
 """
 
 
@@ -138,6 +144,31 @@ def print_protections(protections, kind):
         print(protection_line(protection, kind))
 
 
+REACH_LABELS = {"document": "solo este texto", "project": "proyecto", "profile": "perfil"}
+
+
+def preference_lines(found):
+    """One line for each confirmed preference, from the narrowest to the widest. The ones of every request go last."""
+    lines = []
+    for preference in found["preferences"]:
+        scope = preference["scope"]
+        reach = REACH_LABELS[scope] if scope == "document" else f"{REACH_LABELS[scope]} {preference['target']}"
+        lines.append(f"  {preference['text']} ({reach})")
+    return lines + [f"  {text} (todos los pedidos)" for text in found["everywhere"]]
+
+
+def print_preferences(found):
+    lines = preference_lines(found)
+    if lines:
+        print("\nLa persona pidió tener en cuenta:")
+    for line in lines:
+        print(line)
+
+
+def preferences_of(kind, document_id):
+    return reloop.request("GET", f"/api/preferences/{kind}/{document_id}")
+
+
 def replacements(replace):
     """What the reply sends for `--replace`: nothing when there is none."""
     return {"replace": [{"message": message, "text": text} for message, text in replace]} if replace else {}
@@ -165,6 +196,8 @@ def print_comments(ids, kind, document_id):
             continue
         where = comment["place"]["name"] if comment["field"] else f"{comment['place']['name']} de V{comment['revision']}"
         print(f"    {comment_id} · {where} · «{comment['quote']}»: {comment['text']}")
+        if comment.get("observation"):
+            print(f"      Le contesta a una lectura que dijo: {comment['observation']['reason']}")
         for answer in comment["replies"]:
             print(f"      {AUTHOR_LABELS[answer['author']]}: {answer['text']}")
         if not comment["field"]:

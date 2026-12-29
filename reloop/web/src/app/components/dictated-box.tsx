@@ -1,22 +1,19 @@
 /**
  * A box to write or dictate a text and send it: a new idea, a request or a message about an open document. It is typed, or dictated with the microphone button (the
- * phone) or, on the computer, with ⌃ Control (a tap opens and closes the microphone; holding it dictates while it is
+ * phone; pressed, for as long as it is held) or, on the computer, with ⌃ Control (a tap opens and closes the microphone; holding it dictates while it is
  * held), from anywhere on the page while `controlKey` is on. On the computer Enter sends (Shift+Enter adds a line); on
  * the phone Enter adds a line and the button sends. Ctrl or ⌘ with Enter sends on both.
  */
-import { useRef, useState, type AriaAttributes, type KeyboardEvent } from "react";
-import { Mic, Square } from "lucide-react";
+import { useRef, useState, type AriaAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "cn";
-import { Button, IconButton } from "../../ui/button.tsx";
+import { Button } from "../../ui/button.tsx";
 import { Kbd } from "../../ui/feedback.tsx";
 import { AutoGrowTextarea } from "../../ui/fields.tsx";
-import { notify } from "../../ui/toaster.tsx";
 import { useApi } from "../api/api-context.tsx";
 import { IS_PHONE } from "../lib/device.ts";
 import { useDictation, useDictationNotice, type DictationNotices } from "../lib/use-dictation.ts";
-
-/** How long a dictation notice (no microphone, not understood) stays. */
-const DICTATION_TOAST_MS = 6000;
+import { DictateButton } from "./dictate-button.tsx";
+import { DictationLine } from "./dictation-line.tsx";
 
 /** What the box says: its form, its text box, its buttons and the notices of the dictation. */
 export interface DictatedBoxTexts {
@@ -52,6 +49,7 @@ export function DictatedBox({
   compact = false,
   onBoxKeyDown,
   boxAria,
+  offer,
   className,
   boxClassName,
 }: {
@@ -69,29 +67,38 @@ export function DictatedBox({
   /** The keys of a list over the box, before the box takes them. */
   onBoxKeyDown?: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   boxAria?: AriaAttributes;
+  /** What else can be done with the text. It waits until the dictation is over. */
+  offer?: ReactNode;
   className?: string;
   boxClassName?: string;
 }) {
   const api = useApi();
   const box = useRef<HTMLTextAreaElement | null>(null);
   const [notice, setNotice] = useState("");
+  /** Why it could not dictate. It stays until the person writes or tries again. */
+  const [problem, setProblem] = useState("");
   const dictation = useDictation(
     {
       target: () => ({
         read: () => box.current?.value ?? value,
         write: onChange,
-        focus: () => box.current?.focus(),
+        // on the phone the keyboard would open over what is being said
+        focus: () => (IS_PHONE ? undefined : box.current?.focus()),
       }),
-      onStart: () => undefined,
+      onStart: () => {
+        setNotice("");
+        setProblem("");
+      },
       transcribe: async (audio) =>
         (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
-      notify: (text) => notify.info(text, DICTATION_TOAST_MS),
+      notify: setProblem,
     },
     controlKey,
   );
-  useDictationNotice(dictation.hint, texts.notices, () => !!box.current?.value.trim(), setNotice);
+  useDictationNotice(dictation.hint, texts.notices, dictation.wrote, setNotice);
 
-  const canSend = !!value.trim() && !sending && !blocked && !dictation.recording && dictation.hint !== "transcribing";
+  const dictating = dictation.starting || dictation.recording || dictation.hint !== null;
+  const canSend = !!value.trim() && !sending && !blocked && !dictating;
 
   return (
     <form
@@ -101,12 +108,18 @@ export function DictatedBox({
         event.preventDefault();
         if (canSend) onSend();
       }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !dictating) return;
+        event.stopPropagation();
+        dictation.cancel();
+      }}
     >
-      {notice ? (
-        <p className="mb-2.5 text-[13.5px] leading-snug text-muted-foreground" role="status">
-          {notice}
-        </p>
-      ) : null}
+      <DictationLine
+        dictation={dictation}
+        notice={problem || notice}
+        onCancel={() => (IS_PHONE ? undefined : box.current?.focus())}
+      />
+      {dictating ? null : offer}
       <div className={cn(compact && "flex items-end gap-2")}>
         <AutoGrowTextarea
           ref={box}
@@ -121,6 +134,7 @@ export function DictatedBox({
           onChange={(event) => {
             onChange(event.currentTarget.value);
             setNotice("");
+            setProblem("");
           }}
           onKeyDown={(event) => {
             onBoxKeyDown?.(event);
@@ -146,13 +160,7 @@ export function DictatedBox({
             )}
           </p>
           <div className="flex shrink-0 items-center gap-2">
-            <IconButton
-              label={dictation.recording ? "Terminar de dictar" : texts.dictate}
-              variant={dictation.recording ? "destructive" : "outline"}
-              disabled={sending || dictation.hint === "transcribing"}
-              icon={dictation.recording ? <Square className="size-4" /> : <Mic className="size-4" />}
-              onClick={() => void dictation.toggle()}
-            />
+            <DictateButton dictation={dictation} label={texts.dictate} disabled={sending} />
             <Button type="submit" variant={compact ? "outline" : "default"} disabled={!canSend}>
               {sending ? texts.sending : texts.send}
             </Button>

@@ -10,6 +10,12 @@ La ficha de la marca vive en `profiles/ana/projects/taller/director.json`. Aplic
 
 Si la carpeta del editor tiene `plantillas/edicion.json`, los nombres de las carpetas de proyectos y recursos para las fichas, los archivos de producción y el catálogo se leen de `perfil.proyectos` y `perfil.recursos`. Cada valor debe ser un nombre simple. El historial privado de `.learned` siempre se guarda en `projects`.
 
+## Preferencias confirmadas en Reloop
+
+Antes de escribir un guion, leé lo que la persona confirmó con `preproduction.py preferences --profile ana/taller --json`. Incluye lo del proyecto, lo del perfil y lo que vale para todos los pedidos. Cada preferencia trae su alcance en `scope` (`document`, `project` o `profile`) y a qué apunta en `target`. Un permiso para una sola pieza tiene alcance `document` y se lee con `preproduction.py preferences <id> --json`.
+
+Las guarda, ignora y quita solo la persona, desde el chat de una idea o de un guion. Al guardar un guion con `profile`, el kit le dice a Reloop ese identificador y nada más. La ficha privada queda en la carpeta de trabajo.
+
 ## Preparar la ficha
 
 Guardá la configuración en la carpeta de trabajo privada. Para el perfil de ejemplo `ana`, el archivo es `profiles/ana.director.json`.

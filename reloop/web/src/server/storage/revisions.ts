@@ -20,7 +20,9 @@ import {
 } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { deleteCandidates } from "./candidates.ts";
+import { deleteOpeningNotes } from "./opening-notes.ts";
 import { deleteComments } from "./document-comments.ts";
+import { deletePreferences } from "./preference-store.ts";
 import { deleteProtections, refuseWriteOver } from "./protections.ts";
 import { deleteMarks } from "./version-marks.ts";
 
@@ -124,17 +126,16 @@ export async function lastRevision(env: Bindings, kind: DocumentKind, id: string
   return last === undefined ? null : await readRevision(env, kind, id, last);
 }
 
-/** Every confirmed revision without its text, newest first. */
-export async function listRevisions(env: Bindings, kind: DocumentKind, id: string): Promise<RevisionSummary[]> {
-  const revisions: RevisionSummary[] = [];
-  for (const number of await revisionNumbers(env, kind, id)) {
-    const revision = await readRevision(env, kind, id, number);
-    if (!revision) continue;
-    const { content: _content, document: _document, ...summary } = revision;
-    revisions.push(summary);
-  }
-  return revisions;
+/** Every confirmed revision, newest first. */
+export async function readRevisions(env: Bindings, kind: DocumentKind, id: string): Promise<Revision[]> {
+  const numbers = await revisionNumbers(env, kind, id);
+  const revisions = await Promise.all(numbers.map((number) => readRevision(env, kind, id, number)));
+  return revisions.filter((revision) => revision !== null);
 }
+
+/** Every confirmed revision without its text, newest first. */
+export const listRevisions = async (env: Bindings, kind: DocumentKind, id: string): Promise<RevisionSummary[]> =>
+  (await readRevisions(env, kind, id)).map(({ content: _content, document: _document, ...summary }) => summary);
 
 /**
  * Turns the live document into a revision. Repeating it gives the revision that is already there.
@@ -248,4 +249,6 @@ export async function deleteHistory(env: Bindings, kind: DocumentKind, id: strin
   await deleteProtections(env, kind, id);
   await deleteComments(env, kind, id);
   await deleteMarks(env, kind, id);
+  await deletePreferences(env, kind, id);
+  if (kind === "scripts") await deleteOpeningNotes(env, id);
 }

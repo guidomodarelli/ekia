@@ -1,14 +1,16 @@
 /**
  * What an independent reading said about one opening with its body and closing, under its name. A version that changed
- * since is a draft again, and a high score is shown next to its decision, never instead of it. It opens to the first
- * impression, kept as it was given, and to a link for each phrase where the reading found something.
+ * since is a draft again, and a high score is shown next to its decision, never instead of it. It opens to every error,
+ * one objection to start with, a link to the rest and the first impression, kept as it was given. What an earlier
+ * reading found opens the version it read.
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CornerDownRight } from "lucide-react";
+import { CornerDownRight, GitCompare } from "lucide-react";
 import { cn } from "cn";
 import {
   isApproved,
+  type FoundObservation,
   type ScriptVerdict,
   type ScriptVersionStatus,
   type VerdictDecision,
@@ -17,12 +19,24 @@ import { Button } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { scriptVerdictsQuery, type Script } from "../../api/queries/scripts.ts";
-import { changedText, checksText, missingText, passagesOf, uncheckedText, type PassagePlace } from "./reading-notes.ts";
+import { historyQuery } from "../../history/history-queries.ts";
+import {
+  changedText,
+  checksText,
+  KIND_LABELS,
+  missingText,
+  nameOf,
+  noteOn,
+  prioritized,
+  uncheckedText,
+  type PassagePlace,
+  type VersionAsk,
+} from "./reading-notes.ts";
 
 /** What a reading said, for a person. */
 export const DECISION_LABELS: Record<VerdictDecision, string> = {
   pending: "lectura incompleta",
-  blocked: "tiene un problema que la frena",
+  blocked: "hay que corregir antes de grabar",
   replan: "hay que replantearla",
   rewrite: "hay que reescribirla",
   candidate: "lista para grabar",
@@ -43,7 +57,8 @@ const resultText = ({ decision, score: points, missing }: Pick<ScriptVerdict, "d
 function verdictText({ verdict, stale }: ScriptVersionStatus): string {
   if (!verdict) return stale ? `Borrador · ${changedText(stale.changed)} desde la V${stale.revision}` : UNREAD;
   const state = isApproved(verdict.decision) ? "Versión aprobada" : "Borrador";
-  return [state, resultText(verdict), `leída en la V${verdict.revision}`].join(" · ");
+  const choice = verdict.preferred ? ["la que elegiría quien leyó"] : [];
+  return [state, resultText(verdict), `leída en la V${verdict.revision}`, ...choice].join(" · ");
 }
 
 interface VersionVerdictProps {
@@ -53,10 +68,62 @@ interface VersionVerdictProps {
   /** The text on screen is not the one that was read. */
   unsaved: boolean;
   /** Takes the person to a phrase and opens what the reading found there. */
-  onShow: (place: PassagePlace) => void;
+  onShow: (place: PassagePlace, quote: string) => void;
+  /** Opens the version a reading read. */
+  onVersion: (asked: VersionAsk) => void;
 }
 
-export function VersionVerdict({ script, opening, unsaved, onShow }: VersionVerdictProps) {
+const LINK = "h-auto min-h-6 justify-start p-0 text-left text-xs whitespace-normal";
+
+/** What a reading found, first what asks for something. Each one goes to its words. */
+function Findings({
+  script,
+  observations,
+  onOpen,
+}: {
+  script: Script;
+  observations: readonly FoundObservation[];
+  onOpen: (observation: FoundObservation) => void;
+}) {
+  const history = useQuery(historyQuery(useApi(), { kind: "scripts", id: script.id }));
+  const { errors, advice, rest } = prioritized(observations, history.data?.comments ?? []);
+  const link = (observation: FoundObservation, label: string) => (
+    <Button variant="link" size="sm" className={LINK} onClick={() => onOpen(observation)}>
+      <CornerDownRight aria-hidden="true" />
+      {label}
+    </Button>
+  );
+  return (
+    <>
+      {errors.length || advice ? (
+        <ul aria-label="Lo primero que encontró la lectura" className="m-0 mb-1 grid list-none gap-1.5 p-0">
+          {[...errors, ...(advice ? [advice] : [])].map((found) => (
+            <li key={found.id} className={cn(LINE, "[overflow-wrap:anywhere]")}>
+              <span className="flex flex-wrap items-center gap-x-1.5">
+                <span className={cn("font-medium", found.kind === "error" ? "text-destructive" : "text-foreground")}>
+                  {found.kind === "error" ? KIND_LABELS.error.title : "Para empezar"}
+                </span>
+                {link(found, nameOf(found))}
+              </span>
+              <span className="block">
+                {found.reason} <span className="text-foreground">Cambio: {found.fix}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {rest.length ? (
+        <ul aria-label="El resto de la lectura" className="m-0 flex list-none flex-wrap gap-x-4 p-0">
+          {rest.map(({ observation, label }) => (
+            <li key={observation.id}>{link(observation, label)}</li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
+export function VersionVerdict({ script, opening, unsaved, onShow, onVersion }: VersionVerdictProps) {
   const [open, setOpen] = useState(false);
   const verdicts = useQuery(scriptVerdictsQuery(useApi(), script.id, script.editado));
   if (verdicts.isError && opening === 1)
@@ -89,26 +156,27 @@ export function VersionVerdict({ script, opening, unsaved, onShow }: VersionVerd
           Nadie leyó esta versión. {checksText(stale.changed)} {unchecked} La lectura de la V{stale.revision} sigue
           guardada: {resultText(stale)}.
         </p>
+        <Findings
+          script={script}
+          observations={stale.observations}
+          onOpen={(found) => onVersion(noteOn(stale.revision, found))}
+        />
+        <Button variant="link" size="sm" className={LINK} onClick={() => onVersion({ revision: stale.revision })}>
+          <GitCompare aria-hidden="true" />
+          Ver qué cambió desde la V{stale.revision}
+        </Button>
       </Collapsible>
     );
   if (!version.verdict) return null;
   const { impression, blind, observations } = version.verdict;
-  const passages = passagesOf(observations);
   return (
     <Collapsible label={verdictText(version)} open={open} onOpenChange={setOpen} triggerClassName={TRIGGER}>
       {unchecked ? <p className={LINE}>{unchecked}</p> : null}
-      {passages.length ? (
-        <ul aria-label="Lo que encontró la lectura" className="m-0 flex list-none flex-wrap gap-x-4 p-0">
-          {passages.map(({ place, label }) => (
-            <li key={place.at}>
-              <Button variant="link" size="sm" className="px-0 text-xs" onClick={() => onShow(place)}>
-                <CornerDownRight aria-hidden="true" />
-                {label}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <Findings
+        script={script}
+        observations={observations}
+        onOpen={({ at, opening: own, quote }) => onShow(own ? { at, opening: own } : { at }, quote)}
+      />
       {impression ? (
         <p className={cn(LINE, "mb-1")}>
           <span className="font-medium text-foreground">Primera impresión</span>
