@@ -36,6 +36,12 @@ describe("the commands of the chat", () => {
     expect(withCommand({ ...EMPTY, text: "/rev" }, byName("revisar"))).toMatchObject({ mode: "review" });
   });
 
+  it.each(["/archivo.txt", "/gan"])("preserves %s when the shortcut selects another command", (text) => {
+    const draft = { ...EMPTY, text };
+    expect(withCommand(draft, byName("comparar"))).toEqual(draft);
+    expect(withCommand(draft, byName("revisar")).text).toBe(`Necesito otra lectura antes de seguir. ${text}`);
+  });
+
   it("keep the draft and the selection, also when chosen twice", () => {
     const draft = { ...EMPTY, text: "con humor", quote: "la hora" };
     const once = withCommand(draft, byName("mejorar"));

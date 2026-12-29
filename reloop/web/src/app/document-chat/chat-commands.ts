@@ -50,8 +50,9 @@ export const commandsFor = (text: string): readonly ChatCommand[] =>
   TYPED.test(text) ? CHAT_COMMANDS.filter(({ name }) => name.startsWith(plain(text.slice(1)))) : [];
 
 /** The draft once a command is chosen. What was written stays after the request. */
-export function withCommand(draft: ChatDraft, { request }: ChatCommand): ChatDraft {
-  const written = TYPED.test(draft.text) ? "" : draft.text;
+export function withCommand(draft: ChatDraft, chosen: ChatCommand): ChatDraft {
+  const { request } = chosen;
+  const written = commandsFor(draft.text).includes(chosen) ? "" : draft.text;
   if (!request) return written === draft.text ? draft : { ...draft, text: written };
   const { text, mode } = request;
   return { ...draft, mode, text: written.startsWith(text) ? written : `${text} ${written}` };
