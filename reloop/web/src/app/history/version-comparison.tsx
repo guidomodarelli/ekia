@@ -38,12 +38,15 @@ export function Words({ runs }: { runs: readonly WordRun[] }) {
     return run.kind === "added" ? (
       <ins
         key={index}
-        className="rounded-xs bg-success/20 text-success-foreground decoration-success underline-offset-4"
+        className="rounded-xs bg-success/20 text-success-foreground dark:text-success decoration-success underline-offset-4"
       >
         {parts}
       </ins>
     ) : (
-      <del key={index} className="rounded-xs bg-destructive/10 text-destructive decoration-destructive/60">
+      <del
+        key={index}
+        className="rounded-xs bg-destructive/10 text-destructive-foreground dark:text-destructive decoration-destructive/60"
+      >
         {parts}
       </del>
     );
