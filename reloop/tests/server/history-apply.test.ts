@@ -355,6 +355,70 @@ describe("Propuestas y escrituras cruzadas", () => {
     ]);
   });
 
+  it("suma dos de tres cambios como una versión con esos dos y deja los tres a la vista", async () => {
+    const id = nextId();
+    const path = `scripts/${id}`;
+    await save(id);
+    const candidate = await propose(path, {
+      partes: lines("Abrí las dos a la vez.", "Mirá la hora de las dos.", "Trabajá en la más nueva."),
+    });
+    const picks: Pick[] = [
+      { list: "lines", from: 0 },
+      { list: "lines", from: 2 },
+    ];
+    const request = await requestFor(path, { candidate: candidate.id }, picks);
+    // the double click
+    const answers = await Promise.all([apply(path, request), apply(path, request)]);
+    expect(answers.map(([status]) => status)).toEqual([200, 200]);
+    expect(texts(await live(id))).toEqual(["Abrí las dos a la vez.", "Compará la hora.", "Trabajá en la más nueva."]);
+    const { revisions, candidates } = await historyOf(path);
+    expect(revisions).toMatchObject([
+      { number: 2, base: 1, origin: "proposal", source: { candidate: candidate.id, partial: true } },
+      { number: 1 },
+    ]);
+    expect(candidates).toEqual([]);
+    expect(texts((await send<Revision>("GET", `/api/history/${path}/1`)).content as unknown as Script)).toEqual(
+      script.partes.map(({ texto }) => texto),
+    );
+    // what was proposed stays apart from what went in
+    const kept = await send<Candidate>("GET", `/api/history/${path}/candidates/${candidate.id}`);
+    expect(texts(kept.content as unknown as Script)[1]).toBe("Mirá la hora de las dos.");
+  });
+
+  it("avisa antes de guardar si la parte elegida no va con el texto de ahora", async () => {
+    const id = nextId();
+    const path = `scripts/${id}`;
+    await save(id);
+    const candidate = await propose(path, {
+      forma: "texto_corto",
+      ganchos: [{ dice: "Mirá la hora." }],
+      partes: [],
+      cierre: "",
+    });
+    const alone = await requestFor(path, { candidate: candidate.id }, [{ field: "forma" }]);
+    for (const preview of [true, false]) {
+      const [status, failure] = await apply<Failure>(path, { ...alone, ...(preview ? { preview } : {}) });
+      expect([preview, status, failure.error]).toEqual([preview, 400, expect.stringContaining("frases")]);
+    }
+    const history = await historyOf(path);
+    expect([history.revisions.length, history.candidates.length]).toEqual([1, 1]);
+    // the whole proposal does go together
+    expect((await applied(path, { candidate: candidate.id })).document.forma).toBe("texto_corto");
+  });
+
+  it("no frena una parte por algo que el texto de ahora ya tenía mal", async () => {
+    const id = nextId();
+    const path = `scripts/${id}`;
+    await save(id);
+    const candidate = await propose(path, { cierre: "¿Cuál abrís primero?" });
+    const longTitle = "Dos planillas ".repeat(10).trim();
+    await changeScript({ VIDEOS: reloop.bucket } as never, id, (known) => ({ ...known!, titulo: longTitle }), {
+      author: "person",
+    });
+    const { document } = await applied(path, { candidate: candidate.id }, [{ list: "closings", from: 0 }]);
+    expect([document.titulo, document.cierre]).toEqual([longTitle, "¿Cuál abrís primero?"]);
+  });
+
   it("no pisa lo que escribió otra pestaña mientras se elegía", async () => {
     const id = nextId();
     const path = `scripts/${id}`;

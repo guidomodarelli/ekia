@@ -1,0 +1,103 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/partial-acceptance",
+    "commit": "dcab360da6d9f29f7d407338de60c63da7523caa",
+    "fingerprint": "sha256:62d8549680d4e572f77e42dec96de3c9e6c9a0b97e631fd26a34fbc942b82d17",
+    "uncommittedFiles": [],
+    "fileCount": 260,
+    "inputCount": 275
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T10:08:43.265Z",
+      "source": "attested",
+      "summary": "Aceptación parcial de una propuesta, cambios que van juntos y texto de una idea que espera aceptación"
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/linked-changes.test.ts tests/app/proposal-picks.test.ts tests/server/history-apply.test.ts tests/layout/document-history.test.ts",
+      "durationMs": 22300,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "138627f0269205f51c96c0d3fa579127fc9267e08c96a00e77c3cf53c7562861",
+      "recordedAt": "2026-12-29T10:09:05.626Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T10:09:05.684Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T10:09:05.801Z",
+  "result": "verified",
+  "runId": "20261229T100843Z-f19e88",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "5 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/history.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/ideas.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/watch.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/ideas.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/proposals.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/server/routes/history.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/ideas.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/watch.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/ideas.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/proposals.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Aceptación parcial de una propuesta, cambios que van juntos y texto de una idea que espera aceptación",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T10:08:43.204Z",
+  "unitId": "documents.chat"
+}

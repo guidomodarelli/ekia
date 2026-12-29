@@ -253,6 +253,19 @@ export function DocumentChat({
     }
   }
 
+  const focusBox = () => window.document.getElementById(boxId)?.focus();
+
+  // the button that was pressed goes away with the selection: the keyboard stays in the chat
+  const selected = !!draft.quote;
+  const hadSelection = useRef(selected);
+  const onSelectionGone = useEffectEvent(() => {
+    if (window.document.activeElement === window.document.body && !IS_PHONE) focusBox();
+  });
+  useEffect(() => {
+    if (hadSelection.current && !selected) onSelectionGone();
+    hadSelection.current = selected;
+  }, [selected]);
+
   /** Sends a message about what is selected: what the person wrote, or one of the usual requests. */
   async function send(text: string): Promise<void> {
     if (!provider || pending) return;
@@ -404,7 +417,7 @@ export function DocumentChat({
             kind={kind}
             disabled={!provider || pending !== null}
             onAsk={(request) => void send(request)}
-            onWrite={() => window.document.getElementById(boxId)?.focus()}
+            onWrite={focusBox}
           />
         ) : null}
         <DictatedBox

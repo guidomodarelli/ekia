@@ -28,7 +28,7 @@ import {
 } from "../storage/candidates.ts";
 import { changeIdeas, MISSING_IDEA, readIdeas, type Idea } from "../storage/ideas.ts";
 import { isScriptId, type Script } from "../storage/preproduction.ts";
-import { propose, type LiveDocument } from "../storage/proposals.ts";
+import { checkCombined, propose, type LiveDocument } from "../storage/proposals.ts";
 import {
   confirmRevision,
   contentOf,
@@ -118,7 +118,9 @@ function bring(
   const conflict = { conflict: true, version: versionOf(document), current, proposal: content, original };
   if (request.expected !== versionOf(document)) fail(409, CHANGED_MEANWHILE, conflict);
   if (original && !request.picks && !sameContent(original, current)) fail(409, LATE_PROPOSAL, conflict);
-  return settleReferences(kind, document.id, mergeContent(kind, current, content, request.picks), alive);
+  const merged = mergeContent(kind, current, content, request.picks);
+  if (original && request.picks) checkCombined(kind, document, current, merged);
+  return settleReferences(kind, document.id, merged, alive);
 }
 
 /** Writes the document with what the decision brings. A repeated request leaves it as it is. */
