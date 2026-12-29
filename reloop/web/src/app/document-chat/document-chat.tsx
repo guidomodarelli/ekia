@@ -358,8 +358,8 @@ export function DocumentChat({
   async function comment(text: string): Promise<void> {
     const { quote, place } = draft;
     if (!place || pending) return;
-    commentAttempt.current ??= newContentId();
-    const commentId = commentAttempt.current;
+    const commentId = commentAttempt.current ?? newContentId();
+    commentAttempt.current = commentId;
     const done = await run("comment", async () => {
       await actions.settled?.();
       await comments.add.mutateAsync({ id: commentId, text, quote, place });
