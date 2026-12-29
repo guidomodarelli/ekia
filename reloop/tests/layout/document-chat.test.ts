@@ -429,9 +429,15 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       await chatOf(page).getByRole("button", { name: "Pedírselo a ChatGPT (Codex)" }).press("Enter");
       await expect.poll(async () => (await scriptChat(page, id))[0]!.provider, { message: resent }).toBe("codex");
 
-      await chatOf(page).getByRole("button", { name: "Cancelar" }).press("Enter");
+      // a key on a button that waits for the last request does nothing
+      const press = async (button: string) => {
+        const target = chatOf(page).getByRole("button", { name: button });
+        await expect.poll(() => target.isEnabled(), { message: resent }).toBe(true);
+        await target.press("Enter");
+      };
+      await press("Cancelar");
       await chatOf(page).getByText("Cancelaste este mensaje.").waitFor();
-      await chatOf(page).getByRole("button", { name: "Pedírselo a ChatGPT (Codex)" }).press("Enter");
+      await press("Pedírselo a ChatGPT (Codex)");
       await chatOf(page).getByRole("button", { name: "Cancelar" }).waitFor();
       expect(await scriptChat(page, id), `${resent}`).toHaveLength(1);
       await choose(page, "claude");
