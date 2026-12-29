@@ -5,7 +5,7 @@
  */
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, History } from "lucide-react";
 import { newContentId } from "../../comun/content-id.ts";
 import { canonical, comparePieces, picksFor, type PassageChange, type WordRun } from "../../comun/document-diff.ts";
@@ -48,12 +48,15 @@ import { VersionComparison, Words, type ComparisonLayout } from "./version-compa
 interface Recovery {
   /** One per decision. Trying again after a lost answer repeats it, so it never makes two versions. */
   request: string;
+  /** The document it was chosen over. Its places mean nothing in another one. */
+  expected: string;
   title: string;
   source: ApplyRequest["source"];
   picks?: Pick[] | undefined;
   /** The phrase that waits for a place. */
   pending?: { list: PieceList; from: number; runs: WordRun[] };
 }
+type RecoveryAsk = Omit<Recovery, "request" | "expected">;
 type View =
   { name: "compare" } | { name: "proposal"; candidate: string } | { name: "recover"; recovery: Recovery; back: View };
 
@@ -77,6 +80,8 @@ export interface DocumentHistoryProps {
   openerId: string;
 }
 
+const APPLYING = ["history", "apply"] as const;
+
 /** How long the dialog takes to leave the page. Until then the focus is still inside it. */
 const CLOSED_AFTER_MS = 250;
 
@@ -86,7 +91,10 @@ export function DocumentHistoryDialog({
   onOpenChange,
   ...props
 }: DocumentHistoryProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const applying = useIsMutating({ mutationKey: APPLYING }) > 0;
   function change(next: boolean): void {
+    // what is written while a version is being saved would be replaced by it
+    if (!next && applying) return;
     onOpenChange(next);
     if (next) return;
     setTimeout(() => {
@@ -119,7 +127,14 @@ function HistoryBody({ target, approved, onChanged, onAsk }: DocumentHistoryProp
 
   const data = history.data;
   const now = data ? openVersion(data) : "now";
-  const pair = chosen ?? (data ? { from: previousOf(data, now), to: now } : { from: now, to: now });
+  // another tab may confirm the draft that was being compared: it is the last version now
+  const settled = (one: VersionRef) => (one === "now" ? now : one);
+  const pair = chosen
+    ? { from: settled(chosen.from), to: settled(chosen.to) }
+    : data
+      ? { from: previousOf(data, now), to: now }
+      : { from: now, to: now };
+  const openedVersion = data?.version ?? "";
   const last = data?.revisions[0]?.number;
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: historyKeys.list(target) });
@@ -172,10 +187,10 @@ function HistoryBody({ target, approved, onChanged, onAsk }: DocumentHistoryProp
       </div>
     );
 
-  function recover(asked: Omit<Recovery, "request">, back: View): void {
+  function recover(asked: RecoveryAsk, back: View, expected = openedVersion): void {
     if (view.name === "compare") comparisonTop.current = scroller.current?.scrollTop ?? 0;
     setNotice(null);
-    setView({ name: "recover", recovery: { ...asked, request: newContentId() }, back });
+    setView({ name: "recover", recovery: { ...asked, expected, request: newContentId() }, back });
   }
 
   async function onApplied(revision: Revision, lost: string[]): Promise<void> {
@@ -191,7 +206,11 @@ function HistoryBody({ target, approved, onChanged, onAsk }: DocumentHistoryProp
         {...(before
           ? {
               onUndo: () =>
-                recover({ title: `Deshacer V${revision.number}`, source: { revision: before } }, { name: "compare" }),
+                recover(
+                  { title: `Deshacer V${revision.number}`, source: { revision: before } },
+                  { name: "compare" },
+                  revision.draftId ?? "",
+                ),
             }
           : {})}
       />,
@@ -275,7 +294,7 @@ function HistoryBody({ target, approved, onChanged, onAsk }: DocumentHistoryProp
                 setView(view.back);
                 setNotice(
                   <Notice tone="warning" title="El documento cambió mientras elegías.">
-                    No se guardó nada. Mirá cómo está ahora y elegí de nuevo.
+                    Mirá cómo está ahora y elegí de nuevo.
                   </Notice>,
                 );
               }}
@@ -468,7 +487,7 @@ function Comparison({
   to: VersionRef;
   layout: ComparisonLayout;
   onLayoutChange: (layout: ComparisonLayout) => void;
-  onRecover: (asked: Omit<Recovery, "request">) => void;
+  onRecover: (asked: RecoveryAsk) => void;
   isLast: (version: VersionRef) => boolean;
 }) {
   const before = useVersionContent(target, history, from);
@@ -613,6 +632,7 @@ function Proposal({
       </h3>
       <ProposalReview
         {...review}
+        key={history.version}
         original={pieces(base.data.content)}
         proposal={pieces(candidate.data.content)}
         current={pieces(open.content)}
@@ -649,11 +669,11 @@ function RecoveryPreview({
   const [place, setPlace] = useState<PiecePlace | null>(null);
   const { pending } = recovery;
   const picks = pending ? (place ? [{ list: pending.list, from: pending.from, place }] : null) : recovery.picks;
-  const asked = { expected: history.version, source: recovery.source, ...(picks ? { picks } : {}) };
+  const asked = { expected: recovery.expected, source: recovery.source, ...(picks ? { picks } : {}) };
   const open = useVersionContent(target, history, openVersion(history));
   const preview = useQuery({ ...previewQuery(api, target, asked), enabled: picks !== null });
   const apply = useMutation({
-    mutationKey: ["history", "apply"],
+    mutationKey: APPLYING,
     mutationFn: () =>
       api.call(
         api.rpc.api.history[":kind"][":id"].apply.$post({
@@ -667,6 +687,12 @@ function RecoveryPreview({
     },
   });
 
+  // it was saved and the answer got lost: trying again finds it
+  const written = apply.isError && history.version === recovery.request;
+  const outdated = !apply.isPending && !written && (history.version !== recovery.expected || isConflict(preview.error));
+
+  const cannotCombine = preview.error instanceof ApiError && preview.error.status === 400;
+
   const current = open.content && readablePieces(target.kind, open.content);
   const result = preview.data && readablePieces(target.kind, preview.data.content);
   const diff = current && result ? comparePieces(current, result) : null;
@@ -675,7 +701,7 @@ function RecoveryPreview({
       <h3 data-view-title="" tabIndex={-1} className="m-0 text-lg font-medium outline-none">
         {recovery.title}
       </h3>
-      {pending && current ? (
+      {pending && current && !outdated && !written ? (
         <div className="mt-3">
           <p className="mt-0 mb-2 text-[15px] text-muted-foreground">
             Cambió el orden del texto. Elegí dónde va esta frase.
@@ -691,7 +717,7 @@ function RecoveryPreview({
           />
         </div>
       ) : null}
-      {picks === null ? null : isConflict(preview.error) ? (
+      {outdated ? (
         <Notice
           tone="warning"
           title="El documento cambió mientras elegías."
@@ -701,6 +727,10 @@ function RecoveryPreview({
             </Button>
           }
         />
+      ) : picks === null || written ? null : cannotCombine ? (
+        <Notice tone="warning" title="Esos cambios no se pueden combinar.">
+          {reasonForPerson(preview.error)} Volvé y elegí otros.
+        </Notice>
       ) : !diff || !current || !result ? (
         <Loading
           error={preview.error ?? open.error}
@@ -738,7 +768,7 @@ function RecoveryPreview({
         </Notice>
       ) : null}
       <div className="sticky bottom-0 mt-6 flex flex-wrap gap-2 border-t border-border bg-background py-3">
-        {diff && !diff.equal ? (
+        {!outdated && (written || (diff && !diff.equal)) ? (
           <Button disabled={apply.isPending} onClick={() => apply.mutate()}>
             {apply.isPending
               ? "Guardando…"

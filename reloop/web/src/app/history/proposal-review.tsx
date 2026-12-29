@@ -4,74 +4,15 @@
  */
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
-import {
-  canonical,
-  comparePieces,
-  picksFor,
-  placeOfAddition,
-  removalOf,
-  type FieldChange,
-  type PassageChange,
-} from "../../comun/document-diff.ts";
+import { comparePieces, type FieldChange } from "../../comun/document-diff.ts";
 import type { DocumentPieces, Pick, PieceList, PiecePlace } from "../../comun/document-pieces.ts";
 import { Button } from "../../ui/button.tsx";
 import { Checkbox } from "../../ui/fields.tsx";
 import { Notice } from "../../ui/notice.tsx";
-import { excerpt, fieldName, valueText } from "./history-model.ts";
+import { excerpt, fieldName, passageKey, valueText } from "./history-model.ts";
 import { PlaceField } from "./place-field.tsx";
-import { VersionComparison, passageKey, type ComparisonLayout } from "./version-comparison.tsx";
-
-/** What one change of the proposal means for the document as it is now. */
-interface Incoming {
-  /** Null while the person has to say where it goes. */
-  picks: Pick[] | null;
-  /** What the document says there now, when it is not what the proposal started from. */
-  now: string | null;
-}
-
-function incomingPassage(
-  list: PieceList,
-  change: PassageChange,
-  passages: readonly PassageChange[],
-  original: DocumentPieces,
-  proposal: DocumentPieces,
-  current: DocumentPieces,
-): Incoming {
-  const before = original.lists[list] ?? [];
-  const open = current.lists[list] ?? [];
-  const after = proposal.lists[list] ?? [];
-  // where the phrase it starts from is now
-  const [found] = change.from === null ? [] : removalOf(list, before, open, change.from);
-  const index = found && "remove" in found ? found.remove : undefined;
-  const piece = index === undefined ? undefined : open[index];
-  const start = change.from === null ? undefined : before[change.from];
-  const same = !!piece && !!start && canonical(piece) === canonical(start);
-  const now = !start || same ? null : piece ? piece.text : "Esa frase ya no está.";
-  if (change.to === null) return { picks: index === undefined ? [] : [{ list, remove: index }], now };
-  if (change.kind === "changed" && index !== undefined)
-    return { picks: [{ list, from: change.to, place: { over: index } }], now };
-  const settled = picksFor(list, after, open, change.to, change.kind === "moved");
-  if (settled || change.kind !== "added") return { picks: settled, now };
-  const place = placeOfAddition(list, passages, change, before, open);
-  return { picks: place && [{ list, from: change.to, place }], now };
-}
-
-/** Whether taking this phrase out leaves a gap: what the proposal wrote in its place still waits for one. */
-function losesItsReplacement(
-  change: PassageChange,
-  passages: readonly PassageChange[],
-  waits: (one: PassageChange) => boolean,
-): boolean {
-  if (change.kind !== "removed") return false;
-  const position = passages.indexOf(change);
-  const start =
-    passages
-      .slice(0, position)
-      .map(({ kind }) => kind)
-      .lastIndexOf("same") + 1;
-  const end = passages.findIndex(({ kind }, index) => index > position && kind === "same");
-  return passages.slice(start, end < 0 ? undefined : end).some(waits);
-}
+import { chosenPicks, incomingChanges } from "./proposal-picks.ts";
+import { VersionComparison, type ComparisonLayout } from "./version-comparison.tsx";
 
 /**
  * The review.
@@ -107,47 +48,14 @@ export function ProposalReview({
   const [choices, setChoices] = useState<Record<string, boolean>>({});
   const [places, setPlaces] = useState<Record<string, PiecePlace>>({});
 
-  const fields = diff.fields.map((change) => {
-    const now = current.fields[change.field];
-    return {
-      key: `field:${change.field}`,
-      picks: [{ field: change.field }] as Pick[] | null,
-      now: canonical(now) === canonical(change.from) ? null : valueText(now),
-    };
-  });
-  const passages = diff.lists.flatMap(({ list, passages: all }) =>
-    all
-      .filter(({ kind }) => kind !== "same")
-      .map((change) => {
-        const key = passageKey(list, change);
-        const incoming = incomingPassage(list, change, all, original, proposal, current);
-        const place = places[key];
-        return {
-          key,
-          ...incoming,
-          asksPlace: incoming.picks === null,
-          picks: incoming.picks ?? (place && change.to !== null ? [{ list, from: change.to, place }] : null),
-        };
-      }),
-  );
-  const incoming = new Map(
-    [...fields, ...passages.map(({ asksPlace: _asks, ...rest }) => rest)].map((one) => [one.key, one]),
-  );
-  const asksPlace = new Set(passages.filter((passage) => passage.asksPlace).map(({ key }) => key));
-  const halves = new Set(
-    diff.lists.flatMap(({ list, passages: all }) =>
-      all
-        .filter((change) => losesItsReplacement(change, all, (one) => asksPlace.has(passageKey(list, one))))
-        .map((change) => passageKey(list, change)),
-    ),
-  );
+  const changes = incomingChanges(diff, original, proposal, current);
+  const incoming = new Map(changes.map((one) => [one.key, one]));
   // over the text it was written from, a proposal goes in as it is unless the person leaves something out
-  const chosen = (key: string) =>
-    choices[key] ?? (!late || (incoming.get(key)?.now === null && !asksPlace.has(key) && !halves.has(key)));
+  const chosen = (key: string) => choices[key] ?? (!late || incoming.get(key)?.safe === true);
   const chosenKeys = [...incoming.keys()].filter(chosen);
   const whole = !late && chosenKeys.length === incoming.size;
-  const missingPlace = !whole && chosenKeys.some((key) => incoming.get(key)?.picks === null);
-  const picks = chosenKeys.flatMap((key) => incoming.get(key)?.picks ?? []);
+  const picks = chosenPicks(changes, chosen, places);
+  const missingPlace = !whole && picks === null;
 
   const choice = (key: string, name: string, proposed: string, list?: PieceList) => {
     const now = incoming.get(key)?.now ?? null;
@@ -182,7 +90,7 @@ export function ProposalReview({
             </Button>
           ) : null}
         </div>
-        {list && !whole && asksPlace.has(key) && chosen(key) ? (
+        {list && !whole && incoming.get(key)?.picks === null && chosen(key) ? (
           <PlaceField
             list={list}
             current={current.lists[list] ?? []}
@@ -222,8 +130,8 @@ export function ProposalReview({
       />
       <div className="sticky bottom-0 mt-6 flex flex-wrap items-center gap-2 border-t border-border bg-background py-3">
         <Button
-          disabled={!chosenKeys.length || missingPlace || (!whole && !picks.length)}
-          onClick={() => onPreview(whole ? undefined : picks)}
+          disabled={!chosenKeys.length || missingPlace || (!whole && !picks?.length)}
+          onClick={() => onPreview(whole ? undefined : (picks ?? []))}
         >
           Ver cómo queda
         </Button>

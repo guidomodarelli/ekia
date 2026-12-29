@@ -1,4 +1,5 @@
 /** What the versions of an idea or a script say on the page: names, dates, values and the words as they are read. */
+import type { PassageChange } from "../../comun/document-diff.ts";
 import { piecesOf, type DocumentPieces, type PieceList } from "../../comun/document-pieces.ts";
 import type {
   DocumentHistory,
@@ -69,12 +70,14 @@ const FIELD_NAMES: Record<string, string> = {
 };
 export const fieldName = (field: string) => FIELD_NAMES[field] ?? field;
 
+const VALUE_NAMES: Record<string, string> = { related: "Relacionada", variant: "Variante" };
+
 /** A value that is not a phrase, in one line. */
 export function valueText(value: unknown): string {
   if (value === null || value === undefined || value === "") return "Vacío";
   if (typeof value === "boolean") return value ? "Sí" : "No";
   if (Array.isArray(value)) return value.length ? value.map(valueText).join(", ") : "Vacío";
-  if (typeof value !== "object") return String(value).replaceAll("_", " ");
+  if (typeof value !== "object") return VALUE_NAMES[String(value)] ?? String(value).replaceAll("_", " ");
   const parts = Object.entries(value)
     .filter(([key, entry]) => key !== "id" && entry !== null && entry !== "" && entry !== undefined)
     .map(([, entry]) => valueText(entry))
@@ -127,3 +130,6 @@ export function excerpt(text: string): string {
   const plain = text.replaceAll(/[\uE000\uE001]/g, "").trim();
   return plain.length > EXCERPT_LENGTH ? `${plain.slice(0, EXCERPT_LENGTH).trimEnd()}…` : plain || "(vacío)";
 }
+
+/** What identifies a change inside its comparison. */
+export const passageKey = (list: PieceList, { from, to }: PassageChange) => `${list}:${from ?? ""}:${to ?? ""}`;

@@ -9,7 +9,7 @@ import type { DocumentDiff, FieldChange, PassageChange, PassageKind, WordRun } f
 import type { DocumentPieces, PieceList } from "../../comun/document-pieces.ts";
 import { Button, IconButton } from "../../ui/button.tsx";
 import { SegmentedControl } from "../../ui/tabs.tsx";
-import { EMPHASIS, LIST_NAMES, fieldName, valueText } from "./history-model.ts";
+import { passageKey, EMPHASIS, LIST_NAMES, fieldName, valueText } from "./history-model.ts";
 
 const MARKS: Record<PassageKind, { sign: string; name: string; tone: string }> = {
   same: { sign: "", name: "Sin cambios", tone: "text-muted-foreground" },
@@ -77,9 +77,6 @@ function BothSides({ runs, layout }: { runs: readonly WordRun[]; layout: Compari
     </div>
   );
 }
-
-/** What identifies a change inside its comparison. */
-export const passageKey = (list: PieceList, { from, to }: PassageChange) => `${list}:${from ?? ""}:${to ?? ""}`;
 
 /** What each row can offer: recovering it, or choosing it in a proposal. */
 export interface ComparisonActions {

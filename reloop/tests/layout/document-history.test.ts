@@ -281,6 +281,143 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
     60_000,
   );
 
+  it.each(["ideas", "scripts"] as const)(
+    "no guarda una vista previa vieja cuando otra pestaña escribió, y no se cierra mientras guarda (%s)",
+    async (kind) => {
+      const browser = await engine.launch();
+      try {
+        const page = await browser.newPage({ viewport: COMPUTER });
+        page.setDefaultTimeout(10_000);
+        const written = (lines: string[]) =>
+          kind === "ideas" ? { body: lines.join("\n\n") } : { partes: lines.map((texto) => ({ texto })) };
+        const [old, recent] = [
+          ["Uno viejo acá.", LAST],
+          ["Uno nuevo acá.", LAST],
+        ];
+        const theirs = "Frase de la otra pestaña.";
+        let id = `20261229-1${name === "webkit" ? 1 : 0}0005`;
+        let document = `/api/preproduction/scripts/${id}`;
+        if (kind === "ideas") {
+          const data = { title: `Dos pestañas en ${name}`, ...written(old) };
+          ({ id } = await (await page.request.post(`${app.url}/api/ideas`, { data, headers: asClaude })).json());
+          document = `/api/ideas/${id}`;
+          await page.request.patch(app.url + document, { data: written(recent), headers: asClaude });
+        } else
+          for (const lines of [old, recent])
+            await page.request.put(app.url + document, { data: script(lines), headers: asClaude });
+        await page.goto(kind === "ideas" ? `${app.url}/ideas` : `${app.url}/preproduction#/g/${id}`);
+        await page
+          .getByRole("button", { name: kind === "ideas" ? `Versiones de «Dos pestañas en ${name}»` : /^Versiones, V2/ })
+          .press("Enter");
+        const dialog = dialogOf(page);
+        const recoverOld = () => dialog.getByRole("button", { name: "Recuperar de V1" }).first().press("Enter");
+        await comparePair(page, "1", "2");
+        await recoverOld();
+        await dialog.getByText("Todavía no se guardó nada.").waitFor();
+        const title = dialog.getByRole("heading", { name: "Recuperar una frase de V1" });
+        expect(await title.evaluate((heading) => heading === heading.ownerDocument.activeElement)).toBe(true);
+
+        const data = written([theirs, ...recent]);
+        if (kind === "ideas") await page.request.patch(app.url + document, { data, headers: asClaude });
+        else await page.request.put(app.url + document, { data: script([theirs, ...recent]), headers: asClaude });
+        // back to this tab: the page brings the versions again
+        await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+        await dialog.getByText("El documento cambió mientras elegías.").waitFor();
+        expect(await dialog.getByRole("button", { name: /^Guardar como V/ }).count(), `${issue}`).toBe(0);
+        await dialog.getByRole("button", { name: "Ver cómo está ahora" }).press("Enter");
+        await comparePair(page, "1", "3");
+        await recoverOld();
+
+        const gate: { open?: () => void } = {};
+        const held = new Promise<void>((resolve) => (gate.open = resolve));
+        await page.route(`**/api/history/${kind}/*/apply`, async (route) => {
+          if (!route.request().postDataJSON().preview) await held;
+          await route.continue();
+        });
+        await dialog.getByRole("button", { name: "Guardar como V4" }).press("Enter");
+        await dialog.getByRole("button", { name: "Guardando…" }).waitFor();
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(400);
+        expect(await dialog.isVisible(), `${issue}`).toBe(true);
+        gate.open?.();
+        await dialog.getByText("Guardaste V4.").waitFor();
+        const { content } = await read(page, `/api/history/${kind}/${id}/4`);
+        expect(linesOf(content), `${issue}`).toEqual([theirs, ...old]);
+      } finally {
+        await browser.close();
+      }
+    },
+    60_000,
+  );
+
+  it("abre las versiones recién cuando se guardó lo último que se escribió", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: COMPUTER });
+      page.setDefaultTimeout(10_000);
+      const id = `20261229-1${name === "webkit" ? 1 : 0}0006`;
+      const path = `/api/preproduction/scripts/${id}`;
+      await page.request.put(app.url + path, { data: script([FIRST, LAST]), headers: asClaude });
+      await page.goto(`${app.url}/preproduction#/g/${id}`);
+      let refuse = false;
+      await page.route(`**${path}`, async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        if (refuse) return route.abort();
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        return route.continue();
+      });
+      const line = page.getByRole("textbox", { name: "Línea 1", exact: true });
+      await line.fill("Esto se guarda despacio.");
+      await page.getByRole("button", { name: /^Versiones, V1/ }).press("Enter");
+      const dialog = dialogOf(page);
+      await dialog.waitFor();
+      expect((await read(page, path)).partes[0].texto, `${issue}`).toBe("Esto se guarda despacio.");
+      await dialog.getByText("Esto se guarda despacio").first().waitFor();
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+
+      // what is only on screen would look saved in the comparison
+      refuse = true;
+      await line.fill("Esto no se pudo guardar.");
+      await page.getByRole("button", { name: /^Versiones, V1/ }).press("Enter");
+      await page.waitForTimeout(1200);
+      expect(await dialog.count(), `${issue}`).toBe(0);
+      expect(await line.innerText()).toBe("Esto no se pudo guardar.");
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
+
+  it("avisa antes de guardar qué relación ya no se puede recuperar", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: PHONE });
+      page.setDefaultTimeout(10_000);
+      const create = async (data: object) =>
+        (await page.request.post(`${app.url}/api/ideas`, { data, headers: asClaude })).json();
+      const related = await create({ title: "La que se borra", body: "Una." });
+      const { id } = await create({
+        title: `Con relación en ${name}`,
+        body: "Con vínculo.",
+        links: [{ id: related.id, kind: "related" }],
+      });
+      await page.request.patch(`${app.url}/api/ideas/${id}`, {
+        data: { body: "Sin él.", links: [] },
+        headers: asClaude,
+      });
+      await page.request.delete(`${app.url}/api/ideas/${related.id}`);
+      await page.goto(`${app.url}/ideas`);
+      await page.getByRole("button", { name: `Versiones de «Con relación en ${name}»` }).press("Enter");
+      const dialog = dialogOf(page);
+      await comparePair(page, "1", "2");
+      await dialog.getByRole("button", { name: "Recuperar V1 entera" }).press("Enter");
+      await dialog.getByText("Hay algo que ya no se puede recuperar.").waitFor();
+      await expect.poll(() => dialog.getByText("El vínculo con una idea borrada").count(), { message: issue }).toBe(1);
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
+
   it("deja el borrador igual si no se puede traer una versión y sigue al reintentar", async () => {
     const browser = await engine.launch();
     try {
