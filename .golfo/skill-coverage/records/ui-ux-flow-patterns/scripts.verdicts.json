@@ -6,24 +6,27 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/script-filler",
-      "commit": "1445d096a5f7c649d87feec378e203363ae10843",
+      "branch": "feature/reading-observations",
+      "commit": "158bcd915c1463aa4943e54064effaccb3a87638",
       "files": {
-        "reloop/web/src/app/routes/preproduction/version-verdict.tsx": "30e641a6c5e00bf0",
-        "reloop/web/src/server/storage/script-verdicts.ts": "8f5deb2b1d54f237",
-        "reloop/web/src/comun/script-verdicts.ts": "e2b9670b38432ba4",
+        "reloop/web/src/app/routes/preproduction/version-verdict.tsx": "4a8df63284846f8c",
+        "reloop/web/src/server/storage/script-verdicts.ts": "e1db157b4187cd3a",
+        "reloop/web/src/comun/script-verdicts.ts": "f723f659f5570c75",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
+        "reloop/web/src/ui/collapsible.tsx": "b62816f152df998c",
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/scripts.ts": "101b094619937af4",
+        "reloop/web/src/app/routes/preproduction/reading-notes.ts": "0a600e01a061b222",
         "reloop/web/src/comun/document-diff.ts": "52dca82cf11cec92",
         "reloop/web/src/server/env.ts": "ed7cfd6fdb0955a6",
         "reloop/web/src/server/http.ts": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/storage/preproduction.ts": "6cbdc5adbda7c4b5",
-        "reloop/web/src/server/storage/script-signals.ts": "a2658651b53e9187",
+        "reloop/web/src/server/storage/script-signals.ts": "979ab83582138821",
         "reloop/web/src/server/storage/short-text.ts": "f518824457a4361c",
-        "reloop/web/src/comun/script-signals.ts": "0fce9d058247be43",
+        "reloop/web/src/comun/script-signals.ts": "afd622e8670300bb",
         "reloop/web/src/ui/reui/button.tsx": "40fb68c8bacbc80b",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
+        "reloop/web/src/ui/reui/collapsible.tsx": "980805039df3835b",
         "reloop/web/src/app/api/api-client.ts": "68b3c1b024cd9446",
         "reloop/web/src/server/storage/script-resources.ts": "79e161d85cdc974b",
         "reloop/web/src/comun/document-pieces.ts": "c7d42693c5d38434",
@@ -114,30 +117,34 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:707e46a042f78b5f25afabd0112fdffa5161c14a32c97693cb02f47e8deec3d6",
+      "fingerprint": "sha256:4369b57efa0bdd45d897c0aae16be7712ad493c2c29b5d4c36dd8f401a1b27e8",
       "inputs": {
-        "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*": "30e641a6c5e00bf0",
-        "pkg:@tanstack/react-query": "a5c417054f869e77",
-        "reloop/web/src/server/storage/script-verdicts.ts#*": "8f5deb2b1d54f237",
-        "reloop/web/src/comun/script-verdicts.ts#*": "e2b9670b38432ba4",
-        "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
+        "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*": "4a8df63284846f8c",
         "pkg:react": "8564c18c9e62c01d",
+        "pkg:@tanstack/react-query": "a5c417054f869e77",
+        "pkg:lucide-react": "c9f8c585b62b74c0",
+        "pkg:cn": "e575d68641da9c15",
+        "reloop/web/src/server/storage/script-verdicts.ts#*": "e1db157b4187cd3a",
+        "reloop/web/src/comun/script-verdicts.ts#*": "f723f659f5570c75",
+        "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
+        "reloop/web/src/ui/collapsible.tsx#*": "b62816f152df998c",
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/scripts.ts#*": "101b094619937af4",
+        "reloop/web/src/app/routes/preproduction/reading-notes.ts#*": "0a600e01a061b222",
         "reloop/web/src/comun/document-diff.ts#*": "52dca82cf11cec92",
         "reloop/web/src/server/env.ts#*": "ed7cfd6fdb0955a6",
         "pkg:@cloudflare/workers-types": "6b2caf59958d9ad1",
         "reloop/web/src/server/http.ts#*": "0b2e3c58c7e2d53d",
         "pkg:hono": "74d5dd0c7aebb9b3",
         "reloop/web/src/server/storage/preproduction.ts#*": "6cbdc5adbda7c4b5",
-        "reloop/web/src/server/storage/script-signals.ts#*": "a2658651b53e9187",
+        "reloop/web/src/server/storage/script-signals.ts#*": "979ab83582138821",
         "reloop/web/src/server/storage/short-text.ts#*": "f518824457a4361c",
-        "reloop/web/src/comun/script-signals.ts#*": "0fce9d058247be43",
+        "reloop/web/src/comun/script-signals.ts#*": "afd622e8670300bb",
         "reloop/web/src/ui/reui/button.tsx#*": "40fb68c8bacbc80b",
         "pkg:class-variance-authority": "b91b4fa8abf17a6e",
-        "pkg:cn": "e575d68641da9c15",
         "pkg:radix-ui": "899de3bc74ad445f",
         "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
+        "reloop/web/src/ui/reui/collapsible.tsx#*": "980805039df3835b",
         "reloop/web/src/app/api/api-client.ts#*": "68b3c1b024cd9446",
         "reloop/web/src/server/storage/script-resources.ts#*": "79e161d85cdc974b",
         "reloop/web/src/comun/document-pieces.ts#*": "c7d42693c5d38434",
@@ -234,77 +241,50 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T06:37:46.737Z",
+        "recordedAt": "2026-12-29T08:38:12.121Z",
         "source": "attested",
-        "summary": "Sugerencia inline bajo su frase. Sin señales, mientras carga o si falla la lectura no ocupa lugar; el reintento ya lo ofrece el dictamen. No bloquea ni usa color solo."
+        "summary": "Los enlaces a cada frase llevan ícono y conservan su nombre."
       },
       {
-        "command": "sh -c 'cd reloop && node_modules/.bin/vitest run tests/layout/script-verdicts tests/server/script-verdicts'",
-        "durationMs": 14429,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/layout/script-verdicts.test.ts",
+        "durationMs": 16420,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "9683b5b64d24c66d6b331be847f0df23bd87feb94cc9d22458b51e88b21a00d3",
-        "recordedAt": "2026-12-29T06:38:01.224Z",
+        "outputSha256": "2272d2816f0a52aea8c6bd96639eeca0cd2415e5a92c2d562ef54be84c35856c",
+        "recordedAt": "2026-12-29T08:38:28.602Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T06:38:01.284Z",
+        "recordedAt": "2026-12-29T08:38:28.661Z",
         "source": "attested",
-        "summary": "Celular de 375 px con teclado: la sugerencia aparece bajo su frase, se va con la primera tecla y vuelve al deshacer, sin desborde.",
-        "tool": "Playwright: Chromium y WebKit"
+        "summary": "Recorrido con teclado a 375 y 1280 px.",
+        "tool": "Playwright con Chromium y WebKit"
       }
     ],
-    "limitations": [
-      "Sin lector de pantalla real."
-    ],
+    "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T06:38:01.388Z",
+    "recordedAt": "2026-12-29T08:38:28.762Z",
     "result": "verified",
-    "runId": "20261229T063746Z-0c8af2",
+    "runId": "20261229T083812Z-067f73",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
-        "5 relevant change(s) since the verified run"
+        "1 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
-          "change": "added",
-          "key": "reloop/web/src/comun/script-signals.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
           "change": "modified",
-          "key": "reloop/web/src/comun/script-verdicts.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/preproduction.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/storage/script-signals.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
+          "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
           "reason": "visible or interactive code changed"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/comun/script-signals.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/routes/preproduction.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/script-signals.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it"
+        "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
@@ -321,6 +301,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "report": "runs/20261229T063746Z-0c8af2.json"
+    "summary": "Los enlaces a cada frase llevan ícono y conservan su nombre.",
+    "report": "runs/20261229T083812Z-067f73.json"
   }
 }

@@ -59,8 +59,21 @@ def _report(verifier, packet):
     return report
 
 
+def reading_notes(reading):
+    """What the page places next to each phrase. Copy only known fields, so nothing else leaves the work folder."""
+    observations = []
+    for sent in reading["observations"]:
+        opening = OPENING_NUMBER.fullmatch(sent["at"])
+        observations.append({**{key: sent[key] for key in ("field", "quote", "kind", "reason", "fix")},
+                             **({"at": "G", "opening": int(opening[1])} if opening else {"at": sent["at"]})})
+    impressions = {OPENING_NUMBER.fullmatch(at)[1]: {key: first[key] for key in ("understood", "expects", "leave")}
+                   for at, first in reading["firstImpressions"].items()}
+    return {"observations": observations, "impressions": impressions, "blind": reading["blind"],
+            "missing": reading["pendingScores"]}
+
+
 def reading_verdict(report, review):
-    """The outcome of a finished independent reading, without its notes or evidence. None when nobody read it."""
+    """The outcome of a finished independent reading, without its evidence. None when nobody read it."""
     reading = report.get("reading")
     if not isinstance(reading, dict) or not reading.get("critique"):
         return None
@@ -69,7 +82,8 @@ def reading_verdict(report, review):
     score = reading.get("score")
     evidence = hashlib.sha256(json.dumps(review, sort_keys=True).encode()).hexdigest()
     return {"fingerprint": report["fingerprint"], "evidence": evidence, "decision": reading["decision"],
-            "score": None if score is None else float(score), "best": int(best[1]) if best else None}
+            "score": None if score is None else float(score), "best": int(best[1]) if best else None,
+            **reading_notes(reading)}
 
 
 def verify_script(work_folder, script, openings, pace, notices, review_path, check_only):
@@ -91,7 +105,11 @@ def verify_script(work_folder, script, openings, pace, notices, review_path, che
     if report["errors"]:
         message = "\n".join(report["errors"])
         raise ScriptReviewError(f"✗ Guion sin guardar. Corregí la revisión local y repetí con --check y --review.\n{message}")
+    try:
+        verdict = reading_verdict(report, review)
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        raise ScriptReviewError(f"✗ No lo guardé. La lectura que devolvió {VERIFIER} está incompleta. {SETUP_HINT}") from error
     console = Console()
     for warning in report["warnings"]:
         console.status("warn", warning)
-    return review, reading_verdict(report, review)
+    return review, verdict

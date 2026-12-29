@@ -51,7 +51,8 @@ import { CopyableText } from "./copyable-text.tsx";
 import { usePostDescription } from "./use-post-description.ts";
 import { ReadingTime, ScriptDurations } from "./script-durations.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
-import { PassageSignals } from "./passage-signals.tsx";
+import { PassageNotes } from "./passage-notes.tsx";
+import type { PassagePlace } from "./reading-notes.ts";
 import { VersionVerdict } from "./version-verdict.tsx";
 import { AskClaudeButton } from "./ask-claude-button.tsx";
 import { descriptionRequest, promisesResources, resourceRequest } from "./recording-model.ts";
@@ -263,6 +264,12 @@ export function ScriptEditor({
     (script.variantes ?? []).map((saved) => plainTextOf(saved.dice)),
   );
   const variantFilled = variantTexts.map(Boolean);
+  const [shownPassage, setShownPassage] = useState<PassagePlace | null>(null);
+  const passageJump = { place: shownPassage, arrived: () => setShownPassage(null) };
+  function showPassage(place: PassagePlace): void {
+    if (place.at === "D") onUnfold({ details: true, panel: "description" });
+    setShownPassage(place);
+  }
   const [reading, setReading] = useState<ReadingScript | null>(null);
   /** «Movimiento de cámara» open: the lines as they were on screen and the phrase and shot it opened on. */
   const [camera, setCamera] = useState<{ lines: CameraLine[]; start: string } | null>(null);
@@ -956,6 +963,9 @@ export function ScriptEditor({
                   onCommit={postDescription.flush}
                   onCopy={() => void copyDescription()}
                 />
+                {shortText ? (
+                  <PassageNotes script={reviewed} at="D" unsaved={sharedTextUnsaved} jump={passageJump} />
+                ) : null}
                 <div>
                   <AskClaudeButton
                     disabled={!online || afterSave !== null || askingClaude}
@@ -1063,7 +1073,12 @@ export function ScriptEditor({
               ) : (
                 <PhraseLabel name="Gancho" />
               )}
-              <VersionVerdict script={reviewed} opening={1} unsaved={sharedTextUnsaved || hookUnsaved} />
+              <VersionVerdict
+                script={reviewed}
+                opening={1}
+                unsaved={sharedTextUnsaved || hookUnsaved}
+                onShow={showPassage}
+              />
               <PhraseWithCamera
                 phraseName="el gancho"
                 shotCount={hookShots.length}
@@ -1080,7 +1095,13 @@ export function ScriptEditor({
                   onLeave={() => void saveTexts()}
                 />
               </PhraseWithCamera>
-              <PassageSignals script={reviewed} at="G" opening={1} unsaved={sharedTextUnsaved || hookUnsaved} />
+              <PassageNotes
+                script={reviewed}
+                at="G"
+                opening={1}
+                unsaved={sharedTextUnsaved || hookUnsaved}
+                jump={passageJump}
+              />
               <DeliveryNote note={chosenHook?.como_decirlo} shown={deliveryShown} />
               <PhraseReview
                 tools={reviewTools}
@@ -1121,6 +1142,7 @@ export function ScriptEditor({
                         />
                         {!empty ? (
                           <VersionVerdict
+                            onShow={showPassage}
                             script={reviewed}
                             opening={number}
                             unsaved={
@@ -1147,7 +1169,8 @@ export function ScriptEditor({
                             onLeave={() => void saveVariants()}
                           />
                         </PhraseWithCamera>
-                        <PassageSignals
+                        <PassageNotes
+                          jump={passageJump}
                           script={reviewed}
                           at="G"
                           opening={number}
@@ -1215,7 +1238,7 @@ export function ScriptEditor({
                     onLeave={() => void saveTexts()}
                   />
                 </PhraseWithCamera>
-                <PassageSignals script={reviewed} at={`B${index + 1}`} unsaved={sharedTextUnsaved} />
+                <PassageNotes script={reviewed} at={`B${index + 1}`} unsaved={sharedTextUnsaved} jump={passageJump} />
                 <DeliveryNote note={script.partes[index]?.como_decirlo} shown={deliveryShown} />
                 <PhraseReview
                   tools={reviewTools}
@@ -1249,7 +1272,7 @@ export function ScriptEditor({
                     onLeave={() => void saveTexts()}
                   />
                 </PhraseWithCamera>
-                <PassageSignals script={reviewed} at="C" unsaved={sharedTextUnsaved} />
+                <PassageNotes script={reviewed} at="C" unsaved={sharedTextUnsaved} jump={passageJump} />
                 <DeliveryNote note={script.cierre_como_decirlo} shown={deliveryShown} />
                 <PhraseReview
                   tools={reviewTools}

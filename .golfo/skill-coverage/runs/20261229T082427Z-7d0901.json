@@ -1,0 +1,129 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/reading-observations",
+    "commit": "d6a9662434ab8061002dc685945fd1e405a69252",
+    "fingerprint": "sha256:c070b1e7c6ca44aad76ce0b409520b9235f039a68ba64ea9449a0814b239363e",
+    "uncommittedFiles": [],
+    "fileCount": 107,
+    "inputCount": 115
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T08:24:27.490Z",
+      "source": "attested",
+      "summary": "Primera impresión, observaciones por tipo y enlace a cada frase. Una nota ausente dice qué falta."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/server/script-verdicts.test.ts tests/layout/script-verdicts.test.ts",
+      "durationMs": 15765,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "fb428d9d98ad17a586bd1df566c802c380891f4ebe68ee76ef6e6c69424a8ee0",
+      "recordedAt": "2026-12-29T08:24:43.317Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T08:24:43.375Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T08:24:43.475Z",
+  "result": "verified",
+  "runId": "20261229T082427Z-7d0901",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "9 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "pkg:lucide-react",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/preproduction/reading-notes.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/script-signals.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/script-verdicts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-signals.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/collapsible.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/collapsible.tsx#*",
+        "reason": "code added"
+      }
+    ],
+    "suggestedScope": [
+      "package lucide-react",
+      "reloop/web/src/app/routes/preproduction/reading-notes.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file)",
+      "reloop/web/src/comun/script-signals.ts (whole file)",
+      "reloop/web/src/comun/script-verdicts.ts (whole file)",
+      "reloop/web/src/server/storage/script-signals.ts (whole file)",
+      "reloop/web/src/server/storage/script-verdicts.ts (whole file)",
+      "reloop/web/src/ui/collapsible.tsx (whole file)",
+      "reloop/web/src/ui/reui/collapsible.tsx (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Primera impresión, observaciones por tipo y enlace a cada frase. Una nota ausente dice qué falta.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T08:24:27.428Z",
+  "unitId": "scripts.verdicts"
+}

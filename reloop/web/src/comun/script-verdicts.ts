@@ -12,6 +12,44 @@ export type VerdictDecision = (typeof VERDICT_DECISIONS)[number];
 /** Only these say a version can be recorded. A high score never does it on its own. */
 export const isApproved = (decision: VerdictDecision) => decision === "candidate" || decision === "priority";
 
+/** An error checked against a source, what the reader thinks, or a prediction nobody has measured. */
+export const OBSERVATION_KINDS = ["error", "editorial", "estimate"] as const;
+export type ObservationKind = (typeof OBSERVATION_KINDS)[number];
+/** Where the words are: what is said, the card on screen or what the camera shows. */
+export const OBSERVATION_FIELDS = ["text", "card", "shot"] as const;
+
+/** What a reading found in one passage. How it was checked and who read it stay in the work folder. */
+export interface ReadingObservation {
+  /** `G` is an opening, `B1` the first line of the body, `C` the closing and `D` the description of a short text. */
+  at: string;
+  /** Which opening, only with `G`. The rest is shared by every version. */
+  opening?: number;
+  field: (typeof OBSERVATION_FIELDS)[number];
+  /** The literal phrase. */
+  quote: string;
+  kind: ObservationKind;
+  reason: string;
+  fix: string;
+}
+
+/** What an opening said to someone before they knew the rest. */
+export interface FirstImpression {
+  understood: string;
+  expects: string;
+  leave: string;
+}
+
+/** What a reading leaves for the page. */
+export interface ReadingNotes {
+  observations: ReadingObservation[];
+  /** By the number of the opening. */
+  impressions: Record<string, FirstImpression>;
+  /** The first impression came from someone who knew nothing of the script. */
+  blind: boolean;
+  /** Criteria nobody could judge. While there is one, there is no score. */
+  missing: string[];
+}
+
 export interface ScriptVersion {
   /** 1 is the opening of the script, then the extra ones in their order. */
   opening: number;
@@ -20,7 +58,7 @@ export interface ScriptVersion {
   parts: { opening: string; body: string; closing: string; brief: string };
 }
 
-export interface ScriptVerdict {
+export interface ScriptVerdict extends ReadingNotes {
   id: string;
   at: string;
   /** The revision of the history that was read. */
@@ -32,7 +70,7 @@ export interface ScriptVerdict {
   /** Words per second the times were estimated with. */
   pace: number | null;
   decision: VerdictDecision;
-  /** Out of ten, or null when a criterion could not be judged. */
+  /** Out of ten, or null when a criterion could not be judged (`missing`). */
   score: number | null;
   /** The opening the reader would keep. */
   best: number | null;
@@ -41,7 +79,7 @@ export interface ScriptVerdict {
 
 export interface ScriptVersionStatus extends ScriptVersion {
   /** The last verdict over this exact version, or null when nobody read it as it is now. */
-  verdict: Omit<ScriptVerdict, "versions"> | null;
+  verdict: (Omit<ScriptVerdict, "versions" | "impressions"> & { impression: FirstImpression | null }) | null;
   /** Passages of this exact version that may add nothing. */
   signals: ScriptSignal[];
 }
@@ -55,7 +93,7 @@ export interface ScriptVerdicts {
 }
 
 /** What the kit sends after saving a script that was read. */
-export interface VerdictRequest {
+export interface VerdictRequest extends ReadingNotes {
   editado_base: number;
   fingerprint: string;
   evidence?: string | null;

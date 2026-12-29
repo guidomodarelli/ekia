@@ -1,0 +1,79 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/reading-observations",
+    "commit": "158bcd915c1463aa4943e54064effaccb3a87638",
+    "fingerprint": "sha256:4369b57efa0bdd45d897c0aae16be7712ad493c2c29b5d4c36dd8f401a1b27e8",
+    "uncommittedFiles": [],
+    "fileCount": 107,
+    "inputCount": 115
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T08:38:12.121Z",
+      "source": "attested",
+      "summary": "Los enlaces a cada frase llevan ícono y conservan su nombre."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/layout/script-verdicts.test.ts",
+      "durationMs": 16420,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "2272d2816f0a52aea8c6bd96639eeca0cd2415e5a92c2d562ef54be84c35856c",
+      "recordedAt": "2026-12-29T08:38:28.602Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T08:38:28.661Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T08:38:28.762Z",
+  "result": "verified",
+  "runId": "20261229T083812Z-067f73",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "1 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Los enlaces a cada frase llevan ícono y conservan su nombre.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T08:38:12.059Z",
+  "unitId": "scripts.verdicts"
+}
