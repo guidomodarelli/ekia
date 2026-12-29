@@ -74,7 +74,8 @@ export function withoutWaiting(messages: ChatMessage[]): ChatMessage[] {
 
 /**
  * The person asks again: what was cancelled, or what waits for an assistant that is no longer the chosen one. It is a
- * new request, so an answer already on its way to the previous one is refused.
+ * new request, so an answer already on its way to the previous one is refused. What already waited after it for the same
+ * assistant is one too: the answer being written did not read the message that joins it.
  *
  * @throws a 409 when there is nothing to ask again.
  */
@@ -83,8 +84,10 @@ export function askedAgain(messages: ChatMessage[], body: unknown): ChatMessage[
   const elsewhere = waitingMessages(messages).filter((message) => (message.provider ?? provider) !== provider);
   const again = new Set([...elsewhere, ...cancelledMessages(messages)].map(({ id }) => id));
   if (!again.size) return fail(409, NOTHING_CANCELLED);
+  const first = messages.findIndex(({ id }) => again.has(id));
+  const joined = new Set(waitingFor(messages.slice(first), provider));
   return messages.map((message) => {
-    if (!again.has(message.id)) return message;
+    if (!again.has(message.id)) return joined.has(message) ? { ...message, request: newContentId() } : message;
     const { cancelled: _cancelled, ...asked } = message;
     return { ...asked, provider, request: newContentId() };
   });

@@ -153,6 +153,17 @@ describe("the conversation about a script", () => {
     const [, answered] = await post(id, "/reply", { answers: moved!.answers, message: "De ChatGPT" });
     expect(answered.messages.at(-1)).toMatchObject({ provider: "codex", answers: ["f00000000001"] });
     expect(await chat()).toBeUndefined();
+
+    // a message that joins what the other one is already answering: that answer did not read it
+    await say(id, "f00000000003", "Después para Claude");
+    await say(id, "f00000000004", "Después para ChatGPT", "codex");
+    const reading = await chat();
+    expect(reading!.waiting).toEqual(["f00000000004"]);
+    await post(id, "/retry", { provider: "codex" });
+    expect(await post(id, "/reply", { answers: reading!.answers, message: "Sin leer el otro" })).toEqual(
+      ALREADY_ANSWERED,
+    );
+    expect(await chat()).toMatchObject({ waiting: ["f00000000003", "f00000000004"] });
     await choose("claude");
   });
 
