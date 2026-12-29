@@ -221,6 +221,31 @@ async function substitutionBatch(body: string[], changes: [line: number, quote: 
 }
 
 describe("a batch of comments", () => {
+  it.each([0, 1, null])("tracks identical lines when picking %s or the whole proposal", async (picked) => {
+    const line = "Abrí la planilla.";
+    const replacement = "Abrí el archivo.";
+    const { id, comments, proposal } = await substitutionBatch(
+      [line, line],
+      [
+        [0, line, replacement],
+        [1, line, replacement],
+      ],
+    );
+    const applied = await apply(id, { candidate: proposal.id }, picked === null ? {} : { picks: [over(picked)] });
+    expect(applied.comments).toEqual(picked === null ? { resolved: 2, left: 0 } : { resolved: 1, left: 1 });
+    const after = await commentsOf(id);
+    for (const [index, own] of comments.entries())
+      expect(byId(after, own).resolved?.revision).toBe(
+        picked === null || picked === index ? applied.revision.number : undefined,
+      );
+    await apply(id, { revision: 1 }, { picks: [over(picked ?? 0)] });
+    const partial = await commentsOf(id);
+    expect(byId(partial, comments[0]!).resolved).toBeUndefined();
+    expect(byId(partial, comments[1]!).resolved?.revision).toBe(picked === null ? applied.revision.number : undefined);
+    await apply(id, { revision: 1 });
+    expect((await commentsOf(id)).map((one) => one.resolved)).toEqual([undefined, undefined]);
+  });
+
   it.each([
     { picked: 0, texts: ["archivo", "documento"] },
     { picked: 1, texts: ["archivo", "documento"] },
@@ -392,16 +417,22 @@ describe("a batch of comments", () => {
   });
 });
 
-it.each([0, 1])("resolves just sentence %i in an idea with the same substitution twice", async (picked) => {
-  const body = "Abrí la planilla. Cerrá la planilla.";
+it.each([
+  { picked: 0, twins: false },
+  { picked: 1, twins: false },
+  { picked: 0, twins: true },
+  { picked: 1, twins: true },
+  { picked: null, twins: true },
+])("tracks a repeated change in an idea (pick $picked, identical sentences $twins)", async ({ picked, twins }) => {
+  const body = twins ? "Abrí la planilla. Abrí la planilla." : "Abrí la planilla. Cerrá la planilla.";
   const idea = await ok<Idea>("POST", "/api/ideas", { title: "Las planillas", body }, asClaude);
   const path = pathOf(idea.id, "ideas");
   const { version } = await historyOf(idea.id, "ideas");
-  const quote = "planilla";
+  const quote = twins ? "Abrí la planilla." : "planilla";
   const comments: string[] = [];
-  for (const from of [letters(body).indexOf(quote), letters(body).lastIndexOf(quote)]) {
+  for (const from of [letters(body).indexOf(letters(quote)), letters(body).lastIndexOf(letters(quote))]) {
     const before = letters(body).slice(0, from);
-    const after = letters(body).slice(from + quote.length);
+    const after = letters(body).slice(from + letters(quote).length);
     const place = { field: "body", before, after, version, alone: false };
     const sent = { id: newId(), text: "Cambiá el nombre.", quote, place };
     await ok("POST", `${path}/comments`, sent);
@@ -410,18 +441,26 @@ it.each([0, 1])("resolves just sentence %i in an idea with the same substitution
   const message = newId();
   const chat = `/api/ideas/${idea.id}`;
   await ok("POST", `${chat}/messages`, { id: message, text: "Resolvelos", provider: "claude", comments });
-  const resolve = comments.map((one) => ({ comments: [one], text: "archivo" }));
+  const resolve = comments.map((one) => ({ comments: [one], text: twins ? "Abrí el archivo." : "archivo" }));
   const { messages } = await ok<Idea>("POST", `${chat}/reply`, { answers: message, message: "Va.", resolve }, asClaude);
   const applied = await ok<Applied>("POST", `${path}/apply`, {
     request: newId(),
     expected: (await historyOf(idea.id, "ideas")).version,
     source: { candidate: messages.at(-1)!.proposal },
-    picks: [{ ...over(picked), list: "body" }],
+    picks: picked === null ? undefined : [{ ...over(picked), list: "body" }],
   });
-  expect(applied.comments).toEqual({ resolved: 1, left: 1 });
+  expect(applied.comments).toEqual(picked === null ? { resolved: 2, left: 0 } : { resolved: 1, left: 1 });
   const after = await commentsOf(idea.id, "ideas");
-  expect(byId(after, comments[picked]!).resolved?.revision).toBe(applied.revision.number);
-  expect(byId(after, comments[1 - picked]!).resolved).toBeUndefined();
+  for (const [index, own] of comments.entries())
+    expect(byId(after, own).resolved?.revision).toBe(
+      picked === null || picked === index ? applied.revision.number : undefined,
+    );
+  await ok("POST", `${path}/apply`, {
+    request: newId(),
+    expected: (await historyOf(idea.id, "ideas")).version,
+    source: { revision: 1 },
+  });
+  expect((await commentsOf(idea.id, "ideas")).map((one) => one.resolved)).toEqual([undefined, undefined]);
 });
 
 it("an idea keeps its comments the same way, and forgets them with it", async () => {

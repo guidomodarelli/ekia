@@ -2,7 +2,7 @@
  * The proposals Faro answers with: other words for a selection, a whole idea written again or several takes on the same
  * request. One about the words a person selected can only change those words.
  */
-import { piecesOf } from "../../comun/document-pieces.ts";
+import { piecesOf, type PieceList } from "../../comun/document-pieces.ts";
 import { newContentId } from "../../comun/content-id.ts";
 import type { ChatMessage } from "../../comun/document-chat.ts";
 import {
@@ -325,13 +325,16 @@ function passageOf(kind: DocumentKind, place: FoundPlace) {
   const { field, from, to } = place;
   if (kind === "ideas" && field.id === "body") {
     let start = 0;
-    for (const sentence of piecesOf(kind, { body: field.text }).lists.body ?? []) {
+    for (const [index, sentence] of (piecesOf(kind, { body: field.text }).lists.body ?? []).entries()) {
       const end = start + sentence.text.length;
-      if (start <= from && to <= end) return { start, end };
+      if (start <= from && to <= end) return { start, end, unit: { list: "body" as const, from: index } };
       start = end;
     }
   }
-  return { start: 0, end: field.text.length };
+  const [part, number = "1"] = field.id.split("-");
+  const list: PieceList = part === "hook" ? "openings" : part === "body" ? "lines" : "closings";
+  const unit = kind === "scripts" ? ({ list, from: Number(number) - 1 } as const) : undefined;
+  return { start: 0, end: field.text.length, unit };
 }
 
 /** One proposal with what answers the comments. Each change keeps which ones it is for. */
@@ -349,7 +352,7 @@ async function proposeForComments(
     changes.map(({ comments, place, quote, text }) => {
       const { field } = place;
       const part = partOf(field.id);
-      const { start, end } = passageOf(kind, place);
+      const { start, end, unit } = passageOf(kind, place);
       const together = changes.filter(
         ({ place: other }) => other.field.id === field.id && start <= other.from && other.to <= end,
       );
@@ -368,7 +371,9 @@ async function proposeForComments(
         from = phrase(field.text);
         to = phrase(written);
       }
-      return { comments, change: { part, from, to, left: count(from), there: count(to) } };
+      const there = count(to);
+      const repeated = unit && alone !== content && count(to, content) > there;
+      return { comments, change: { part, from, to, left: count(from), there, ...(repeated ? { unit } : {}) } };
     });
   return await propose(
     env,

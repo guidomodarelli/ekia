@@ -302,6 +302,7 @@ export const historyRoutes = new Hono<ReloopEnv>()
         });
       const { source } = request;
       const comments = await settleComments(c.env, revision, {
+        picks: request.picks,
         addresses:
           "candidate" in source ? (await readCandidate(c.env, kind, id, source.candidate))?.addresses : undefined,
         restored: "revision" in source ? source.revision : null,

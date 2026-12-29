@@ -33,6 +33,15 @@ const fieldNow = (lines: string[], quote: string, before: string, after: string)
 describe("a change that answers a comment", () => {
   const change = { part: "body", from: "la hora", to: "la fecha", left: 0, there: 1 };
 
+  it("identifies the chosen source even when it replaces another identical line", () => {
+    const first = { ...change, left: 1, unit: { list: "lines" as const, from: 0 } };
+    const text = script("la hora", "la fecha");
+    const help = "ERROR: se resolvió otra frase idéntica. CÓMO: revisá la selección en isChangeIn.";
+    expect(isChangeIn("scripts", text, first, [{ list: "lines", from: 0, place: { over: 1 } }]), `${help}`).toBe(true);
+    expect(isChangeIn("scripts", text, first, [{ list: "lines", from: 1, place: { over: 1 } }]), `${help}`).toBe(false);
+    expect(isChangeIn("scripts", text, first), `${help}`).toBe(false);
+  });
+
   it("is in only when the old words left and the new ones arrived", () => {
     const help =
       "ERROR: un comentario quedaría resuelto a medias. CÓMO: revisá isChangeIn en comun/document-comments.ts.";

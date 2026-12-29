@@ -4,7 +4,8 @@
  * version. Only what gets into the text resolves it, or the person by hand.
  */
 import type { ChatPlace } from "./document-chat.ts";
-import { findPlace, wordPlaces, type FoundPlace } from "./document-selection.ts";
+import { piecesOf, type Pick as PiecePick, type PieceList } from "./document-pieces.ts";
+import { findPlace, readingOf, syntaxOf, wordRanges, wordPlaces, type FoundPlace } from "./document-selection.ts";
 import { partOf, timesThere, type Protection } from "./protections.ts";
 import type { DocumentKind, RevisionAuthor, RevisionContent } from "./revisions.ts";
 
@@ -17,6 +18,8 @@ export interface CommentReply {
 
 /** The words a proposal takes away and puts for some comments, with how many times each is left in that part. */
 export interface CommentChange {
+  /** When even the whole replacement repeats, only the selected occurrence answers this comment. */
+  unit?: { list: PieceList; from: number };
   part: string;
   from: string;
   to: string;
@@ -73,8 +76,22 @@ export const MAX_COMMENTS = 200;
 export const MAX_COMMENTS_PER_REQUEST = 20;
 
 /** Whether the change is in that text. A part of it is not enough. */
-export function isChangeIn(kind: DocumentKind, content: RevisionContent, change: CommentChange): boolean {
-  const { part, from, to, left, there } = change;
+export function isChangeIn(
+  kind: DocumentKind,
+  content: RevisionContent,
+  change: CommentChange,
+  picks?: readonly PiecePick[],
+): boolean {
+  const { part, from, to, left, there, unit } = change;
+  if (unit) {
+    if (picks) {
+      if (!picks.some((pick) => "from" in pick && pick.list === unit.list && pick.from === unit.from)) return false;
+    } else {
+      // Restoring one of two identical passages must reopen only its own comment.
+      const piece = piecesOf(kind, content).lists[unit.list]?.[unit.from];
+      if (!piece || !wordRanges(readingOf(syntaxOf(kind, part), piece.text), to).length) return false;
+    }
+  }
   return (
     timesThere(kind, content, { part, quote: from }) <= left && timesThere(kind, content, { part, quote: to }) >= there
   );
