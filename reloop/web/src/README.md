@@ -223,8 +223,9 @@ Convenciones:
     leer también el desarrollo y el cierre. Renombrar el guion o cambiar su estado no invalida nada.
   - El público y las fuentes no salen de la carpeta de trabajo: el kit manda solo sus huellas (`readingBasis`).
   - Un dictamen que llega cuando el guion ya cambió queda con la versión del historial que leyó (`readText`) y no aprueba
-    la de ahora.
-  - Proteger algo no invalida la lectura. Las ideas protegidas después, o en una parte que cambió, figuran como no
+    la de ahora. Tampoco reemplaza una lectura de una versión posterior, aunque llegue después.
+  - Proteger algo no invalida la lectura. Las ideas protegidas después de leer (`readAt`, la fecha en que se escribió la
+    revisión), o en una parte que cambió, figuran como no
     comprobadas (`unchecked`).
   - Si lo elegido está dentro de un solo texto (`data-chat-field`), aparecen Mejorar, Acortar, Alternativas, Preguntar y
     «Más» (`selection-actions.tsx`). Salen de un toque y no tocan el borrador. Lo que cruza varios textos es solo una cita.
@@ -314,6 +315,7 @@ Cada medición conserva qué significa:
 - **Distribución.** Orgánica, con publicidad o las dos sin separar (`organic`, `paid`, `mixed`). Los números orgánicos y los de un anuncio de la misma publicación son dos mediciones.
 - **Ventana.** Sin período, los números van desde la publicación hasta el día en que se leyeron (`capturedAt`). Con `from` y `to`, solo cubren esos días. **Cargar otra medición** empieza sin los números anteriores. **Corregir la última** los trae.
 - **Unidad y denominador.** La retención inicial y la finalización son porcentajes de las reproducciones. En CTR y conversión se elige sobre qué se calculan (`bases`). Un porcentaje sobre cero se rechaza.
+- **Consultas y conversiones.** Pasan fuera de la red, así que cuentan para el video solo con su origen (`origins`): cómo se sabe (`kind`), la referencia que lo prueba (`reference`, sin datos personales) y cuántas lo tienen (`count`). Sin origen quedan «sin atribución», aunque hayan llegado después de publicar. Un cero no necesita origen.
 - **Procedencia.** `source` dice si se anotó a mano (`typed`), salió de una captura (`capture`) o de un archivo (`export`).
 - **Número que falta.** Cero es un número. Un campo vacío es un dato que nadie miró. `unavailable` guarda el motivo: sin permiso (`noAccess`), no corresponde (`notApplicable`) o muy pocos datos (`smallSample`).
 
@@ -334,6 +336,7 @@ Debajo de la última medición aparece la **mediana** de los videos que se puede
 - Tienen que coincidir la red, la cuenta, la distribución, para qué es y el formato. Lo que es del guion sale de la previsión del video. Una audiencia distinta también lo deja afuera.
 - Se elige la medición de cada video más cercana en días publicados. Vale una diferencia de un día o de hasta el 25 % del tiempo mayor. Los números de un período que empezó después de publicar no cuentan.
 - Hacen falta 5 videos, y 5 que tengan cada número. El tiempo medio y la finalización piden además una duración parecida. CTR y conversión, la misma base. El costo, la misma moneda.
+- De las consultas y las conversiones se comparan solo las que tienen origen. En un video para vender, `sales` dice si trajo alguna (`met`), si no se sabe de dónde vinieron (`unattributed`), si no trajo (`none`) o si falta anotarlo (`unmeasured`). No depende de las reproducciones.
 - Con menos no hay mediana. La respuesta dice qué le falta a este video (`missing`), cuántos quedaron afuera y por qué (`leftOut`) y en qué se diferencian los comparados (`differences`). La diferencia con la mediana no explica la causa ni pone una nota.
 
 Para registrar una medición, enviá `PUT` a la misma URL con la revisión leída de `history[0].revision`, o 0 para el primer registro. Los campos y sus límites están en `comun/outcomes.ts`; todos son opcionales, pero tiene que haber al menos un número o el motivo por el que falta. `retentionBySecond` arranca en el segundo 1, con `null` donde falte un dato, y `costPerCustomer` va con `currency`.

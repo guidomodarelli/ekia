@@ -4,9 +4,11 @@
  * out, each one with its reason, and without enough videos left there is no reference: only what is missing.
  */
 import {
+  attributedTo,
   basedMetrics,
   baseOf,
   metricNames,
+  originMetrics,
   replaces,
   sameContext,
   type ContextField,
@@ -37,6 +39,12 @@ export type Requirement = keyof typeof requirements;
 const requirementNames = Object.keys(requirements) as Requirement[];
 /** Why a video stays out: it says another thing, or it does not say it. */
 export type LeftOut = { field: Requirement | "audience" | "publication"; told: boolean; count: number };
+
+/**
+ * What is known of a video made to sell: `met` with at least one inquiry or sale that came from it for sure, however
+ * few views it has; `unattributed` when there are some and nobody knows where they came from.
+ */
+export type SalesState = "met" | "unattributed" | "none" | "unmeasured";
 
 export interface MeasuredVideo {
   vid: string;
@@ -72,6 +80,10 @@ export interface Reference {
     field: Partial<Record<"campaign" | "audience", string[]>>;
     untold: number;
   };
+  /** Business numbers of this video without an origin: not compared, because they may not be of this video. */
+  unattributed: Metric[];
+  /** Only for the ones made to sell. */
+  sales: SalesState | null;
   /** There were more measured videos than the ones that were read. */
   truncated?: boolean;
 }
@@ -141,6 +153,19 @@ export function medianOf(numbers: readonly number[]): number {
   return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
 
+export function salesState(values: Outcome): SalesState {
+  const measured = originMetrics.filter((metric) => values[metric] !== undefined);
+  if (!measured.length) return "unmeasured";
+  if (measured.some((metric) => attributedTo(values, metric))) return "met";
+  return measured.some((metric) => values[metric]) ? "unattributed" : "none";
+}
+
+/** The number that speaks of the video: of what happens outside the network, only the ones with an origin. */
+function numberOf(values: Outcome, metric: Metric): number | undefined {
+  const outside = originMetrics.find((name) => name === metric);
+  return outside ? attributedTo(values, outside) : values[metric];
+}
+
 /** Whether the number of another video counts the same thing as the one of this video. */
 function sameMeaning(metric: Metric, own: Reading, other: Reading): boolean {
   if (lengthMetrics.includes(metric) && !sameLength(own.seconds, other.seconds)) return false;
@@ -154,10 +179,10 @@ function numbersOf(own: Reading, others: readonly Reading[]): Pick<Reference, "m
   const metrics: ReferenceMetric[] = [];
   const unmatched: Reference["unmatched"] = [];
   for (const metric of metricNames) {
-    const value = own.values[metric];
+    const value = numberOf(own.values, metric);
     if (value === undefined) continue;
     const numbers = others.flatMap((other) => {
-      const number = other.values[metric];
+      const number = numberOf(other.values, metric);
       return number !== undefined && sameMeaning(metric, own, other) ? [number] : [];
     });
     if (numbers.length < MIN_COMPARABLE) unmatched.push({ metric, videos: numbers.length });
@@ -215,6 +240,10 @@ export function referenceOf({ history, ...video }: MeasuredVideo, others: readon
     videos: [],
     metrics: [],
     unmatched: [],
+    unattributed: originMetrics.filter(
+      (metric) => own.values[metric] && attributedTo(own.values, metric) === undefined,
+    ),
+    sales: video.intent === "vender" ? salesState(own.values) : null,
     leftOut: [],
     differences: { seconds: null, field: {}, untold: 0 },
   };

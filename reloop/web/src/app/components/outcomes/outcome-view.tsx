@@ -8,12 +8,16 @@ import {
   daysLive,
   distributions,
   metrics,
+  metricGroups,
   metricNames,
   missingReasons,
+  originKinds,
+  originMetrics,
   platforms,
   replaces,
   sources,
   type Metric,
+  type OriginMetric,
   type Outcome,
   type Results,
   type Revision,
@@ -26,6 +30,28 @@ const savedAt = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle
 
 const dateLabel = (day: string) => day.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
 
+/** How many of them came from this video for sure. Arriving afterwards does not tell. */
+function attribution(values: Outcome, key: Metric) {
+  const origin = originMetrics.some((name) => name === key) ? values.origins?.[key as OriginMetric] : undefined;
+  if (!origin) return "sin atribución";
+  return origin.count === values[key] ? "con origen comprobable" : `${show(origin.count)} con origen comprobable`;
+}
+
+/** What proves where the inquiries and the sales came from. */
+function Origins({ values }: { values: Outcome }) {
+  const told = originMetrics.flatMap((key) => (values.origins?.[key] ? [{ key, ...values.origins[key] }] : []));
+  if (!told.length) return null;
+  return (
+    <ul className="m-0 mt-2 list-none space-y-1 p-0 text-xs text-muted-foreground wrap-anywhere">
+      {told.map(({ key, kind, reference }) => (
+        <li key={key}>
+          {metrics[key]} · {originKinds[kind]}: {reference}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function measurement(values: Outcome, key: Metric) {
   const reason = values.unavailable?.[key];
   if (reason) return missingReasons[reason];
@@ -35,6 +61,7 @@ function measurement(values: Outcome, key: Metric) {
     const base = values.bases?.[based];
     return text + (base ? " sobre " + bases[base] : " sin base indicada");
   }
+  if (originMetrics.some((name) => name === key) && values[key]) return `${text}, ${attribution(values, key)}`;
   return key === "costPerCustomer" && values.currency ? text + " " + values.currency : text;
 }
 
@@ -98,6 +125,10 @@ const told = (data: Outcome | undefined, key: Metric) =>
 /** Only the numbers somebody measured, in this video or in the one next to it. */
 function Measurements({ values, peer }: { values: Outcome; peer: Results["comparable"][number] | undefined }) {
   const measured = metricNames.filter((key) => told(values, key) || told(peer?.values, key));
+  const groups = Object.entries(metricGroups).flatMap(([title, keys]: [string, readonly Metric[]]) => {
+    const rows = measured.filter((key) => keys.includes(key));
+    return rows.length ? [{ title, rows }] : [];
+  });
   const length = Math.max(values.retentionBySecond?.length ?? 0, peer?.values.retentionBySecond?.length ?? 0);
   const context = contextOf(values);
   return (
@@ -118,20 +149,34 @@ function Measurements({ values, peer }: { values: Outcome; peer: Results["compar
             ) : null}
           </tr>
         </thead>
-        <tbody>
-          {measured.map((key) => (
-            <tr key={key} className="border-b">
-              <th scope="row" className="py-2 text-left font-normal">
-                {metrics[key]}
-              </th>
-              <td className="wrap-anywhere">{measurement(values, key)}</td>
-              {peer ? (
-                <td className="font-semibold text-primary wrap-anywhere">{measurement(peer.values, key)}</td>
-              ) : null}
-            </tr>
-          ))}
-        </tbody>
+        {groups.map(({ title, rows }) => (
+          <tbody key={title}>
+            {groups.length > 1 ? (
+              <tr>
+                <th
+                  scope="rowgroup"
+                  colSpan={peer ? 3 : 2}
+                  className="pt-4 pb-1 text-left text-xs text-muted-foreground"
+                >
+                  {title}
+                </th>
+              </tr>
+            ) : null}
+            {rows.map((key) => (
+              <tr key={key} className="border-b">
+                <th scope="row" className="py-2 text-left font-normal">
+                  {metrics[key]}
+                </th>
+                <td className="wrap-anywhere">{measurement(values, key)}</td>
+                {peer ? (
+                  <td className="font-semibold text-primary wrap-anywhere">{measurement(peer.values, key)}</td>
+                ) : null}
+              </tr>
+            ))}
+          </tbody>
+        ))}
       </table>
+      <Origins values={values} />
       {length >= 2 ? (
         <RetentionCurve
           primary={values.retentionBySecond}

@@ -1,13 +1,12 @@
 """Select, verify and time authorized illustrations independently of the rendering engine."""
 from collections import defaultdict
 from dataclasses import dataclass
-from decimal import Decimal
 import json
 from math import isfinite
 import re
 
 from editorial.anchors import NEGATIONS, PHRASE_LIMIT, UNCERTAIN
-from editorial.plan import MIN_GRAPHIC_SECONDS
+from editorial.timing import CHANGED, KEPT, MIN_SCREEN_MS, REFERENCE_MS, UNRESOLVED, pause_ms
 from .beats import CONNECTORS
 from .library import PROJECT_PREFIX
 from .phrasing import synopsis_indices, windows
@@ -21,8 +20,15 @@ VERDICTS = {"literal": "literal", "acción": "action", "contradicción": "contra
             "sin_relación": "unrelated", "ambiguo": "uncertain"}
 CONTEXT_BEFORE = 4
 CONTEXT_AFTER = 2
-MIN_REPEAT_SECONDS = Decimal("1")  # Earlier changes explain the sequence. A short isolated replay adds no information.
-MIN_SCREEN_TIME = Decimal(str(MIN_GRAPHIC_SECONDS))  # The same lower bound for each change of shot.
+MIN_REPEAT_MS = 1000  # Earlier changes explain the sequence. A short isolated replay adds no information.
+PHRASE_LIMIT_MS = round(PHRASE_LIMIT * 1000)
+# "Este otro auto" brings a second one, however short the pause before it.
+ANOTHER = re.compile(r"\b(?:otr[oa]s?(?!\s+(?:vez|veces|d[ií]a|lado)\b)|another|other(?!\s+(?:day|side|hand)\b))\b"
+                     r"(?:\s+(\w+))?", re.I)
+# "Le agregás otro dato" adds something to the same query. An unknown word is taken as a second object: the camera is safe.
+PARTS = re.compile(r"(?:dato|campo|detalle|nota|comentario|mensaje|respuesta|pregunta|número|nombre|fecha|hora|horario|precio|"
+                   r"monto|foto|imagen|archivo|adjunto|línea|renglón|fila|columna|casillero|etiqueta|paso|cambio|motivo|"
+                   r"detail|field|note|comment|message|answer|question|date|price|photo|file|line|step|change)s?", re.I)
 
 
 @dataclass(frozen=True)
@@ -221,23 +227,45 @@ def _judge(model, clauses, index, item, *, isolated=False, single=False):
     return verdict
 
 
-def _span(start, end):
-    # The declared decimal times avoid counting 2.32 - 2 as less than 0.32 seconds.
-    return Decimal(str(end)) - Decimal(str(start))
-
-
 def _fits(item, start, end):
-    duration = _span(start, end)
-    return duration >= MIN_SCREEN_TIME and (item["kind"] != "video" or duration <= Decimal(str(item["duration"])))
+    duration = pause_ms(start, end)
+    return duration >= MIN_SCREEN_MS and (item["kind"] != "video" or duration <= pause_ms(0, item["duration"]))
 
 
-def _timeline(clauses, catalog, approved):
+def _same_subject(first, second):
+    """The same resource, or two states of the same object."""
+    return first["id"] == second["id"] or bool(first.get("family")) and first["family"] == second.get("family")
+
+
+def _brings_another(text, item):
+    """Whether the voice names a second object like the one on screen, and not one more thing about the same."""
+    shown = _terms(item["description"])
+    return any(not noun or not PARTS.fullmatch(noun) or noun.casefold() in shown for noun in ANOTHER.findall(text))
+
+
+def _timeline(clauses, catalog, approved, decisions):
+    """Each shot with its moment. How the subject passes from one to the next is decided here, never by the renderer."""
     inserts = []
     previous_index = None
+    replaced = False  # the voice talks about a second object and the last picture is of the first
     for index, identifier in sorted(approved.items()):
         clause = clauses[index]
         start = clause.start
-        if previous_index == index - 1 and _span(clauses[previous_index].end, start) < MIN_SCREEN_TIME:
+        following = previous_index == index - 1
+        pause = pause_ms(clauses[previous_index].end, start) if following else None
+        same = following and _same_subject(catalog[inserts[-1]["id"]], catalog[identifier])
+        if following and (replaced and same or
+                          identifier == inserts[-1]["id"] and _brings_another(clause.text, catalog[identifier])):
+            # The voice brings a second one and the pictures are of the first: the person stays on screen.
+            decisions.append({"start": start, "id": identifier, "continuity": UNRESOLVED, "pause_ms": pause})
+            replaced = True
+            previous_index = index
+            continue
+        if following:
+            decisions.append({"start": start, "id": identifier, "pause_ms": pause,
+                              "continuity": KEPT if same and pause < REFERENCE_MS else CHANGED})
+        # A breath in the middle of the same subject is time to read it. Anything else goes back to the person.
+        if following and not replaced and pause < (REFERENCE_MS if same else MIN_SCREEN_MS):
             previous = inserts[-1]
             if previous["id"] == identifier:
                 item = catalog[identifier]
@@ -246,7 +274,7 @@ def _timeline(clauses, catalog, approved):
                     previous["end"] = clause.end
                 previous_index = index
                 continue
-            if _span(previous["end"], start) < MIN_SCREEN_TIME:
+            if pause_ms(previous["end"], start) < REFERENCE_MS:
                 if _fits(catalog[previous["id"]], previous["start"], start):
                     previous["end"] = start
                 elif _fits(catalog[identifier], previous["end"], clause.end):
@@ -254,6 +282,7 @@ def _timeline(clauses, catalog, approved):
         inserts.append({"id": identifier, "start": start, "end": clause.end,
                         "reason": "Mostrar " + catalog[identifier]["description"]})
         previous_index = index
+        replaced = False
     return inserts
 
 
@@ -352,11 +381,14 @@ def _group_proposals(clauses, proposals, catalog, families, state_families):
             vocabulary[term].add(family)
     introduced = set()
     active = None
+    candidates = set()  # two objects were just named together: "lo anoto" could be either one
     for index, identifier in enumerate(proposals):
-        if index and _span(clauses[index - 1].end, clauses[index].start) >= MIN_SCREEN_TIME:
-            introduced.clear()
-            active = None
         text = clauses[index].text
+        pause = pause_ms(clauses[index - 1].end, clauses[index].start) if index else 0
+        if pause >= REFERENCE_MS:
+            introduced.clear()
+            candidates = set()
+            active = None
         item = catalog.get(identifier, {})
         family = item.get("family")
         terms = _terms(text)
@@ -375,6 +407,10 @@ def _group_proposals(clauses, proposals, catalog, families, state_families):
             introduced.add(family)
         if (item.get("kind") == "template" and family and family not in introduced
                 and not POTENTIAL.search(text)):
+            identifier = CAMERA
+        if explicit:
+            candidates = explicit if len(explicit) > 1 else set()
+        elif family in candidates:
             identifier = CAMERA
         active = family if family in mentioned or (linked and active == family) else None
         if len(explicit) == 1:
@@ -397,7 +433,7 @@ def _extend_sequences(clauses, sequences, families, camera, references):
             if left + 1 == right or not all(index in camera and clauses[index].text.endswith(",")
                                             and not _excluded(clauses[index].text) for index in middle):
                 continue
-            if any(_span(clauses[index - 1].end, clauses[index].start) >= MIN_SCREEN_TIME
+            if any(pause_ms(clauses[index - 1].end, clauses[index].start) >= REFERENCE_MS
                    for index in range(left + 1, right + 1)):
                 continue
             linked.update(middle)
@@ -429,7 +465,7 @@ def _omit_brief_repeats(clauses, catalog, approved, decisions):
             return False
         first, second = approved[left], approved[right]
         same_family = catalog[first].get("family") == catalog[second].get("family")
-        return same_family and first != second and _span(clauses[left].end, clauses[right].start) < MIN_SCREEN_TIME
+        return same_family and first != second and pause_ms(clauses[left].end, clauses[right].start) < REFERENCE_MS
 
     for index, identifier in sorted(approved.items()):
         if not catalog[identifier].get("family"):
@@ -438,7 +474,7 @@ def _omit_brief_repeats(clauses, catalog, approved, decisions):
             previously_explained[identifier] = index
         elif identifier in previously_explained and index - previously_explained[identifier] <= CONTEXT_BEFORE:
             clause = clauses[index]
-            if _span(clause.start, clause.end) < MIN_REPEAT_SECONDS:
+            if pause_ms(clause.start, clause.end) < MIN_REPEAT_MS:
                 del approved[index]
                 decisions.append({"start": clause.start, "id": identifier, "verdict": "brief_repeat"})
                 continue
@@ -446,8 +482,8 @@ def _omit_brief_repeats(clauses, catalog, approved, decisions):
             family = catalog[identifier]["family"]
             previous = last_template.get(family)
             if previous is not None and approved[previous] == identifier:
-                gap = _span(clauses[previous].end, clauses[index].start)
-                if gap <= PHRASE_LIMIT and (previous + 1 != index or gap >= MIN_SCREEN_TIME):
+                gap = pause_ms(clauses[previous].end, clauses[index].start)
+                if gap <= PHRASE_LIMIT_MS and (previous + 1 != index or gap >= REFERENCE_MS):
                     del approved[index]
                     decisions.append({"start": clauses[index].start, "id": identifier, "verdict": "repeated_state"})
                     continue
@@ -606,4 +642,4 @@ def illustrations(model, words, groups, duration, catalog, visual, decisions, pr
         approved.update(verified)
     _omit_brief_repeats(clauses, catalog, approved, decisions)
     _reserve_stills(clauses, catalog, approved, decisions)
-    return _timeline(clauses, catalog, approved)
+    return _timeline(clauses, catalog, approved, decisions)
