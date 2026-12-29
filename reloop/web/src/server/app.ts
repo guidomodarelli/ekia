@@ -15,6 +15,7 @@ import { ApiFailure, sendJsonStatus } from "./http.ts";
 import { onlyFromThisComputer, unknownRouteMessage, withSession } from "./middleware.ts";
 import { comparisonRoutes } from "./routes/compare.ts";
 import { fileRoutes } from "./routes/files.ts";
+import { historyRoutes } from "./routes/history.ts";
 import { ideasRoutes } from "./routes/ideas.ts";
 import { libraryRoutes } from "./routes/library.ts";
 import { outcomeRoutes } from "./routes/outcomes.ts";
@@ -41,6 +42,7 @@ const api = new Hono<ReloopEnv>()
   .route("/", productionRoutes)
   .route("/", recordingRoutes)
   .route("/", ideasRoutes)
+  .route("/", historyRoutes)
   .route("/", seriesRoutes)
   .route("/", storiesRoutes)
   .route("/", studioRoutes)

@@ -9,6 +9,7 @@ import {
   type PhraseReviewEdit,
   type ScriptState,
 } from "../../comun/script-review.ts";
+import type { DraftStamp } from "../../comun/revisions.ts";
 import { carryPhraseReviews, reviewPhrase, scriptState } from "./script-review.ts";
 import { moveScriptOption, type ScriptOptionMove } from "./script-options.ts";
 import { fail, isPlainObject } from "../http.ts";
@@ -139,6 +140,8 @@ export interface Script {
   creado: number;
   editado: number;
   borrado?: number;
+  /** Who left the text as it is, for its history. */
+  draft?: DraftStamp;
 }
 
 /** A style copied from a video (`preproduction/styles/<id>.json`). */

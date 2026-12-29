@@ -224,6 +224,7 @@ describe("saving a script that another save crosses", () => {
       env as never,
       id,
       pageEdit(id, { titulo: "El de la página", editado_base: original.editado }),
+      "person",
     ).catch((error: unknown) => error);
 
     expect(
@@ -242,8 +243,11 @@ describe("saving a script that another save crosses", () => {
       });
     });
 
-    const saved = await changeScript(env as never, id, (existing) =>
-      newScript({ ...claudeScript, titulo: "Reescrito" }, id, existing),
+    const saved = await changeScript(
+      env as never,
+      id,
+      (existing) => newScript({ ...claudeScript, titulo: "Reescrito" }, id, existing),
+      "claude",
     );
 
     const [, stored] = await reloop.json<Script>("GET", `/api/preproduction/scripts/${id}`);
@@ -274,6 +278,7 @@ describe("saving a script that another save crosses", () => {
       env as never,
       id,
       pageEdit(id, { titulo: "Tarde", editado_base: original.editado }),
+      "person",
     ).catch((error: unknown) => error);
     expect(outcome).toMatchObject({ status: 404 });
     expect(await reloop.bucket.get(scriptKey(id))).toBeNull();

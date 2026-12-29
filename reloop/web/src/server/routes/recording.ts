@@ -40,11 +40,16 @@ export const recordingRoutes = new Hono<ReloopEnv>()
       const video = await recordingVideo(context.env, sent.videoId);
       if (!video) fail(404, "Ese video ya no está en la biblioteca. Elegí otra toma.");
     }
-    const saved = await changeScript(context.env, id, (script) => {
-      if (!script) fail(404, MISSING_SCRIPT);
-      const changed = applyRecordingCommand(script, sent);
-      changed.editado = nextEdited(script.editado);
-      return changed;
-    });
+    const saved = await changeScript(
+      context.env,
+      id,
+      (script) => {
+        if (!script) fail(404, MISSING_SCRIPT);
+        const changed = applyRecordingCommand(script, sent);
+        changed.editado = nextEdited(script.editado);
+        return changed;
+      },
+      "person",
+    );
     return sendJson(context, recordingView(saved));
   });

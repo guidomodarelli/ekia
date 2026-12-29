@@ -44,6 +44,7 @@ import {
   withClaudeReply,
   withPersonMessage,
 } from "../storage/ideas.ts";
+import { authorOf, confirmRevision, deleteHistory } from "../storage/revisions.ts";
 import { NOT_LINKED, linksTo, withoutLinksTo, type IdeaMergeDraft } from "../storage/idea-links.ts";
 import { notifyWatch } from "../storage/watch-state.ts";
 
@@ -84,14 +85,23 @@ async function replaceIdea(
   change: (idea: Idea, existingIds: ReadonlySet<string>) => Idea,
 ): Promise<Idea> {
   const id = ideaIdParam(c);
-  return changeIdeas(c.env, (ideas) => {
-    const index = indexOfIdea(ideas, id);
-    const changed = change(ideas[index]!, idsOf(ideas));
-    return {
-      ideas: ideas.map((idea, position) => (position === index ? changed : idea)),
-      result: changed,
-    };
-  });
+  const { ideas: saved } = await changeIdeas(
+    c.env,
+    (ideas) => {
+      const index = indexOfIdea(ideas, id);
+      const changed = change(ideas[index]!, idsOf(ideas));
+      return { ideas: ideas.map((idea, position) => (position === index ? changed : idea)), result: undefined };
+    },
+    authorOf(c.req),
+  );
+  return savedIdea(c, saved, id);
+}
+
+/** The idea as it was stored. What Claude writes is a whole version, so it is confirmed. */
+async function savedIdea(c: Context<ReloopEnv>, ideas: Idea[], id: string): Promise<Idea> {
+  const idea = ideas[indexOfIdea(ideas, id)]!;
+  if (authorOf(c.req) === "claude") await confirmRevision(c.env, "ideas", idea, idea.updatedAt);
+  return idea;
 }
 
 export const ideasRoutes = new Hono<ReloopEnv>()
@@ -100,22 +110,27 @@ export const ideasRoutes = new Hono<ReloopEnv>()
   .get("/api/ideas", async (c) => sendJson(c, { ideas: newestFirst(await readIdeas(c.env)) }))
   .post("/api/ideas", jsonBody<IdeaDraft | RawIdeaDraft>(), async (c) => {
     const sent = receivedBody(c.req.valid("json"));
-    const { idea, created } = await changeIdeas<{ idea: Idea; created: boolean }>(c.env, (ideas) => {
-      const candidate = newIdea(sent, now(), idsOf(ideas));
-      for (const existing of ideas) {
-        const captured =
-          existing.id === candidate.id
-            ? existing.raw
-            : existing.merges.find((merge) => merge.captureId === candidate.id)?.said;
-        if (captured === undefined) continue;
-        if (!candidate.raw || captured !== candidate.raw)
-          fail(409, "Ya se guardó una idea diferente con este identificador. Volvé a abrir el borrador.");
-        return { ideas, result: { idea: existing, created: false } };
-      }
-      return { ideas: [...ideas, candidate], result: { idea: candidate, created: true } };
-    });
+    const { result, ideas: stored } = await changeIdeas<{ id: string; created: boolean }>(
+      c.env,
+      (ideas) => {
+        const candidate = newIdea(sent, now(), idsOf(ideas));
+        for (const existing of ideas) {
+          const captured =
+            existing.id === candidate.id
+              ? existing.raw
+              : existing.merges.find((merge) => merge.captureId === candidate.id)?.said;
+          if (captured === undefined) continue;
+          if (!candidate.raw || captured !== candidate.raw)
+            fail(409, "Ya se guardó una idea diferente con este identificador. Volvé a abrir el borrador.");
+          return { ideas, result: { id: existing.id, created: false } };
+        }
+        return { ideas: [...ideas, candidate], result: { id: candidate.id, created: true } };
+      },
+      authorOf(c.req),
+    );
+    const idea = await savedIdea(c, stored, result.id);
     // with the switch off nothing is recorded: turning it on hands the ones still raw
-    if (created && isRawIdea(idea)) await notifyWatch(c.env, null, { kind: "idea", n: 1, title: idea.raw });
+    if (result.created && isRawIdea(idea)) await notifyWatch(c.env, null, { kind: "idea", n: 1, title: idea.raw });
     return sendJson(c, idea);
   })
   .patch("/api/ideas/:id", jsonBody<IdeaChanges>(), async (c) =>
@@ -143,50 +158,64 @@ export const ideasRoutes = new Hono<ReloopEnv>()
   .post("/api/ideas/:id/merge", jsonBody<IdeaMergeDraft>(), async (c) => {
     const id = ideaIdParam(c);
     const sent = receivedBody(c.req.valid("json"));
-    const merged = await changeIdeas(c.env, (ideas) => {
-      const target = ideas[indexOfIdea(ideas, id)]!;
-      const source = mergeSource(sent, target, ideas);
-      const combined = mergedIdea(target, sent, now(), source);
-      // The source's words remain in the target's merge history.
-      return {
-        ideas: ideas
-          .filter((idea) => idea.id !== source?.id)
-          .map((idea) =>
-            idea.id === id ? combined : { ...idea, links: withoutLinksTo(idea.links, source?.id ?? "") },
-          ),
-        result: combined,
-      };
-    });
-    return sendJson(c, merged);
+    const { result: source, ideas: stored } = await changeIdeas(
+      c.env,
+      (ideas) => {
+        const target = ideas[indexOfIdea(ideas, id)]!;
+        const source = mergeSource(sent, target, ideas);
+        const combined = mergedIdea(target, sent, now(), source);
+        // The source's words remain in the target's merge history.
+        return {
+          ideas: ideas
+            .filter((idea) => idea.id !== source?.id)
+            .map((idea) =>
+              idea.id === id ? combined : { ...idea, links: withoutLinksTo(idea.links, source?.id ?? "") },
+            ),
+          result: source?.id,
+        };
+      },
+      authorOf(c.req),
+    );
+    if (source) await deleteHistory(c.env, "ideas", source);
+    return sendJson(c, await savedIdea(c, stored, id));
   })
   .delete("/api/ideas/:id/links/:other", async (c) => {
     const id = ideaIdParam(c);
     const other = c.req.param("other") ?? "";
-    const unlinked = await changeIdeas(c.env, (ideas) => {
-      indexOfIdea(ideas, id);
-      if (!ideas.some((idea) => (idea.id === id && linksTo(idea, other)) || (idea.id === other && linksTo(idea, id))))
-        fail(404, NOT_LINKED);
-      const updated = ideas.map((idea) =>
-        idea.id === id
-          ? { ...idea, links: withoutLinksTo(idea.links, other) }
-          : idea.id === other
-            ? { ...idea, links: withoutLinksTo(idea.links, id) }
-            : idea,
-      );
-      return { ideas: updated, result: updated };
-    });
+    const { ideas: unlinked } = await changeIdeas(
+      c.env,
+      (ideas) => {
+        indexOfIdea(ideas, id);
+        if (!ideas.some((idea) => (idea.id === id && linksTo(idea, other)) || (idea.id === other && linksTo(idea, id))))
+          fail(404, NOT_LINKED);
+        const updated = ideas.map((idea) =>
+          idea.id === id
+            ? { ...idea, links: withoutLinksTo(idea.links, other) }
+            : idea.id === other
+              ? { ...idea, links: withoutLinksTo(idea.links, id) }
+              : idea,
+        );
+        return { ideas: updated, result: undefined };
+      },
+      authorOf(c.req),
+    );
     return sendJson(c, { ideas: newestFirst(unlinked) });
   })
   .delete("/api/ideas/:id", async (c) => {
     const id = ideaIdParam(c);
-    await changeIdeas(c.env, (ideas) => {
-      indexOfIdea(ideas, id);
-      return {
-        ideas: ideas
-          .filter((idea) => idea.id !== id)
-          .map((idea) => ({ ...idea, links: withoutLinksTo(idea.links, id) })),
-        result: undefined,
-      };
-    });
+    await changeIdeas(
+      c.env,
+      (ideas) => {
+        indexOfIdea(ideas, id);
+        return {
+          ideas: ideas
+            .filter((idea) => idea.id !== id)
+            .map((idea) => ({ ...idea, links: withoutLinksTo(idea.links, id) })),
+          result: undefined,
+        };
+      },
+      authorOf(c.req),
+    );
+    await deleteHistory(c.env, "ideas", id);
     return sendJson(c, { ok: true as const, id });
   });

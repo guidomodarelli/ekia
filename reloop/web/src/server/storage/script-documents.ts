@@ -3,13 +3,19 @@
  * the `editado` it had: a 409 when the script changed meanwhile) and Claude (`PUT` with `tools/preproduction.py`).
  * Every save moves `editado` strictly forward (`storage/preproduction.ts`).
  */
+import type { RevisionAuthor } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { PRE_SCRIPTS, type Script } from "./preproduction.ts";
+import { trackChange } from "./revisions.ts";
 import { settleScriptFiles } from "./script-files.ts";
 
 const jsonHeaders = { httpMetadata: { contentType: "application/json" } };
 /** How many times a save that another one crossed reads the script again before giving up. */
 const SAVE_ATTEMPTS = 12;
+
+/** When a script was saved, for the history. */
+export const savedAt = (script: Script | null) =>
+  new Date((script?.editado || script?.creado || 0) * 1000).toISOString();
 
 /** The key of a script. */
 export const scriptKey = (id: string) => `${PRE_SCRIPTS}${id}.json`;
@@ -27,6 +33,7 @@ export const scriptKey = (id: string) => `${PRE_SCRIPTS}${id}.json`;
  * @param env the bindings.
  * @param id the script's id.
  * @param change the stored script (null when there is none) → the changed one; it throws the 400, 404 or 409 of a wrong change.
+ * @param author who writes: what someone else left unconfirmed becomes a revision before it is replaced.
  * @returns the saved script.
  * @throws what `change` threw, or an Error after {@link SAVE_ATTEMPTS} crossed attempts.
  */
@@ -34,12 +41,19 @@ export async function changeScript(
   env: Bindings,
   id: string,
   change: (existing: Script | null) => Script,
+  author: RevisionAuthor,
 ): Promise<Script> {
   const key = scriptKey(id);
   for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
     const stored = await env.VIDEOS.get(key);
     const existing = stored ? await stored.json<Script>() : null;
-    const changed = change(existing);
+    // `change` may edit the script it receives: the history compares with the one that was stored
+    const before = existing && structuredClone(existing);
+    const changed = await trackChange(env, "scripts", before, change(existing), {
+      author,
+      at: new Date().toISOString(),
+      previousSavedAt: savedAt(before),
+    });
     // what the script lists must be there at the moment it is written (a file may have been removed since it was uploaded)
     await settleScriptFiles(env, changed);
     const written = await env.VIDEOS.put(key, JSON.stringify(changed), {
