@@ -248,6 +248,39 @@ describe.each(Object.entries(BROWSERS))("Las preferencias en %s", (name, engine)
     }
   }, 90_000);
 
+  it("conserva el borrador si cambia el proyecto antes de guardar", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+      const id = `20261229-5${tag}8201`;
+      const owner = `lu${tag}`;
+      const text = "Usá frases cortas.";
+      await writtenScript(page, id, `${owner}/sur`);
+      await open(page, id);
+      await button(page).click();
+      await panel(page).getByRole("button", { name: "Escribir una" }).click();
+      const box = panel(page).getByRole("textbox", { name: "¿Qué tiene que tener en cuenta Faro?" });
+      await box.fill(text);
+
+      const endpoint = `${app.url}/api/preferences/scripts/${id}`;
+      await page.request.put(`${endpoint}/owner`, { data: { owner: `${owner}/norte` } });
+      const reply = page.waitForResponse(
+        (response) => response.url() === endpoint && response.request().method() === "POST",
+      );
+      await panel(page).getByRole("button", { name: "Proyecto sur" }).click();
+      expect((await reply).status(), `${issue}`).toBe(409);
+      expect(await read(page, id), `${issue}`).toMatchObject({ owner: `${owner}/norte`, preferences: [] });
+      await page.getByText(/Cambió de quién es este texto/).waitFor();
+      expect(await box.inputValue(), `${issue}`).toBe(text);
+
+      await panel(page).getByRole("button", { name: "Proyecto norte" }).click();
+      await saved(page).getByText(text, { exact: true }).waitFor();
+      expect(await textsOf(page, id), `${issue}`).toEqual([text]);
+    } finally {
+      await browser.close();
+    }
+  }, 90_000);
+
   it("si no se pueden traer, lo dice y deja reintentar", async () => {
     const browser = await engine.launch();
     try {

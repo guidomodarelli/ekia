@@ -67,6 +67,8 @@ export interface DocumentPreferences {
 
 /** What `POST /api/preferences/:kind/:id` takes. `owner` says who the document is for when nobody had. */
 export interface PreferenceDraft {
+  /** The profile and project shown when choosing the scope, before any new assignment. */
+  expectedOwner: string | null;
   id: string;
   text: string;
   scope: PreferenceScope;

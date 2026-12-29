@@ -233,6 +233,8 @@ Convenciones:
   - «Preferencias» (`document-chat/document-preferences.tsx`, `comun/preferences.ts`, `server/storage/preferences.ts`)
     guarda lo que Faro tiene que tener en cuenta, con su alcance: este documento, el proyecto o todo el perfil. Lo de un
     proyecto no llega a otro. Una regla que ya vale acá no se guarda dos veces, tampoco si está en «Lo que Faro recuerda».
+  - Al guardar o deshacer una baja, `expectedOwner` identifica el perfil y proyecto que se veían al elegir el alcance.
+    Si cambiaron, el servidor rechaza el pedido (409). El panel actualiza los destinos y conserva lo escrito.
   - Lo que la persona corrige tres veces se sugiere con sus ejemplos (`comun/corrections.ts`). Cuenta sin un modelo las
     palabras que cambió a mano y lo que pidió en el chat o en comentarios. No aplica nada sola. Ignorar no agrega ninguna
     regla. Si sumás un pedido fijo al menú de selección, decí en `RULE_OF_REQUEST` si corrige algo.

@@ -30,10 +30,10 @@ const scriptPath = (id: string) => `/api/preproduction/scripts/${id}`;
 const pathOf = (id: string, kind = "scripts") => `/api/preferences/${kind}/${id}`;
 const read = (id: string, kind?: string) => ok<DocumentPreferences>("GET", pathOf(id, kind));
 const texts = async (id: string, kind?: string) => (await read(id, kind)).preferences.map(({ text }) => text);
-const save = (id: string, sent: object, kind?: string) =>
-  ok<SavedPreference>("POST", pathOf(id, kind), { id: newId(), ...sent });
+const save = async (id: string, sent: object, kind?: string) =>
+  ok<SavedPreference>("POST", pathOf(id, kind), { id: newId(), expectedOwner: (await read(id, kind)).owner, ...sent });
 const refused = (id: string, sent: object, options: object = {}) =>
-  reloop.json<Failure>("POST", pathOf(id), { json: { id: newId(), ...sent }, ...options });
+  reloop.json<Failure>("POST", pathOf(id), { json: { id: newId(), expectedOwner: null, ...sent }, ...options });
 
 const draftOf = (line: string) => ({
   titulo: "Turnos",
@@ -114,7 +114,7 @@ describe("a confirmed preference", () => {
 
   it("the same request sent twice, or two at once, is kept once", async () => {
     const id = await newScript("eva");
-    const sent = { id: newId(), text: "Sin música.", scope: "profile" };
+    const sent = { id: newId(), text: "Sin música.", scope: "profile", expectedOwner: "eva" };
     await Promise.all([ok("POST", pathOf(id), sent), ok("POST", pathOf(id), sent)]);
     await Promise.all([
       save(id, { text: "Más corto.", scope: "profile" }),
@@ -136,6 +136,24 @@ describe("a confirmed preference", () => {
     expect((await reloop.json("DELETE", `${pathOf(id)}/${preference}`))[0]).toBe(404);
     await save(id, { id: preference, text: "Más corto.", scope: "project" });
     expect(await texts(id), `${issue}`).toEqual(["Más corto."]);
+  });
+
+  it("never moves a preference when its document changes projects before saving or undoing", async () => {
+    const id = await newScript("luz/sur");
+    const other = await newScript("luz/sur");
+    const draft = { id: newId(), text: "Solo en el sur.", scope: "project", expectedOwner: "luz/sur" };
+    await save(id, draft);
+    await ok("DELETE", `${pathOf(id)}/${draft.id}`);
+
+    await ok("PUT", `${pathOf(id)}/owner`, { owner: "luz/norte" });
+    expect((await refused(id, draft))[0], `${issue}`).toBe(409);
+    expect((await refused(id, { ...draft, owner: "luz/sur" }))[0], `${issue}`).toBe(409);
+    expect(await read(id), `${issue}`).toMatchObject({ owner: "luz/norte", preferences: [] });
+    expect(await texts(other), `${issue}`).toEqual([]);
+
+    await ok("PUT", `${pathOf(id)}/owner`, { owner: "luz/sur" });
+    await save(id, draft);
+    expect(await texts(other), `${issue}`).toEqual([draft.text]);
   });
 
   it("changes no text and makes no version", async () => {
@@ -171,6 +189,7 @@ describe("a confirmed preference", () => {
   });
 
   it.each([
+    ["a missing owner check", { text: "Más corto.", scope: "document", expectedOwner: undefined }],
     ["an empty one", { text: "  ", scope: "document" }],
     ["a long one", { text: "a".repeat(201), scope: "document" }],
     ["one without a reach", { text: "Más corto." }],

@@ -40,6 +40,8 @@ const NOT_A_PREFERENCE = "Escribí qué tiene que tener en cuenta Faro.";
 const LONG_PREFERENCE = `Contalo en hasta ${MAX_PREFERENCE_LENGTH} caracteres.`;
 const NOT_A_SCOPE = "Elegí hasta dónde vale: este texto, el proyecto o el perfil.";
 const NOT_AN_OWNER = "Escribí de quién es con letras, números y guiones. Por ejemplo, ana o ana/taller.";
+const OWNER_CHANGED =
+  "Cambió de quién es este texto. Revisá el proyecto y elegí de nuevo dónde guardar la preferencia.";
 const NO_OWNER = "Falta decir de quién es este texto.";
 const NO_PROJECT = "Este texto no tiene un proyecto. Decí de cuál es.";
 const TOO_MANY = `Van hasta ${MAX_PREFERENCES_PER_TARGET} preferencias en cada lugar. Quitá alguna que ya no uses.`;
@@ -192,10 +194,11 @@ export async function savePreference(
   const { kind, document } = open;
   const text = typeof sent.text === "string" ? sent.text.replace(/\s+/g, " ").trim() : "";
   const scope = PREFERENCE_SCOPES.find((known) => known === sent.scope) ?? fail(400, NOT_A_SCOPE);
-  const { id, owner } = sent;
+  const { id, owner, expectedOwner } = sent;
   if (typeof id !== "string" || !isContentId(id) || !text) return fail(400, NOT_A_PREFERENCE);
   if (text.length > MAX_PREFERENCE_LENGTH) return fail(400, LONG_PREFERENCE);
-  if (owner !== undefined && !isOwner(owner)) return fail(400, NOT_AN_OWNER);
+  if ((owner !== undefined && !isOwner(owner)) || (expectedOwner !== null && !isOwner(expectedOwner)))
+    return fail(400, NOT_AN_OWNER);
   const { suggestions, everywhere } = await documentPreferences(env, open);
   const origin = suggestions.find(({ key }) => key === sent.key);
   const rule = { text, key: origin?.key ?? ruleKey(text) };
@@ -203,6 +206,8 @@ export async function savePreference(
   await changeStored(env, (stored) => {
     existing = undefined;
     if (stored.preferences.some((known) => known.id === id)) return stored;
+    // Check on each write attempt, including undo, before assigning an owner or deriving a target.
+    if (owned(stored, kind, document.id).owner !== expectedOwner) return fail(409, OWNER_CHANGED);
     const next = owner ? withOwner(stored, keyOf(kind, document.id), owner, "person") : stored;
     const here = owned(next, kind, document.id);
     const target = targetOf(here, scope) ?? fail(400, here.owner ? NO_PROJECT : NO_OWNER);

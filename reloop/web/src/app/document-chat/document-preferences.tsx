@@ -26,6 +26,7 @@ import { Button } from "../../ui/button.tsx";
 import { Label, TextInput } from "../../ui/fields.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../ui/popover.tsx";
 import { notify } from "../../ui/toaster.tsx";
+import { ApiError } from "../api/api-client.ts";
 import { useApi } from "../api/api-context.tsx";
 import { reasonForPerson } from "../components/api-error-notice.tsx";
 import type { HistoryTarget } from "../history/history-queries.ts";
@@ -77,6 +78,9 @@ function usePreferences(target: HistoryTarget, seen: number) {
   };
   const save = useMutation({
     mutationFn: (json: PreferenceDraft) => api.call(route.$post({ param, json })),
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) return queryClient.invalidateQueries({ queryKey });
+    },
     onSuccess: settled,
   });
   const remove = useMutation({
@@ -134,7 +138,14 @@ export function DocumentPreferencesPanel({ target, seen }: { target: HistoryTarg
       return;
     }
     const id = newContentId();
-    const draft = { id, text, scope, ...(key ? { key } : {}), ...(named ? { owner: named } : {}) };
+    const draft = {
+      id,
+      text,
+      scope,
+      expectedOwner: owner,
+      ...(key ? { key } : {}),
+      ...(named ? { owner: named } : {}),
+    };
     save.mutate(draft, {
       onSuccess: ({ existing, owner: now }) => {
         settle();
@@ -157,7 +168,9 @@ export function DocumentPreferencesPanel({ target, seen }: { target: HistoryTarg
       onSuccess: () => {
         settle();
         notify.undoable("Faro ya no la va a tener en cuenta.", async () => {
-          await save.mutateAsync({ id, text, scope, key }).then(undefined, failed("No se pudo recuperar"));
+          await save
+            .mutateAsync({ id, text, scope, key, expectedOwner: owner })
+            .then(undefined, failed("No se pudo recuperar"));
         });
       },
       onError: failed("No se pudo quitar la preferencia"),

@@ -2311,7 +2311,7 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.assertNotIn("ana/sur", script, "ERROR: el perfil quedó dentro del guion. CÓMO: PRIVATE_FIELDS en preproduction.save.")
         rule = "Contalo en primera persona."
         # the kit only reads: the harness speaks as the page
-        status, listed = self.server.request("POST", south, {"id": "f1b2c3d4e5f0", "text": rule, "scope": "project"})
+        status, listed = self.server.request("POST", south, {"id": "f1b2c3d4e5f0", "text": rule, "scope": "project", "expectedOwner": "ana/sur"})
         self.assertEqual(status, 200, listed)
 
         def read(*arguments):
@@ -2334,7 +2334,7 @@ class ReloopRawIdeasTests(unittest.TestCase):
         added = run_kit_tool(self, "ideas.py", "add", "Fotos repetidas", "--body", "Compará la hora.")
         self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
         idea = next(each for each in self.server.request("GET", "/api/ideas")[1]["ideas"] if each["title"] == "Fotos repetidas")
-        self.server.request("POST", f"/api/preferences/ideas/{idea['id']}", {"id": "f1b2c3d4e5f1", "text": "Empezá por el error.", "scope": "document"})
+        self.server.request("POST", f"/api/preferences/ideas/{idea['id']}", {"id": "f1b2c3d4e5f1", "text": "Empezá por el error.", "scope": "document", "expectedOwner": None})
         self.server.request("POST", f"/api/ideas/{idea['id']}/messages", {"id": "f1b2c3d4e5b0", "text": "Mejorala", "provider": "claude"})
         self.assertIn("Empezá por el error. (solo este texto)", run_kit_tool(self, "ideas.py", "pending-chats").stdout, help_text)
 
