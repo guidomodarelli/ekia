@@ -9,6 +9,7 @@ import {
   type Moment,
   type VideoMoments,
 } from "../../web/src/comun/moments.ts";
+import { firstSavedAt, type Revision } from "../../web/src/comun/outcomes.ts";
 import type { ScriptVerdicts } from "../../web/src/comun/script-verdicts.ts";
 import type { Script } from "../../web/src/server/storage/preproduction.ts";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
@@ -22,6 +23,13 @@ const said = (text: string, start: number, end: number) => ({ s: start, e: end, 
 const timesOf = (moments: readonly Moment[]) =>
   moments.map(({ place, text, heard }) => [place, text, heard && [heard.start, heard.end]]);
 const find = (moments: readonly Moment[], text: string) => moments.find((moment) => moment.text.startsWith(text))!;
+
+const save = (revision: number, day: string, extra: Partial<Revision> = {}): Revision => ({
+  revision,
+  savedAt: `2026-12-${day}T15:00:00.000Z`,
+  values: {},
+  ...extra,
+});
 
 it("moves a phrase to where the cut left it and keeps what was estimated", () => {
   // «Tenés dos con el mismo nombre» was cut
@@ -49,6 +57,37 @@ it("moves a phrase to where the cut left it and keeps what was estimated", () =>
     ["B2", LINES[1], [5, 8]],
     ["C", CLOSING, null],
   ]);
+});
+
+it("finds a phrase with a hyphen or a decimal, and shows what was added as it was written", () => {
+  const moments = momentsOf(
+    { ...forecast, hook: "Usá GPT-4.", lines: ["Cuesta 2,7."], closing: "Probalo." },
+    [],
+    [
+      said("Usá GPT-4.", 0, 2),
+      said("Cuesta 2,7.", 2, 4),
+      said("con el 2,7 de GPT-4 alcanza", 4, 6),
+      said("Probalo.", 6, 7),
+    ],
+  );
+  expect(timesOf(moments), `ERROR: una frase que se dice figura como ausente. ${guide}`).toEqual([
+    ["G", "Usá GPT-4.", [0, 2]],
+    ["B1", "Cuesta 2,7.", [2, 4]],
+    [null, "con el 2,7 de GPT-4 alcanza", [4, 6]],
+    ["C", "Probalo.", [6, 7]],
+  ]);
+});
+
+it("keeps the day a measurement was first saved through its corrections", () => {
+  const history = [
+    save(5, "24"),
+    save(4, "23", { values: { capturedAt: "2026-12-20" } }),
+    save(3, "22", { corrects: 2 }),
+    save(2, "21", { corrects: 1 }),
+    save(1, "20", { values: { capturedAt: "2026-12-20" } }),
+  ];
+  const days = history.map((entry) => firstSavedAt(history, entry).slice(8, 10));
+  expect(days, `ERROR: una corrección pasó por medición nueva. ${guide}`).toEqual(["24", "20", "20", "20", "20"]);
 });
 
 it("finds a line that was moved, one with words missing and what the script did not say", () => {

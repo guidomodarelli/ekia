@@ -8,6 +8,7 @@ import {
   bases,
   daysLive,
   distributions,
+  firstSavedAt,
   metrics,
   metricGroups,
   metricNames,
@@ -286,7 +287,7 @@ export function OutcomeView({
           vid={vid}
           curve={entry.values.retentionBySecond}
           origin={contextOf(entry.values)}
-          savedAt={entry.savedAt}
+          savedAt={firstSavedAt(results.history, entry)}
         />
       </div>
       {latest ? children : null}

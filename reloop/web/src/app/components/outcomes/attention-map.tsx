@@ -193,7 +193,7 @@ interface MapProps {
   curve: Outcome["retentionBySecond"];
   /** Where and when the curve was read. */
   origin: string;
-  /** When that measurement was saved. */
+  /** When that measurement was first saved, before any correction. */
   savedAt: string | undefined;
 }
 

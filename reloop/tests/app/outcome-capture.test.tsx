@@ -389,6 +389,35 @@ it("tells a corrected measurement and a percentage without its base", async () =
   expect(dialog.getByText("2 sin base indicada")).toBeTruthy();
 });
 
+it("does not take a corrected measurement for one of the file that came later", async () => {
+  const phrase = {
+    place: "G",
+    text: "¿Cuál es la última?",
+    planned: { start: 0, end: 2 },
+    heard: { start: 1, end: 3, whole: true, rough: false },
+    risks: [],
+  };
+  const forecast = { id: "f2", at: "2026-12-22T09:00:00.000Z", retrospective: false, hypothesis: "Siguen." };
+  routes[`GET /api/forecasts/${VID}/moments`] = ok({
+    forecast: { ...forecast, script: "20261229-100000", opening: 1 },
+    moments: [phrase],
+    transcript: "done",
+    replaced: false,
+    cutSince: forecast.at,
+    seconds: 4,
+  });
+  const values = { retentionBySecond: [90, 80, 70, 60] };
+  const first = { revision: 1, savedAt: "2026-12-21T09:00:00.000Z", values };
+  const later = { revision: 2, savedAt: "2026-12-23T09:00:00.000Z", values: { ...values, views: 9 }, corrects: 1 };
+  routes["GET " + path] = ok({ history: [later, first], comparable: [] });
+  const dialog = await openResults();
+  await userEvent.click(await dialog.findByRole("button", { name: "Frase por frase" }));
+  expect(
+    await dialog.findByText(/El archivo cambió después de guardar estos números/),
+    `ERROR: al corregir una medición, su curva pasó al corte nuevo. ${guide}`,
+  ).toBeTruthy();
+});
+
 describe("the origin of what happens outside the network", () => {
   const values = {
     inquiries: 5,
