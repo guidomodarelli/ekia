@@ -56,6 +56,10 @@ def _report(verifier, packet):
                    or not all(isinstance(issue, str) and issue.strip() for issue in report[key])
                    for key in ("errors", "warnings"))):
         raise ValueError(f"El informe de {VERIFIER} está incompleto. {SETUP_HINT}")
+    reading = report.get("reading")
+    if (isinstance(reading, dict) and reading.get("blind") is not True
+            and (reading.get("approved") is True or reading.get("decision") in ("candidate", "priority"))):
+        raise ValueError("Una aprobación necesita una primera lectura a ciegas. Revisá la versión con otro lector.")
     return report
 
 
