@@ -95,11 +95,12 @@ it("writes the forecast with the script of its recording, once, and shows it", a
   await user.click(await dialog.findByRole("button", { name: "Anotar qué esperás" }));
   const guion = dialog.getByLabelText("Guion");
   await waitFor(() => expect(guion, `ERROR: no propuso el guion grabado. ${guide}`).toHaveProperty("value", SCRIPT));
+  // until the script is read there is nothing to save, and the button waits for it
+  await dialog.findByRole("option", { name: "Gancho 2 · Hay dos iguales." });
   await user.click(dialog.getByRole("button", { name: "Guardar previsión" }));
   expect(dialog.getByText("Contá qué esperás que pase.")).toBeTruthy();
   expect(sent()).toHaveLength(0);
   await user.type(dialog.getByLabelText(/¿Qué esperás que pase/), "Siguen hasta la prueba.");
-  await dialog.findByRole("option", { name: "Gancho 2 · Hay dos iguales." });
   await user.selectOptions(dialog.getByLabelText("Apertura"), "2");
   await user.dblClick(dialog.getByRole("button", { name: "Guardar previsión" }));
   expect(await dialog.findByText(/^Previsión · anotada el/)).toBeTruthy();
