@@ -117,9 +117,6 @@ export interface DocumentHistoryProps {
 
 const APPLYING = ["history", "apply"] as const;
 
-/** How long the dialog takes to leave the page. Until then the focus is still inside it. */
-const CLOSED_AFTER_MS = 250;
-
 /** The dialog. It keeps nothing once closed: opening it again starts from what is open now. */
 export function DocumentHistoryDialog({
   open,
@@ -134,13 +131,19 @@ export function DocumentHistoryDialog({
     const field = document.activeElement;
     if (!next && field instanceof HTMLElement && field.hasAttribute("data-version-mark")) field.blur();
     onOpenChange(next);
-    if (next) return;
-    setTimeout(() => {
-      if (document.activeElement === document.body) document.getElementById(props.openerId)?.focus();
-    }, CLOSED_AFTER_MS);
   }
   return (
-    <Dialog open={open} onOpenChange={change} size="full" title="Versiones" description={props.documentName}>
+    <Dialog
+      open={open}
+      onOpenChange={change}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        if (document.activeElement === document.body) document.getElementById(props.openerId)?.focus();
+      }}
+      size="full"
+      title="Versiones"
+      description={props.documentName}
+    >
       {open ? <HistoryBody {...props} /> : null}
     </Dialog>
   );

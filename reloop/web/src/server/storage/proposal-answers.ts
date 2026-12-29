@@ -2,11 +2,13 @@
  * The proposals Faro answers with: other words for a selection, a whole idea written again or several takes on the same
  * request. One about the words a person selected can only change those words.
  */
+import { piecesOf } from "../../comun/document-pieces.ts";
 import { newContentId } from "../../comun/content-id.ts";
 import type { ChatMessage } from "../../comun/document-chat.ts";
 import {
   findPlace,
   replacedText,
+  textFields,
   versionStamp,
   withFieldText,
   type FoundPlace,
@@ -26,6 +28,7 @@ import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
 import { allCandidates, decideCandidate, saveCandidate } from "./candidates.ts";
 import { answeredBy, cleanMessage, withReply } from "./document-chat.ts";
+import { visibleText } from "./document-text.ts";
 import { readComments, replyToComments } from "./document-comments.ts";
 import { checkedProposal, liveBase, propose, type LiveDocument, type ProposalBase } from "./proposals.ts";
 import { contentOf, readRevision, sameContent } from "./revisions.ts";
@@ -317,6 +320,20 @@ function joined(places: readonly FoundPlace[]): { place: FoundPlace; quote: stri
   return { place, quote: place.field.text.slice(place.from, place.to) };
 }
 
+/** Scripts are picked one field at a time. In the body of an idea each sentence can be picked separately. */
+function passageOf(kind: DocumentKind, place: FoundPlace) {
+  const { field, from, to } = place;
+  if (kind === "ideas" && field.id === "body") {
+    let start = 0;
+    for (const sentence of piecesOf(kind, { body: field.text }).lists.body ?? []) {
+      const end = start + sentence.text.length;
+      if (start <= from && to <= end) return { start, end };
+      start = end;
+    }
+  }
+  return { start: 0, end: field.text.length };
+}
+
 /** One proposal with what answers the comments. Each change keeps which ones it is for. */
 async function proposeForComments(
   env: Bindings,
@@ -326,12 +343,32 @@ async function proposeForComments(
   author: RevisionAuthor,
 ): Promise<Candidate> {
   const { kind, document } = live;
-  const changed = withTexts(kind, contentOf(kind, document), changes);
+  const base = contentOf(kind, document);
+  const changed = withTexts(kind, base, changes);
   const addresses = (content: RevisionContent) =>
     changes.map(({ comments, place, quote, text }) => {
-      const part = partOf(place.field.id);
-      const count = (words: string) => timesThere(kind, content, { part, quote: words });
-      return { comments, change: { part, from: quote, to: text, left: count(quote), there: count(text) } };
+      const { field } = place;
+      const part = partOf(field.id);
+      const { start, end } = passageOf(kind, place);
+      const together = changes.filter(
+        ({ place: other }) => other.field.id === field.id && start <= other.from && other.to <= end,
+      );
+      const alone = together.length === changes.length ? content : withTexts(kind, base, together);
+      const count = (words: string, inText = alone) => timesThere(kind, inText, { part, quote: words });
+      // Another passage may add the same words, or take away the ones this change adds.
+      // In that case use the surrounding phrase to tell which replacement went in.
+      let from = quote;
+      let to = text;
+      if (alone !== content && (count(text) !== count(text, content) || count(quote) < count(quote, content))) {
+        const written = textFields(kind, alone).find((item) => item.id === field.id)!.text;
+        const phrase = (value: string) => {
+          const words = value.slice(start, end + value.length - field.text.length).trim();
+          return kind === "scripts" ? visibleText(words) : words;
+        };
+        from = phrase(field.text);
+        to = phrase(written);
+      }
+      return { comments, change: { part, from, to, left: count(from), there: count(to) } };
     });
   return await propose(
     env,

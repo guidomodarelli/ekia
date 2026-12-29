@@ -143,6 +143,46 @@ with compare_edits._read(base + "/api/edits", "fija", 3) as response:
             os.chmod(cli, 0o700)
             self.assertEqual(watcher_codex.executable({"PATH": directory}), cli)
 
+    def test_faro_pins_codex_and_only_its_tools_get_the_model(self):
+        import watcher_codex
+        inherited = {"RELOOP_CODEX_MODEL": "otro", "RELOOP_CODEX_EFFORT": "high"}
+        with mock.patch.dict(os.environ, inherited):
+            base = watcher.claude_environment()
+        message = ("ERROR: Faro mezcló la configuración de asistentes. POR QUÉ: una respuesta puede quedar "
+                   "atribuida a otro modelo. CÓMO: revisá watcher_codex.command y el entorno de cada proveedor.")
+        self.assertFalse(inherited.keys() & base.keys(), message)
+        env = watcher_codex.environment(base, self.work_folder)
+        command = watcher_codex.command("codex", self.folder, self.work_folder, [])
+        self.assertIn("--ignore-user-config", command, message)
+        for flag, key, value in (("--model", "RELOOP_CODEX_MODEL", "gpt-6.3-astra"),
+                                 ("--effort", "RELOOP_CODEX_EFFORT", "medium")):
+            self.assertEqual(command.count(flag), 1, message)
+            self.assertEqual(command[command.index(flag) + 1], value, message)
+            self.assertEqual(env.get(key), value, message)
+
+    def test_codex_rejects_a_different_reported_model_despite_the_assistant_claim(self):
+        import watcher_codex
+        turn = watcher_codex.Turn()
+        turn.read({"type": "item.completed", "item": {"type": "agent_message",
+                   "text": "Modelo: gpt-6.3-astra\nRESULTADO: listo"}})
+        result = turn.read({"type": "turn.completed", "model": "otro"})
+        message = ("ERROR: Faro aceptó otro modelo. POR QUÉ: el texto del asistente no comprueba el modelo. "
+                   "CÓMO: validá los metadatos del CLI en watcher_codex.Turn.")
+        self.assertTrue(result["is_error"], message)
+        self.assertIn("gpt-6.3-astra", result["result"], message)
+        self.assertNotIn("RESULTADO: listo", result["result"], message)
+
+    def test_codex_rejects_a_model_mismatch_before_completion(self):
+        import watcher_codex
+        message = ("ERROR: Faro aceptó una respuesta de otro modelo. POR QUÉ: el cierre del turno no revierte "
+                   "la discrepancia. CÓMO: revisá los metadatos del mensaje en watcher_codex.Turn.")
+        turn = watcher_codex.Turn()
+        turn.read({"type": "item.completed", "item": {"type": "agent_message", "model": "otro",
+                   "text": "RESULTADO: listo"}})
+        result = turn.read({"type": "turn.completed"})
+        self.assertTrue(result["is_error"], message)
+        self.assertIn("otro modelo", result["result"], message)
+
     def test_codex_only_reports_messages_from_a_complete_turn(self):
         import watcher_codex
         stream=watcher_codex.Turn()

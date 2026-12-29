@@ -198,7 +198,77 @@ const proposalOf = async (id: string, [status, { messages, error }]: [number, Re
   return ok<Candidate>("GET", `${pathOf(id)}/candidates/${messages.at(-1)!.proposal}`);
 };
 
+async function substitutionBatch(body: string[], changes: [line: number, quote: string, text: string][]) {
+  const id = await newScript(body);
+  const resolve = [];
+  const comments: string[] = [];
+  for (const [index, quote, text] of changes) {
+    const selection = await chosen(
+      id,
+      `body-${index + 1}`,
+      body[index]!,
+      quote,
+      body.filter((line) => line.includes(quote)).length === 1,
+    );
+    const sent = { id: newId(), text: "Cambiá el nombre.", ...selection };
+    await ok("POST", `${pathOf(id)}/comments`, sent);
+    resolve.push({ comments: [sent.id], text });
+    comments.push(sent.id);
+  }
+  const message = await ask(id, comments);
+  const proposal = await proposalOf(id, await answer(id, message, { resolve }));
+  return { id, comments, proposal };
+}
+
 describe("a batch of comments", () => {
+  it.each([
+    { picked: 0, texts: ["archivo", "documento"] },
+    { picked: 1, texts: ["archivo", "documento"] },
+    { picked: 0, texts: ["archivo", "archivo"] },
+    { picked: 1, texts: ["archivo", "archivo"] },
+    { picked: 1, texts: ["archivo", "archivo nuevo"] },
+  ])("resolves only replacement $picked when two phrases share the quote ($texts)", async ({ picked, texts }) => {
+    const body = ["Abrí la planilla.", "Cerrá la planilla."];
+    const { id, comments, proposal } = await substitutionBatch(
+      body,
+      texts.map((text, index) => [index, "planilla", text]),
+    );
+    const applied = await apply(id, { candidate: proposal.id }, { picks: [over(picked)] });
+    expect((await read(id)).partes.map(({ texto }) => texto)).toEqual(
+      body.map((line, index) => (index === picked ? line.replace("planilla", texts[index]!) : line)),
+    );
+    expect(applied.comments).toEqual({ resolved: 1, left: 1 });
+    const after = await commentsOf(id);
+    expect(byId(after, comments[picked]!).resolved?.revision).toBe(applied.revision.number);
+    expect(byId(after, comments[1 - picked]!).resolved).toBeUndefined();
+    await apply(id, { revision: 1 });
+    expect((await commentsOf(id)).filter(({ resolved }) => resolved)).toEqual([]);
+  });
+
+  it("resolves both when two accepted phrases trade their words", async () => {
+    const body = ["Abrí la planilla.", "Cerrá el archivo."];
+    const { id, proposal } = await substitutionBatch(body, [
+      [0, "la planilla", "el archivo"],
+      [1, "el archivo", "la planilla"],
+    ]);
+    expect((await apply(id, { candidate: proposal.id })).comments).toEqual({ resolved: 2, left: 0 });
+    await apply(id, { revision: 1 });
+    expect((await commentsOf(id)).filter(({ resolved }) => resolved)).toEqual([]);
+  });
+
+  it("keeps a repeated substitution with the other edit on its line", async () => {
+    const body = ["Abrí la planilla.", "Cerrá la planilla."];
+    const { id, comments, proposal } = await substitutionBatch(body, [
+      [0, "planilla", "archivo"],
+      [1, "planilla", "archivo"],
+      [0, "Abrí", "Buscá"],
+    ]);
+    const applied = await apply(id, { candidate: proposal.id }, { picks: [over(0)] });
+    expect(applied.comments).toEqual({ resolved: 2, left: 1 });
+    const after = await commentsOf(id);
+    expect(byId(after, comments[1]!).resolved).toBeUndefined();
+  });
+
   it("resolves only what goes into the text and leaves the rest open with its reason", async () => {
     const { id, first, shorter, clearer, third, fourth, message, resolve, leave } = await batch();
     const proposal = await proposalOf(id, await answer(id, message, { resolve, leave }));
@@ -320,6 +390,38 @@ describe("a batch of comments", () => {
     const left = [...leave, { comment: resolve[2]!.comments[0]!, reason: "Está protegida." }];
     await proposalOf(id, await answer(id, message, { resolve: kept, leave: left }));
   });
+});
+
+it.each([0, 1])("resolves just sentence %i in an idea with the same substitution twice", async (picked) => {
+  const body = "Abrí la planilla. Cerrá la planilla.";
+  const idea = await ok<Idea>("POST", "/api/ideas", { title: "Las planillas", body }, asClaude);
+  const path = pathOf(idea.id, "ideas");
+  const { version } = await historyOf(idea.id, "ideas");
+  const quote = "planilla";
+  const comments: string[] = [];
+  for (const from of [letters(body).indexOf(quote), letters(body).lastIndexOf(quote)]) {
+    const before = letters(body).slice(0, from);
+    const after = letters(body).slice(from + quote.length);
+    const place = { field: "body", before, after, version, alone: false };
+    const sent = { id: newId(), text: "Cambiá el nombre.", quote, place };
+    await ok("POST", `${path}/comments`, sent);
+    comments.push(sent.id);
+  }
+  const message = newId();
+  const chat = `/api/ideas/${idea.id}`;
+  await ok("POST", `${chat}/messages`, { id: message, text: "Resolvelos", provider: "claude", comments });
+  const resolve = comments.map((one) => ({ comments: [one], text: "archivo" }));
+  const { messages } = await ok<Idea>("POST", `${chat}/reply`, { answers: message, message: "Va.", resolve }, asClaude);
+  const applied = await ok<Applied>("POST", `${path}/apply`, {
+    request: newId(),
+    expected: (await historyOf(idea.id, "ideas")).version,
+    source: { candidate: messages.at(-1)!.proposal },
+    picks: [{ ...over(picked), list: "body" }],
+  });
+  expect(applied.comments).toEqual({ resolved: 1, left: 1 });
+  const after = await commentsOf(idea.id, "ideas");
+  expect(byId(after, comments[picked]!).resolved?.revision).toBe(applied.revision.number);
+  expect(byId(after, comments[1 - picked]!).resolved).toBeUndefined();
 });
 
 it("an idea keeps its comments the same way, and forgets them with it", async () => {

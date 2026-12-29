@@ -149,7 +149,7 @@ export function askedAgain(messages: ChatMessage[], body: unknown): ChatMessage[
 }
 
 /** What Faro answers. */
-export interface ChatReply {
+export interface ChatReply extends Pick<ChatMessage, "requestedModel" | "requestedEffort"> {
   message: string;
   /** The last message it had read ({@link requestOf}). */
   answers: string;
@@ -200,6 +200,11 @@ export function withReply(
     answers,
     ...(proposal ? { proposal } : {}),
   };
+  if (read.provider === "codex" && typeof sent.requestedModel === "string" && sent.requestedModel.trim()) {
+    answer.requestedModel = sent.requestedModel.trim();
+    if (typeof sent.requestedEffort === "string" && sent.requestedEffort.trim())
+      answer.requestedEffort = sent.requestedEffort.trim();
+  }
   return [...messages, read.provider ? { ...answer, provider: read.provider } : answer];
 }
 

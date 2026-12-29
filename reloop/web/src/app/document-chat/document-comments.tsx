@@ -175,9 +175,17 @@ export function DocumentComments({
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const replyError = useRef<string | number | null>(null);
   const resolvedSummary = useRef<HTMLElement>(null);
+  const cancelRemoval = useRef<HTMLButtonElement>(null);
+  const returnToMenu = useRef<string | null>(null);
   const focusReply = useRef<string | null>(null);
   const replyAttempt = useRef<{ comment: string; text: string; id: string } | null>(null);
   const [writing, setWriting] = useState<{ id: string; what: "reply" | "edit" | "remove"; text: string } | null>(null);
+  useEffect(() => {
+    if (writing?.what !== "remove") return;
+    // Wait for the menu's focus trap to release the keyboard.
+    const frame = requestAnimationFrame(() => cancelRemoval.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [writing]);
   if (!comments.length) return null;
   const open = openComments(comments);
   const resolved = comments.filter((comment) => comment.resolved);
@@ -202,6 +210,11 @@ export function DocumentComments({
     replyError.current = null;
   }
 
+  function cancelDelete(id: string) {
+    returnToMenu.current = id;
+    setWriting(null);
+  }
+
   function form({ id }: LocatedComment): ReactNode {
     if (writing?.id !== id) return null;
     const { what, text } = writing;
@@ -212,13 +225,12 @@ export function DocumentComments({
           <Button
             variant="destructive"
             size="xs"
-            autoFocus
             disabled={saving}
             onClick={() => remove.mutate(id, { ...done, onError: failed("No se pudo borrar") })}
           >
             Borrar
           </Button>
-          <Button variant="outline" size="xs" onClick={() => setWriting(null)}>
+          <Button ref={cancelRemoval} variant="outline" size="xs" disabled={saving} onClick={() => cancelDelete(id)}>
             Cancelar
           </Button>
         </div>
@@ -284,6 +296,7 @@ export function DocumentComments({
         // a box inside takes Escape first
         onEscapeKeyDown={(event) => {
           if (writing) event.preventDefault();
+          if (writing?.what === "remove" && !saving) cancelDelete(writing.id);
         }}
       >
         <h3 className="m-0 text-sm font-medium">Comentarios</h3>
@@ -347,6 +360,12 @@ export function DocumentComments({
                         <MenuTrigger asChild>
                           <IconButton
                             size="icon-xs"
+                            ref={(node) => {
+                              if (node && returnToMenu.current === comment.id) {
+                                returnToMenu.current = null;
+                                node.focus();
+                              }
+                            }}
                             label={`Más para el comentario «${comment.text}»`}
                             icon={<Ellipsis />}
                           />
