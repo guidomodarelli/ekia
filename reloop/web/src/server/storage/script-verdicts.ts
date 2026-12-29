@@ -18,11 +18,20 @@ import {
   type ReadingChange,
   type StaleReading,
 } from "../../comun/script-verdicts.ts";
+import type { RevisionContent } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
-import { DEFAULT_PACE, PACE_KEY, readingBasisOf, type Hook, type PaceRecord, type Script } from "./preproduction.ts";
+import {
+  DEFAULT_PACE,
+  openingsOf,
+  PACE_KEY,
+  readingBasisOf,
+  type Hook,
+  type PaceRecord,
+  type Script,
+} from "./preproduction.ts";
 import { readProtections } from "./protections.ts";
-import { listRevisions, readRevision, revisionOfDraft } from "./revisions.ts";
+import { listRevisions, readRevision, revisionOfDraft, withContent } from "./revisions.ts";
 import { signalsOf } from "./script-signals.ts";
 import { isShortText } from "./short-text.ts";
 
@@ -102,7 +111,7 @@ export async function listVerdicts(env: Bindings, script: string): Promise<Scrip
 export async function scriptOfDraft(env: Bindings, script: Script, draft: string): Promise<Script> {
   if (script.draft?.id === draft) return script;
   const revision = await revisionOfDraft(env, "scripts", script.id, draft);
-  return revision ? { ...script, ...(revision.content as Partial<Script>) } : fail(409, LOST_VERSION);
+  return revision ? withContent("scripts", script, revision.content) : fail(409, LOST_VERSION);
 }
 
 /**
@@ -122,7 +131,7 @@ export async function readText(
   for (const { number } of await listRevisions(env, "scripts", script.id)) {
     const revision = await readRevision(env, "scripts", script.id, number);
     if (!revision) continue;
-    const versions = await versionsOf({ ...script, ...(revision.content as Partial<Script>) });
+    const versions = await versionsOf(withContent("scripts", script, revision.content));
     if (hasAll(versions)) return { versions, revision: number };
   }
   return { versions: live, revision: null };
@@ -133,18 +142,19 @@ function changesSince(
   verdict: ScriptVerdict,
   read: ScriptVersion,
   version: ScriptVersion,
-  { readingBasis: basis }: Script,
+  script: Script,
   pace: number,
 ): ReadingChange[] {
+  const { readingBasis: basis } = script;
   const source = verdict.basis?.references[read.opening - 1];
+  const sourceNow = sourceOf(script, version.opening);
   const same: Record<ReadingChange, boolean> = {
     opening: read.parts.opening === version.parts.opening,
     body: read.parts.body === version.parts.body,
     closing: read.parts.closing === version.parts.closing,
     brief: read.parts.brief === version.parts.brief,
     audience: !basis || !verdict.basis || basis.audience === verdict.basis.audience,
-    // the person can change the order of the openings, which does not change their sources
-    references: !basis || !source || basis.references.includes(source),
+    references: !source || !sourceNow || source === sourceNow,
     pace: verdict.pace === null || verdict.pace.toFixed(2) === pace.toFixed(2),
   };
   return READING_CHANGES.filter((change) => !same[change]);
@@ -156,6 +166,15 @@ const ancestorOf = ({ versions }: ScriptVerdict, version: ScriptVersion): Script
   versions.find((read) => read.id === version.id) ??
   versions.find((read) => read.parts.opening === version.parts.opening) ??
   versions.find((read) => read.opening === version.opening);
+
+/** The sources the kit gave to an opening, also when the person changed its place later. Undefined when it gave none. */
+function sourceOf(script: Script, opening: number): string | undefined {
+  const { readingBasis: basis } = script;
+  if (!basis) return undefined;
+  const text = openingsOf(script)[opening - 1]!;
+  const place = basis.openings[opening - 1] === text ? opening - 1 : basis.openings.indexOf(text);
+  return basis.references[place];
+}
 
 const PART_OF_CHANGE: Partial<Record<ReadingChange, string>> = { opening: "hook", body: "body", closing: "closing" };
 
@@ -212,8 +231,11 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
 }
 
 /** The openings that have a valid reading now and would lose it with that text. */
-export async function readingsLost(env: Bindings, script: Script, content: object) {
-  const [now, after] = await Promise.all([verdictsOf(env, script), verdictsOf(env, { ...script, ...content })]);
+export async function readingsLost(env: Bindings, script: Script, content: RevisionContent) {
+  const [now, after] = await Promise.all([
+    verdictsOf(env, script),
+    verdictsOf(env, withContent("scripts", script, content)),
+  ]);
   return after.versions.flatMap(({ opening, stale }) =>
     stale && now.versions.some((version) => version.verdict && version.opening === opening)
       ? [{ opening, changed: stale.changed }]

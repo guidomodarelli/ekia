@@ -384,9 +384,37 @@ describe("Lo que pierde vigencia después de una lectura", () => {
     // the kit sends it with an opening it adds
     await edit(id, { readingBasis: basis });
     expect(changed(await verdictsOf(id))).toEqual([null, null]);
-    // the same sources in another order of the openings
-    await save(id, { readingBasis: { ...basis, references: [HASH("2"), HASH("1")] } });
-    expect(changed(await verdictsOf(id))).toEqual([null, null]);
+    // the first opening has the sources of the second one, and that one has others
+    await save(id, { readingBasis: { ...basis, references: [HASH("2"), HASH("3")] } });
+    expect(changed(await verdictsOf(id))).toEqual([["references"], ["references"]]);
+  });
+
+  it("cada fuente sigue a su apertura cuando la persona cambia el orden", async () => {
+    const id = "20261229-211250";
+    const extra = ["Una dice ayer.", "Las dos dicen final."].map((dice) => ({ dice }));
+    const basis = { audience: HASH("a"), references: [1, 2, 3].map((digit) => HASH(String(digit))) };
+    await save(id, { variantes: extra, readingBasis: basis });
+    await send(id, await requestOver(id, { basis }));
+    await edit(id, { variantes: [extra[1], extra[0]] });
+    expect(changed(await verdictsOf(id))).toEqual([null, null, null]);
+    const moved = { ...basis, references: [HASH("1"), HASH("3"), HASH("9")] };
+    await save(id, { variantes: [extra[1], extra[0]], readingBasis: moved });
+    expect(changed(await verdictsOf(id))).toEqual([null, null, ["references"]]);
+  });
+
+  it("una lectura no aprueba una indicación que se agregó después", async () => {
+    const id = "20261229-211260";
+    const { draft } = await save(id);
+    const { versions } = await verdictsOf(id);
+    await save(id, { cierre_como_decirlo: "Gritando" });
+    const known = await reloop.json<ScriptVerdicts>("GET", `${pathOf(id)}/verdicts?draft=${draft!.id}`);
+    expect(known[1].versions.map((version) => version.id)).toEqual(versions.map((version) => version.id));
+    const late = {
+      ...(await requestOver(id)),
+      versions: versions.map(({ opening, id: read }) => ({ opening, id: read })),
+    };
+    expect((await send(id, late))[1]).toMatchObject({ late: true, revision: 1 });
+    expect(changed(await verdictsOf(id))).toEqual([["closing"], ["closing"]]);
   });
 
   it("un informe tardío queda con lo que leyó y no aprueba lo nuevo", async () => {
