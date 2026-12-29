@@ -746,7 +746,7 @@ function ScriptWorkspace() {
                 <ListenMenu
                   listening={listening}
                   onCompare={
-                    (script.data ?? opened).variantes.length
+                    (script.data ?? opened).variantes?.length
                       ? () => {
                           listening.close();
                           setComparingOpenings(true);
