@@ -96,10 +96,17 @@ export function ProposalReview({
     });
   }
 
-  const choice = (key: string, name: string, before: string, proposed: string, list?: PieceList) => {
+  const choice = (
+    key: string,
+    name: string,
+    before: string,
+    proposed: string,
+    list?: PieceList,
+    index?: number | null,
+  ) => {
     const now = incoming.get(key)?.now ?? null;
     const partners = missingPartners(key);
-    const answers = commentsAbout(addressed, list ?? key, before, proposed);
+    const answers = commentsAbout(addressed, list ?? key, before, proposed, index);
     return (
       <div className="grid w-full gap-2">
         {answers.length ? (
@@ -200,7 +207,7 @@ export function ProposalReview({
             const [before, after] = [side("added"), side("removed")];
             // a phrase that only leaves is called by its own words
             const text = change.kind === "removed" ? before : after;
-            return choice(passageKey(list, change), `«${excerpt(text)}»`, before, text, list);
+            return choice(passageKey(list, change), `«${excerpt(text)}»`, before, text, list, change.to);
           },
           field: (change: FieldChange) =>
             choice(
