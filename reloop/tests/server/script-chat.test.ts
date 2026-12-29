@@ -163,7 +163,19 @@ describe("the conversation about a script", () => {
     expect(await post(id, "/reply", { answers: reading!.answers, message: "Sin leer el otro" })).toEqual(
       ALREADY_ANSWERED,
     );
-    expect(await chat()).toMatchObject({ waiting: ["f00000000003", "f00000000004"] });
+    const both = await chat();
+    expect(both).toMatchObject({ waiting: ["f00000000003", "f00000000004"] });
+    await post(id, "/reply", { answers: both!.answers, message: "Los dos." });
+
+    // what was taken back from one never reaches the other, also once the conversation goes on
+    await say(id, "f00000000005", "Cancelado para Claude");
+    await post(id, "/cancel", {});
+    await say(id, "f00000000006", "Uno para ChatGPT", "codex");
+    await post(id, "/reply", { answers: "f00000000006", message: "Uno." });
+    await say(id, "f00000000007", "Otro para ChatGPT", "codex");
+    const later = texts((await chat())!.messages).map(([, text]) => text);
+    expect(later).toContain("Uno para ChatGPT");
+    expect(later).not.toContain("Cancelado para Claude");
     await choose("claude");
   });
 

@@ -211,6 +211,7 @@ Convenciones:
   «Conversación» despliega el resto. Lo que la persona selecciona en el documento viaja con el mensaje. El borrador, el
   fragmento y la posición de lectura quedan por documento mientras viva la pestaña (`chat-draft.ts`).
   - Cada mensaje va a un solo asistente. Si la persona cambia de asistente, el chat lo avisa y ofrece pedírselo al nuevo.
+    El nuevo recibe lo que ya se conversó, pero no lo que espera a otro ni lo que se le canceló a otro.
     Si se corta la conexión, lo escrito queda y volver a mandarlo no lo repite.
   - En Guiones, conversar no cambia el guion ni crea una versión (`routes/preproduction/script-chat.tsx`,
     `tools/preproduction.py reply`). La conversación sigue al guion a la papelera y vuelve con él.

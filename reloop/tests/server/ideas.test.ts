@@ -399,6 +399,23 @@ describe("relations between ideas and merges", () => {
   const listed = async () => (await linked.json<{ ideas: Idea[] }>("GET", "/api/ideas"))[1].ideas;
   const find = async (id: string) => (await listed()).find((idea) => idea.id === id);
 
+  it("gives an assistant only the messages sent to it", async () => {
+    const { id } = await titled("Dos asistentes");
+    const say = (text: string, provider: string) =>
+      linked.json("POST", `/api/ideas/${id}/messages`, { json: { ...fromPerson(text), provider } });
+    const seenBy = async (provider: string) => {
+      await linked.json("PUT", "/api/watch", { json: { provider } });
+      const [, { ideas }] = await linked.json<{ ideas: Idea[] }>("GET", "/api/ideas/pending-chats");
+      return ideas.find((idea) => idea.id === id)?.messages.map(({ text }) => text);
+    };
+    await say("Cancelado para Claude", "claude");
+    await linked.json("POST", `/api/ideas/${id}/messages/cancel`);
+    await say("Para Claude", "claude");
+    await say("Para ChatGPT", "codex");
+    expect(await seenBy("codex")).toEqual(["Para ChatGPT"]);
+    expect(await seenBy("claude")).toEqual(["Cancelado para Claude", "Para Claude"]);
+  });
+
   it("organizes a raw idea as a variant of one and related to another, keeping the links on it", async () => {
     const mother = await titled("Pedido vago vs. pedido claro");
     const cousin = await titled("Errores al pedirle a ChatGPT");

@@ -115,7 +115,10 @@ export function withReply(messages: ChatMessage[], sent: Record<string, unknown>
   return [...messages, read.provider ? { ...answer, provider: read.provider } : answer];
 }
 
-/** What an assistant gets to answer. What was sent to another one is not there. */
+/**
+ * What an assistant gets to answer. What was already talked about comes with it, whoever answered. What another one has
+ * not answered, or the person took back from it, is not there.
+ */
 export interface WaitingChat {
   messages: ChatMessage[];
   /** The ids of the messages to answer. */
@@ -129,7 +132,13 @@ export function chatFor(messages: readonly ChatMessage[], provider: AssistantPro
   const waiting = waitingFor(messages, provider);
   const last = waiting.at(-1);
   if (!last) return null;
-  const elsewhere = unanswered(messages).filter((message) => (message.provider ?? provider) !== provider);
+  const open = unanswered(messages);
+  const elsewhere = messages.filter(
+    (message) =>
+      message.author === "person" &&
+      (message.provider ?? provider) !== provider &&
+      (message.cancelled || open.includes(message)),
+  );
   return {
     messages: messages.filter((message) => !elsewhere.includes(message)),
     waiting: waiting.map(({ id }) => id),

@@ -1,6 +1,7 @@
 /**
  * The conversation with Faro about one document, the same for an idea and for a script. Each message of the person is
- * for the assistant that was chosen when it was sent: another one never gets it unless the person asks again.
+ * for the assistant that was chosen when it was sent: another one gets it only once it was answered, as what was already
+ * talked about, or when the person asks again.
  */
 import type { AssistantProvider } from "./assistant-provider.ts";
 
