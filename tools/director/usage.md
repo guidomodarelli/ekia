@@ -68,7 +68,7 @@ python/bin/python tools/auto_edit.py finish "primera.work/draft.json" --check
 python/bin/python tools/auto_edit.py finish "primera.work/draft.json"
 ```
 
-Con `--check` ves qué se muestra en cada frase y qué falta, sin exportar ni preparar el modelo.
+Con `--check` ves qué se muestra en cada frase, qué falta y si cada [pantalla se lee en el celular](screens.md#que-se-lea-en-el-celular), sin exportar ni preparar el modelo.
 
 Abrí `draft.json` y modificá solamente lo que te interese.
 
@@ -80,6 +80,8 @@ Abrí `draft.json` y modificá solamente lo que te interese.
 - `cases` y `scenes` empiezan vacíos. Sirven para mostrar un caso con sus datos mientras la voz nombra las categorías. Ver [qué muestra cada frase](concepts.md).
 
 Para seguir el mismo objeto a través de varios planos, el motor recibe la familia de cada recurso desde el catálogo autorizado. Si un recurso no tiene familia, se usa su propio identificador. Las correcciones de continuidad conservan esa asociación. El borrador rechaza el campo `family` en `inserts`.
+
+Para elegir qué muestra cada frase mirando el video, subí el corte con `reloop.py upload … --scenes "primera.work/draft.json"`. En «Escenas» se prueba otra forma u otro canal y se puede volver atrás. Después `reloop.py scenes pull <id> "primera.work/draft.json"` deja lo elegido en el borrador y rehace solo las vistas previas afectadas. Una vista previa es un cuadro del borrador, y el video final se revisa entero igual. El estilo kinético y las plantillas 3D no tienen vista previa.
 
 Conservá la carpeta entera junto a la salida. `finish` mantiene el corte, el gancho y el pedido de esta pieza. Por ejemplo, `--brief "solo voz"` sigue evitando una base musical nueva. Si elegiste una pista con `--music`, se conserva una copia local. Para cambiar esa decisión al terminar, usá `finish` con `--music` o `--no-music`. Si preparaste el borrador con `--workspace`, pasá la misma opción al terminar.
 

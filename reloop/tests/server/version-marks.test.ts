@@ -231,3 +231,18 @@ it("conserva la lectura de cada público cuando las dos versiones tienen idénti
   expect(second.reading).toMatchObject({ score: 9, rubric: "Reglas-B" });
   expect(compareScores(first.reading, second.reading)).toEqual({ comparable: false, reason: "rubric" });
 });
+
+it.each([false, true])("ubica una lectura tardía por público aunque haya otro cierre después (%s)", async (changed) => {
+  const id = changed ? "20261229-143043" : "20261229-143042";
+  const path = "scripts/" + id;
+  const saved = await save(id, { readingBasis: audience("a") });
+  const uri = pathOf(id) + "/verdicts";
+  const original = (await reloop.json<ScriptVerdicts>("GET", uri + "?draft=" + saved.draft!.id))[1];
+  const versions = original.versions.map(({ opening, id: version }) => ({ opening, id: version }));
+  await save(id, { titulo: "Otro título", readingBasis: audience("b") });
+  if (changed) await save(id, { cierre: "Uno diferente.", readingBasis: audience("b") });
+  await read(id, { fingerprint: "informe-tardio", basis: audience("a"), rubric: "Reglas-A", score: 5, versions });
+  expect((await figures(path, 2)).reading).toBeNull();
+  expect((await figures(path, "now")).reading).toBeNull();
+  expect((await figures(path, 1)).reading?.score).toBe(5);
+});

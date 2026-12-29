@@ -263,6 +263,22 @@ Convenciones:
   «Está bien», «Respetar» y «Achicar» guardan la marca enseguida (vuelve atrás si Reloop no la guarda), y la pausa
   marcada queda en su lugar hasta cerrar el panel. «Escuchar» repite la pausa en el reel desde un segundo antes. Las
   marcas llegan al archivo de la compu con `tools/reloop.py pauses sync`.
+- **Escenas** (`routes/video/scenes/`, con las reglas en `comun/scenes.ts`): qué se ve mientras se dice cada frase
+  (`scenes/<vid>.json`, servidor en `server/routes/scenes.ts` y `server/storage/scenes.ts`). Es una pestaña del video, solo
+  para el dueño y si se subió con `--scenes`. Se llega también con «Ver escena», desde una frase de la transcripción o un
+  comentario.
+  - Una escena se une a su frase por las palabras y no por el segundo. Los tiempos los manda el kit, que tiene la voz.
+    La huella `rhythm` incluye el inicio y el fin de cada palabra de esa frase. Si cambia una pausa interna, se marca la
+    vista previa de esa escena y se avisa que el video conserva la voz anterior, aunque la frase dure lo mismo.
+  - El nombre de cada vista previa (`scene-previews/<vid>/<clave>.jpg`) resume aquello de lo que se dibujó: la pantalla,
+    sus datos, los tiempos y lo que la rodea (`basisOf`). Un cambio deja viejas solo las escenas que alcanza, y deshacer
+    vuelve a la imagen que ya estaba. Nadie marca una imagen como vieja a mano. Si sumás algo que cambia el dibujo, va en
+    `basisOf` o en `look_of` de `tools/director/scene_previews.py`.
+  - La forma y el canal se cambian en el lugar. Lo que está entre llaves es un dato: el texto lo conserva, y cambiar su
+    valor nombra antes todas las escenas donde se ve. Un dato protegido contesta 423.
+  - Cada cambio es una versión (`history/`, tipo `scenes`). El video subido no cambia: la escena avisa si todavía muestra
+    lo anterior o si la voz del borrador ya es otra.
+  - Reloop no dibuja ni escribe en la compu. Eso lo hace `tools/reloop.py scenes pull`.
 - **Confirmar**: `const confirm = useConfirm(); if (!(await confirm({ title, confirmLabel }))) return;`.
 - **Avisos**: `notify.info("Fijado arriba")`, `notify.undoable("Video en la papelera", deshacer)`, `notify.error(…)`.
 - **Celular y escritorio** usan las mismas rutas de `app-routes.json`. El QR entra por `/phone`. La instalación usa `/reloop.webmanifest`. La puerta del celular requiere el código de acceso y conserva el inicio de la sesión instalada. En las listas de Biblioteca, Guiones e Historias, tirá hacia abajo para actualizar sin recargar el documento.
@@ -317,7 +333,7 @@ Cada medición conserva qué significa:
 - **Distribución.** Orgánica, con publicidad o las dos sin separar (`organic`, `paid`, `mixed`). Los números orgánicos y los de un anuncio de la misma publicación son dos mediciones.
 - **Ventana.** Sin período, los números van desde la publicación hasta el día en que se leyeron (`capturedAt`). Con `from` y `to`, solo cubren esos días. **Cargar otra medición** empieza sin los números anteriores. **Corregir la última** los trae.
 - **Unidad y denominador.** La retención inicial y la finalización son porcentajes de las reproducciones. En CTR y conversión se elige sobre qué se calculan (`bases`). Un porcentaje sobre cero se rechaza.
-- **Consultas y conversiones.** Pasan fuera de la red, así que cuentan para el video solo con su origen (`origins`): cómo se sabe (`kind`), la referencia que lo prueba (`reference`, sin datos personales) y cuántas lo tienen (`count`). Sin origen quedan «sin atribución», aunque hayan llegado después de publicar. Un cero no necesita origen.
+- **Consultas y conversiones.** Pasan fuera de la red, así que cuentan para el video solo con su origen (`origins`): cómo se sabe (`kind`), la referencia que lo prueba (`reference`, sin datos personales) y cuántas lo tienen (`count`). Sin origen quedan «sin atribución», aunque hayan llegado después de publicar. Un cero no necesita origen. La conversión y el costo por cliente se muestran como se anotaron, sin comprobar de dónde vinieron.
 - **Procedencia.** `source` dice si se anotó a mano (`typed`), salió de una captura (`capture`) o de un archivo (`export`).
 - **Número que falta.** Cero es un número. Un campo vacío es un dato que nadie miró. `unavailable` guarda el motivo: sin permiso (`noAccess`), no corresponde (`notApplicable`) o muy pocos datos (`smallSample`).
 
@@ -331,6 +347,16 @@ curl "http://127.0.0.1:8795/api/outcomes/$VID"
 
 La respuesta trae `history` de más reciente a más antigua y `comparable` con la última medición de hasta 20 videos de la biblioteca, primero los medidos hace menos. Si hay más, llega `truncated: true`. El orden no es un ranking: fijate cuánto llevaba publicado cada video al medirlo.
 
+### Frase por frase
+
+Muestra en qué segundo del video se dice cada frase del guion, qué riesgo se había previsto y qué retención se midió. Sale de la última previsión, la transcripción del video y la medición elegida en el historial. Las reglas están en `comun/moments.ts` y `GET /api/forecasts/$VID/moments` da las frases sin los números.
+
+- **Tiempo real.** Una frase prevista a los 8 segundos que quedó a los 5 aparece a los 5, con su estimación al lado. Con «≈», el segundo se calcula dentro de un tramo de la transcripción. Lo que se cortó dice «No está en el video» y lo que se improvisó, «No está en el guion».
+- **Dos bandas.** «Riesgo editorial previsto» es una opinión y «Retención observada» es lo que midió la red. Se puede ocultar cada una. La tabla de abajo dice lo mismo y se recorre con el teclado.
+- **Medición por intervalos.** Se muestran los segundos medidos antes y después de la frase, nunca uno intermedio. Si abarcan más que la frase, lo aclara.
+- **Números de otro corte.** Un video sin medir muestra solo la lectura editorial. Si el archivo cambió (`replaced`), o la medición se leyó antes de subir el archivo que está ahora (`cutSince`), la retención no se muestra.
+- **Detalle.** Al elegir una frase se ven su cuadro, lo que esperabas, lo medido y otras explicaciones posibles. «Probar otra apertura» abre el guion con los otros ganchos desplegados (`#/g/<id>/hooks`). La nueva se escribe aparte. El gancho publicado y su previsión no cambian.
+
 ### Contra tus propios videos
 
 Debajo de la última medición aparece la **mediana** de los videos que se pueden comparar. `GET /api/outcomes/$VID/reference` y `reloop.py reference <id>` dan lo mismo. Las reglas están en `comun/references.ts`:
@@ -340,6 +366,20 @@ Debajo de la última medición aparece la **mediana** de los videos que se puede
 - Hacen falta 5 videos, y 5 que tengan cada número. El tiempo medio y la finalización piden además una duración parecida. CTR y conversión, la misma base. El costo, la misma moneda.
 - De las consultas y las conversiones se comparan solo las que tienen origen. En un video para vender, `sales` dice si trajo alguna (`met`), si no se sabe de dónde vinieron (`unattributed`), si no trajo (`none`) o si falta anotarlo (`unmeasured`). No depende de las reproducciones.
 - Con menos no hay mediana. La respuesta dice qué le falta a este video (`missing`), cuántos quedaron afuera y por qué (`leftOut`) y en qué se diferencian los comparados (`differences`). La diferencia con la mediana no explica la causa ni pone una nota.
+
+### Qué probar ahora
+
+Cada conclusión separa **lo que se midió**, **hasta dónde alcanza**, **qué otra cosa puede explicarlo** y **una prueba** con lo que cambia, lo que queda igual y el número a mirar. `GET /api/evaluations/$VID` y `reloop.py evaluate <id>` dan el mismo informe, con la publicación (`source`), lo previsto antes de los números (`prediction`) y su alcance (`scope`). Las reglas están en `comun/evaluations.ts`:
+
+- **Inicio.** Hace falta la retención a los 3 segundos. El tiempo medio o un segundo posterior no prueban una caída al inicio.
+- **Desarrollo.** Compara la finalización y ubica la mayor caída entre dos segundos medidos después del 3. Solo califica el acierto de una caída prevista en una frase si esa frase cubre todo el intervalo y es la única que se oye ahí.
+- **Contra tus videos.** Muestra la mediana y el rango de los videos comparables. En alcance, retención inicial y finalización, un valor entre el mínimo y el máximo, incluidos los extremos, es habitual. Solo se valora a favor o para mejorar cuando sale del rango. Sin comparables se describe lo medido, sin calificar la curva ni extrapolarla al resto del video.
+- **Archivo reemplazado.** Si los números pueden ser de un archivo anterior, las cuatro conclusiones quedan sin comprobar. Corregir una medición conserva su fecha original. Para el nuevo corte hace falta otra medición. Si quedó una previsión del archivo anterior, registrá otra para el corte actual. Si ya viste los números, esa lectura es retrospectiva.
+- **Ventas.** Solo en guiones para vender. Una consulta sin origen queda como desconocida.
+- **Previsión.** «Acertó» o «no acertó» sale de la última previsión de ese archivo escrita antes de los números. Un análisis retrospectivo no cuenta. Un resultado habitual o sin comprobar deja la previsión sin calificar.
+- **Otros cortes del guion.** Nombra todo lo que cambió. Con más de un cambio no se sabe cuál influyó. Un corte sin medir no aparece.
+
+Es un solo video, así que nunca cambia una regla, un perfil ni un guion. «Anotar esta prueba» la guarda con lo que se sabía ese día (`POST` con `topic`, `revision`, `variable`, `control` y `signal`). No se modifica después. Si los números cambiaron, llega 409. La página conserva lo que escribiste y actualiza la conclusión para que la revises antes de volver a guardar. Enviarla dos veces deja una sola. Se borra con el video al vaciar la papelera.
 
 Para registrar una medición, enviá `PUT` a la misma URL con la revisión leída de `history[0].revision`, o 0 para el primer registro. Los campos y sus límites están en `comun/outcomes.ts`; todos son opcionales, pero tiene que haber al menos un número o el motivo por el que falta. `retentionBySecond` arranca en el segundo 1, con `null` donde falte un dato, y `costPerCustomer` va con `currency`.
 

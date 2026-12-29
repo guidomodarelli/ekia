@@ -139,7 +139,7 @@ def test_frame_boundary_is_not_delayed_by_float_roundoff(materials):
 
     cfg = {**reel.DEFAULTS, "b_roll": [{"path": materials["b_roll"][0]["path"], "start": 0.28, "end": 0.56}]}
     report = {"fps": 25, "duration": 1, "events": [], "width": 1080, "height": 1920}
-    planes = Planes(placements(cfg, report, [], reel._clip_filters), 25)
+    planes = Planes(placements(cfg, report, [], reel.clip_filters), 25)
     blue = np.full((1920, 1080, 4), (0, 0, 255, 255), np.uint8)
     colors = [tuple(int(value) for value in planes.cover(index, blue)[800, 500, :3]) for index in range(15)]
     assert colors == [(0, 0, 255)] * 7 + [(255, 0, 0)] * 7 + [(0, 0, 255)], (

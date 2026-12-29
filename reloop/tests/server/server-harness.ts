@@ -142,3 +142,17 @@ export async function addVideo(testServer: TestServer, meta: Record<string, unkn
   }
   return started.vid;
 }
+
+/** Uploads another file over the one a video has, the way the page and `reloop.py` do it. */
+export async function replaceFile(testServer: TestServer, vid: string, content: string): Promise<void> {
+  const step = async <Answer>(method: string, action: string, sent: object = {}): Promise<Answer> => {
+    const [status, answer] = await testServer.json<Answer>(method, `/api/upload/${action}`, sent);
+    if (status !== 200)
+      throw new Error(`server-harness:replaceFile ${method} /api/upload/${action} respondió ${status}`);
+    return answer;
+  };
+  const { uploadId } = await step<{ uploadId: string }>("POST", `open?vid=${vid}&type=video/mp4`);
+  const query = `part?vid=${vid}&uploadId=${encodeURIComponent(uploadId)}&n=1`;
+  const part = await step<object>("PUT", query, { body: new Blob([content]) });
+  await step("POST", "finish", { json: { vid, uploadId, parts: [part] } });
+}

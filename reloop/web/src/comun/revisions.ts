@@ -1,16 +1,16 @@
 /**
- * The history of an idea or a script. Three things that never mix:
+ * The history of an idea, a script or the scenes of a video. Three things that never mix:
  *
  * - The **draft** is the live document. The page saves it by itself, so it is not a version yet.
  * - A **candidate** is a whole proposal that starts from a revision and waits for a decision. It changes nothing.
  * - A **revision** is confirmed: numbered, with its base, and never written again.
  */
-import type { ReadingChange } from "./script-verdicts.ts";
+import type { ReadingBasis, ReadingChange } from "./script-verdicts.ts";
 import type { MeaningCheck, Protection } from "./protections.ts";
 import type { VersionMark } from "./version-marks.ts";
 import type { Pick, PieceList } from "./document-pieces.ts";
 
-export const DOCUMENT_KINDS = ["ideas", "scripts"] as const;
+export const DOCUMENT_KINDS = ["ideas", "scripts", "scenes"] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
 export const REVISION_AUTHORS = ["person", "claude"] as const;
@@ -59,6 +59,8 @@ export interface RevisionSummary {
 export type RevisionContent = Record<string, unknown>;
 
 export interface Revision extends RevisionSummary {
+  /** Used to place late readings, never copied into the live document on restore. */
+  readingBasis?: ReadingBasis & { openings: string[] };
   document: { kind: DocumentKind; id: string };
   content: RevisionContent;
 }

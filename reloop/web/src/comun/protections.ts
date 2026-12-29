@@ -53,6 +53,7 @@ const PART_NAMES: Readonly<Record<string, string>> = {
   body: "Desarrollo",
   closing: "Cierre",
   title: "Título",
+  value: "Dato",
 };
 export const partName = (kind: DocumentKind, part: string): string =>
   kind === "ideas" && part === "body" ? "Texto" : (PART_NAMES[part] ?? "Texto");

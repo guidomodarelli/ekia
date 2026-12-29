@@ -4,6 +4,7 @@
  */
 import { newContentId } from "../../comun/content-id.ts";
 import type { Candidate, DocumentKind, RevisionAuthor, RevisionContent } from "../../comun/revisions.ts";
+import type { SceneBoard } from "../../comun/scenes.ts";
 import type { Bindings } from "../env.ts";
 import { ApiFailure, fail } from "../http.ts";
 import { ideaWithContent } from "./apply-content.ts";
@@ -12,23 +13,28 @@ import { editedIdea, type Idea } from "./ideas.ts";
 import { newScript, type Script } from "./preproduction.ts";
 import { checkedClaims, readProtections, type ProtectionClaims } from "./protections.ts";
 import { confirmRevision, contentOf, sameContent } from "./revisions.ts";
+import { cleanDirection } from "./scenes.ts";
+
+/** What can have proposals. */
+export type LiveText = Idea | Script | SceneBoard;
 
 const NOTHING_CHANGES = "La propuesta deja el texto igual. Indicá qué cambia.";
 
 /** An open document, with when it was saved. */
 export interface LiveDocument {
   kind: DocumentKind;
-  document: Idea | Script;
+  document: LiveText;
   at: string;
 }
 
 /** The text a proposal would leave, checked as if it were saved. */
 function proposedContent(
   kind: DocumentKind,
-  document: Idea | Script,
+  document: LiveText,
   base: RevisionContent,
   sent: Record<string, unknown>,
 ): RevisionContent {
+  if (kind === "scenes") return { ...cleanDirection({ ...base, ...sent }) };
   if (kind === "ideas") {
     const { status: _status, ...change } = sent;
     const idea = document as Idea;
@@ -50,7 +56,7 @@ function proposedContent(
  */
 export function checkCombined(
   kind: DocumentKind,
-  document: Idea | Script,
+  document: LiveText,
   current: RevisionContent,
   combined: RevisionContent,
 ): void {
@@ -62,7 +68,7 @@ export function checkCombined(
   }
 }
 
-function isSavable(kind: DocumentKind, document: Idea | Script, content: RevisionContent): boolean {
+function isSavable(kind: DocumentKind, document: LiveText, content: RevisionContent): boolean {
   try {
     proposedContent(kind, document, content, content);
     return true;

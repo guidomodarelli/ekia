@@ -8,9 +8,11 @@ import sys
 import ff
 from editorial.studio import SLATE_WORKSPACE
 from editorial.review_copies import AUTONOMY, MODES_FIELD, companions, link_copies, review_modes
+from .concepts import SCENES
 from .drafts import save_json
 from .learning import MUSIC_REFERENCE_DB
 from .scenes import materialize
+from .screens import SCREEN
 from .profile_data import KINETIC
 from .project import CUTS_SUFFIX, EDITORIAL_SUFFIX, RENDER_SIDECARS, REPORT_SUFFIX, WORDS_SUFFIX
 
@@ -90,7 +92,8 @@ def prepare_job(draft, folder, music, progress=None):
         save_json(captions, draft.words)
     families = {entry["id"]: entry.get("family") or entry["id"] for entry in draft.context["catalog"]}
     inserts = [{**item, "family": families[item["id"]]} for item in draft.direction["inserts"]]
-    shots = materialize(inserts, draft.context["files"], folder, progress=progress)
+    shots = materialize(inserts, draft.context["files"], folder, progress=progress,
+                        screens={scene["insert"]: scene for scene in draft.direction.get(SCENES, []) if SCREEN in scene})
     job = {
         **draft.context["render"],
         "input": str(draft.video), "words": str(captions), "format": draft.orientation,
