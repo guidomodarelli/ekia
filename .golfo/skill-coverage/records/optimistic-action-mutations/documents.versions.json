@@ -7,12 +7,12 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/cierre-paralelo-plegables",
-      "commit": "abaf4603d51f8597af2b42ca2c527b5baa38a151",
+      "commit": "6c9625122ce1250f248cb9f0cf9c3ea2b758c3a5",
       "files": {
         "reloop/web/src/app/history/document-history-dialog.tsx": "f06b9d2df51fb471",
         "reloop/web/src/app/history/version-comparison.tsx": "1746a390485e0da9",
         "reloop/web/src/app/history/proposal-review.tsx": "48e71bf562a94168",
-        "reloop/web/src/app/history/place-field.tsx": "18c4fdfcfc8e74a1",
+        "reloop/web/src/app/history/place-field.tsx": "7f3aa3f6fc705f88",
         "reloop/web/src/app/history/history-queries.ts": "e9d0dbc839bea18d",
         "reloop/web/src/server/routes/history.ts": "fdd0c65de72f8b2b",
         "reloop/web/src/app/history/scene-impact.tsx": "01a1911f61063819",
@@ -214,7 +214,7 @@
         "reloop/web/src/comun/local-day.ts": "47e8c0f3a4ed9060",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:f41ba7b02b81b0ed4bfb1fc7782e7ec814594e382ab82e9ef4db00738c03cb6f",
+      "fingerprint": "sha256:433083b286aecf4317076d058d9f0c291e6dc39be62853f1eaf2fe5b5ec2a690",
       "inputs": {
         "reloop/web/src/app/history/document-history-dialog.tsx#*": "f06b9d2df51fb471",
         "pkg:react": "8564c18c9e62c01d",
@@ -223,7 +223,7 @@
         "pkg:lucide-react": "c9f8c585b62b74c0",
         "reloop/web/src/app/history/version-comparison.tsx#*": "1746a390485e0da9",
         "reloop/web/src/app/history/proposal-review.tsx#*": "48e71bf562a94168",
-        "reloop/web/src/app/history/place-field.tsx#*": "18c4fdfcfc8e74a1",
+        "reloop/web/src/app/history/place-field.tsx#*": "7f3aa3f6fc705f88",
         "reloop/web/src/app/history/history-queries.ts#*": "e9d0dbc839bea18d",
         "reloop/web/src/server/routes/history.ts#*": "fdd0c65de72f8b2b",
         "pkg:hono": "74d5dd0c7aebb9b3",
@@ -434,44 +434,32 @@
       },
       "signals": {},
       "uncommittedFiles": [
-        "reloop/web/src/app/history/creative-paths.tsx",
-        "reloop/web/src/app/history/document-history-dialog.tsx",
-        "reloop/web/src/app/history/option-bar.tsx",
-        "reloop/web/src/app/history/proposal-picks.ts",
-        "reloop/web/src/app/history/proposal-review.tsx",
-        "reloop/web/src/app/history/version-comparison.tsx",
-        "reloop/web/src/app/history/version-marks.tsx",
-        "reloop/web/src/app/routes/preproduction/preproduction-constants.ts",
-        "reloop/web/src/app/routes/preproduction/version-verdict.tsx",
-        "reloop/web/src/ui/collapsible.tsx",
-        "reloop/web/src/ui/dialog.tsx",
-        "reloop/web/src/ui/reui/timeline.tsx",
-        "reloop/web/src/ui/timeline.tsx"
+        "reloop/web/src/app/history/place-field.tsx"
       ]
     },
     "evidence": [
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T22:56:09.803Z",
+        "recordedAt": "2026-12-29T23:04:16.761Z",
         "source": "attested",
-        "summary": "El historial permite comparar un par y recuperar una frase con teclado. Las propuestas anteriores distinguen la frase ausente."
+        "summary": "La posición se elige con arrastre o teclado y se previsualiza sin guardar."
       },
       {
-        "command": "cd reloop && bun run test tests/app/version-notes.test.tsx",
-        "durationMs": 1910,
+        "command": "cd reloop && bun run test tests/app/option-placement.test.tsx",
+        "durationMs": 1250,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "8f33e0da4aa93b23e9ff8d5abc4286c37dd513c695d472cc66ba391552ff546b",
-        "recordedAt": "2026-12-29T22:56:11.793Z",
+        "outputSha256": "8bed83a062bff6a856d4af27c7abebf903882ed90c94c77d5a67891b284c3016",
+        "recordedAt": "2026-12-29T23:04:18.073Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T22:56:11.890Z",
+        "recordedAt": "2026-12-29T23:04:18.137Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -480,378 +468,23 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T22:56:12.057Z",
+    "recordedAt": "2026-12-29T23:04:18.254Z",
     "result": "verified",
-    "runId": "20261229T225609Z-405abb",
+    "runId": "20261229T230416Z-4b54ec",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
-        "60 relevant change(s) since the verified run"
+        "1 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
-          "change": "added",
-          "key": "pkg:jpeg-js",
-          "reason": "new package in the flow (data, cache or mutation primitives)"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/api/queries/opening-notes.ts#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
           "change": "modified",
-          "key": "reloop/web/src/app/components/api-error-notice.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/history/creative-paths.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/history/document-history-dialog.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/history/history-model.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/history/option-bar.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/history/proposal-picks.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/history/proposal-review.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/history/scene-impact.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/history/script-preview.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/history/version-comparison.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/history/version-figures.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/history/version-listening.tsx#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/history/version-marks.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/listening/listening-comparison.tsx#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/listening/listening-player.ts#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/listening/listening-side.ts#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/listening/listening-status.ts#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/listening/listening-voice.ts#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/listening/opening-notes.tsx#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/listening/phrases.ts#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/listening/use-listening.ts#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/listening/voice-engine.ts#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/listening/voice-options.tsx#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/preproduction/camera/body-measures.json#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/preproduction/camera/body.ts#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/preproduction/camera/shot-plan.ts#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/preproduction/camera/shot-words.ts#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/preproduction/camera/vector.ts#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/preproduction-constants.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/preproduction/reading/reading-audio.ts#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "removed",
-          "key": "reloop/web/src/app/routes/preproduction/reading/reading-match.ts#*",
-          "reason": "code no longer reached by the unit: an operation may have been removed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-text.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/document-chat.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/document-pieces.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/evaluations.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/forecasts.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/outcomes.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/revisions.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/scenes.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/routes/chat-thread.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/history.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/ideas.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/preproduction.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/recording.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/scenes.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/script-chat.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/apply-content.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/document-chat.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/evaluations.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/forecasts.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/preproduction.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/scenes.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/script-documents.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/ui/collapsible.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/ui/dialog.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/ui/reui/timeline.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/ui/timeline.tsx#*",
+          "key": "reloop/web/src/app/history/place-field.tsx#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         }
       ],
       "suggestedScope": [
-        "package jpeg-js — mutation, cache and cancellation primitives of this package after the change (onMutate, rollback, invalidation, retries)",
-        "reloop/web/src/app/api/queries/opening-notes.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/components/api-error-notice.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/history/creative-paths.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/history/document-history-dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/history/history-model.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/history/option-bar.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/history/proposal-picks.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/history/proposal-review.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/history/scene-impact.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/history/script-preview.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/history/version-comparison.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/history/version-figures.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/history/version-listening.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/history/version-marks.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/listening/listening-comparison.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/listening/listening-player.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/listening/listening-side.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/listening/listening-status.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/listening/listening-voice.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/listening/opening-notes.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/listening/phrases.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/listening/use-listening.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/listening/voice-engine.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/listening/voice-options.tsx (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/routes/preproduction/camera/body-measures.json (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/routes/preproduction/camera/body.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/routes/preproduction/camera/shot-plan.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/routes/preproduction/camera/shot-words.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/routes/preproduction/camera/vector.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/routes/preproduction/preproduction-constants.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/reading/reading-audio.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/routes/preproduction/reading/reading-match.ts (whole file) — an operation was removed or moved: check that no pending intent, timer, rollback or cache entry still points to it",
-        "reloop/web/src/app/routes/preproduction/script-text.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/document-chat.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/document-pieces.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/evaluations.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/forecasts.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/outcomes.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/revisions.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/scenes.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/server/routes/chat-thread.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/history.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/ideas.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/preproduction.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/recording.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/scenes.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/script-chat.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/apply-content.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/document-chat.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/evaluations.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/forecasts.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/preproduction.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/scenes.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/script-documents.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/ui/collapsible.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/ui/dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/ui/reui/timeline.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/ui/timeline.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
+        "reloop/web/src/app/history/place-field.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
       ]
     },
     "skill": {
@@ -867,7 +500,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "El historial permite comparar un par y recuperar una frase con teclado. Las propuestas anteriores distinguen la frase ausente.",
-    "report": "runs/20261229T225609Z-405abb.json"
+    "summary": "La posición se elige con arrastre o teclado y se previsualiza sin guardar.",
+    "report": "runs/20261229T230416Z-4b54ec.json"
   }
 }

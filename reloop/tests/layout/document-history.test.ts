@@ -352,7 +352,13 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
         await dialog.getByText("Elegí dónde va esta frase").waitFor();
         // without a place there is nothing to save: that preview was of the whole version
         expect(await dialog.getByRole("button", { name: /^Guardar como V/ }).count(), `${issue}`).toBe(0);
-        await dialog.getByLabel("¿Dónde va?").selectOption({ label: "En lugar de «Mirá quién la tocó.»" });
+        const destination = dialog.getByRole("button", { name: "En lugar de «Mirá quién la tocó.»" });
+        const handle = dialog.getByText("Arrastrá desde acá o elegí un lugar", { exact: true });
+        if (process.env.SHOT)
+          await page.screenshot({ path: process.env.SHOT + "/place-" + name + "-" + screen + ".png" });
+        if (screen === "celular") await destination.press("Enter");
+        else await handle.dragTo(destination);
+        expect(await destination.getAttribute("aria-pressed"), `${issue}`).toBe("true");
         await dialog.getByText("Todavía no se guardó nada.").waitFor();
         await dialog.getByRole("button", { name: "Guardar como V10" }).press("Enter");
         await dialog.getByText("Guardaste V10.").waitFor();
@@ -546,7 +552,16 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
       await dialog.getByText(/No hace falta quitarla/).waitFor();
       expect(await dialog.getByRole("checkbox").count(), `${issue}`).toBe(1);
       expect(await dialog.getByRole("checkbox", { name: /Incluir esta frase/ }).isVisible(), `${issue}`).toBe(true);
+      await dialog.getByRole("checkbox", { name: /Incluir esta frase/ }).click();
+      const end = dialog.getByRole("button", { name: "Al final", exact: true });
+      await dialog.getByText("Arrastrá desde acá o elegí un lugar", { exact: true }).dragTo(end);
+      expect(await end.getAttribute("aria-pressed"), `${issue}`).toBe("true");
       if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/absent-" + name + ".png" });
+      await dialog.getByRole("button", { name: "Ver cómo queda" }).press("Enter");
+      await dialog.getByText("Todavía no se guardó nada.").waitFor();
+      expect((await (await page.request.get(path)).json()).partes[1].texto, `${issue}`).toBe(
+        "Separá las compras por mes.",
+      );
     } finally {
       await browser.close();
     }

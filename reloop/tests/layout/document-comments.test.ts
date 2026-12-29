@@ -77,6 +77,67 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
     if (SHOT) await page.screenshot({ path: `${SHOT}/comments-${shot}-${name}.png` });
   };
 
+  it("comenta el gancho y las líneas en Revisar aunque se minimice la respuesta o se cambie de conversación", async () => {
+    const browser = await engine.launch();
+    const missingForm =
+      "ERROR: Comentar no abrió el campo en la frase elegida. POR QUÉ: Revisar abarca el guion entero, pero un comentario pertenece a una frase. CÓMO: revisá openComment y CommentForm en document-chat.tsx.";
+    try {
+      const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+      const id = `20261229-5${tag}0300`;
+      await openScript(page, id, { estado: "en revisión" });
+      const chatUrl = `${app.url}/api/preproduction/scripts/${id}/chat`;
+      const question = { id: "ca11ab1e1234", text: "¿Qué cambiarías?", provider: "claude" };
+      expect((await page.request.post(chatUrl, { data: question })).status(), `${missingForm}`).toBe(200);
+      const answer = { answers: question.id, message: "Respuesta anterior" };
+      expect(
+        (await page.request.post(chatUrl + "/reply", { data: answer, headers: asClaude })).status(),
+        `${missingForm}`,
+      ).toBe(200);
+      await page.reload();
+      const chat = chatOf(page);
+      const button = (label: string) => chat.getByRole("button", { name: label, exact: true });
+      await button("Modo: Automático").click();
+      await page.getByRole("menuitemradio", { name: /^Revisar/ }).click();
+      await button("Minimizar la última respuesta").click();
+      await page.getByRole("button", { name: "Comentar el gancho", exact: true }).click();
+      const checkComment = async (quote: string) => {
+        await expect.poll(() => box(page).count(), { message: missingForm }).toBe(1);
+        await expect.poll(() => isFocused(box(page)), { message: missingForm }).toBe(true);
+        expect(await chat.innerText(), `${missingForm}`).toContain(quote);
+        expect(await page.evaluate(() => String(getSelection())), `${missingForm}`).toBe("");
+        expect(
+          await box(page).evaluate(
+            (node) => node.getBoundingClientRect().top >= 0 && node.getBoundingClientRect().bottom <= innerHeight,
+          ),
+          `${missingForm}`,
+        ).toBe(true);
+      };
+      await checkComment("¿Cuál es la última?");
+      await shoot(page, "hook");
+      await page.keyboard.press("Escape");
+      await button("Nueva conversación").press("Enter");
+      await button("Volver a la conversación anterior").waitFor();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("button", { name: "Comentar la línea 1", exact: true }).press("Enter");
+      await checkComment(LINES[0]!);
+      await page.keyboard.type("Mostrá las dos");
+      await button("Volver a la conversación anterior").press("Enter");
+      await chat.getByText("Respuesta anterior").waitFor();
+      expect(await box(page).inputValue(), `${missingForm}`).toBe("Mostrá las dos");
+      await checkComment(LINES[0]!);
+      await shoot(page, "previous");
+      await box(page).press("Control+Enter");
+      await expect
+        .poll(() => commentsOf(page, "scripts", id), { message: missingForm })
+        .toMatchObject([{ field: "body-1", text: "Mostrá las dos" }]);
+      expect(await chat.getByRole("status", { name: "Qué va a hacer Faro" }).innerText(), `${missingForm}`).toContain(
+        "todo el guion",
+      );
+    } finally {
+      await browser.close();
+    }
+  }, 90000);
+
   it("resuelve juntos los que entran y deja a la vista el conflicto y el que quedó afuera", async () => {
     const browser = await engine.launch();
     try {

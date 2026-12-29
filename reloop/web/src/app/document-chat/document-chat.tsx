@@ -65,7 +65,6 @@ import {
   COMMENT_EVENT,
   OBSERVATION_EVENT,
   selectedIn,
-  selectField,
   showWords,
   wordsIn,
   type ObservationRequest,
@@ -342,10 +341,9 @@ export function DocumentChat({
     return () => window.document.removeEventListener("selectionchange", listen);
   }, []);
 
-  // «Comentar» next to a phrase is the same as selecting all of it
+  // Read the whole field without selecting the editable text or firing selectionchange.
   const onCommentField = useEffectEvent((field: string) => {
-    selectField(regionId, field);
-    const selected = selectedIn(regionId, { kind, ...openText });
+    const selected = wordsIn(regionId, field, "", { kind, ...openText });
     if (!selected?.place) {
       notify.error(LONG_PHRASE);
       return;
@@ -424,7 +422,8 @@ export function DocumentChat({
     requestAttempt.current = null;
     setFailure(null);
     change((current) => ({ ...current, newThread, attempt: undefined, unfolded: false, minimizedAnswer: undefined }));
-    focusBox();
+    if (draft.comment !== undefined) window.document.getElementById(commentBoxId)?.focus();
+    else focusBox();
   }
   const selected = !!draft.quote;
   const hadSelection = useRef(selected);
@@ -823,13 +822,19 @@ export function DocumentChat({
             change((current) => ({ ...current, quote: "", place: undefined, observation: undefined }))
           }
         />
+        {/* The message may address the whole document while the comment still belongs to one phrase. */}
+        {!fragment && draft.quote && draft.place && draft.comment !== undefined ? (
+          <blockquote className="mb-1 line-clamp-2 text-sm text-muted-foreground wrap-anywhere">
+            «{draft.quote}»
+          </blockquote>
+        ) : null}
         {fragment && draft.place && meaning ? (
           <MeaningForm
             saving={pending === "protect"}
             onSave={(condition) => void protect("meaning", condition)}
             onCancel={() => setMeaning(false)}
           />
-        ) : fragment && draft.place && draft.comment !== undefined ? (
+        ) : draft.quote && draft.place && draft.comment !== undefined ? (
           <CommentForm
             id={commentBoxId}
             label={draft.observation ? `Tu respuesta a «${draft.observation.reason}»` : "¿Qué cambiarías?"}

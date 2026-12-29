@@ -723,7 +723,10 @@ it("reordena ganchos y cierres desde el texto, permite deshacer y conserva el or
       variantes: [{ dice: "Segunda apertura" }, { dice: "Tercera apertura", tomas: [{ plano: "medio" }] }],
       partes: [{ texto: "Contenido fijo" }],
       cierre: "Primera despedida",
-      cierres_extra: ["Segunda despedida", "Tercera despedida"],
+      cierres_extra: [
+        "Segunda despedida para probar cómo se distribuyen las acciones cuando el texto ocupa más de un renglón.",
+        "Tercera despedida",
+      ],
     },
   });
   expect(created.status(), `${issue}`).toBe(200);
@@ -736,6 +739,17 @@ it("reordena ganchos y cierres desde el texto, permite deshacer y conserva el or
   expect(await page.getByText("Tiempos de esta versión").count(), `${issue}`).toBe(0);
   await hooks.click();
   await closings.click();
+  const extra = page.getByText(/^Segunda despedida/);
+  await extra.hover();
+  const label = (await page.getByRole("button", { name: "Ordenar cierre 2" }).boundingBox())!;
+  const phrase = (await extra.boundingBox())!;
+  const comment = (await page.getByRole("button", { name: "Comentar el cierre 2" }).boundingBox())!;
+  const thumbs = (await page.getByRole("button", { name: "Me gusta el cierre 2", exact: true }).boundingBox())!;
+  const overlap =
+    "ERROR: el título se superpone con el cierre o se apilan los controles. POR QUÉ: impide leer el texto. CÓMO: separá el título de la fila de acciones de ScriptEditor.";
+  expect(phrase.y, `${overlap}`).toBeGreaterThanOrEqual(label.y + label.height - 1);
+  expect(thumbs.y, `${overlap}`).toBe(comment.y);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/closings.png" });
   await third.dragTo(page.getByText("Contenido fijo"));
   expect(await first.innerText(), `${issue}`).toBe("Primera apertura");
   let finishMove!: () => void;
@@ -785,7 +799,10 @@ it("reordena ganchos y cierres desde el texto, permite deshacer y conserva el or
   await page.keyboard.press("Enter");
   await expect
     .poll(async () => (await (await page.request.get(url)).json()).cierres_extra, { message: issue })
-    .toStrictEqual(["Segunda despedida", "Primera despedida"]);
+    .toStrictEqual([
+      "Segunda despedida para probar cómo se distribuyen las acciones cuando el texto ocupa más de un renglón.",
+      "Primera despedida",
+    ]);
   await page.reload();
   await first.waitFor();
   expect(await first.innerText(), `${issue}`).toBe("Otra apertura");

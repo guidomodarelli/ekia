@@ -1373,22 +1373,24 @@ export function ScriptEditor({
                       key={`${closings.key}-${index}`}
                       className="group/phrase grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3"
                     >
-                      <div className={PHRASE_BODY}>
+                      <div className="min-w-0">
                         {closingOrder ? (
                           <OptionLabel order={closingOrder} index={index + 1} name={`Cierre ${index + 2}`} />
                         ) : null}
-                        <p
-                          className={cn("m-0 text-muted-foreground", PHRASE_TEXT, KEY_WORDS)}
-                          {...{ [CHAT_FIELD_ATTRIBUTE]: closingReviewId(index + 2) }}
-                          dangerouslySetInnerHTML={{ __html: scriptHtml(other) }}
-                        />
-                        <PhraseReview
-                          tools={reviewTools}
-                          id={closingReviewId(index + 2)}
-                          name={`el cierre ${index + 2}`}
-                          text={other}
-                          savedText={reviewed.cierres_extra?.[index] ?? ""}
-                        />
+                        <div className={PHRASE_BODY}>
+                          <p
+                            className={cn("m-0 text-muted-foreground", PHRASE_TEXT, KEY_WORDS)}
+                            {...{ [CHAT_FIELD_ATTRIBUTE]: closingReviewId(index + 2) }}
+                            dangerouslySetInnerHTML={{ __html: scriptHtml(other) }}
+                          />
+                          <PhraseReview
+                            tools={reviewTools}
+                            id={closingReviewId(index + 2)}
+                            name={`el cierre ${index + 2}`}
+                            text={other}
+                            savedText={reviewed.cierres_extra?.[index] ?? ""}
+                          />
+                        </div>
                       </div>
                       <Button variant="outline" size="sm" onClick={() => chooseClosing(index)}>
                         <Check aria-hidden="true" />

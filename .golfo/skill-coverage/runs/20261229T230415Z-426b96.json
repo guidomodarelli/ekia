@@ -1,0 +1,82 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/cierre-paralelo-plegables",
+    "commit": "6c9625122ce1250f248cb9f0cf9c3ea2b758c3a5",
+    "fingerprint": "sha256:433083b286aecf4317076d058d9f0c291e6dc39be62853f1eaf2fe5b5ec2a690",
+    "uncommittedFiles": [
+      "reloop/web/src/app/history/place-field.tsx"
+    ],
+    "fileCount": 204,
+    "inputCount": 215
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T23:04:15.105Z",
+      "source": "attested",
+      "summary": "La posición se elige con arrastre o teclado y se previsualiza sin guardar."
+    },
+    {
+      "command": "cd reloop && bun run test tests/app/option-placement.test.tsx",
+      "durationMs": 1245,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "fc95f57f416f6dd0ccc19b8a3cafb1236c837a3bc7aab6a180f7bfede357cb81",
+      "recordedAt": "2026-12-29T23:04:16.413Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T23:04:16.475Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T23:04:16.591Z",
+  "result": "verified",
+  "runId": "20261229T230415Z-426b96",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "1 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/place-field.tsx#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/history/place-field.tsx (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "La posición se elige con arrastre o teclado y se previsualiza sin guardar.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T23:04:15.037Z",
+  "unitId": "documents.versions"
+}

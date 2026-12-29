@@ -3,9 +3,9 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/cierre-paralelo-plegables",
-      "commit": "abaf4603d51f8597af2b42ca2c527b5baa38a151",
+      "commit": "6c9625122ce1250f248cb9f0cf9c3ea2b758c3a5",
       "files": {
-        "reloop/web/src/app/routes/preproduction/script-editor.tsx": "100eb750520b1dd7",
+        "reloop/web/src/app/routes/preproduction/script-editor.tsx": "368760c600f565fa",
         "reloop/web/src/app/routes/preproduction/script-list.tsx": "e781db097824635e",
         "reloop/web/src/server/storage/preproduction.ts": "d93e5ad06b1d7fe7",
         "reloop/web/src/server/routes/preproduction.ts": "31da41f5883198b8",
@@ -50,7 +50,7 @@
         "reloop/web/src/app/routes/preproduction/passage-notes.tsx": "15776ba06fc2bad7",
         "reloop/web/src/app/routes/preproduction/reading-notes.ts": "706dc1598dcc9de6",
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx": "39cd3d40545eeb20",
-        "reloop/web/src/app/document-chat/selection-place.ts": "8265e3523d1e461e",
+        "reloop/web/src/app/document-chat/selection-place.ts": "2a8565d78cea3daf",
         "reloop/web/src/app/routes/preproduction/ask-claude-button.tsx": "f2afbf2a21b0d50a",
         "reloop/web/src/app/routes/preproduction/recording-model.ts": "3f79f8e1f2c1be96",
         "reloop/web/src/app/routes/preproduction/script-lines.tsx": "d3ac30f6ee036f87",
@@ -296,9 +296,9 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:4423d8301e4474ee6aa96b5152eb727bce62e9d937c294a8c270e8f58450a97e",
+      "fingerprint": "sha256:40b700f53143afc61938dd7659e7f54e788ea85f6730c1c4fca31157ab6c77b4",
       "inputs": {
-        "reloop/web/src/app/routes/preproduction/script-editor.tsx#*": "100eb750520b1dd7",
+        "reloop/web/src/app/routes/preproduction/script-editor.tsx#*": "368760c600f565fa",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:react-dom": "0714ecd270252a3b",
         "pkg:cn": "e575d68641da9c15",
@@ -351,7 +351,7 @@
         "reloop/web/src/app/routes/preproduction/passage-notes.tsx#*": "15776ba06fc2bad7",
         "reloop/web/src/app/routes/preproduction/reading-notes.ts#*": "706dc1598dcc9de6",
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*": "39cd3d40545eeb20",
-        "reloop/web/src/app/document-chat/selection-place.ts#*": "8265e3523d1e461e",
+        "reloop/web/src/app/document-chat/selection-place.ts#*": "2a8565d78cea3daf",
         "reloop/web/src/app/routes/preproduction/ask-claude-button.tsx#*": "f2afbf2a21b0d50a",
         "reloop/web/src/app/routes/preproduction/recording-model.ts#*": "3f79f8e1f2c1be96",
         "reloop/web/src/app/routes/preproduction/script-lines.tsx#*": "d3ac30f6ee036f87",
@@ -606,46 +606,33 @@
         "reloop/web/src/comun/pause-review.ts#*": "08830477c28301de"
       },
       "uncommittedFiles": [
-        "reloop/web/src/app/history/version-comparison.tsx",
-        "reloop/web/src/app/routes/preproduction/compare-openings.tsx",
-        "reloop/web/src/app/routes/preproduction/opening-notes.tsx",
-        "reloop/web/src/app/routes/preproduction/phrase-review.tsx",
-        "reloop/web/src/app/routes/preproduction/preproduction-constants.ts",
-        "reloop/web/src/app/routes/preproduction/reading/reading-audio.ts",
-        "reloop/web/src/app/routes/preproduction/reading/reading-engine.ts",
-        "reloop/web/src/app/routes/preproduction/reading/reading-match.ts",
-        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx",
-        "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx",
-        "reloop/web/src/app/routes/preproduction/script-durations.tsx",
-        "reloop/web/src/app/routes/preproduction/script-editor.tsx",
-        "reloop/web/src/app/routes/preproduction/version-verdict.tsx",
-        "reloop/web/src/ui/collapsible.tsx",
-        "reloop/web/src/ui/dialog.tsx"
+        "reloop/web/src/app/document-chat/selection-place.ts",
+        "reloop/web/src/app/routes/preproduction/script-editor.tsx"
       ]
     },
     "evidence": [
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T22:56:16.321Z",
+        "recordedAt": "2026-12-29T23:04:21.840Z",
         "source": "attested",
-        "summary": "Las acciones de revisión comparten fila con la cámara y conservan el foco. Las notas de apertura persisten y se alinean."
+        "summary": "Los cierres largos conservan el título separado y los controles alineados."
       },
       {
         "command": "cd reloop && bun run test tests/app/preproduction-page.test.tsx -t \"votes|vote|compares the chosen\"",
-        "durationMs": 6983,
+        "durationMs": 2488,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "f45365a85e385e765496d276dbce328b270746b5e70f2b32990ff8448ea61759",
-        "recordedAt": "2026-12-29T22:56:23.382Z",
+        "outputSha256": "ed91ec6450ed449bd31005d8d9f936c0ca89440b51997f20e8e694605d12850e",
+        "recordedAt": "2026-12-29T23:04:24.396Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T22:56:23.454Z",
+        "recordedAt": "2026-12-29T23:04:24.459Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -656,16 +643,28 @@
     "pendingChecks": [
       "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
     ],
-    "recordedAt": "2026-12-29T22:56:23.601Z",
+    "recordedAt": "2026-12-29T23:04:24.585Z",
     "result": "partial",
-    "runId": "20261229T225616Z-7db8a3",
+    "runId": "20261229T230421Z-c551ac",
     "scope": {
       "decision": "full",
       "reasons": [
-        "no previous coverage: the whole unit is analyzed"
+        "previous run was partial and there is no verified coverage: only a full analysis can accredit the unit"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/document-chat/selection-place.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
+          "reason": "code modified"
+        }
+      ],
       "suggestedScope": [
+        "pending from the previous run: a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis",
         "whole unit scripts.review"
       ]
     },
@@ -684,8 +683,8 @@
       "name": "ui-simplification",
       "version": "2.0.0"
     },
-    "summary": "Las acciones de revisión comparten fila con la cámara y conservan el foco. Las notas de apertura persisten y se alinean.",
-    "report": "runs/20261229T225616Z-7db8a3.json"
+    "summary": "Los cierres largos conservan el título separado y los controles alineados.",
+    "report": "runs/20261229T230421Z-c551ac.json"
   },
   "schemaVersion": 1,
   "skill": "ui-simplification",
