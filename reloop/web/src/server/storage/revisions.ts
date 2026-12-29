@@ -20,6 +20,7 @@ import {
 } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { deleteCandidates } from "./candidates.ts";
+import { deleteProtections, refuseWriteOver } from "./protections.ts";
 
 const REVISIONS = "history/revisions/";
 const NUMBER_DIGITS = 6;
@@ -34,6 +35,7 @@ const OUTSIDE_THE_TEXT: Record<DocumentKind, ReadonlySet<string>> = {
     "estado",
     "recording",
     "reviewTerms",
+    "readingBasis",
     "phraseReviews",
     "creado",
     "editado",
@@ -74,6 +76,17 @@ export function contentOf(kind: DocumentKind, document: object): RevisionContent
     Object.entries(document).filter(([field, value]) => value !== undefined && !OUTSIDE_THE_TEXT[kind].has(field)),
   );
 }
+
+/** A document with the whole text of another moment. What it did not have then is not there either. */
+export const withContent = <Document extends object>(
+  kind: DocumentKind,
+  document: Document,
+  content: RevisionContent,
+): Document =>
+  ({
+    ...Object.fromEntries(Object.entries(document).filter(([field]) => OUTSIDE_THE_TEXT[kind].has(field))),
+    ...content,
+  }) as Document;
 
 const folderOf = (kind: DocumentKind, id: string) => `${REVISIONS}${kind}/${id}/`;
 const revisionKey = (kind: DocumentKind, id: string, number: number) =>
@@ -177,6 +190,8 @@ export interface Change extends Signature {
 /**
  * Gives the next document its draft stamp. When it replaces a text of someone else that is not confirmed yet, that text
  * becomes a revision first. It may run again after a crossed save: confirming twice makes one revision.
+ *
+ * @throws a 423 when Claude replaces words the person protected.
  */
 export async function trackChange<Doc extends TrackedDocument>(
   env: Bindings,
@@ -193,6 +208,9 @@ export async function trackChange<Doc extends TrackedDocument>(
   }
   const { author, at, source, draftId } = change;
   const origin = change.origin ?? "edit";
+  // accepting a proposal and going back ask the person on their own (`routes/history.ts`)
+  if (previous && author === "claude" && origin === "edit")
+    await refuseWriteOver(env, kind, next.id, contentOf(kind, previous), contentOf(kind, next));
   const last = await lastRevision(env, kind, next.id);
   const stamp = (base: number | null): Doc => ({
     ...next,
@@ -225,4 +243,5 @@ export async function revisionOfDraft(
 export async function deleteHistory(env: Bindings, kind: DocumentKind, id: string): Promise<void> {
   for (const number of await revisionNumbers(env, kind, id)) await env.VIDEOS.delete(revisionKey(kind, id, number));
   await deleteCandidates(env, kind, id);
+  await deleteProtections(env, kind, id);
 }

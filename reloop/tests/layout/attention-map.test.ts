@@ -126,13 +126,17 @@ describe.each(Object.entries(BROWSERS))("Frase por frase en %s", (_name, engine)
           const bar = element.querySelectorAll("[data-band=risk] button")[1]!.getBoundingClientRect();
           const band = element.querySelector("[data-band=risk]")!.getBoundingClientRect();
           const curve = element.querySelector("[data-band=retention]")!.getBoundingClientRect();
+          const trace = element.querySelector("[data-band=retention] path:last-child")!.getBoundingClientRect();
           return {
+            traced: (trace.left - curve.left) / curve.width,
             starts: (bar.left - band.left) / band.width,
             aligned: Math.abs(band.left - curve.left) + Math.abs(band.width - curve.width),
             overflow: element.scrollWidth - element.clientWidth,
           };
         });
         expect(boxes.starts, `${issue}`).toBeCloseTo(0.5, 1);
+        // the first number is of the end of second 1, in a video of ten
+        expect(boxes.traced, `ERROR: la curva empieza en otro segundo. ${issue}`).toBeCloseTo(0.1, 2);
         expect(boxes.aligned, `${issue}`).toBeLessThan(1);
         expect(boxes.overflow, `${issue}`).toBeLessThanOrEqual(0);
         const start = dialog.getByRole("button", { name: "Inicio · sin comprobar" });

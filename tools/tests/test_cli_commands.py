@@ -18,7 +18,7 @@ COMMANDS = {
                   "claim", "join", "projects", "trimmed", "download"], ["hacer", "tablero", "1"]),
     "studio.py": (["new", "version", "show", "start", "list", "download", "backgrounds"], ["nueva", "config.json"]),
     "preproduction.py": (["pace", "save", "list", "show", "hook", "style", "save-style", "show-style", "recorded", "open", "delete",
-                          "pending-chats", "reply"],
+                          "pending-chats", "reply", "protected"],
                          ["guardar", "guion.json"]),
     "ideas.py": (["add", "list", "show", "status", "edit", "organize", "pending-chats", "reply", "merge", "delete",
                   "open"],

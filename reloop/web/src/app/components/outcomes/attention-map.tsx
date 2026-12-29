@@ -8,7 +8,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Lightbulb } from "lucide-react";
 import { cn } from "cn";
-import { ofAnotherCut, retentionAround, type Moment, type Reading, type VideoMoments } from "../../../comun/moments.ts";
+import {
+  ofAnotherCut,
+  retentionAround,
+  type MeasuredWhen,
+  type Moment,
+  type Reading,
+  type VideoMoments,
+} from "../../../comun/moments.ts";
 import type { Outcome } from "../../../comun/outcomes.ts";
 import { Button } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
@@ -25,6 +32,7 @@ const seconds = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 });
 const percent = (value: number) => `${outcomeDecimal(Math.round(value * 10) / 10, "display")} %`;
 const riskName = (by: Moment["risks"][number]["by"]) => (by === "forecast" ? "Previsión" : KIND_LABELS[by].title);
 
+const TRANSCRIBING_POLL_MS = 4000;
 /** Up to here people decide from what they see and hear first, not from the script. */
 const OPENING_SECONDS = 3;
 
@@ -193,17 +201,17 @@ interface MapProps {
   curve: Outcome["retentionBySecond"];
   /** Where and when the curve was read. */
   origin: string;
-  /** When that measurement was saved. */
-  savedAt: string | undefined;
+  /** When that measurement was read, and first saved before any correction. */
+  when: MeasuredWhen | undefined;
 }
 
-function Attention({ vid, data, curve: measured, origin, savedAt }: MapProps) {
+function Attention({ vid, data, curve: measured, origin, when: measuredWhen }: MapProps) {
   const { moments, forecast, transcript, replaced } = data;
   const [chosen, setChosen] = useState<number | null>(null);
   const [shows, setShows] = useState({ risk: true, retention: true });
   const details = useId();
   // the numbers are of the file that was published: another one keeps only what was expected of it
-  const otherCut = savedAt === undefined ? replaced : ofAnotherCut(data, savedAt);
+  const otherCut = measuredWhen ? ofAnotherCut(data, measuredWhen) : replaced;
   const curve = otherCut ? undefined : measured;
   const last = Math.max(0, ...moments.map(({ heard }) => heard?.end ?? 0));
   const length = Math.max(2, Math.ceil(Math.max(data.seconds ?? 0, last)));
@@ -220,7 +228,7 @@ function Attention({ vid, data, curve: measured, origin, savedAt }: MapProps) {
       )}
       {otherCut ? (
         <p className="m-0 text-sm" role="status">
-          El archivo cambió después de {replaced ? "la previsión" : "guardar estos números"}. La retención puede ser de
+          El archivo cambió después de {replaced ? "la previsión" : "leer estos números"}. La retención puede ser de
           otro corte, por eso no se muestra acá.
         </p>
       ) : null}
@@ -300,18 +308,18 @@ function Attention({ vid, data, curve: measured, origin, savedAt }: MapProps) {
 /**
  * The map of a video, folded until somebody wants it.
  *
- * @param props the video, the curve of the measurement on screen, if there is one, where it comes from and when it was saved.
+ * @param props the video, the curve of the measurement on screen, if there is one, where it comes from and when it was read.
  */
 export function AttentionMap({
   vid,
   curve,
   origin = "",
-  savedAt,
+  when,
 }: {
   vid: string;
   curve?: Outcome["retentionBySecond"];
   origin?: string;
-  savedAt?: string;
+  when?: MeasuredWhen;
 }) {
   const api = useApi();
   const [open, setOpen] = useState(false);
@@ -320,6 +328,7 @@ export function AttentionMap({
     queryFn: (): Promise<VideoMoments> => api.call(api.rpc.api.forecasts[":vid"].moments.$get({ param: { vid } })),
     enabled: open,
     gcTime: 0,
+    refetchInterval: (current) => (current.state.data?.transcript === "working" ? TRANSCRIBING_POLL_MS : false),
   });
   const { data } = query;
   return (
@@ -333,13 +342,7 @@ export function AttentionMap({
         />
       ) : null}
       {data?.forecast ? (
-        <Attention
-          vid={vid}
-          data={{ ...data, forecast: data.forecast }}
-          curve={curve}
-          origin={origin}
-          savedAt={savedAt}
-        />
+        <Attention vid={vid} data={{ ...data, forecast: data.forecast }} curve={curve} origin={origin} when={when} />
       ) : data ? (
         <p className="m-0 pt-2 text-sm">
           Anotá qué esperás de este video, acá arriba, para saber de qué guion y apertura salió cada frase.

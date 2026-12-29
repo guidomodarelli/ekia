@@ -2208,6 +2208,64 @@ class ReloopRawIdeasTests(unittest.TestCase):
         _, candidate = self.server.request("GET", f"/api/history/scripts/{script_id}/candidates/{chat['messages'][-1]['proposal']}")
         self.assertEqual(candidate["content"]["partes"][0]["texto"], "Compará con el ticket.")
 
+    def test_a_shorter_script_keeps_what_the_person_protected(self):
+        """Claude atento reads what is protected, cannot propose over it in silence, and says when a time is impossible."""
+        script_id, message = "20261229-131000", "a1b2c3d4e5f9"
+        path, history = f"/api/preproduction/scripts/{script_id}", f"/api/history/scripts/{script_id}"
+        opening = "Mirá la hora de cada foto antes de borrar una."
+        status, script = self.server.request("PUT", path, {
+            "titulo": "La hora de la foto", "ganchos": [{"dice": opening}],
+            "partes": [{"texto": "Compará la hora, el nombre y el tamaño con tu comprobante."}], "cierre": "¿Cuál borrás?"})
+        self.assertEqual(status, 200, script)
+        for number, sent in enumerate(({"mode": "words", "field": "hook-1", "quote": opening},
+                                       {"mode": "meaning", "field": "body-1", "quote": "la hora, el nombre y el tamaño",
+                                        "condition": "Que son tres señales"})):
+            status, listed = self.server.request("POST", f"{history}/protections", {"id": f"d1b2c3d4e5f{number}", **sent})
+            self.assertEqual(status, 200, listed)
+        words, meaning = (protection["id"] for protection in listed["protections"])
+        place = {"field": "body-1", "before": "Compará", "after": "contucomprobante.", "alone": True,
+                 "version": str(self.server.request("GET", path)[1]["editado"])}
+        self.server.request("POST", f"{path}/chat", {"id": message, "text": "Acortalo", "provider": "claude",
+                                                     "quote": "la hora, el nombre y el tamaño", "place": place})
+        before = self.server.request("GET", path)
+        shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
+        for expected in (f"{words} · apertura · Palabras exactas: «{opening}»", f"{meaning} · desarrollo · Condición: Que son tres"):
+            self.assertIn(expected, shown, "ERROR: Claude no sabe qué está protegido. CÓMO: document_chats.print_protections.")
+
+        reply = ("reply", script_id, "--answers", message, "--message", "Más corto.", "--replace", message, "hora, nombre y tamaño")
+        silent = run_kit_tool(self, "preproduction.py", *reply)
+        self.assertNotEqual(silent.returncode, 0)
+        self.assertIn(meaning, silent.stdout + silent.stderr)
+        said = run_kit_tool(self, "preproduction.py", *reply, "--keeps", meaning, "Siguen las tres")
+        self.assertEqual(said.returncode, 0, said.stdout + said.stderr)
+
+        fits = run_kit_tool(self, "preproduction.py", "protected", script_id, "--seconds", "30")
+        self.assertEqual(fits.returncode, 0, fits.stdout + fits.stderr)
+        impossible = run_kit_tool(self, "preproduction.py", "protected", script_id, "--seconds", "1")
+        self.assertEqual(impossible.returncode, 1, impossible.stdout)
+        self.assertIn("No entra en 1,0 s sin tocar lo protegido", impossible.stderr)
+        self.assertEqual(self.server.request("GET", path), before, "ERROR: el guion cambió sin que la persona lo acepte.")
+
+    def test_a_verdict_that_arrives_late_stays_with_the_text_it_read(self):
+        """Someone edits the script between the save and its verdict. The new words are not approved."""
+        from unittest import mock
+        import preproduction
+        script_id = "20261229-132000"
+        path = f"/api/preproduction/scripts/{script_id}"
+        status, saved = self.server.request("PUT", path, {"titulo": "La hora", "ganchos": [{"dice": "Mirá la hora."}],
+                                                          "partes": [{"texto": "Compará."}]})
+        self.assertEqual(status, 200, saved)
+        self.server.request("POST", f"/api/history/scripts/{script_id}")
+        self.server.request("POST", path, {"gancho": "¿Qué hora dice?"})
+        verdict = {"fingerprint": "huella", "decision": "candidate", "score": 8.0, "best": 1, "observations": [], "blind": True,
+                   "missing": [], "impressions": {"1": {"understood": "Una hora.", "expects": "Cuál.", "leave": "Si tarda."}}}
+        with mock.patch.object(preproduction.reloop, "request", lambda *sent: self.server.request(*sent)[1]):
+            preproduction.remember_verdict(script_id, saved, verdict, 2.7, None)
+        _, after = self.server.request("GET", f"{path}/verdicts")
+        self.assertEqual([len(after["verdicts"]), after["versions"][0]["verdict"], after["versions"][0]["stale"]["changed"]],
+                         [1, None, ["opening"]], "ERROR: el dictamen de otro texto aprobó el de ahora, o se perdió. "
+                         "CÓMO: remember_verdict en tools/preproduction.py y readText en storage/script-verdicts.ts.")
+
     def test_a_question_about_a_script_is_answered_without_changing_it(self):
         """The chat of a script: Claude atento gets «Conversar guiones», `preproduction.py pending-chats` shows the script,
         what was said and the phrase chosen, and `reply` answers. The script and its versions stay the same."""

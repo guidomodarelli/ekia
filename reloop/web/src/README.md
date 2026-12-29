@@ -216,12 +216,31 @@ Convenciones:
   - En Guiones, conversar no cambia el guion ni crea una versión (`routes/preproduction/script-chat.tsx`,
     `tools/preproduction.py reply`). La conversación sigue al guion a la papelera y vuelve con él.
   - Las reglas de qué espera respuesta están en `comun/document-chat.ts`.
+- **Lecturas de un guion** (`comun/script-verdicts.ts`, `server/storage/script-verdicts.ts`): cada dictamen vale para
+  una apertura con su desarrollo y su cierre, tal como se leyeron.
+  - Si cambia el texto, para qué es, el público, las fuentes o el ritmo, la versión vuelve a borrador. La página dice qué
+    cambió, qué hay que volver a mirar (`checksAfter`) y conserva el resultado anterior. Otra apertura pide volver a
+    leer también el desarrollo y el cierre. Renombrar el guion o cambiar su estado no invalida nada.
+  - El público y las fuentes no salen de la carpeta de trabajo: el kit manda solo sus huellas (`readingBasis`).
+  - Un dictamen que llega cuando el guion ya cambió queda con la versión del historial que leyó (`readText`) y no aprueba
+    la de ahora. Tampoco reemplaza una lectura de una versión posterior, aunque llegue después.
+  - Proteger algo no invalida la lectura. Las ideas protegidas después de leer (`readAt`, la fecha en que se escribió la
+    revisión), o en una parte que cambió, figuran como no
+    comprobadas (`unchecked`).
   - Si lo elegido está dentro de un solo texto (`data-chat-field`), aparecen Mejorar, Acortar, Alternativas, Preguntar y
     «Más» (`selection-actions.tsx`). Salen de un toque y no tocan el borrador. Lo que cruza varios textos es solo una cita.
   - El fragmento viaja con las palabras de alrededor (`comun/document-selection.ts`). Reloop lo ubica al recibir el
     mensaje y otra vez al contestar. Si cambió o puede ser más de uno, pide elegirlo de nuevo: nunca cambia otra frase.
   - Faro contesta con `reply … --replace <mensaje> "<texto>"`. Eso crea una propuesta que cambia solo ese fragmento
     (`server/storage/proposals.ts`), y «Ver el cambio» la abre en «Versiones» para aceptarla o descartarla.
+  - «Más» también protege lo elegido (`comun/protections.ts`, `server/storage/protections.ts`). **Palabras** quedan
+    exactas y las comprueba Reloop, sin mirar marcas ni cuántos espacios hay y aunque cambien de renglón dentro de su parte. **La
+    idea** es una condición escrita. Reloop no la juzga: Faro dice cómo se cumple y la persona lo lee antes de guardar.
+  - Una propuesta, una combinación o una versión recuperada que pierde palabras protegidas no entra (423) hasta que la
+    persona las desbloquea en la vista previa (`history/protected-review.tsx`). Claude tampoco puede pisarlas al guardar
+    un documento entero, ni quitar una protección. Quien escribe a mano no tiene límites.
+  - Las protecciones son del documento y no de su texto: no crean versiones ni vuelven con una anterior. Si solo decir lo
+    protegido ya pasa el tiempo elegido, el chat lo avisa y no recorta nada.
 - **Ideas** (`routes/ideas/`): un solo cuadro (`new-idea-box.tsx`) para escribir o dictar (⌃ Control en la compu, el
   micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Faro con
   `tools/ideas.py organize`. Mientras haya una sin ordenar, la lista se vuelve a pedir cada 3 s y la fila dice
@@ -317,7 +336,7 @@ Muestra en qué segundo del video se dice cada frase del guion, qué riesgo se h
 - **Tiempo real.** Una frase prevista a los 8 segundos que quedó a los 5 aparece a los 5, con su estimación al lado. Con «≈», el segundo se calcula dentro de un tramo de la transcripción. Lo que se cortó dice «No está en el video» y lo que se improvisó, «No está en el guion».
 - **Dos bandas.** «Riesgo editorial previsto» es una opinión y «Retención observada» es lo que midió la red. Se puede ocultar cada una. La tabla de abajo dice lo mismo y se recorre con el teclado.
 - **Medición por intervalos.** Se muestran los segundos medidos antes y después de la frase, nunca uno intermedio. Si abarcan más que la frase, lo aclara.
-- **Números de otro corte.** Un video sin medir muestra solo la lectura editorial. Si el archivo cambió (`replaced`), o cambió después de guardar esa medición (`cutSince`), la retención no se muestra.
+- **Números de otro corte.** Un video sin medir muestra solo la lectura editorial. Si el archivo cambió (`replaced`), o la medición se leyó antes de subir el archivo que está ahora (`cutSince`), la retención no se muestra.
 - **Detalle.** Al elegir una frase se ven su cuadro, lo que esperabas, lo medido y otras explicaciones posibles. «Probar otra apertura» abre el guion con los otros ganchos desplegados (`#/g/<id>/hooks`). La nueva se escribe aparte. El gancho publicado y su previsión no cambian.
 
 ### Contra tus propios videos

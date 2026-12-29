@@ -80,7 +80,14 @@ import { isIntent, isShape, type ScriptIntent, type ScriptShape } from "./script
 import { SCRIPT_SECTION_ID, ScriptEditor } from "./script-editor.tsx";
 import { filterScripts, rememberScript, savedFilter, type ScriptFilter } from "./script-filters.ts";
 import { ScriptBulkBar, ScriptList, useScriptSelection } from "./script-list.tsx";
-import { DEFAULT_SPEECH_RATE, countWords, plainTextOf, scriptRequest, type ScriptOrigin } from "./script-text.ts";
+import {
+  DEFAULT_SPEECH_RATE,
+  countWords,
+  plainTextOf,
+  scriptRequest,
+  timeLimitOf,
+  type ScriptOrigin,
+} from "./script-text.ts";
 import {
   ALL_SCRIPTS_HASH,
   ONLY_THE_SCRIPT,
@@ -757,6 +764,8 @@ function ScriptWorkspace() {
               title={plainTextOf(opened.titulo) || "Tu guion"}
               version={historyLabel(versions.data)}
               stamp={versionStamp("scripts", script.data ?? opened)}
+              content={{ ...(script.data ?? opened) }}
+              limit={timeLimitOf(script.data ?? opened, wordsPerSecond)}
               settledRef={scriptSettled}
               proposals={{
                 pending: pendingProposals(versions),

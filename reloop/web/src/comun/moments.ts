@@ -4,6 +4,7 @@
  * The times come from the voice of the file, never from the script: a line that was meant for second 8 and is heard at
  * second 5 belongs to second 5. What was estimated stays next to it. A phrase nobody can find has no time at all.
  */
+import { localDay } from "./local-day.ts";
 import type { Forecast } from "./forecasts.ts";
 import type { ObservationKind, ReadingObservation } from "./script-verdicts.ts";
 
@@ -45,14 +46,22 @@ export interface VideoMoments {
   transcript: "done" | "working" | "missing";
   /** The file changed after the forecast: its numbers and its phrases may not be of the same cut. */
   replaced: boolean;
-  /** The first forecast of the file that is there now, when an earlier one was of another file. */
+  /** When the file that is there now was uploaded, if it took the place of another one. */
   cutSince: string | null;
   seconds: number | null;
 }
 
-/** Whether numbers saved that day may be of another cut than the one whose phrases these are. */
-export const ofAnotherCut = ({ replaced, cutSince }: Pick<VideoMoments, "replaced" | "cutSince">, savedAt: string) =>
-  replaced || (cutSince !== null && savedAt < cutSince);
+/** When some numbers were first saved, and the day they were read in the network if it is known. */
+export interface MeasuredWhen {
+  savedAt: string;
+  capturedAt?: string | undefined;
+}
+
+/** Whether those numbers may be of another cut than the one whose phrases these are: they were read before this file. */
+export const ofAnotherCut = (
+  { replaced, cutSince }: Pick<VideoMoments, "replaced" | "cutSince">,
+  { savedAt, capturedAt }: MeasuredWhen,
+) => replaced || (cutSince !== null && (savedAt < cutSince || (!!capturedAt && capturedAt < localDay(cutSince))));
 
 /** Fewer matching words than this is another phrase that shares some. One of one or two words is only found whole. */
 const ENOUGH = 0.6;
@@ -60,7 +69,8 @@ const ENOUGH = 0.6;
 const SLACK = 1.3;
 /** Fewer unknown words than this are a filler or a badly heard word, not something that was added. */
 const MIN_ADDED = 4;
-const SENTENCES = /[^.!?…]+[.!?…]*/g;
+/** A dot inside «1.500», «10.30» or «Node.js» ends nothing. */
+const SENTENCES = /\S.*?(?:[.!?…]+["»”’)]*(?=\s|$)|$)/g;
 
 const plain = (text: string) =>
   text
@@ -76,6 +86,7 @@ const wordsOf = (text: string) =>
 
 interface Heard extends Span {
   word: string;
+  /** How it was written, once: the other pieces of the same word have nothing. */
   written: string;
   /** The first word of its stretch: its time was measured, not shared out. */
   first: boolean;
@@ -84,22 +95,24 @@ interface Heard extends Span {
 /** Sharing out a stretch leaves crumbs that would put an end after the second it was said at. */
 const toMilliseconds = (seconds: number) => Math.round(seconds * 1000) / 1000;
 
-/** Each word with its share of the stretch it was heard in. */
+/** Each word with its share of the stretch it was heard in. «GPT-4» is one word to say and two to look for. */
 function heardWords(stretches: readonly Stretch[]): Heard[] {
   return stretches.flatMap(({ s, e, t }) => {
     const parts = t.split(/\s+/).filter((part) => wordsOf(part).length);
     const total = parts.reduce((sum, part) => sum + part.length, 0);
     let at = s;
-    return parts.map((written, index) => {
+    return parts.flatMap((written, index) => {
       const start = at;
-      at += ((e - s) * written.length) / total;
-      return {
-        word: wordsOf(written).join(""),
-        written,
-        start: toMilliseconds(start),
-        end: toMilliseconds(at),
-        first: index === 0,
-      };
+      const words = wordsOf(written);
+      const share = ((e - s) * written.length) / total / words.length;
+      at += share * words.length;
+      return words.map((word, piece) => ({
+        word,
+        written: piece ? "" : written,
+        start: toMilliseconds(start + share * piece),
+        end: toMilliseconds(start + share * (piece + 1)),
+        first: index === 0 && piece === 0,
+      }));
     });
   });
 }
@@ -232,10 +245,10 @@ export function momentsOf(
     const next = taken.indexOf(true, from);
     const run = spoken.slice(from, next < 0 ? undefined : next);
     from += run.length;
-    if (run.length < MIN_ADDED) continue;
+    if (run.filter(({ written }) => written).length < MIN_ADDED) continue;
     const [{ start, first }] = run as [Heard];
     const heard = { start, end: run.at(-1)!.end, whole: true, rough: !first };
-    const text = run.map(({ written }) => written).join(" ");
+    const text = run.flatMap(({ written }) => written || []).join(" ");
     rows.push({ at: start, moment: { place: null, text, planned: null, heard, risks: [] } });
   }
   // eslint-disable-next-line unicorn/no-array-sort -- a new array, and ES2022 has no toSorted

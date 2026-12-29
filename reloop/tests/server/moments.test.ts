@@ -9,9 +9,11 @@ import {
   type Moment,
   type VideoMoments,
 } from "../../web/src/comun/moments.ts";
+import { localDay } from "../../web/src/comun/local-day.ts";
+import { firstSavedAt, type Revision } from "../../web/src/comun/outcomes.ts";
 import type { ScriptVerdicts } from "../../web/src/comun/script-verdicts.ts";
 import type { Script } from "../../web/src/server/storage/preproduction.ts";
-import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
+import { addVideo, replaceFile, startTestServer, type TestServer } from "./server-harness.ts";
 
 const guide = "POR QUÉ: la curva y la frase tienen que ser del mismo segundo. CÓMO: revisá web/src/comun/moments.ts.";
 const HOOK = "¿Cuál es la última planilla?";
@@ -22,6 +24,13 @@ const said = (text: string, start: number, end: number) => ({ s: start, e: end, 
 const timesOf = (moments: readonly Moment[]) =>
   moments.map(({ place, text, heard }) => [place, text, heard && [heard.start, heard.end]]);
 const find = (moments: readonly Moment[], text: string) => moments.find((moment) => moment.text.startsWith(text))!;
+
+const save = (revision: number, day: string, extra: Partial<Revision> = {}): Revision => ({
+  revision,
+  savedAt: `2026-12-${day}T15:00:00.000Z`,
+  values: {},
+  ...extra,
+});
 
 it("moves a phrase to where the cut left it and keeps what was estimated", () => {
   // «Tenés dos con el mismo nombre» was cut
@@ -49,6 +58,37 @@ it("moves a phrase to where the cut left it and keeps what was estimated", () =>
     ["B2", LINES[1], [5, 8]],
     ["C", CLOSING, null],
   ]);
+});
+
+it("finds a phrase with a hyphen or a decimal, and shows what was added as it was written", () => {
+  const moments = momentsOf(
+    { ...forecast, hook: "Usá GPT-4.", lines: ["Cuesta 2,7."], closing: "Probalo." },
+    [],
+    [
+      said("Usá GPT-4.", 0, 2),
+      said("Cuesta 2,7.", 2, 4),
+      said("con el 2,7 de GPT-4 alcanza", 4, 6),
+      said("Probalo.", 6, 7),
+    ],
+  );
+  expect(timesOf(moments), `ERROR: una frase que se dice figura como ausente. ${guide}`).toEqual([
+    ["G", "Usá GPT-4.", [0, 2]],
+    ["B1", "Cuesta 2,7.", [2, 4]],
+    [null, "con el 2,7 de GPT-4 alcanza", [4, 6]],
+    ["C", "Probalo.", [6, 7]],
+  ]);
+});
+
+it("keeps the day a measurement was first saved through its corrections", () => {
+  const history = [
+    save(5, "24"),
+    save(4, "23", { values: { capturedAt: "2026-12-20" } }),
+    save(3, "22", { corrects: 2 }),
+    save(2, "21", { corrects: 1 }),
+    save(1, "20", { values: { capturedAt: "2026-12-20" } }),
+  ];
+  const days = history.map((entry) => firstSavedAt(history, entry).slice(8, 10));
+  expect(days, `ERROR: una corrección pasó por medición nueva. ${guide}`).toEqual(["24", "20", "20", "20", "20"]);
 });
 
 it("finds a line that was moved, one with words missing and what the script did not say", () => {
@@ -267,6 +307,18 @@ it("reads the moments of each cut from its own voice and with what was known tha
   expect(kept.history, `ERROR: la previsión quedó repetida. ${guide}`).toHaveLength(1);
 });
 
+it("reads the signs a script keeps written with their name", async () => {
+  const signs = "/api/preproduction/scripts/20261229-140100";
+  const [, script] = await server.json<Script>("PUT", signs, { json: body("Compará A & B."), headers: author });
+  const vid = await addCut([said(HOOK, 0, 2), said("Compará A B", 5, 7)]);
+  expect((await expected(vid, script))[0]).toBe(200);
+  const { moments } = await momentsAt(vid);
+  expect(find(moments, "Compará"), `ERROR: se ve o se busca el código de un signo. ${guide}`).toMatchObject({
+    text: "Compará A & B.",
+    heard: { start: 5, whole: true },
+  });
+});
+
 it("says that the forecast came afterwards when its numbers had been read before", async () => {
   const [, script] = await server.json<Script>("GET", scriptPath);
   const vid = await addCut([said(HOOK, 0, 2)]);
@@ -275,6 +327,42 @@ it("says that the forecast came afterwards when its numbers had been read before
   const values = { views: 9, capturedAt: "2026-12-04" };
   expect((await server.json("PUT", "/api/outcomes/" + vid, { json: { revision: 0, values } }))[0]).toBe(200);
   expect((await momentsAt(vid)).forecast!.retrospective, `ERROR: pasó por previsión. ${guide}`).toBe(true);
+});
+
+it("knows that numbers are of an earlier file, also when nothing was expected of it", async () => {
+  const [, script] = await server.json<Script>("GET", scriptPath);
+  const vid = await addCut([said(HOOK, 0, 2)]);
+  const measure = async (revision: number, values: object) => {
+    const [status, saved] = await server.json<Revision>("PUT", "/api/outcomes/" + vid, { json: { revision, values } });
+    expect(status).toBe(200);
+    return { savedAt: saved.savedAt, capturedAt: saved.values.capturedAt };
+  };
+  const before = await measure(0, { views: 9 });
+  expect((await momentsAt(vid)).cutSince, `ERROR: el primer archivo pasó por reemplazo. ${guide}`).toBeNull();
+  await replaceFile(server, vid, "another cut");
+  expect((await expected(vid, script))[0]).toBe(200);
+  const now = await momentsAt(vid);
+  expect(now.replaced).toBe(false);
+  expect(ofAnotherCut(now, before), `ERROR: un corte hereda números de otro. ${guide}`).toBe(true);
+  // saved today, but read in the network before this file was uploaded
+  const late = await measure(1, { views: 12, capturedAt: "2026-12-04" });
+  expect(ofAnotherCut(now, late), `ERROR: se miró cuándo se guardó, no cuándo se leyó. ${guide}`).toBe(true);
+  const own = await measure(2, { views: 15, capturedAt: localDay(now.cutSince!) });
+  expect(ofAnotherCut(now, own), `ERROR: se ocultó la medición de este corte. ${guide}`).toBe(false);
+  expect(ofAnotherCut(now, await measure(3, { views: 16 }))).toBe(false);
+});
+
+it("does not split a phrase at a dot inside a number, an hour or a name", () => {
+  const lines = ["Gastás $1.500 por mes. Abrís Node.js a las 10.30.", "¿Seguro? Sí… «Listo.» Otra"];
+  const written = momentsOf({ ...forecast, lines }, [], []).map(({ text }) => text);
+  expect(written.slice(1, -1), `ERROR: una frase quedó partida. ${guide}`).toEqual([
+    "Gastás $1.500 por mes.",
+    "Abrís Node.js a las 10.30.",
+    "¿Seguro?",
+    "Sí…",
+    "«Listo.»",
+    "Otra",
+  ]);
 });
 
 it("says what is missing instead of guessing", async () => {
@@ -288,19 +376,12 @@ it("says what is missing instead of guessing", async () => {
     true,
     "missing",
   ]);
-  await server.bucket.put(`v/${silent}`, "another cut");
+  await replaceFile(server, silent, "another cut");
   expect((await momentsAt(silent)).replaced, `ERROR: otro archivo pasa por el de la previsión. ${guide}`).toBe(true);
-  // another forecast is of the new file, and the numbers saved before it are not
-  const [, renewed] = await expected(silent, script);
-  const changed = await momentsAt(silent);
-  expect([changed.replaced, changed.cutSince]).toEqual([false, renewed.at]);
-  const [first] = (await server.json<{ history: Forecast[] }>("GET", "/api/forecasts/" + silent))[1].history.slice(1);
-  expect(ofAnotherCut(changed, first!.at), `ERROR: un corte hereda números de otro. ${guide}`).toBe(true);
-  expect(ofAnotherCut(changed, renewed.at)).toBe(false);
-  // one more of the same file does not move the day it changed
-  const again = { script: script.id, editado_base: script.editado, opening: 1, hypothesis: "Otra.", seen: false };
-  expect((await server.json("POST", "/api/forecasts/" + silent, { json: again }))[0]).toBe(200);
-  expect((await momentsAt(silent)).cutSince).toBe(renewed.at);
+  // another forecast is of the new file, and does not move the day it changed
+  const { cutSince } = await momentsAt(silent);
+  expect((await expected(silent, script))[0]).toBe(200);
+  expect(await momentsAt(silent)).toMatchObject({ replaced: false, cutSince });
   const timed = await addVideo(server);
   const [, own] = await server.json<Script>("PUT", scriptPath, {
     json: { ...body(LINES[1]!), ritmo: 1, editado_base: script.editado },

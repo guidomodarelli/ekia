@@ -68,12 +68,13 @@ class ReviewerContractTests(unittest.TestCase):
             import preproduction
             import reloop
 
-        item = {"id": "i1", "answers": "a1", "messages": [], "waiting": [], "tags": [], "title": "A", "body": "B"}
+        item = {"id": "i1", "answers": "a1", "messages": [], "waiting": [], "tags": [], "title": "A", "body": "B",
+                "version": "1"}
         for module in (ideas, preproduction):
             with (self.subTest(module=module.__name__), redirect_stdout(io.StringIO()) as output,
                   patch.object(reloop, "ensure_running"), patch.object(ideas, "all_ideas", return_value=[]),
                   patch.object(ideas, "link", return_value="local"), patch.object(preproduction, "show"),
-                  patch.object(reloop, "request", return_value={"ideas": [item], "scripts": [item]}),
+                  patch.object(reloop, "request", return_value={"ideas": [item], "scripts": [item], "protections": []}),
                   patch.object(document_chats, "print_conversation", side_effect=lambda *_: print("Opinión previa"))):
                 module.pending_chats()
                 shown = output.getvalue()
