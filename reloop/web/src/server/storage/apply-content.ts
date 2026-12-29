@@ -3,11 +3,11 @@
  * belongs to the document and not to its text stays (its conversation, its state, its recording), and nothing here
  * approves: a script that was ready to record goes back to review when its words change.
  */
-import { placeOf } from "../../comun/document-diff.ts";
+import { picksFor } from "../../comun/document-diff.ts";
 import { applyPicks, contentFrom, PickError, piecesOf, type Pick } from "../../comun/document-pieces.ts";
 import type { ApplyPreview, DocumentKind, PendingPlace, RevisionContent } from "../../comun/revisions.ts";
 import { fail } from "../http.ts";
-import type { Idea } from "./ideas.ts";
+import { MAX_BODY_LENGTH, type Idea } from "./ideas.ts";
 import type { IdeaLink } from "./idea-links.ts";
 import { replaceScriptContent, type Script } from "./preproduction.ts";
 
@@ -30,11 +30,11 @@ export function mergeContent(
   const open = piecesOf(kind, current);
   const other = piecesOf(kind, source);
   const pending: PendingPlace[] = [];
-  const placed = picks.map((pick): Pick => {
-    if (!("from" in pick) || pick.place) return pick;
-    const place = placeOf(pick.list, other.lists[pick.list] ?? [], open.lists[pick.list] ?? [], pick.from);
-    if (!place) pending.push({ list: pick.list, from: pick.from });
-    return place ? { ...pick, place } : pick;
+  const placed = picks.flatMap((pick): Pick[] => {
+    if (!("from" in pick) || pick.place) return [pick];
+    const settled = picksFor(pick.list, other.lists[pick.list] ?? [], open.lists[pick.list] ?? [], pick.from, false);
+    if (!settled) pending.push({ list: pick.list, from: pick.from });
+    return settled ?? [pick];
   });
   if (pending.length) fail(422, CHOOSE_PLACE, { places: pending });
   try {
@@ -47,12 +47,14 @@ export function mergeContent(
 
 /** The idea with that text. Its first dictation and what was merged into it are receipts, so they stay. */
 export function ideaWithContent(idea: Idea, content: RevisionContent, now: string): Idea {
-  const { title, body, tags, links } = content as Partial<Idea>;
+  const { title, body = "", tags, links } = content as Partial<Idea>;
+  if (body.length > MAX_BODY_LENGTH)
+    fail(400, `El texto quedaría con ${body.length} caracteres y van hasta ${MAX_BODY_LENGTH}. Elegí menos partes.`);
   return {
     ...idea,
     // an idea that was organized never goes back to waiting for a title
     title: title || idea.title,
-    body: body ?? "",
+    body,
     tags: tags ?? [],
     links: links ?? [],
     updatedAt: now,

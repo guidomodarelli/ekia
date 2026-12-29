@@ -65,6 +65,9 @@ export const signatureOf = (request: { header(name: string): string | undefined 
 /** Two texts are the same when nothing the person can read or record differs. */
 export const sameContent = (first: RevisionContent, second: RevisionContent) => canonical(first) === canonical(second);
 
+/** Changes with the text of the document, not with its state. A document older than the history has none. */
+export const versionOf = (document: { draft?: DraftStamp }) => document.draft?.id ?? "";
+
 /** What a revision keeps of a document. A field nobody listed is kept: losing one in silence is worse. */
 export function contentOf(kind: DocumentKind, document: object): RevisionContent {
   return Object.fromEntries(
@@ -197,7 +200,10 @@ export async function trackChange<Doc extends TrackedDocument>(
   });
   if (!previous) return stamp(last?.number ?? null);
   if (last && sameContent(last.content, contentOf(kind, previous))) return stamp(last.number);
-  if (origin === "edit" && previous.draft?.author === author) return stamp(previous.draft.base);
+  // only what a person is writing goes on in the same draft: what Claude sent, what was restored and what was accepted
+  // are whole versions, even when the confirmation that follows them was cut
+  const writing = author === "person" && previous.draft?.author === "person";
+  if (writing && origin === "edit" && previous.draft?.origin === "edit") return stamp(previous.draft.base);
   return stamp((await confirmRevision(env, kind, previous, change.previousSavedAt)).number);
 }
 

@@ -5,7 +5,7 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { isContentId, newContentId } from "../../comun/content-id.ts";
-import type { Pick } from "../../comun/document-pieces.ts";
+import { isPick, type Pick } from "../../comun/document-pieces.ts";
 import {
   DOCUMENT_KINDS,
   type ApplyPreview,
@@ -37,6 +37,7 @@ import {
   revisionOfDraft,
   sameContent,
   signatureOf,
+  versionOf,
   type Signature,
 } from "../storage/revisions.ts";
 import { changeScript, savedAt, scriptKey } from "../storage/script-documents.ts";
@@ -66,18 +67,7 @@ async function liveDocument(
   return { kind, document: script, at: savedAt(script) };
 }
 
-/** Changes with the text of the document, not with its state. A document older than the history has none. */
-const versionOf = (document: Idea | Script) => document.draft?.id ?? "";
-
-const isPicks = (value: unknown): value is Pick[] =>
-  Array.isArray(value) &&
-  value.length > 0 &&
-  value.every(
-    (pick) =>
-      isPlainObject(pick) &&
-      (typeof pick.field === "string" ||
-        (typeof pick.list === "string" && (typeof pick.from === "number" || typeof pick.remove === "number"))),
-  );
+const isPicks = (value: unknown): value is Pick[] => Array.isArray(value) && value.length > 0 && value.every(isPick);
 
 /** The decision as it was sent, checked. @throws a 400 that says what is wrong. */
 function applyRequest(sent: Record<string, unknown>): ApplyRequest {

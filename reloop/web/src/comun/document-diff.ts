@@ -3,7 +3,16 @@
  * `git diff` does, and not the steps. The fields are matched by name and the passages of each list by their words, so a
  * phrase that only changed its place is told from one that was written again.
  */
-import { CHOSEN_FIRST, piecesOf, type Piece, type PieceList, type PiecePlace } from "./document-pieces.ts";
+import {
+  CHOSEN_FIRST,
+  piecesOf,
+  PROSE,
+  type DocumentPieces,
+  type Pick,
+  type Piece,
+  type PieceList,
+  type PiecePlace,
+} from "./document-pieces.ts";
 import type { DocumentKind, RevisionContent } from "./revisions.ts";
 
 export type WordKind = "same" | "added" | "removed";
@@ -21,9 +30,12 @@ export interface PassageChange {
   to: number | null;
   /** Its words, with what changed inside. */
   words: WordRun[];
-  /** What else changed with it: `tomas`, `placa`, `como_decirlo`… */
+  /** What else changed with it: `tomas`, `placa`, `como_decirlo`… or {@link SEPARATION}. */
   extras: string[];
 }
+
+/** Among the extras of a sentence: the space or the line breaks after it changed. */
+export const SEPARATION = "separation";
 
 export interface FieldChange {
   field: string;
@@ -139,7 +151,7 @@ function inOrder(pairs: readonly (readonly [number, number])[]): Set<number> {
 }
 
 /** Which passage of the first version became which of the second one. */
-function matchPassages(before: readonly Piece[], after: readonly Piece[]): [number, number][] {
+function matchPassages(list: PieceList, before: readonly Piece[], after: readonly Piece[]): [number, number][] {
   const first = before.map(({ text }) => trimmed(text));
   const second = after.map(({ text }) => trimmed(text));
   const pairs = commonPairs(first, second);
@@ -166,6 +178,8 @@ function matchPassages(before: readonly Piece[], after: readonly Piece[]): [numb
     (one, other) => other.score - one.score || Math.abs(one.from - one.to) - Math.abs(other.from - other.to),
   );
   for (const { from, to } of rewritten) if (freeFrom.has(from) && freeTo.has(to)) add(from, to);
+  // the chosen opening and the chosen closing are always one place: another text there is that one, written again
+  if (CHOSEN_FIRST.has(list) && freeFrom.has(0) && freeTo.has(0)) add(0, 0);
   pairs.sort(([one], [other]) => one - other);
   return pairs;
 }
@@ -175,20 +189,71 @@ function matchPassages(before: readonly Piece[], after: readonly Piece[]): [numb
  *
  * @returns null when the structure changed and only a person can tell.
  */
-export function placeOf(
+function placeOf(
   list: PieceList,
   source: readonly Piece[],
   current: readonly Piece[],
   from: number,
 ): PiecePlace | null {
-  if (CHOSEN_FIRST.has(list) && from === 0) return current.length ? { over: 0 } : { before: 0 };
-  const partner = new Map(matchPassages(source, current));
+  const partner = new Map(matchPassages(list, source, current));
   const same = partner.get(from);
   // the first one is the chosen one: recovering an alternative never replaces it by itself
   if (same !== undefined) return CHOSEN_FIRST.has(list) && same === 0 ? null : { over: same };
   const previous = from === 0 ? -1 : partner.get(from - 1);
   const next = from === source.length - 1 ? current.length : partner.get(from + 1);
   return previous !== undefined && next === previous + 1 ? { before: next } : null;
+}
+
+/**
+ * What brings a passage of another version to the open document: its words, and also its place when that is what changed.
+ *
+ * @returns null when only a person can tell where it goes.
+ */
+export function picksFor(
+  list: PieceList,
+  source: readonly Piece[],
+  current: readonly Piece[],
+  from: number,
+  moved: boolean,
+): Pick[] | null {
+  if (CHOSEN_FIRST.has(list) && from === 0) {
+    const words = trimmed(source[0]?.text ?? "");
+    const alternative = current.findIndex((piece, index) => index > 0 && trimmed(piece.text) === words);
+    // it is there as an alternative: it takes its place back and the one that was chosen stays as an alternative
+    if (words && alternative > 0 && trimmed(current[0]!.text) !== words)
+      return [
+        { list, remove: alternative },
+        { list, from, place: { before: 0 } },
+      ];
+    return [{ list, from, place: current.length ? { over: 0 } : { before: 0 } }];
+  }
+  const partner = new Map(matchPassages(list, source, current));
+  const same = partner.get(from);
+  // taking the chosen one away would choose an alternative that nobody picked
+  if (moved && same !== undefined && !(CHOSEN_FIRST.has(list) && same === 0)) {
+    const previous = from === 0 ? -1 : partner.get(from - 1);
+    if (previous === undefined) return null;
+    const stays = previous + 1 === same || previous === same;
+    return stays
+      ? [{ list, from, place: { over: same } }]
+      : [
+          { list, remove: same },
+          { list, from, place: { before: previous + 1 } },
+        ];
+  }
+  const place = placeOf(list, source, current, from);
+  return place && [{ list, from, place }];
+}
+
+/** What takes out of the open document a passage that a proposal removes. Empty when it is not there any more. */
+export function removalOf(
+  list: PieceList,
+  original: readonly Piece[],
+  current: readonly Piece[],
+  from: number,
+): Pick[] {
+  const index = new Map(matchPassages(list, original, current)).get(from);
+  return index === undefined ? [] : [{ list, remove: index }];
 }
 
 function inKeyOrder(entry: object): object {
@@ -212,8 +277,8 @@ const differentKeys = (first: Record<string, unknown>, second: Record<string, un
   );
 
 /** The passages in the order of the second version, each one that left next to the one it was after. */
-function comparePassages(before: readonly Piece[], after: readonly Piece[]): PassageChange[] {
-  const pairs = matchPassages(before, after);
+function comparePassages(list: PieceList, before: readonly Piece[], after: readonly Piece[]): PassageChange[] {
+  const pairs = matchPassages(list, before, after);
   const ordered = inOrder(pairs);
   const partner = new Map(pairs.map(([from, to]) => [to, from]));
   const matched = new Set(pairs.map(([from]) => from));
@@ -241,6 +306,9 @@ function comparePassages(before: readonly Piece[], after: readonly Piece[]): Pas
       const origin = before[from]!;
       const extras = differentKeys(origin.extra, piece.extra);
       const reworded = trimmed(origin.text) !== trimmed(piece.text);
+      // the last one of a text has nothing after it to compare
+      if (PROSE.has(list) && from < before.length - 1 && to < after.length - 1 && !reworded)
+        if (readable(origin.text) !== readable(piece.text)) extras.push(SEPARATION);
       const change: PassageChange = {
         kind: ordered.has(from) ? (reworded || extras.length ? "changed" : "same") : "moved",
         from,
@@ -254,9 +322,11 @@ function comparePassages(before: readonly Piece[], after: readonly Piece[]): Pas
 }
 
 /** The net difference from `before` to `after`. Swapping them gives the way back. */
-export function compareContents(kind: DocumentKind, before: RevisionContent, after: RevisionContent): DocumentDiff {
-  const first = piecesOf(kind, before);
-  const second = piecesOf(kind, after);
+export const compareContents = (kind: DocumentKind, before: RevisionContent, after: RevisionContent): DocumentDiff =>
+  comparePieces(piecesOf(kind, before), piecesOf(kind, after));
+
+/** The same, for two documents already in pieces: the page shows their words and not how they are stored. */
+export function comparePieces(first: DocumentPieces, second: DocumentPieces): DocumentDiff {
   const fields = differentKeys(first.fields, second.fields).map((field): FieldChange => {
     const from = first.fields[field];
     const to = second.fields[field];
@@ -264,7 +334,7 @@ export function compareContents(kind: DocumentKind, before: RevisionContent, aft
     return { field, from, to, words: texts ? wordChanges(from, to) : null };
   });
   const lists = (Object.keys(second.lists) as PieceList[]).map((list) => {
-    const passages = comparePassages(first.lists[list] ?? [], second.lists[list] ?? []);
+    const passages = comparePassages(list, first.lists[list] ?? [], second.lists[list] ?? []);
     return { list, passages, changed: passages.some((passage) => passage.kind !== "same") };
   });
   return { equal: !fields.length && lists.every((list) => !list.changed), fields, lists };

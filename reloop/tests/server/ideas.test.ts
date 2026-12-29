@@ -28,6 +28,7 @@ afterAll(async () => {
 });
 
 type Idea = {
+  draft?: { id: string };
   id: string;
   title: string;
   body: string;
@@ -91,7 +92,7 @@ describe("ideas", () => {
     const [, idea] = await reloop.json<Idea>("POST", "/api/ideas", { json: { title: "Una idea", body: "Texto" } });
     await new Promise((resolve) => setTimeout(resolve, 5));
     const [edited, afterEdit] = await reloop.json<Idea>("PATCH", `/api/ideas/${idea.id}`, {
-      json: { status: "doing", tags: ["contenido"] },
+      json: { status: "doing", tags: ["contenido"], version: idea.draft!.id },
     });
     expect(edited).toBe(200);
     expect(afterEdit).toMatchObject({ title: "Una idea", body: "Texto", status: "doing", tags: ["contenido"] });
@@ -99,9 +100,32 @@ describe("ideas", () => {
     expect(afterEdit.updatedAt > idea.updatedAt).toBe(true);
 
     const [, cleared] = await reloop.json<Idea>("PATCH", `/api/ideas/${idea.id}`, {
-      json: { title: "Otro título", body: "" },
+      json: { title: "Otro título", body: "", version: afterEdit.draft!.id },
     });
     expect([cleared.title, cleared.body, cleared.status]).toEqual(["Otro título", "", "doing"]);
+  });
+
+  it("does not write over a text that another tab saved, and keeps both", async () => {
+    const [, idea] = await reloop.json<Idea>("POST", "/api/ideas", { json: { title: "Dos pestañas", body: "Base." } });
+    const path = `/api/ideas/${idea.id}`;
+    const version = idea.draft!.id;
+    const answers = await Promise.all(
+      ["Pestaña uno.", "Pestaña dos."].map((body) => reloop.json<Idea>("PATCH", path, { json: { body, version } })),
+    );
+    expect(answers.map(([status]) => status).sort()).toEqual([200, 409]);
+    const [, saved] = answers.find(([status]) => status === 200)!;
+    const refused = saved.body === "Pestaña uno." ? "Pestaña dos." : "Pestaña uno.";
+
+    // saving again after the notice, over the text of now
+    const [again] = await reloop.json("PATCH", path, { json: { body: refused, version: saved.draft!.id } });
+    expect(again).toBe(200);
+    const [, first] = await reloop.json<{ content: Idea }>("GET", `/api/history/ideas/${idea.id}/1`);
+    expect(first.content.body).toBe(saved.body);
+
+    expect((await reloop.json("PATCH", path, { json: { body: "Sin decir cuál." } }))[0]).toBe(400);
+    expect((await reloop.json("PATCH", path, { json: { status: "done" } }))[0]).toBe(200);
+    const byClaude = { json: { body: "Desde el chat." }, headers: { "x-reloop-author": "claude" } };
+    expect((await reloop.json("PATCH", path, byClaude))[0]).toBe(200);
   });
 
   it("deletes an idea, and a missing one answers 404", async () => {
@@ -193,7 +217,7 @@ describe("ideas", () => {
   it("organizes a raw idea when the person gives it a title by hand", async () => {
     const [, raw] = await reloop.json<Idea>("POST", "/api/ideas", { json: { raw: "carrusel de precios" } });
     const [, edited] = await reloop.json<Idea>("PATCH", `/api/ideas/${raw.id}`, {
-      json: { title: "Carrusel de precios", tags: ["carruseles"] },
+      json: { title: "Carrusel de precios", tags: ["carruseles"], version: raw.draft!.id },
     });
     expect([edited.title, edited.raw, edited.organizedAt]).toEqual([
       "Carrusel de precios",

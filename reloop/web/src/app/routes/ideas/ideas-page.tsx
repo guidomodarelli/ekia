@@ -21,6 +21,7 @@ import { EmptyState } from "../../../ui/empty-state.tsx";
 import { Skeleton } from "../../../ui/skeleton.tsx";
 import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { notify } from "../../../ui/toaster.tsx";
+import { ApiError } from "../../api/api-client.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { ideaKeys, ideaListQuery, type Idea, type IdeaChanges, type IdeaDraft } from "../../api/queries/ideas.ts";
 import { scriptListQuery } from "../../api/queries/scripts.ts";
@@ -34,6 +35,7 @@ import {
   hasIdeasWaitingForClaude,
   ideaRelations,
   ideaName,
+  ideaVersion,
   ideasInFilter,
   rawIdeaMark,
   type IdeaFilter,
@@ -197,15 +199,18 @@ export function IdeasPage() {
     onSettled: refreshList,
   });
 
-  async function saveEdit(id: string, draft: IdeaDraft): Promise<boolean> {
+  async function saveEdit(id: string, draft: IdeaDraft, version: string): Promise<string | null> {
     try {
-      await edit.mutateAsync({ id, changes: draft });
+      await edit.mutateAsync({ id, changes: { ...draft, version } });
     } catch (saveError) {
       notify.error(`No se pudo guardar el cambio: ${reasonForPerson(saveError)}`);
-      return false;
+      if (!(saveError instanceof ApiError && saveError.status === 409)) return version;
+      // the person was told and what the idea had is in its history: saving again goes over the text of now
+      const { data } = await list.refetch();
+      return ideaVersion(data?.find((idea) => idea.id === id));
     }
     setEditingId(null);
-    return true;
+    return null;
   }
 
   async function deleteIdea(idea: Idea): Promise<void> {
@@ -300,7 +305,7 @@ export function IdeasPage() {
                       onEdit={() => setEditingId(idea.id)}
                       onChat={() => setChatId(idea.id)}
                       onCancelEdit={() => setEditingId(null)}
-                      onSave={(draft) => saveEdit(idea.id, draft)}
+                      onSave={(draft, version) => saveEdit(idea.id, draft, version)}
                       onStatusChange={(status) => changeStatus.mutate({ id: idea.id, changes: { status } })}
                       onDelete={() => void deleteIdea(idea)}
                     />

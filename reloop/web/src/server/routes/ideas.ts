@@ -18,7 +18,7 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { ReloopEnv } from "../env.ts";
-import { fail, jsonBody, sendJson, type ReceivedJson } from "../http.ts";
+import { fail, isPlainObject, jsonBody, sendJson, type ReceivedJson } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
 import {
   MISSING_IDEA,
@@ -44,7 +44,7 @@ import {
   withClaudeReply,
   withPersonMessage,
 } from "../storage/ideas.ts";
-import { signatureOf, confirmRevision, deleteHistory } from "../storage/revisions.ts";
+import { signatureOf, confirmRevision, deleteHistory, versionOf } from "../storage/revisions.ts";
 import { NOT_LINKED, linksTo, withoutLinksTo, type IdeaMergeDraft } from "../storage/idea-links.ts";
 import { notifyWatch } from "../storage/watch-state.ts";
 
@@ -68,6 +68,18 @@ function indexOfIdea(ideas: Idea[], id: string): number {
   const index = ideas.findIndex((idea) => idea.id === id);
   if (index < 0) fail(404, MISSING_IDEA);
   return index;
+}
+
+const CHANGED_MEANWHILE =
+  "La idea cambió mientras la editabas. Lo que tenía quedó en Versiones y lo que escribiste sigue acá.";
+const MISSING_VERSION = "Falta indicar qué texto estabas editando. Volvé a abrir la idea.";
+
+/** Whether the text of the idea is not the one the person was editing. Claude does not say: each text of its own is a version. */
+function isOutdated(c: Context<ReloopEnv>, sent: unknown, idea: Idea): boolean {
+  if (!isPlainObject(sent) || signatureOf(c.req).author === "claude") return false;
+  if (!["title", "body", "tags"].some((field) => sent[field] !== undefined)) return false;
+  if (typeof sent.version !== "string") fail(400, MISSING_VERSION);
+  return sent.version !== versionOf(idea);
 }
 
 const now = () => new Date().toISOString();
@@ -133,9 +145,25 @@ export const ideasRoutes = new Hono<ReloopEnv>()
     if (result.created && isRawIdea(idea)) await notifyWatch(c.env, null, { kind: "idea", n: 1, title: idea.raw });
     return sendJson(c, idea);
   })
-  .patch("/api/ideas/:id", jsonBody<IdeaChanges>(), async (c) =>
-    sendJson(c, await replaceIdea(c, (idea) => editedIdea(idea, receivedBody(c.req.valid("json")), now()))),
-  )
+  .patch("/api/ideas/:id", jsonBody<IdeaChanges>(), async (c) => {
+    const sent = receivedBody(c.req.valid("json"));
+    const unseen: Idea[] = [];
+    try {
+      return sendJson(
+        c,
+        await replaceIdea(c, (idea) => {
+          const edited = editedIdea(idea, sent, now());
+          if (!isOutdated(c, sent, idea)) return edited;
+          unseen.push(idea);
+          return fail(409, CHANGED_MEANWHILE);
+        }),
+      );
+    } catch (caughtError) {
+      // the text the person did not see stays in the history, so saving again after the notice does not lose it
+      for (const idea of unseen) await confirmRevision(c.env, "ideas", idea, idea.updatedAt);
+      throw caughtError;
+    }
+  })
   .post("/api/ideas/:id/organize", jsonBody<IdeaOrganization>(), async (c) =>
     sendJson(
       c,

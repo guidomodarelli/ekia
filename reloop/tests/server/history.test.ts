@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DocumentHistory, Revision } from "../../web/src/comun/revisions.ts";
 import type { Idea } from "../../web/src/server/storage/ideas.ts";
-import { newScript, type Script } from "../../web/src/server/storage/preproduction.ts";
+import { newScript, replaceScriptContent, type Script } from "../../web/src/server/storage/preproduction.ts";
 import { confirmRevision } from "../../web/src/server/storage/revisions.ts";
 import { changeScript, savedAt, scriptKey } from "../../web/src/server/storage/script-documents.ts";
 import { startTestServer, type BucketAccess, type TestServer } from "./server-harness.ts";
@@ -181,6 +181,64 @@ describe("Historial de un guion", () => {
     expect((await historyOf(`scripts/${id}`)).revisions).toHaveLength(1);
   });
 
+  it("no pisa la versión que otro confirmó con el mismo número", async () => {
+    const id = "20261229-101000";
+    const ours = await changeScript(reloop.bindings, id, (current) => newScript(script, id, current), {
+      author: "claude",
+    });
+    let crossed = false;
+    const slow = bucketWith({
+      put: async (key: string, ...rest: [string, object?]) => {
+        if (!crossed && key.startsWith("history/revisions/")) {
+          crossed = true;
+          const rival = { ...ours, titulo: "Otra", draft: { ...ours.draft!, id: "rival0000000" } };
+          await confirmRevision(reloop.bindings, "scripts", rival, savedAt(rival));
+        }
+        return await reloop.bucket.put(key, ...rest);
+      },
+    });
+    const confirmed = await confirmRevision(slow as never, "scripts", ours, savedAt(ours));
+    expect(confirmed.number).toBe(2);
+    const titles = [];
+    for (const number of [1, 2]) titles.push((await revisionOf(`scripts/${id}`, number)).content.titulo);
+    expect(titles).toEqual(["Otra", script.titulo]);
+  });
+
+  it("guarda lo que mandó Claude aunque se haya cortado antes de confirmarlo", async () => {
+    const id = "20261229-101100";
+    await changeScript(reloop.bindings, id, (current) => newScript({ ...script, titulo: "A" }, id, current), {
+      author: "claude",
+    });
+    await saveAsClaude(id, { titulo: "B" });
+    const titles = [];
+    for (const number of [1, 2]) titles.push((await revisionOf(`scripts/${id}`, number)).content.titulo);
+    expect(titles).toEqual(["A", "B"]);
+  });
+
+  it("no mezcla una restauración cortada con lo que la persona escribe después", async () => {
+    const id = "20261229-101200";
+    await saveAsClaude(id, { titulo: "Uno" });
+    await saveAsClaude(id, { titulo: "Dos" });
+    const { version } = await historyOf(`scripts/${id}`);
+    const { content } = await revisionOf(`scripts/${id}`, 1);
+    const request = "c0a7e0000001";
+    await changeScript(reloop.bindings, id, (current) => replaceScriptContent(current!, content), {
+      author: "person",
+      origin: "restore",
+      draftId: request,
+      source: { revision: 1, partial: false },
+    });
+    await edit(id, { cierre: "¿Y ahora?" });
+    const history = await historyOf(`scripts/${id}`);
+    expect(history.revisions[0]).toMatchObject({ number: 3, origin: "restore" });
+    expect(history.draft).toMatchObject({ origin: "edit", base: 3 });
+    // the retry finds what it had already done
+    const [status, answer] = await reloop.json<{ revision: Revision }>("POST", `/api/history/scripts/${id}/apply`, {
+      json: { request, expected: version, source: { revision: 1 } },
+    });
+    expect([status, answer.revision.number]).toEqual([200, 3]);
+  });
+
   it("conserva el historial en la papelera y lo olvida cuando se vacía", async () => {
     const id = "20261229-100800";
     await saveAsClaude(id);
@@ -223,7 +281,8 @@ describe("Historial de una idea", () => {
       json: { title: "Dos planillas", body: "Con hora.", links: [{ id: other.id, kind: "related" }] },
       ...asClaude,
     });
-    await reloop.json("PATCH", `/api/ideas/${raw.id}`, { json: { body: "Con la hora a la vista." } });
+    const { version } = await historyOf(`ideas/${raw.id}`);
+    await reloop.json("PATCH", `/api/ideas/${raw.id}`, { json: { body: "Con la hora a la vista.", version } });
     await reloop.json("PATCH", `/api/ideas/${raw.id}`, { json: { status: "doing" } });
     await reloop.json("POST", `/api/ideas/${raw.id}/messages`, { json: { text: "Acortala" } });
     await reloop.json("POST", `/api/ideas/${raw.id}/reply`, {

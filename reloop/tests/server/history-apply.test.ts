@@ -11,6 +11,7 @@ import type {
   Revision,
 } from "../../web/src/comun/revisions.ts";
 import type { Idea } from "../../web/src/server/storage/ideas.ts";
+import { decideCandidate } from "../../web/src/server/storage/candidates.ts";
 import type { Script } from "../../web/src/server/storage/preproduction.ts";
 import { startTestServer, type TestServer } from "./server-harness.ts";
 
@@ -125,6 +126,38 @@ describe("Restaurar una versión", () => {
     expect((await historyOf(`scripts/${id}`)).revisions).toHaveLength(7);
   });
 
+  it("cambia de lugar el gancho y el cierre que hoy son alternativas, sin duplicarlos", async () => {
+    const id = nextId();
+    const first = { dice: "Gancho A.", placa: "A" };
+    const second = { dice: "Gancho B.", placa: "B" };
+    await save(id, {
+      ganchos: [first],
+      variantes: [second],
+      cierre: "¿Cierre A?",
+      cierre_como_decirlo: "riendo",
+      cierres_extra: ["¿Cierre B?"],
+    });
+    await save(id, {
+      ganchos: [second],
+      variantes: [first],
+      cierre: "¿Cierre B?",
+      cierre_como_decirlo: "serio",
+      cierres_extra: ["¿Cierre A?"],
+    });
+    const { document } = await applied(`scripts/${id}`, { revision: 1 }, [
+      { list: "openings", from: 0 },
+      { list: "closings", from: 0 },
+    ]);
+    expect(document).toMatchObject({
+      ganchos: [first],
+      variantes: [second],
+      cierre: "¿Cierre A?",
+      cierre_como_decirlo: "riendo",
+      cierres_extra: ["¿Cierre B?"],
+    });
+    expect([document.ganchos.length, document.variantes?.length, document.cierres_extra?.length]).toEqual([1, 1, 1]);
+  });
+
   it("pide el lugar de una frase cuando cambió la estructura", async () => {
     const id = nextId();
     await save(id);
@@ -186,6 +219,36 @@ describe("Restaurar una versión", () => {
     expect((await historyOf(`scripts/${id}`)).revisions).toHaveLength(1);
   });
 
+  it("no trae más texto del que entra en una idea", async () => {
+    const [, idea] = await reloop.json<Idea>("POST", "/api/ideas", {
+      json: { title: "Larga", body: "a".repeat(19_990) },
+      ...asClaude,
+    });
+    await send("PATCH", `/api/ideas/${idea.id}`, { body: "b".repeat(19_990) }, asClaude);
+    const path = `ideas/${idea.id}`;
+    const picks: Pick[] = [{ list: "body", from: 0, place: { before: 0 } }];
+    const [status, answer] = await apply<Failure>(path, await requestFor(path, { revision: 1 }, picks));
+    expect([status, answer.error]).toEqual([400, expect.stringContaining("van hasta 20000")]);
+    expect((await historyOf(path)).revisions).toHaveLength(2);
+  });
+
+  it("rechaza un lugar o un dato que no existen sin romperse", async () => {
+    const id = nextId();
+    await save(id);
+    await save(id, { titulo: "Otra" });
+    const path = `scripts/${id}`;
+    for (const pick of [
+      { list: "lines", from: 0, place: "x" },
+      { list: "lines", from: 0, remove: 1 },
+      { list: "openings", remove: 0 },
+      { field: "toString" },
+    ])
+      expect([pick, (await apply(path, await requestFor(path, { revision: 1 }, [pick as Pick])))[0]]).toEqual([
+        pick,
+        400,
+      ]);
+  });
+
   it("rechaza un pedido incompleto o una versión que no está", async () => {
     const id = nextId();
     await save(id);
@@ -217,7 +280,10 @@ describe("Restaurar una versión", () => {
       asClaude,
     );
     await send("DELETE", `/api/ideas/${gone.id}`);
-    await send("PATCH", `/api/ideas/${raw.id}`, { body: "Otra cosa." });
+    await send("PATCH", `/api/ideas/${raw.id}`, {
+      body: "Otra cosa.",
+      version: (await historyOf(`ideas/${raw.id}`)).version,
+    });
     const [, answer] = await apply<{ document: Idea; lost: string[] }>(
       `ideas/${raw.id}`,
       await requestFor(`ideas/${raw.id}`, { revision: 2 }),
@@ -333,6 +399,31 @@ describe("Propuestas y escrituras cruzadas", () => {
     expect([history.revisions.length, history.candidates]).toEqual([1, []]);
     await send("DELETE", `/api/ideas/${idea.id}`);
     expect((await reloop.bucket.list({ prefix: `history/candidates/ideas/${idea.id}/` })).objects).toEqual([]);
+  });
+
+  it("conserva la primera decisión cuando dos se cruzan", async () => {
+    const id = nextId();
+    await save(id);
+    const { id: candidate } = await propose(`scripts/${id}`, { titulo: "Propuesto" });
+    const first = { result: "discarded", at: "2026-12-29T10:00:00.000Z" } as const;
+    const second = { result: "accepted", revision: 2, at: "2026-12-29T10:00:01.000Z" } as const;
+    let crossed = false;
+    const slow = new Proxy(reloop.bucket, {
+      get(target, property) {
+        if (property === "put")
+          return async (key: string, ...rest: [string, object?]) => {
+            if (!crossed) {
+              crossed = true;
+              await decideCandidate(reloop.bindings, "scripts", id, candidate, first);
+            }
+            return await target.put(key, ...rest);
+          };
+        const member: unknown = Reflect.get(target, property);
+        return typeof member === "function" ? member.bind(target) : member;
+      },
+    });
+    const kept = await decideCandidate({ VIDEOS: slow } as never, "scripts", id, candidate, second);
+    expect(kept?.decision).toEqual(first);
   });
 
   it("no guarda una propuesta vacía, mal formada o de otra versión que no existe", async () => {

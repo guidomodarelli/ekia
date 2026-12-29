@@ -1,6 +1,6 @@
 /** The net difference between two versions, and what recovering some pieces leaves in the document. */
 import { describe, expect, it } from "vitest";
-import { compareContents, wordChanges, type DocumentDiff } from "../../web/src/comun/document-diff.ts";
+import { compareContents, SEPARATION, wordChanges, type DocumentDiff } from "../../web/src/comun/document-diff.ts";
 import { applyPicks, contentFrom, PickError, piecesOf, type Pick } from "../../web/src/comun/document-pieces.ts";
 
 const shot = (plano: string) => [{ plano }];
@@ -112,6 +112,16 @@ describe("Diferencias entre dos versiones", () => {
     ]);
   });
 
+  it("distingue el mismo texto separado en otros párrafos", () => {
+    const joined = compareContents("ideas", { body: "Uno. Dos." }, { body: "Uno.\n\nDos." });
+    expect(joined.equal).toBe(false);
+    expect(passages(joined, "body")[0]).toMatchObject({ kind: "changed", extras: [SEPARATION] });
+    // a phrase added at the end does not change the one before
+    expect(outline(compareContents("ideas", { body: "Uno." }, { body: "Uno. Dos." }), "body")).toEqual([
+      ["added", null, 1],
+    ]);
+  });
+
   it("compara contra un documento vacío", () => {
     const empty = { title: "", body: "", tags: [], links: [] };
     const full = { title: "Dos planillas", body: "Con hora. Y con nombre.", tags: ["reels"], links: [] };
@@ -190,6 +200,25 @@ describe("Recuperar piezas de otra versión", () => {
     expect(recover([{ list: "description", from: 0, place: { before: 1 } }], current, source).descripcion).toBe(
       "Primera. Una suelta. Segunda.",
     );
+  });
+
+  it("no toca los montos, los enlaces ni los párrafos de lo que nadie eligió", () => {
+    for (const descripcion of [
+      "Cobrá $1.500 por 3.5 horas. Entrá a www.ejemplo.com.ar/guia y bajá plan.pdf.\n\nListo.",
+      "¿Qué tal? ¡Sí!… «Bueno.» Fin",
+      "1) uno\n2) dos\n\n\n...tres",
+    ]) {
+      const current = script({ descripcion });
+      expect(recover([{ field: "titulo" }], current, script({ titulo: "Otro" })).descripcion).toBe(descripcion);
+    }
+  });
+
+  it("conserva los párrafos alrededor de una oración recuperada o quitada", () => {
+    const current = script({ descripcion: "Uno nuevo. Medio.\n\nFin." });
+    const source = script({ descripcion: "Uno viejo.\n\nFin." });
+    const replaced = recover([{ list: "description", from: 0, place: { over: 0 } }], current, source);
+    expect(replaced.descripcion).toBe("Uno viejo. Medio.\n\nFin.");
+    expect(recover([{ list: "description", remove: 1 }], current).descripcion).toBe("Uno nuevo.\n\nFin.");
   });
 
   it("no acepta una frase que no está ni dos cambios sobre la misma", () => {

@@ -196,6 +196,9 @@ export const tagsText = (tags: readonly string[]): string => tags.join(", ");
 export const formatIdeaDate = (createdAt: string, now: Date = new Date()): string =>
   formatScriptDate(Date.parse(createdAt) / 1000, now);
 
+/** Which text an idea has: it changes with its title, its detail and its tags. */
+export const ideaVersion = (idea: Idea | undefined): string => idea?.draft?.id ?? "";
+
 /** How many lines with text the list shows of an idea's detail before «Ver más». */
 export const PREVIEW_LINES = 3;
 

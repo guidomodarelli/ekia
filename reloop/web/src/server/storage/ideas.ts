@@ -104,7 +104,10 @@ export interface RawIdeaDraft {
 }
 
 /** What `PATCH /api/ideas/:id` takes: at least one field. A title on a raw idea organizes it. */
-export type IdeaChanges = Partial<Omit<IdeaDraft, "links">>;
+export type IdeaChanges = Partial<Omit<IdeaDraft, "links">> & {
+  /** Which text the person was looking at (the `draft.id` of the idea, "" without one). The page says it with any text. */
+  version?: string;
+};
 
 /** What `POST /api/ideas/:id/organize` takes (Claude with `ideas.py organize`). */
 export type IdeaOrganization = Omit<IdeaDraft, "status">;
