@@ -13,7 +13,7 @@ from test_auto_edit_draft import planned  # noqa: F401 (the same draft, prepared
 FIX = "Revisá tools/director/concepts.py."
 SPOKEN = "Le pedís la marca, el modelo y el año. Después anotás el año."
 CASE = {"concept": "El auto de la consulta", "values": {"marca": "Audi", "modelo": "A3", "año": "2020"},
-        "origin": "ejemplo", "identified": "La cuenta se llama Cliente de ejemplo"}
+        "origin": "example", "identified": "La cuenta se llama Cliente de ejemplo"}
 SCENE = {"phrase": "la marca, el modelo y el año", "case": "auto",
          "shows": {"marca": "marca", "modelo": "modelo", "año": "año"}, "component": "comentario",
          "purpose": "Identificar el vehículo", "action": "Destacar cada dato", "result": "Los datos son del mismo auto"}
@@ -39,7 +39,7 @@ def test_the_categories_of_the_voice_show_the_values_of_one_car_in_sync():
     scene, = plan(words=spoken)
     assert (scene["start"], scene["end"]) == (1.0, 4.4), diagnostic("La escena no sigue la frase.", "Se vería a destiempo.", FIX)
     assert [(shown["field"], shown["value"], shown["at"], shown["origin"]) for shown in scene["shows"]] == [
-        ("marca", "Audi", 1.5, "ejemplo"), ("modelo", "A3", 2.5, "ejemplo"), ("año", "2020", 4.0, "ejemplo")], diagnostic(
+        ("marca", "Audi", 1.5, "example"), ("modelo", "A3", 2.5, "example"), ("año", "2020", 4.0, "example")], diagnostic(
         "Un dato no entra cuando se lo nombra.", "La imagen y la voz contarían cosas distintas.", FIX)
     assert spoken == words(), diagnostic("Cambió la transcripción.", "Los subtítulos dirían algo que nadie dijo.", FIX)
 
@@ -55,9 +55,9 @@ def test_a_repeated_phrase_is_chosen_by_its_number_and_stays_inside_the_video():
     ({"values": {"marca": "Audi", "modelo": "A3", "año": None}}, "Falta año"),
     ({"values": {"marca": "Audi", "modelo": " ", "año": None}}, "Falta modelo, año"),
     ({"values": {}}, "values"), ({"values": ["Audi"]}, "values"), ({"concept": ""}, "concept"), ({"color": "rojo"}, "concept"),
-    ({"origin": "real"}, "origin"), ({"identified": ""}, "identified"),
-    ({"origin": "documentado"}, "source"),
-    ({"origin": "documentado", "source": "Consulta del 3 de marzo", "illustrative": ["año"], "identified": None}, "identified"),
+    ({"origin": "real"}, "origin"), ({"origin": "ejemplo"}, "example o documented"), ({"identified": ""}, "identified"),
+    ({"origin": "documented"}, "source"),
+    ({"origin": "documented", "source": "Consulta del 3 de marzo", "illustrative": ["año"], "identified": None}, "identified"),
     ({"illustrative": ["precio"]}, "illustrative"),
 ])
 def test_a_value_nobody_gave_is_asked_for_or_marked_as_an_example(case, reason):
@@ -66,8 +66,8 @@ def test_a_value_nobody_gave_is_asked_for_or_marked_as_an_example(case, reason):
 
 
 def test_only_the_value_that_was_completed_is_an_example():
-    scene, = plan(case={"origin": "documentado", "source": "Consulta del 3 de marzo", "illustrative": ["año"]})
-    assert [shown["origin"] for shown in scene["shows"]] == ["documentado", "documentado", "ejemplo"], diagnostic(
+    scene, = plan(case={"origin": "documented", "source": "Consulta del 3 de marzo", "illustrative": ["año"]})
+    assert [shown["origin"] for shown in scene["shows"]] == ["documented", "documented", "example"], diagnostic(
         "Un dato de ejemplo se presenta como real.", "Quien mira lo tomaría por cierto.", FIX)
 
 

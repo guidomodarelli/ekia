@@ -8,7 +8,7 @@ Cuando la voz dice «la marca, el modelo y el año», la imagen puede mostrar un
     "auto": {
       "concept": "El auto de la consulta",
       "values": {"marca": "Audi", "modelo": "A3", "año": "2020"},
-      "origin": "ejemplo",
+      "origin": "example",
       "identified": "Comenta una cuenta que se llama Cliente de ejemplo"
     }
   },
@@ -35,7 +35,7 @@ Comprobalo con `auto_edit.py finish "primera.work/draft.json" --check`. Devuelve
 | --- | --- |
 | `concept` | Qué representa, en pocas palabras. |
 | `values` | Cada dato con su valor. Otra escena que use el mismo caso muestra los mismos valores. |
-| `origin` | `ejemplo`, con `identified`, que cuenta cómo lo reconoce quien mira. O `documentado`, con `source`, que dice de dónde sale. |
+| `origin` | `example`, un ejemplo, con `identified`, que cuenta cómo lo reconoce quien mira. O `documented`, un caso real, con `source`, que dice de dónde sale. |
 | `illustrative` | En un caso documentado, los datos que faltaban y se completaron con un ejemplo. También pide `identified`. |
 
 Si falta un valor, dejalo en `null` mientras lo pedís. La edición se detiene y nombra el dato que falta. EKIA nunca lo completa por su cuenta.

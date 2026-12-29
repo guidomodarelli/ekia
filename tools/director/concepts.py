@@ -9,7 +9,7 @@ from editorial.audience import normalized
 
 CASES = "cases"
 SCENES = "scenes"
-EXAMPLE, DOCUMENTED = "ejemplo", "documentado"
+EXAMPLE, DOCUMENTED = "example", "documented"
 CASE_FIELDS = {"concept", "values", "origin", "source", "identified", "illustrative"}
 SCENE_FIELDS = {"phrase", "occurrence", "case", "shows", "component", "purpose", "action", "result", "hold"}
 REQUIRED = ("phrase", "component", "purpose", "action", "result")
