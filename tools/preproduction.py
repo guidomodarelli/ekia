@@ -18,6 +18,9 @@
   python preproduction.py learnings [--profile ID] [--json]
       Consultá los resultados de una marca antes de proponer otra idea. Separá alcance y subnichos.
       Solo se atribuye una apertura si coincide con el inicio de la transcripción del video publicado.
+  python preproduction.py opening <id> [--take TOMA] [--value "la frase que promete"] [--json]
+      Qué se oye y qué se ve al segundo 1, 3 y 6 de cada apertura, y cuándo aparece su propuesta. Sin --take estima con
+      tu ritmo. Con --take (un video o su .words.json) mide la voz grabada, desde la primera palabra de esa apertura.
   python preproduction.py show <id>
       El guion completo para escribir otra versión o sumar un gancho.
   python preproduction.py hook <id> --says "…" --card "Línea uno<br>con <em>clave</em>" [--angle "desde el dolor"]
@@ -158,6 +161,7 @@ from console_ui import ACCENT, BOLD, CommandHelp, Console
 from director.profile_data import identifier, profile_path, read_record
 from editorial.audience import normalized, unexplained, validate_audience
 from editorial.narrative import review_script
+from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, opening_times
 from editorial.reel_context import PRIVATE_FIELDS, context_path, private_fields, publication_context, save_context
 from script_review import ScriptReviewError, add_review_options, verify_script
 
@@ -958,7 +962,74 @@ def total_estimate(words, scaled_pace, seconds):
     return estimate, f"{difference} s por {direction} del rango"
 
 
-def print_script_times(script, pace, source, summary):
+def marked_values(review, count):
+    """The words each reviewed opening uses to raise interest. A malformed review is the verifier's to report."""
+    items = review.get("openings") if isinstance(review, dict) else None
+    items = items if isinstance(items, list) else []
+    return [item.get("trigger") if isinstance(item, dict) and isinstance(item.get("trigger"), str) else None
+            for item in [*items, *([None] * count)][:count]]
+
+
+def timed_openings(script, pace, values, take=None):
+    """Time every opening with its own proposal. One that the take does not say keeps its reason, never an estimate."""
+    for number, (hook, value) in enumerate(zip(recording_hooks(script), values), 1):
+        try:
+            yield {"opening": number, **opening_times(script, hook, pace, value, take)}
+        except OpeningTimesError as error:
+            yield {"opening": number, "error": str(error)}
+
+
+def value_label(timed):
+    if not timed["value"]:
+        return "propuesta sin marcar"
+    if timed["value"]["at"] is None:
+        return f"la toma no dice «{timed['value']['quote']}»"
+    return f"propuesta a los {decimal_comma(timed['value']['at'])} s"
+
+
+def values_by_opening(script, values):
+    """Give each phrase to the opening that says it. The same phrase may be in more than one."""
+    chosen = [next((value for value in values if f" {normalized(value)} " in f" {normalized(visible_text(hook['dice']))} "), None)
+              for hook in recording_hooks(script)]
+    unused = [value for value in values if value not in chosen]
+    if unused:
+        sys.exit(f"«{unused[0]}» no está en ninguna apertura, o esa apertura ya tiene su frase. Copiá las palabras exactas.")
+    return chosen
+
+
+def show_opening(gid, take_path=None, values=(), as_json=False):
+    """Print or return the first seconds of a saved script. It never writes."""
+    reloop.ensure_running()
+    script = reloop.request("GET", f"/api/preproduction/scripts/{gid}")
+    if is_short_text(script):
+        sys.exit("Este guion no lleva voz, se lee en pantalla. No hay tiempos de locución para medir.")
+    chosen = values_by_opening(script, values)
+    pace, source = saved_pace()
+    take = None if take_path is None else words_of(take_path)
+    timed = list(timed_openings(script, pace, chosen, take))
+    if as_json:
+        print(json.dumps({"id": gid, "pace": pace, "take": None if take is None else os.path.basename(take_path),
+                          "openings": timed}, ensure_ascii=False))
+        return
+    clock = (f"medido en la voz de {os.path.basename(take_path)}" if take is not None else
+             f"estimado sin pausas con {decimal_comma(pace, 2)} palabras por segundo, {source or 'el promedio'}")
+    print(f"«{visible_text(script['titulo'])}» · {clock}")
+    console = Console(sys.stdout)
+    for row in timed:
+        label = console.paint(f"G{row['opening']}", ACCENT, BOLD)
+        if "error" in row:
+            print(f"  {label} · {row['error']}")
+            continue
+        about = "" if row["source"] == MEASURED else "≈ "
+        print(f"  {label} · apertura {about}{decimal_comma(row['seconds'])} s · {value_label(row)}")
+        for moment in row["moments"]:
+            seen = " · ".join(filter(None, (moment["card"] and f"placa «{moment['card']}»", moment["action"])))
+            print(f"    {moment['seconds']} s · se oye «{moment['heard'] or '…'}» · se ve {seen or 'sin indicar'}")
+    if take is not None:
+        print("  Lo que se ve sale del guion. Comprobalo en la imagen.")
+
+
+def print_script_times(script, pace, source, summary, values=()):
     """Use the saved target, including the one a replacement kept when the input omitted segundos."""
     openings = recording_hooks(script)
     if is_short_text(script):
@@ -975,6 +1046,7 @@ def print_script_times(script, pace, source, summary):
     console = Console(sys.stdout)
     if len(openings) > 1:
         print(f"{summary} · {timing} · {goal}")
+    timed = list(timed_openings(script, pace, values)) if any(values) else []
     for number, hook in enumerate(openings, 1):
         opening_words = word_count(hook.get("dice"))
         total_words = opening_words + shared_words
@@ -987,6 +1059,8 @@ def print_script_times(script, pace, source, summary):
             print(f"  {label} · apertura ≈ {opening_seconds} s")
         else:
             print(f"  {label} · apertura ≈ {opening_seconds} s · total {total}")
+        if timed and timed[number - 1].get("value"):
+            print(f"     {value_label(timed[number - 1])}, estimado con tu ritmo")
         if deviation:
             print(f"  ⚠️  G{number} queda {deviation}. Probalo en voz alta.")
 
@@ -1083,7 +1157,7 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     remember_script(gid, saved, candidate, review)
     remember_verdict(gid, saved, verdict, pace)
     summary = f"✔ Guion guardado: «{re.sub('<[^>]+>', '', saved['titulo'])}»"
-    print_script_times(saved, pace, source, summary)
+    print_script_times(saved, pace, source, summary, marked_values(review, len(recording_hooks(saved))))
     for a in warnings:
         print(f"  ⚠️  {a}")
     print(f"ID {gid}")
@@ -1248,7 +1322,8 @@ def add_hook(gid, says, card, angle, *, review_path=None, check_only=False):
     remember_script(gid, saved, candidate, review)
     remember_verdict(gid, saved, verdict, pace)
     title = re.sub("<[^>]+>", "", saved["titulo"])
-    print_script_times(saved, pace, source, f"✔ G{len(variants) + 1} guardado en «{title}»")
+    print_script_times(saved, pace, source, f"✔ G{len(variants) + 1} guardado en «{title}»",
+                       marked_values(review, len(recording_hooks(saved))))
     for warning in notices:
         print(f"  ⚠️  {warning}")
     print(f"LINK {link(gid)}")
@@ -1338,6 +1413,13 @@ if __name__ == "__main__":
                                            "Salidas 0 informe, 1 lectura fallida, 2 opción inválida.")
     learnings.add_argument("--profile", metavar="ID", help="limitá el informe a esta ficha privada")
     learnings.add_argument("--json", action="store_true", help="devolvé solo el informe estructurado")
+    s = commands.add_parser("opening", allow_abbrev=False, formatter_class=CommandHelp,
+                            help="qué se oye y se ve en los primeros segundos",
+                            description=f"Mide cada apertura a los {', '.join(map(str, CHECKPOINTS_SECONDS))} s. No modifica el guion.",
+                            epilog='Ejemplo · preproduction.py opening 20261108-153000 --take toma.mov --value "se ve la hora"')
+    s.add_argument("id"); s.add_argument("--take", metavar="TOMA", help="un video o su .words.json, para medir la voz real")
+    s.add_argument("--value", action="append", default=[], metavar="FRASE", help="las palabras exactas de la propuesta, una por apertura")
+    s.add_argument("--json", action="store_true", help="devolvé solo el informe estructurado")
     s = commands.add_parser("show", help="un guion completo"); s.add_argument("id")
     s = commands.add_parser("hook", allow_abbrev=False, help="suma un gancho y estima cada versión por separado")
     s.add_argument("id"); s.add_argument("--says", required=True); s.add_argument("--card", default=""); s.add_argument("--angle", default="")
@@ -1378,6 +1460,10 @@ if __name__ == "__main__":
             reel_learnings.show_learnings(a.profile, a.json)
         except (ValueError, OSError) as error:
             raise SystemExit(f"No pude leer los resultados de los reels. {error}") from error
+    elif a.command == "opening":
+        if not ID_PATTERN.fullmatch(a.id):
+            sys.exit("El id tiene que ser como 20261108-153000")
+        show_opening(a.id, a.take, a.value, a.json)
     elif a.command == "show":
         show(a.id)
     elif a.command == "style":

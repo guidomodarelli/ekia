@@ -1,0 +1,113 @@
+"""What is heard and seen in the first seconds of each opening, and when its proposal appears.
+
+The clock is always named: the pace of the profile only estimates, and a transcribed take measures. They never mix.
+"""
+from difflib import SequenceMatcher
+import re
+
+from text_limits import visible_text
+
+from .audience import normalized
+
+CHECKPOINTS_SECONDS = (1, 3, 6)
+ESTIMATED, MEASURED = "estimated", "measured"
+# Below this, the take says something else. A changed word or a filler still matches.
+SAME_OPENING_RATIO = 0.75
+EXTRA_WORDS = 3
+
+
+class OpeningTimesError(ValueError):
+    """The opening could not be timed with what was provided."""
+
+
+def _spoken(text):
+    """The words that take time. Loose punctuation does not, exactly as the pace is measured."""
+    return [word for word in visible_text(text or "").split() if re.search(r"\w", word)]
+
+
+def _blocks(script, opening):
+    """What is said and shown in order. After a short opening, the body is already on."""
+    yield opening.get("dice"), opening.get("placa"), opening.get("tomas")
+    for part in script.get("partes") or []:
+        yield part.get("texto"), part.get("pantalla"), part.get("tomas")
+    yield script.get("cierre"), None, script.get("cierre_tomas")
+
+
+def _picture(card, shots):
+    """The planned picture. A take does not say what ended up on screen."""
+    action = next((shot["accion"] for shot in shots or [] if shot.get("accion")), "")
+    return {"card": visible_text(card or ""), "action": visible_text(action)}
+
+
+def _token(word):
+    return normalized(word).replace(" ", "")
+
+
+def _measured(words, take):
+    """Place each written word where the voice says it. A word the take skips has no time."""
+    said = [(word, _token(word["word"])) for word in take if _token(word["word"])]
+    wanted = [_token(word) for word in words]
+    best, best_size = None, 0
+    for start in range(len(said)):
+        if said[start][1] not in wanted[:EXTRA_WORDS]:
+            continue
+        window = [token for _, token in said[start:start + len(wanted) + EXTRA_WORDS]]
+        blocks = SequenceMatcher(None, wanted, window, autojunk=False).get_matching_blocks()
+        size = sum(block.size for block in blocks)
+        if size > best_size:
+            best, best_size = (start, blocks), size
+    if best_size < SAME_OPENING_RATIO * len(wanted):
+        return None
+    start, blocks = best
+    zero = said[start][0]["start"]
+    places = {}
+    for written, spoken, size in blocks:
+        for offset in range(size):
+            word = said[start + spoken + offset][0]
+            places[written + offset] = (word["start"] - zero, word["end"] - zero)
+    return places, [(word["word"].strip(), word["end"] - zero) for word, _ in said[start:]]
+
+
+def _find(words, phrase):
+    tokens, wanted = [_token(word) for word in words], [_token(word) for word in _spoken(phrase)]
+    return next((index for index in range(len(tokens) - len(wanted) + 1)
+                 if wanted and tokens[index:index + len(wanted)] == wanted), None)
+
+
+def opening_times(script, opening, pace, value=None, take=None):
+    """Time one opening. `value` is the literal phrase that carries the proposal and `take`, its transcribed words."""
+    words = _spoken(opening.get("dice"))
+    if not words:
+        raise OpeningTimesError("Esta apertura no tiene voz para medir.")
+    index = _find(words, value) if value else None
+    if value and index is None:
+        raise OpeningTimesError(f"«{visible_text(value)}» no está en esta apertura. Copiá las palabras exactas.")
+    blocks = [(_spoken(text), _picture(card, shots)) for text, card, shots in _blocks(script, opening)]
+    if take is None:
+        everything = [word for spoken, _ in blocks for word in spoken]
+        places = {position: (position / pace, (position + 1) / pace) for position in range(len(words))}
+        heard = [(word, (position + 1) / pace) for position, word in enumerate(everything)]
+    else:
+        measured = _measured(words, take)
+        if measured is None:
+            raise OpeningTimesError("La toma no dice esta apertura. Elegí la que corresponde o medí sin --take.")
+        places, heard = measured
+    seconds = max(end for _, end in places.values())
+    pictures = [(0, blocks[0][1])]
+    begin = seconds
+    for position, (spoken, picture) in enumerate(blocks[1:], 1):
+        # The lines of a take are not located one by one, so only the change to the first one is known.
+        if take is not None and position > 1:
+            break
+        if spoken:
+            pictures.append((begin, picture))
+            begin += len(spoken) / pace
+    moments = [{"seconds": moment,
+                # hundredths: a word that ends right on the second was heard
+                "heard": " ".join(word for word, end in heard if round(end, 2) <= moment),
+                **[picture for start, picture in pictures if start <= moment][-1]}
+               for moment in CHECKPOINTS_SECONDS]
+    place = places.get(index)
+    return {"source": ESTIMATED if take is None else MEASURED, "words": len(words), "seconds": round(seconds, 2),
+            "value": {"quote": visible_text(value), "at": None if place is None else round(place[0], 2)} if value else None,
+            "moments": moments}

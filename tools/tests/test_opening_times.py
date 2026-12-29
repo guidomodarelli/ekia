@@ -1,0 +1,138 @@
+"""The first seconds of an opening: what is heard and seen, when the proposal appears and which clock says so."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+from diagnostics import diagnostic
+from editorial.opening_times import OpeningTimesError, opening_times
+from test_preproduction_recording_command import FakeReloop
+
+TOOL = Path(__file__).resolve().parents[1] / "preproduction.py"
+SCRIPT_ID = "20261229-190000"
+PACE = 2.0
+LONG = ("La hora está en la foto. Yo la busqué en el correo, en el chat, en la agenda, en dos planillas y en un cuaderno "
+        "antes de abrirla, y recién ahí entendí que la tenía desde el primer día.")
+SCRIPT = {
+    "id": SCRIPT_ID, "titulo": "La hora de la foto", "forma": "demo", "editado": 1,
+    "ganchos": [{"dice": LONG, "placa": "Está en la <em>foto</em>", "tomas": [{"accion": "Señalá la hora."}]}],
+    "variantes": [{"dice": "¿Dónde quedó la hora?", "placa": "¿Dónde?"}],
+    "partes": [{"texto": "Abrí los detalles de la imagen.", "pantalla": "Detalles", "tomas": [{"accion": "Abrí el menú."}]},
+               {"texto": "Ahí figura la hora exacta en que se sacó.", "pantalla": "21:40"}],
+    "cierre": "Guardalo para la próxima.",
+}
+MIXED = diagnostic("La medición no dice de dónde sale o mezcla dos relojes.",
+                   "Una estimación presentada como voz real lleva a cortar o reescribir por un dato inventado.",
+                   "Revisá opening_times en tools/editorial/opening_times.py.")
+
+
+def spoken(text, *, start=0.0, each=0.25):
+    return [{"word": word, "start": round(start + index * each, 3), "end": round(start + (index + 1) * each, 3)}
+            for index, word in enumerate(text.split())]
+
+
+def first(**options):
+    return opening_times(SCRIPT, SCRIPT["ganchos"][0], PACE, **options)
+
+
+def test_it_says_what_is_heard_and_seen_at_one_three_and_six_seconds():
+    timed = first(value="está en la foto")
+    assert [moment["heard"] for moment in timed["moments"]] == [
+        "La hora", "La hora está en la foto.", "La hora está en la foto. Yo la busqué en el correo,"]
+    assert {(moment["card"], moment["action"]) for moment in timed["moments"]} == {("Está en la foto", "Señalá la hora.")}
+    assert (timed["source"], timed["value"]) == ("estimated", {"quote": "está en la foto", "at": 1.0}), MIXED
+
+
+def test_after_a_short_opening_the_body_is_already_heard_and_seen():
+    moments = opening_times(SCRIPT, SCRIPT["variantes"][0], PACE)["moments"]
+    assert [moment["card"] for moment in moments] == ["¿Dónde?", "Detalles", "21:40"]
+    assert moments[1]["heard"] == "¿Dónde quedó la hora? Abrí los"
+    assert moments[1]["action"] == "Abrí el menú."
+
+
+def test_a_long_opening_that_gives_value_early_only_moves_with_the_place_of_the_value():
+    early = first(value="La hora está en la foto")
+    late = first(value="la tenía desde el primer día")
+    assert early["words"] == late["words"] > 30
+    assert (early["value"]["at"], early["seconds"]) == (0, 19.5)
+    assert late["value"]["at"] == 16.5
+
+
+def test_a_take_measures_the_voice_from_the_first_word_of_that_opening():
+    take = [*spoken("Probando sonido dale", start=0.4), *spoken(LONG, start=5, each=0.2)]
+    timed = first(value="está en la foto", take=take)
+    assert (timed["source"], timed["value"]["at"], timed["seconds"]) == ("measured", 0.4, 7.8), MIXED
+    assert timed["moments"][0]["heard"] == "La hora está en la"
+
+
+def test_pauses_count_in_the_voice_and_not_in_the_estimate():
+    take = [*spoken("La hora"), *spoken(LONG.removeprefix("La hora "), start=4)]
+    timed = first(value="está en la foto", take=take)
+    assert timed["value"]["at"] == 4
+    assert timed["moments"][1]["heard"] == "La hora"
+    assert first(value="está en la foto")["value"]["at"] == 1
+
+
+def test_a_take_with_a_changed_word_still_matches_and_a_skipped_proposal_has_no_time():
+    changed = first(value="está en la foto", take=spoken(LONG.replace("busqué", "miré")))
+    assert changed["value"]["at"] == 0.5
+    skipped = first(value="en un cuaderno", take=spoken(LONG.replace(" y en un cuaderno", "")))
+    assert skipped["value"] == {"quote": "en un cuaderno", "at": None}, MIXED
+
+
+@pytest.mark.parametrize("take", [[], spoken("Hoy la lluvia no paró en todo el día y salimos igual.")])
+def test_a_take_of_something_else_is_refused_instead_of_estimated(take):
+    with pytest.raises(OpeningTimesError, match="La toma no dice esta apertura"):
+        first(take=take)
+
+
+def test_a_phrase_that_is_not_in_the_opening_is_refused():
+    with pytest.raises(OpeningTimesError, match="palabras exactas"):
+        first(value="el mejor truco")
+
+
+@pytest.fixture
+def service(tmp_path):
+    boundary = FakeReloop(SCRIPT, pace={"valor": PACE, "fuente": "tu última toma"})
+    try:
+        yield boundary
+    finally:
+        boundary.stop()
+
+
+def run(tmp_path, service, *arguments):
+    result = subprocess.run([sys.executable, str(TOOL), "opening", SCRIPT_ID, *arguments], cwd=tmp_path, text=True,
+                            capture_output=True, encoding="utf-8", timeout=15,
+                            env={**os.environ, "RELOOP_URL": service.url, "EKIA_HOME": str(tmp_path), "NO_COLOR": "1"})
+    assert {method for method, *_ in service.requests} <= {"GET"}, "ERROR: medir una apertura modificó el guion."
+    return result
+
+
+def test_the_command_names_its_clock_and_gives_each_opening_its_phrase(tmp_path, service):
+    shown = run(tmp_path, service, "--value", "está en la foto", "--value", "Dónde quedó")
+    assert shown.returncode == 0, shown.stderr
+    assert "estimado sin pausas con 2,00 palabras por segundo, tu última toma" in shown.stdout, MIXED
+    assert "G1 · apertura ≈ 19,5 s · propuesta a los 1,0 s" in shown.stdout
+    assert "G2 · apertura ≈ 2,0 s · propuesta a los 0,0 s" in shown.stdout
+    assert "1 s · se oye «La hora» · se ve placa «Está en la foto» · Señalá la hora." in shown.stdout
+
+
+def test_the_command_measures_a_take_and_never_estimates_the_opening_it_lacks(tmp_path, service):
+    (tmp_path / "toma.words.json").write_text(json.dumps(spoken(LONG)), encoding="utf-8")
+    shown = run(tmp_path, service, "--take", "toma.words.json", "--value", "está en la foto")
+    assert shown.returncode == 0, shown.stderr
+    assert "medido en la voz de toma.words.json" in shown.stdout
+    assert "G1 · apertura 9,8 s · propuesta a los 0,5 s" in shown.stdout, shown.stdout
+    assert "G2 · La toma no dice esta apertura." in shown.stdout, MIXED
+    report = json.loads(run(tmp_path, service, "--take", "toma.words.json", "--json").stdout)
+    assert report["take"] == "toma.words.json"
+    assert [opening.get("source") for opening in report["openings"]] == ["measured", None]
+
+
+def test_the_command_refuses_a_phrase_that_no_opening_says(tmp_path, service):
+    shown = run(tmp_path, service, "--value", "el mejor truco")
+    assert shown.returncode == 1
+    assert "«el mejor truco» no está en ninguna apertura" in shown.stderr

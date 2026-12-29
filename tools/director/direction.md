@@ -83,6 +83,15 @@ Una versión es una apertura con el desarrollo y el cierre elegidos. Al guardar 
 
 Al abrir el guion, cada apertura muestra si es una versión aprobada o un borrador, con su nota y la versión del historial que se leyó. Una nota alta nunca aprueba por sí sola. Si cambian la apertura, el desarrollo, el cierre, las tomas, la intención, el formato o el pedido final, esa versión vuelve a ser un borrador que nadie leyó. El dictamen anterior se conserva y nunca se renueva solo. Cambiar el título o el estado no lo afecta. La huella de otra apertura o de otra versión se rechaza. Si alguien edita el guion justo después de guardarlo, el kit avisa que quedó sin dictamen.
 
+#### Primeros segundos de cada apertura
+
+`preproduction.py opening <id>` muestra qué se oye y qué se ve al segundo 1, 3 y 6 de cada apertura y cuándo aparece su propuesta. No modifica el guion.
+
+- **Propuesta.** Es la frase exacta que le da a quien mira un motivo para seguir. Indicala con `--value "…"`, una por apertura. Al guardar con `--review`, el kit usa la que marcó la revisión en `trigger` y muestra su segundo.
+- **Reloj.** Sin otra opción se estima con tu ritmo, sin pausas, y cada tiempo lleva «≈». Con `--take toma.mov` (o su `.words.json`) se mide la voz grabada desde la primera palabra de esa apertura. Si la toma dice otra cosa, lo avisa y no estima en su lugar.
+- **Imagen.** Sale siempre del guion. Contrastala con lo que quedó en pantalla.
+- **Largo.** Cuenta cuándo aparece la propuesta. Una apertura larga que la da en el primer segundo no recibe un aviso por su cantidad de palabras.
+
 El campo `segundos` es opcional. Si lo omitís, un guion nuevo queda con duración libre y `save --id` conserva la referencia del guion que reemplazás. Usá `"segundos": 0` para quitarla. Con duración libre se estiman los tiempos sin avisos de desvío.
 
 Para el video completo, `save`, `hook`, `list` y `show` muestran un rango orientativo. El margen por lado es un sexto de la referencia, redondeado al segundo más cercano (medio segundo se redondea hacia arriba), con un máximo de 10 s. Ambos extremos están incluidos.

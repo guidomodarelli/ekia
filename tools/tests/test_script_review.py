@@ -353,3 +353,18 @@ def test_a_script_nobody_read_has_no_verdict(tmp_path, service):
     result = run_tool(tmp_path, service, *COMMANDS[1])
     assert result.returncode == 0 and "dictamen" not in result.stderr, VERDICT
     assert not any(path.endswith("/verdicts") for _, path, _ in service.requests), VERDICT
+
+
+@pytest.mark.parametrize("command", [COMMANDS[0], COMMANDS[2]])
+def test_a_reviewed_save_says_when_the_marked_proposal_appears(tmp_path, service, command):
+    install_verifier(tmp_path, """import json, sys
+json.load(sys.stdin)
+print(json.dumps({"fingerprint": "una", "errors": [], "warnings": []}))
+""")
+    (tmp_path / "review.json").write_text(json.dumps({"openings": [
+        {"trigger": "esta foto" if command[0] == "save" else "quedó"}, {"trigger": "la recuperás"}]}), encoding="utf-8")
+    saved = run_tool(tmp_path, service, *command, "--review", "review.json")
+    assert saved.returncode == 0, saved.stderr
+    assert "propuesta a los 0,4 s, estimado con tu ritmo" in saved.stdout, diagnostic(
+        "Se guardó un guion sin decir cuándo aparece su propuesta.", "La revisión ya marca esa frase.",
+        "Revisá marked_values y print_script_times en tools/preproduction.py.") + saved.stdout
