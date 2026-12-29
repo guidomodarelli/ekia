@@ -7,12 +7,12 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/document-chat",
-      "commit": "a8b9a3885d61bf8c7a2bd6ad83d0f2c71611388d",
+      "commit": "5d0fdc0c6ab579a29ee1ee86f197227c0e608cc6",
       "files": {
         "reloop/web/src/app/document-chat/document-chat.tsx": "8150ad75aae6c97c",
         "reloop/web/src/app/routes/preproduction/script-chat.tsx": "19c6e22974246a23",
         "reloop/web/src/server/routes/script-chat.ts": "3ffa09b131bb62f2",
-        "reloop/web/src/server/storage/document-chat.ts": "1c6e937124cf13ab",
+        "reloop/web/src/server/storage/document-chat.ts": "70f2120237a958da",
         "reloop/web/src/attentive-dock/install.ts": "04bbb87ba7ae11df",
         "reloop/web/src/comun/assistant-provider.ts": "ee493b0519f8b9db",
         "reloop/web/src/comun/attentive-status.ts": "f75ca41dabe76e58",
@@ -264,7 +264,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:d9adabb36cf241cfc6d46ad0ec2c147c77d3f9506334fb4720dccc87200297c6",
+      "fingerprint": "sha256:94021a7bd286db8900f9c20fc9e1849058f10761353848877ecfa56b2766aa8f",
       "inputs": {
         "reloop/web/src/app/document-chat/document-chat.tsx#*": "8150ad75aae6c97c",
         "pkg:react": "8564c18c9e62c01d",
@@ -274,7 +274,7 @@
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "reloop/web/src/server/routes/script-chat.ts#*": "3ffa09b131bb62f2",
         "pkg:hono": "74d5dd0c7aebb9b3",
-        "reloop/web/src/server/storage/document-chat.ts#*": "1c6e937124cf13ab",
+        "reloop/web/src/server/storage/document-chat.ts#*": "70f2120237a958da",
         "reloop/web/src/attentive-dock/install.ts#*": "04bbb87ba7ae11df",
         "reloop/web/src/comun/assistant-provider.ts#*": "ee493b0519f8b9db",
         "reloop/web/src/comun/attentive-status.ts#*": "f75ca41dabe76e58",
@@ -542,25 +542,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T08:23:20.037Z",
+        "recordedAt": "2026-12-29T08:31:51.075Z",
         "source": "attested",
-        "summary": "Mensajes pendientes por asistente, respuesta tardía rechazada, posición de Ideas y renglón visible con teclado."
+        "summary": "Respuesta en camino rechazada cuando se suma un mensaje reasignado."
       },
       {
-        "command": "cd reloop && node_modules/.bin/vitest run tests/app/document-chat.test.ts tests/server/script-chat.test.ts tests/layout/document-chat.test.ts",
-        "durationMs": 25103,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/server/script-chat.test.ts",
+        "durationMs": 3980,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "1224fbe63709884e8f6433d494cc08802303d3ab1f2cfa9216c7163ce5005e1b",
-        "recordedAt": "2026-12-29T08:23:45.199Z",
+        "outputSha256": "e213649d29f181e9fd28eb1db4ab85d22ec66162ba0df891223ddba4900843b2",
+        "recordedAt": "2026-12-29T08:31:55.135Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T08:23:45.259Z",
+        "recordedAt": "2026-12-29T08:31:55.211Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -569,65 +569,23 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T08:23:45.374Z",
+    "recordedAt": "2026-12-29T08:31:55.355Z",
     "result": "verified",
-    "runId": "20261229T082319Z-9411c1",
+    "runId": "20261229T083150Z-2b8757",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "8 relevant change(s) since the verified run"
+        "1 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/document-chat/chat-draft.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/document-chat/use-chat-dock.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/document-chat.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/ideas.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/script-chat.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
           "key": "reloop/web/src/server/storage/document-chat.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/watch-state.ts#*",
           "reason": "code modified"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/app/document-chat/chat-draft.ts (whole file)",
-        "reloop/web/src/app/document-chat/document-chat.tsx (whole file)",
-        "reloop/web/src/app/document-chat/use-chat-dock.ts (whole file)",
-        "reloop/web/src/comun/document-chat.ts (whole file)",
-        "reloop/web/src/server/routes/ideas.ts (whole file)",
-        "reloop/web/src/server/routes/script-chat.ts (whole file)",
-        "reloop/web/src/server/storage/document-chat.ts (whole file)",
-        "reloop/web/src/server/storage/watch-state.ts (whole file)"
+        "reloop/web/src/server/storage/document-chat.ts (whole file)"
       ]
     },
     "skill": {
@@ -645,7 +603,7 @@
       "name": "ui-simplification",
       "version": "2.0.0"
     },
-    "summary": "Mensajes pendientes por asistente, respuesta tardía rechazada, posición de Ideas y renglón visible con teclado.",
-    "report": "runs/20261229T082319Z-9411c1.json"
+    "summary": "Respuesta en camino rechazada cuando se suma un mensaje reasignado.",
+    "report": "runs/20261229T083150Z-2b8757.json"
   }
 }

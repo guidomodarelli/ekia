@@ -7,12 +7,12 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/document-chat",
-      "commit": "a8b9a3885d61bf8c7a2bd6ad83d0f2c71611388d",
+      "commit": "5d0fdc0c6ab579a29ee1ee86f197227c0e608cc6",
       "files": {
         "reloop/web/src/app/document-chat/document-chat.tsx": "8150ad75aae6c97c",
         "reloop/web/src/app/routes/preproduction/script-chat.tsx": "19c6e22974246a23",
         "reloop/web/src/server/routes/script-chat.ts": "3ffa09b131bb62f2",
-        "reloop/web/src/server/storage/document-chat.ts": "1c6e937124cf13ab",
+        "reloop/web/src/server/storage/document-chat.ts": "70f2120237a958da",
         "reloop/web/src/attentive-dock/install.ts": "04bbb87ba7ae11df",
         "reloop/web/src/comun/assistant-provider.ts": "ee493b0519f8b9db",
         "reloop/web/src/comun/attentive-status.ts": "f75ca41dabe76e58",
@@ -264,7 +264,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:d9adabb36cf241cfc6d46ad0ec2c147c77d3f9506334fb4720dccc87200297c6",
+      "fingerprint": "sha256:94021a7bd286db8900f9c20fc9e1849058f10761353848877ecfa56b2766aa8f",
       "inputs": {
         "reloop/web/src/app/document-chat/document-chat.tsx#*": "8150ad75aae6c97c",
         "pkg:react": "8564c18c9e62c01d",
@@ -274,7 +274,7 @@
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "reloop/web/src/server/routes/script-chat.ts#*": "3ffa09b131bb62f2",
         "pkg:hono": "74d5dd0c7aebb9b3",
-        "reloop/web/src/server/storage/document-chat.ts#*": "1c6e937124cf13ab",
+        "reloop/web/src/server/storage/document-chat.ts#*": "70f2120237a958da",
         "reloop/web/src/attentive-dock/install.ts#*": "04bbb87ba7ae11df",
         "reloop/web/src/comun/assistant-provider.ts#*": "ee493b0519f8b9db",
         "reloop/web/src/comun/attentive-status.ts#*": "f75ca41dabe76e58",
@@ -543,25 +543,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T08:23:45.551Z",
+        "recordedAt": "2026-12-29T08:31:55.578Z",
         "source": "attested",
-        "summary": "Mensajes pendientes por asistente, respuesta tardía rechazada, posición de Ideas y renglón visible con teclado."
+        "summary": "Respuesta en camino rechazada cuando se suma un mensaje reasignado."
       },
       {
-        "command": "cd reloop && node_modules/.bin/vitest run tests/app/document-chat.test.ts tests/server/script-chat.test.ts tests/layout/document-chat.test.ts",
-        "durationMs": 25100,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/server/script-chat.test.ts",
+        "durationMs": 4315,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "276ad2dea3dcc806682d40f8c7481cd7ca052bcab3876eaca063bdb803961640",
-        "recordedAt": "2026-12-29T08:24:10.710Z",
+        "outputSha256": "d21c6a5202c32c4f3958e1b5e8fd5660eeb13feef22efc8f4c64592e59ff724c",
+        "recordedAt": "2026-12-29T08:31:59.976Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T08:24:10.770Z",
+        "recordedAt": "2026-12-29T08:32:00.053Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -570,65 +570,23 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T08:24:10.886Z",
+    "recordedAt": "2026-12-29T08:32:00.204Z",
     "result": "verified",
-    "runId": "20261229T082345Z-88d884",
+    "runId": "20261229T083155Z-d150fa",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "8 relevant change(s) since the verified run"
+        "1 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/document-chat/chat-draft.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/document-chat/use-chat-dock.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/document-chat.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/ideas.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/script-chat.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
           "key": "reloop/web/src/server/storage/document-chat.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/watch-state.ts#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/app/document-chat/chat-draft.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/document-chat/document-chat.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/document-chat/use-chat-dock.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/document-chat.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/server/routes/ideas.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/script-chat.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/document-chat.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/watch-state.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections"
+        "reloop/web/src/server/storage/document-chat.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections"
       ]
     },
     "skill": {
@@ -644,7 +602,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Mensajes pendientes por asistente, respuesta tardía rechazada, posición de Ideas y renglón visible con teclado.",
-    "report": "runs/20261229T082345Z-88d884.json"
+    "summary": "Respuesta en camino rechazada cuando se suma un mensaje reasignado.",
+    "report": "runs/20261229T083155Z-d150fa.json"
   }
 }
