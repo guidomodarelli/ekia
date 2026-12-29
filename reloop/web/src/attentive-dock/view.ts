@@ -42,6 +42,7 @@ export interface AttentiveDock {
   moveLeftTo(right: number | null): void;
   /** The closed bar's size, so it does not cover a control of the page. */
   setSize(size: DockSize): void;
+  setEmbedded(embedded: boolean): void;
   size(): DockSize;
 }
 
@@ -199,6 +200,7 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
   }
 
   let current: DockDescription | null = null;
+  let embedded = false;
   function paint(dock: DockDescription): void {
     current = dock;
     root.hidden = !dock.visible;
@@ -213,6 +215,10 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     const status = dock.estado === "vivo" ? "Activo" : dock.estado === "trab" ? "Trabajando" : dock.indicador;
     const response = store.get();
     const provider = providerOf(response);
+    const destination = embedded && response ? ASSISTANT_PROVIDERS[provider] : "";
+    const caption = $(".fa-caption > span");
+    const label = destination || DOCK_TEXTS.nombre;
+    if (caption.textContent !== label) caption.textContent = label;
     providers.hidden = !response?.canChooseProvider;
     for (const choice of choices) {
       choice.checked = choice.value === (response?.pendingProvider ?? provider);
@@ -223,8 +229,10 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     const prefix = engine ? `${status} · ` : status;
     $<HTMLElement>(".fa-status").hidden = idle && !engine;
     $(".fa-state").textContent = idle ? "" : prefix;
-    $(".fa-engine").textContent = engine;
-    const name = `${DOCK_TEXTS.nombre}: ${prefix}${engine}`;
+    $(".fa-engine").textContent = embedded ? "" : engine;
+    const name = destination
+      ? `${destination}. ${DOCK_TEXTS.nombre}: ${response?.working && engine ? prefix + engine : status}`
+      : `${DOCK_TEXTS.nombre}: ${prefix}${engine}`;
     const detail = dock.destacado ? `${dock.destacado.titulo}. ${dock.destacado.detalle}` : "";
     toggle.dataset.tip = detail || `Ver actividad de ${DOCK_TEXTS.nombre}`;
     toggle.setAttribute("aria-label", detail ? `${name}. ${detail}` : name);
@@ -337,6 +345,11 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     moveLeftTo(right) {
       root.style.right = right === null ? "" : `${Math.round(right)}px`;
       root.style.setProperty("--fa-right", root.style.right);
+    },
+    setEmbedded(value) {
+      if (embedded === value) return;
+      embedded = value;
+      repaint();
     },
     setSize(size) {
       root.classList.toggle(DOCK_SIZE_CLASSES.light, size === "light" || size === "hidden"); // hidden keeps the light's place

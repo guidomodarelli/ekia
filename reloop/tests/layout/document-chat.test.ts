@@ -64,6 +64,12 @@ const scriptChat = async (page: Page, id: string): Promise<ChatMessage[]> =>
   (await (await page.request.get(`${app.url}/api/preproduction/scripts/${id}/chat`)).json()).messages;
 const choose = (page: Page, provider: string) => page.request.put(`${app.url}/api/watch`, { data: { provider } });
 
+const center = async (item: Locator) =>
+  item.evaluate((node) => {
+    const rect = node.getBoundingClientRect();
+    return rect.y + rect.height / 2;
+  });
+
 const bottomOf = async (of: Locator): Promise<number> => {
   const box = (await of.boundingBox())!;
   return Math.round(box.y + box.height);
@@ -147,7 +153,10 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
         const anchored = async () => {
           const selector = (await faro.boundingBox())!;
           const field = (await box.boundingBox())!;
-          const right = (await submit.boundingBox())!;
+          const right = (await chatOf(page)
+            .getByRole("button", { name: /^(Mandar|Cancelar)$/ })
+            .and(chatOf(page).locator("form button"))
+            .boundingBox())!;
           const dictate = (await mic.boundingBox())!;
           return Math.max(
             Math.abs(selector.y - singleLine.y),
@@ -167,14 +176,16 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
         const cancel = chat.getByRole("button", { name: "Cancelar" });
         await cancel.waitFor();
         const beforeTyping = await cancel.boundingBox();
+        expect(beforeTyping, `${stable}`).toEqual(start);
+        expect(await submit.count(), `${stable}`).toBe(0);
         await box.fill("A");
-        expect(await cancel.boundingBox(), `${stable}`).toEqual(beforeTyping);
+        expect((await cancel.boundingBox())!.y, `${stable}`).toBeGreaterThanOrEqual(start.y + start.height);
         expect(await anchored(), `${stable}`).toBeLessThanOrEqual(1);
         expect(await submit.isEnabled(), `${stable}`).toBe(true);
         await box.fill("");
         expect(await cancel.boundingBox(), `${stable}`).toEqual(beforeTyping);
         expect(await anchored(), `${stable}`).toBeLessThanOrEqual(1);
-        expect(await submit.isDisabled(), `${stable}`).toBe(true);
+        expect(await cancel.isEnabled(), `${stable}`).toBe(true);
         await chat.getByRole("button", { name: "Ver conversación (1)" }).click();
         await page.request.post(`${app.url}/api/preproduction/scripts/${first}/chat/reply`, {
           data: { answers: (await scriptChat(page, first))[0]!.id, message: "Sí, se entiende." },
@@ -190,10 +201,11 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
         const height = (await chat.boundingBox())!.height;
         const misplaced =
           "ERROR: minimizar o restaurar quedó entre otros controles. POR QUÉ: se pierde la posición esperada al plegar. " +
-          "CÓMO: mantené ambas acciones en el extremo derecho de la cabecera en document-chat.tsx.";
+          "CÓMO: mantené ambas acciones en el extremo derecho del campo de mensaje en document-chat.tsx.";
         const corner = (await minimize.boundingBox())!;
         const bounds = (await chat.boundingBox())!;
         expect(corner.x + corner.width, `${misplaced}`).toBeCloseTo(bounds.x + bounds.width, 0);
+        expect(await bottomOf(minimize), `${misplaced}`).toBeCloseTo(await bottomOf(submit), 0);
         await minimize.press("Enter");
         expect((await restore.boundingBox())!.x, `${misplaced}`).toBeCloseTo(corner.x, 0);
         expect(await answer.isVisible(), `${crowded}`).toBe(false);
@@ -215,11 +227,17 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
           await scrollTop(page),
           "ERROR: abrir Faro mueve el guion. POR QUÉ: se pierde el renglón de lectura. CÓMO: revisá focusedLine en use-chat-dock.ts.",
         ).toBe(reading);
+        const preferences = chat.getByRole("button", { name: /Preferencias/ });
+        const mode = chat.getByRole("button", { name: /Modo.*Automático/ });
+        expect(await center(preferences), `${misplaced}`).toBeCloseTo(await center(mode), 0);
+        const settings = (await preferences.boundingBox())!;
+        expect(settings.x + settings.width, `${misplaced}`).toBeCloseTo(bounds.x + bounds.width, 0);
         await restore.press("Space");
         expect(await answer.getByText("Sí, se entiende.").isVisible(), `${mixed}`).toBe(true);
         await history.click();
         await chat.getByRole("button", { name: "Minimizar la conversación" }).press("Enter");
         expect(await chat.getByRole("list", { name: "Conversación con Faro" }).isVisible(), `${misplaced}`).toBe(false);
+        expect(await center(preferences), `${misplaced}`).toBeCloseTo(await center(mode), 0);
         await restore.press("Space");
         expect(await answer.isVisible(), `${misplaced}`).toBe(true);
         expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Borrador del primero");
@@ -506,9 +524,7 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       await addScript(page, id, "sin red");
       await choose(page, "claude");
       await page.goto(`${app.url}/preproduction#/g/${id}`);
-      await chatOf(page)
-        .getByText(/· Claude$/)
-        .waitFor();
+      await page.locator("[data-atento-abrir]").getByText("Claude", { exact: true }).waitFor();
 
       // Reloop gets it, but its answer never arrives
       const path = `**/api/preproduction/scripts/${id}/chat`;
@@ -564,7 +580,12 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       await press("Cancelar");
       await chatOf(page).getByText("Cancelaste este mensaje.").waitFor();
       expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Otro pedido");
-      await press("Pedírselo a ChatGPT");
+      const retry = chatOf(page).getByRole("button", { name: "Reintentar" });
+      expect(await center(retry), `${crowded}`).toBeCloseTo(
+        await center(chatOf(page).getByText("Cancelaste este mensaje.")),
+        0,
+      );
+      await press("Reintentar");
       await chatOf(page).getByRole("button", { name: "Cancelar" }).waitFor();
       expect(await scriptChat(page, id), `${resent}`).toHaveLength(1);
       await choose(page, "claude");
@@ -598,7 +619,7 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       const model = chatOf(page).getByRole("button", { name: "gpt-6.3-astra solicitado" });
       await model.waitFor();
       const title = chatOf(page).getByText("modelo de la respuesta", { exact: true });
-      const metadata = chatOf(page).getByText("ChatGPT", { exact: true });
+      const metadata = page.locator("[data-atento-abrir]").getByText("ChatGPT", { exact: true });
       await expect.poll(() => metadata.isVisible(), { message: crowded }).toBe(true);
       expect(await metadata.evaluate((element) => element.scrollWidth <= element.clientWidth), `${crowded}`).toBe(true);
       const minimize = chatOf(page).getByRole("button", { name: "Minimizar la última respuesta" });
@@ -608,8 +629,10 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       expect((await box.boundingBox())!.height, `${crowded}`).toBe(rowHeight);
       await box.fill("Primera línea\nSegunda línea");
       expect((await box.boundingBox())!.height, `${crowded}`).toBeGreaterThan(rowHeight);
-      expect(await bottomOf(sendButton), `${crowded}`).toBe(await bottomOf(box));
+      expect(await bottomOf(sendButton), `${crowded}`).toBe(await bottomOf(minimize));
+      expect((await box.boundingBox())!.width, `${crowded}`).toBeGreaterThan(200);
       await box.fill("");
+      expect(await chatOf(page).innerText(), `${crowded}`).not.toContain("ChatGPT");
       const detailsBox = (await metadata.boundingBox())!;
       expect((await minimize.boundingBox())!.height, `${crowded}`).toBeGreaterThanOrEqual(40);
       expect((await title.boundingBox())!.width, `${crowded}`).toBeGreaterThan(0);

@@ -525,7 +525,7 @@ describe("the ideas page", () => {
       mountAt("/ideas", reloop.baseUrl);
       await openChat("Errores al grabar con el celu");
       expect(within(chat()).getByText("Errores al grabar con el celu")).toBeTruthy();
-      expect(await within(chat()).findByText(/· Claude$/)).toBeTruthy();
+      await waitFor(() => expect(messageBox().getAttribute("aria-description")).toBe("Enviar a Claude"));
       await waitFor(() => expect(document.activeElement).toBe(messageBox()));
 
       fireEvent.change(messageBox(), { target: { value: "que el vago esté comiendo papas fritas" } });
@@ -551,7 +551,7 @@ describe("the ideas page", () => {
       };
       mountAt("/ideas", reloop.baseUrl);
       await openChat("Podcast con un cliente");
-      await within(chat()).findByText(/· Claude$/);
+      await waitFor(() => expect(messageBox().getAttribute("aria-description")).toBe("Enviar a Claude"));
       fireEvent.change(messageBox(), { target: { value: "con dos invitados" } });
       fireEvent.click(within(chat()).getByRole("button", { name: "Mandar" }));
       expect(await within(chat()).findByText("Faro está contestando…")).toBeTruthy();
@@ -575,7 +575,7 @@ describe("the ideas page", () => {
       reloop.routes["POST /api/ideas/aaaaaaaaaaaa/messages"] = { status: 500, body: { error: "No pude guardar" } };
       mountAt("/ideas", reloop.baseUrl);
       await openChat("Errores al grabar con el celu");
-      await within(chat()).findByText(/· Claude$/);
+      await waitFor(() => expect(messageBox().getAttribute("aria-description")).toBe("Enviar a Claude"));
       fireEvent.change(messageBox(), { target: { value: "un mensaje que no se pierde" } });
       fireEvent.click(within(chat()).getByRole("button", { name: "Mandar" }));
 
@@ -599,7 +599,7 @@ describe("the ideas page", () => {
         reloop.routes[`POST ${path}`] = { status: 500, body: { error: "No pude guardar" } };
         mountAt("/ideas", reloop.baseUrl);
         await openChat("Errores al grabar con el celu");
-        await within(chat()).findByText(/· Claude$/);
+        await waitFor(() => expect(messageBox().getAttribute("aria-description")).toBe("Enviar a Claude"));
         fireEvent.click(within(chat()).getByRole("button", { name: "Dictar el mensaje" }));
         await waitFor(() => expect(microphone.recognitions.length).toBe(1));
         expect(within(chat()).getByText(/^El audio va al servicio de voz de tu navegador\./)).toBeTruthy();

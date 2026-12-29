@@ -51,6 +51,7 @@ export function DictatedBox({
   boxAria,
   offer,
   leading,
+  sendReplacement,
   className,
   boxClassName,
 }: {
@@ -70,6 +71,7 @@ export function DictatedBox({
   offer?: ReactNode;
   /** A persistent control inside the compact message field. */
   leading?: ReactNode;
+  sendReplacement?: ReactNode;
   className?: string;
   boxClassName?: string;
 }) {
@@ -121,7 +123,7 @@ export function DictatedBox({
       <div
         className={cn(
           compact &&
-            "flex items-end rounded-lg ring-1 ring-inset ring-input has-[textarea:focus-visible]:ring-ring has-[textarea:focus-visible]:ring-2 dark:bg-input/30",
+            "flex items-end max-[374px]:flex-wrap max-[374px]:justify-between rounded-lg ring-1 ring-inset ring-input has-[textarea:focus-visible]:ring-ring has-[textarea:focus-visible]:ring-2 dark:bg-input/30",
         )}
       >
         {leading}
@@ -150,7 +152,7 @@ export function DictatedBox({
           className={cn(
             "w-full",
             compact &&
-              "min-h-10 min-w-0 flex-1 border-0 px-1.5 py-2.5 leading-5 focus-visible:ring-0 dark:bg-transparent",
+              "min-h-10 min-w-0 flex-1 max-[374px]:-order-1 max-[374px]:flex-none border-0 px-1.5 py-2.5 leading-5 focus-visible:ring-0 dark:bg-transparent",
             boxClassName,
           )}
         />
@@ -167,19 +169,20 @@ export function DictatedBox({
           )}
           <div className={cn("flex shrink-0 items-center gap-2", compact && "gap-0 [&_button]:size-10")}>
             <DictateButton dictation={dictation} label={texts.dictate} disabled={sending} compact={compact} />
-            {compact ? (
-              <IconButton
-                type="submit"
-                label={sending ? texts.sending : texts.send}
-                disabled={!canSend}
-                className="text-primary"
-                icon={<Send />}
-              />
-            ) : (
-              <Button type="submit" disabled={!canSend}>
-                {sending ? texts.sending : texts.send}
-              </Button>
-            )}
+            {sendReplacement ??
+              (compact ? (
+                <IconButton
+                  type="submit"
+                  label={sending ? texts.sending : texts.send}
+                  disabled={!canSend}
+                  className="text-primary"
+                  icon={<Send />}
+                />
+              ) : (
+                <Button type="submit" disabled={!canSend}>
+                  {sending ? texts.sending : texts.send}
+                </Button>
+              ))}
           </div>
         </div>
       </div>
