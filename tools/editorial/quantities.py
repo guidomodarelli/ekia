@@ -24,14 +24,22 @@ _BELOW_TEN = _words([*ONES[1:10], "uno", "una"])
 _BELOW_HUNDRED = rf"(?:(?:{_words(TENS)})(?:\s+y\s+(?:{_BELOW_TEN}))?|{_words([*ONES, 'uno', 'una', 'veintiuno', 'veintiuna'])})"
 _BELOW_THOUSAND = (rf"(?:(?:{_words([word for word in VALUES if VALUES[word] >= 100])})(?:\s+{_BELOW_HUNDRED})?"
                    rf"|{_BELOW_HUNDRED})")
-SPELLED = rf"(?:(?:{_BELOW_THOUSAND}\s+)?mil(?:\s+{_BELOW_THOUSAND})?|{_BELOW_THOUSAND})(?:\s+mill(?:on|ones))?\b"
+SPELLED = (rf"(?:(?:{_BELOW_THOUSAND}\s+)?mil(?:\s+{_BELOW_THOUSAND})?|{_BELOW_THOUSAND})(?:\s+mill(?:on|ones)"
+           rf"(?:\s+y\s+medio|\s+(?:{_BELOW_THOUSAND}\s+)?mil(?:\s+{_BELOW_THOUSAND})?)?)?\b")
 # «Mil gracias» counts nothing. A year or the number of a document is a name.
-IDIOM = (r"(?!\s+(?:de\s+)?(?:gracias|veces|cosas|formas|maneras|disculpas|perdones|historias|vueltas|excusas)\b)")
+IDIOM = re.compile(r"\s+(?:de\s+)?(?:amores|gracias|veces|cosas|formas|maneras|disculpas|perdones|historias|vueltas|excusas)\b")
 LARGE = 1_000
 YEARS = range(1900, 2100)
-NAMED = re.compile(r"(?:n°|nº|\b(?:numero|codigo|expediente|articulo|ley|modelo|ruta|interno))\s*:?\s*$")
-DIGITS = r"\d+(?:[.,]\d+)*(?:\s*(?:mil|millon|millones)\b)?"
-NUMBER = rf"(?:{DIGITS}|\b{SPELLED})"
+NAMED = re.compile(r"(?:n°|nº|\b(?:numero|codigo(?:\s+postal)?|expediente|articulo|ley|decreto|modelo|ruta|interno|dni|cuit|factura|"
+                   r"turno|multa|telefono|tel|cp|sos))\s*(?:n°|nº|numero|es)?\s*[:.]?\s*(?:un\s*)?$")
+# «30000» alone may be an address, a phone or a model. What it does to the money or the time says it is a figure.
+MEASURED_BEFORE = re.compile(r"\b(?:(?:ahorr|gan|pag|cobr|gast|recuper|factur|sum)(?:a|as|o|an|ar|amos|aste|aron|aba|abas|ando)|cuestan?|costo|costaba|"
+                             r"salen?|salio|valen?|vendi[oa]?|vendes?|perdes?|perdio|perdiste)\s+"
+                             r"(?:hasta\s+|casi\s+|unos\s+|mas\s+de\s+)?$")
+MEASURED_AFTER = re.compile(r"\s+(?:por|al|a\s+la|cada)\s+(?:mes|semana|dia|año)\b")
+GROUPED = re.compile(r"\d{1,3}(?:\.\d{3})+(?!\d)")
+DIGITS = r"\d+(?:[.,]\d+)*(?:\s*(?:mil(?:\s+millones)?|mill(?:on|ones)(?:\s+y\s+medio)?)\b)?"
+NUMBER = rf"(?:{DIGITS}|\bmedio\s+millon\b|\b{SPELLED})"
 SECONDS = {"segundo": 1, "minuto": 60, "hora": 3600}
 UNITS = {
     "%": r"%|por\s+ciento\b", "segundo": r"(?:segundos?|segs?)\b", "minuto": r"(?:minutos?|mins?)\b",
@@ -45,9 +53,9 @@ CURRENCY = {"us$": "dólar", "usd": "dólar", "u$s": "dólar", "$": "peso", "€
 _UNIT = "|".join(f"(?P<u{index}>{pattern})" for index, pattern in enumerate(UNITS.values()))
 _NOT_INSIDE = r"(?<![\w.,/:-])"
 AMOUNT = re.compile(
-    rf"{_NOT_INSIDE}(?:(?P<sign>us\$|u\$s|usd\b|[$€£])\s*(?P<money>{DIGITS})|(?P<half>media\s+hora|medio\s+minuto|1/2\s+hora)\b|"
+    rf"{_NOT_INSIDE}(?:(?P<sign>us\$|u\$s|usd(?![a-z])|[$€£])\s*(?P<money>{DIGITS})|(?P<half>media\s+hora|medio\s+minuto|1/2\s+hora)\b|"
     rf"(?:entre\s+)?(?P<low>{NUMBER})(?:\s*(?:-|–|—|\by\b|\ba\b|\bo\b)\s*(?P<high>{NUMBER}))?\s*(?:{_UNIT})"
-    rf"(?P<and_half>\s+y\s+(?:medi[ao]|cuarto)\b)?|(?P<large>{NUMBER}\b){IDIOM})")
+    rf"(?P<and_half>\s+y\s+(?:medi[ao]|cuarto)\b)?|(?P<large>{NUMBER}\b))")
 # «Un cliente te pregunta» presents someone. «Un día» is an amount only when something takes or saves that day.
 SINGLE = re.compile(r"(?:un|una|uno)\b")
 COUNTED = {"cliente", "venta", "reserva", "turno", "pedido"}
@@ -91,6 +99,12 @@ def _fold(text):
 def value_of(text):
     """The number a person reads, or None."""
     text = _fold(text).strip()
+    if re.fullmatch(r"medio\s+millon", text):
+        return 500_000.0
+    whole_part = re.sub(r"(?<=\bmillon|llones)\s+y\s+medio$", "", text)
+    if whole_part != text:
+        whole_value = value_of(whole_part)
+        return None if whole_value is None else whole_value + 500_000
     match = re.match(r"(\d+(?:[.,]\d+)*)", text)
     if match:
         digits = match[1]
@@ -98,7 +112,7 @@ def value_of(text):
         value = float((digits.replace(".", "") if whole else digits).replace(",", ".", 1)) if digits.count(",") < 2 \
             and (whole or digits.count(".") + digits.count(",") < 2) else None
         rest = text[match.end():].strip()
-        return None if value is None else value * {"": 1, "mil": 1_000}.get(rest, 1_000_000)
+        return None if value is None else value * {"": 1, "mil": 1_000}.get(rest, 1_000_000_000 if rest.startswith("mil ") else 1_000_000)
     total = part = 0
     for word in text.split():
         if word == "mil":
@@ -110,6 +124,21 @@ def value_of(text):
                 return None
             part += VALUES[word]
     return float(total + part)
+
+
+def _is_figure(match, folded, value):
+    """Whether a number without a unit is a figure and not a year, a name, an address or a turn of phrase."""
+    text, before = match["large"], folded[:match.start()]
+    if value is None or value < LARGE or NAMED.search(before):
+        return False
+    in_words = not text[0].isdigit()
+    if in_words and IDIOM.match(folded, match.end()):
+        return False
+    if MEASURED_BEFORE.search(before) or MEASURED_AFTER.match(folded, match.end()):
+        return True
+    if in_words:
+        return text != "mil" and not (value in YEARS and value % 100)
+    return bool(GROUPED.match(text)) or not text[-1].isdigit()
 
 
 def amounts(text):
@@ -132,8 +161,7 @@ def amounts(text):
             values = [value_of(part) for part in (match["low"] or match["large"], match["high"]) if part]
             if match["and_half"] and values[-1] is not None:
                 values[-1] += .25 if "cuarto" in match["and_half"] else .5
-            # without a unit, only a large number is a figure, written in any way
-            if match["large"] and (values[0] is None or values[0] < LARGE or values[0] in YEARS or NAMED.search(before)):
+            if match["large"] and not _is_figure(match, folded, values[0]):
                 continue
         if unit in SECONDS:
             values, unit = [None if value is None else value * SECONDS[unit] for value in values], "tiempo"
