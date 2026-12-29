@@ -1,0 +1,464 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/document-comments",
+    "commit": "977d116e1379163633e62712276988e9c41dd04e",
+    "fingerprint": "sha256:a9705ba8772b2a0ae0ecae39c1a7cd2928578f31644b55c0aa1d176c62015c9b",
+    "uncommittedFiles": [],
+    "fileCount": 289,
+    "inputCount": 304
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T17:24:37.284Z",
+      "source": "attested",
+      "summary": "Se respondieron dos consultas y se resolvieron únicamente los tres cambios aceptados. Al repetir la aplicación se conservó el historial."
+    },
+    {
+      "command": "cd reloop && node node_modules/vitest/vitest.mjs run --maxWorkers=1 tests/server/document-comments.test.ts tests/app/addressed-comments.test.ts",
+      "durationMs": 9681,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "dcc9d2f8bdb1934d9f9c2ed9b3cdbcf3e3ae1c57a6d0fe063ee9935bcbe390aa",
+      "recordedAt": "2026-12-29T17:24:47.045Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T17:24:47.124Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 320 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T17:24:47.296Z",
+  "result": "verified",
+  "runId": "20261229T172437Z-fb75b0",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "65 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/scripts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/chat-draft.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/document-chat/document-comments.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/protected-texts.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/selection-actions.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/selection-place.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/history/history-model.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/history-queries.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/phrase-review.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/reading-notes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "removed",
+        "key": "reloop/web/src/app/routes/preproduction/review-drafts.ts#*",
+        "reason": "code removed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-agent.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-chat.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-view.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/document-comments.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-pieces.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-selection.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/evaluations.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/forecasts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/local-day.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/moments.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/outcomes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/protections.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/references.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/revisions.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/scenes.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/script-review.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/script-verdicts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/version-figures.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/version-marks.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/app.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/routes/evaluations.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/forecasts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/history.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/ideas.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/preproduction.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/routes/scenes.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/script-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/upload.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/apply-content.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/candidates.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/document-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/document-comments.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/evaluations.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/forecasts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/outcomes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/preproduction.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/proposal-answers.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/proposal-options.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/proposals.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/protections.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/revisions.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/scenes.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-review.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-signals.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/speaking-pace.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/stored-json.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/version-figures.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/version-marks.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/video-meta.ts#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/api/queries/scripts.ts (whole file)",
+      "reloop/web/src/app/document-chat/chat-draft.ts (whole file)",
+      "reloop/web/src/app/document-chat/document-chat.tsx (whole file)",
+      "reloop/web/src/app/document-chat/document-comments.tsx (whole file)",
+      "reloop/web/src/app/document-chat/protected-texts.tsx (whole file)",
+      "reloop/web/src/app/document-chat/selection-actions.tsx (whole file)",
+      "reloop/web/src/app/document-chat/selection-place.ts (whole file)",
+      "reloop/web/src/app/history/history-model.ts (whole file)",
+      "reloop/web/src/app/history/history-queries.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/phrase-review.tsx (whole file)",
+      "reloop/web/src/app/routes/preproduction/reading-notes.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/review-drafts.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/script-agent.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/script-chat.tsx (whole file)",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx (whole file)",
+      "reloop/web/src/app/routes/preproduction/script-view.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file)",
+      "reloop/web/src/comun/document-chat.ts (whole file)",
+      "reloop/web/src/comun/document-comments.ts (whole file)",
+      "reloop/web/src/comun/document-pieces.ts (whole file)",
+      "reloop/web/src/comun/document-selection.ts (whole file)",
+      "reloop/web/src/comun/evaluations.ts (whole file)",
+      "reloop/web/src/comun/forecasts.ts (whole file)",
+      "reloop/web/src/comun/local-day.ts (whole file)",
+      "reloop/web/src/comun/moments.ts (whole file)",
+      "reloop/web/src/comun/outcomes.ts (whole file)",
+      "reloop/web/src/comun/protections.ts (whole file)",
+      "reloop/web/src/comun/references.ts (whole file)",
+      "reloop/web/src/comun/revisions.ts (whole file)",
+      "reloop/web/src/comun/scenes.ts (whole file)",
+      "reloop/web/src/comun/script-review.ts (whole file)",
+      "reloop/web/src/comun/script-verdicts.ts (whole file)",
+      "reloop/web/src/comun/version-figures.ts (whole file)",
+      "reloop/web/src/comun/version-marks.ts (whole file)",
+      "reloop/web/src/server/app.ts (whole file)",
+      "reloop/web/src/server/routes/evaluations.ts (whole file)",
+      "reloop/web/src/server/routes/forecasts.ts (whole file)",
+      "reloop/web/src/server/routes/history.ts (whole file)",
+      "reloop/web/src/server/routes/ideas.ts (whole file)",
+      "reloop/web/src/server/routes/preproduction.ts (whole file)",
+      "reloop/web/src/server/routes/scenes.ts (whole file)",
+      "reloop/web/src/server/routes/script-chat.ts (whole file)",
+      "reloop/web/src/server/routes/upload.ts (whole file)",
+      "reloop/web/src/server/storage/apply-content.ts (whole file)",
+      "reloop/web/src/server/storage/candidates.ts (whole file)",
+      "reloop/web/src/server/storage/document-chat.ts (whole file)",
+      "reloop/web/src/server/storage/document-comments.ts (whole file)",
+      "reloop/web/src/server/storage/evaluations.ts (whole file)",
+      "reloop/web/src/server/storage/forecasts.ts (whole file)",
+      "reloop/web/src/server/storage/outcomes.ts (whole file)",
+      "reloop/web/src/server/storage/preproduction.ts (whole file)",
+      "reloop/web/src/server/storage/proposal-answers.ts (whole file)",
+      "reloop/web/src/server/storage/proposal-options.ts (whole file)",
+      "reloop/web/src/server/storage/proposals.ts (whole file)",
+      "reloop/web/src/server/storage/protections.ts (whole file)",
+      "reloop/web/src/server/storage/revisions.ts (whole file)",
+      "reloop/web/src/server/storage/scenes.ts (whole file)",
+      "reloop/web/src/server/storage/script-review.ts (whole file)",
+      "reloop/web/src/server/storage/script-signals.ts (whole file)",
+      "reloop/web/src/server/storage/script-verdicts.ts (whole file)",
+      "reloop/web/src/server/storage/speaking-pace.ts (whole file)",
+      "reloop/web/src/server/storage/stored-json.ts (whole file)",
+      "reloop/web/src/server/storage/version-figures.ts (whole file)",
+      "reloop/web/src/server/storage/version-marks.ts (whole file)",
+      "reloop/web/src/server/storage/video-meta.ts (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Se respondieron dos consultas y se resolvieron únicamente los tres cambios aceptados. Al repetir la aplicación se conservó el historial.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T17:24:37.198Z",
+  "unitId": "documents.chat"
+}

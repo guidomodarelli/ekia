@@ -317,7 +317,6 @@ function HistoryBody({
     null;
   const siblings = option ? optionsWith(data, option.id) : [];
   const candidateId = option?.id ?? requested ?? "";
-  const choices = combination && (combination.parts[candidateId]?.choices ?? {});
 
   const options = [
     ...(data.draft ? [{ value: "now", label: "Ahora, sin guardar como versión" }] : []),
@@ -410,15 +409,15 @@ function HistoryBody({
               layout={layout}
               onLayoutChange={setLayout}
               decided={
-                choices
-                  ? { choices, places: NOTHING_DECIDED.places }
+                combination
+                  ? (combination.parts[candidateId] ?? NOTHING_DECIDED)
                   : (decisions[`${candidateId}:${openedVersion}`] ?? NOTHING_DECIDED)
               }
               onDecide={(decided, picks) => {
                 if (combination)
                   setCombination({
                     id: newContentId(),
-                    parts: { ...combination.parts, [candidateId]: { choices: decided.choices, picks } },
+                    parts: { ...combination.parts, [candidateId]: { ...decided, picks } },
                   });
                 else setDecisions((all) => ({ ...all, [`${candidateId}:${openedVersion}`]: decided }));
               }}
@@ -837,7 +836,7 @@ function Proposal({
   discarding: boolean;
   decided: ProposalDecisions;
   /** With what the chosen changes put in the text the proposal was written from. */
-  onDecide: (decided: ProposalDecisions, picks: Pick[]) => void;
+  onDecide: (decided: ProposalDecisions, picks: Pick[] | null) => void;
   combination?: ReactNode;
 }) {
   const api = useApi();
@@ -883,7 +882,7 @@ function Proposal({
         current={review.combination ? original : pieces(open.content)}
         addressed={addressedComments(target.kind, candidate.data.addresses, history.comments)}
         late={!review.combination && canonical(base.data.content) !== canonical(open.content)}
-        onDecide={(decided) => onDecide(decided, optionPicks(original, proposal, decided.choices))}
+        onDecide={(decided) => onDecide(decided, optionPicks(original, proposal, decided.choices, decided.places))}
       />
     </>
   );

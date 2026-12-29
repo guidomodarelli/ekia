@@ -72,7 +72,7 @@ export function ProposalReview({
   // over the text it was written from, a proposal goes in as it is unless the person leaves something out
   const chosen = (key: string) => choices[key] ?? (!combination && (!late || incoming.get(key)?.safe === true));
   const chosenKeys = [...incoming.keys()].filter(chosen);
-  const whole = !late && chosenKeys.length === incoming.size;
+  const whole = !combination && !late && chosenKeys.length === incoming.size;
   const picks = chosenPicks(changes, chosen, places);
   const missingPlace = !whole && picks === null;
   const split = splitChanges(linkedChanges(diff), chosen);
@@ -165,6 +165,7 @@ export function ProposalReview({
         ) : null}
         {list && !whole && incoming.get(key)?.picks === null && chosen(key) ? (
           <PlaceField
+            allowBeforeFirst={!!combination}
             list={list}
             current={current.lists[list] ?? []}
             value={places[key] ?? null}
