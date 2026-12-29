@@ -1,0 +1,88 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/publication-forecasts",
+    "commit": "21e3ed710f470debcb07fd5226c9fa4f7dd547ae",
+    "fingerprint": "sha256:9d71507366c715c1a037708c4ee1f0a7a76670715b5411bc42870b252ef4189a",
+    "uncommittedFiles": [],
+    "fileCount": 177,
+    "inputCount": 188
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T12:21:49.006Z",
+      "source": "attested",
+      "summary": "Una fecha corregida ya no vuelve retrospectiva la previsión; sin cambios de pantalla."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/forecast-section.test.tsx tests/server/forecasts.test.ts",
+      "durationMs": 2986,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "dd3a5b38e4fd88aa6ef6f3f67536dab94147a6f978858fb23cf4b027852ba3f2",
+      "recordedAt": "2026-12-29T12:21:52.053Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T12:21:52.121Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [
+    "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
+  ],
+  "recordedAt": "2026-12-29T12:21:52.238Z",
+  "result": "partial",
+  "runId": "20261229T122148Z-1220ab",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "previous run was partial and there is no verified coverage: only a full analysis can accredit the unit"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/forecasts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/forecasts.ts#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis",
+      "whole unit video.outcomes"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Una fecha corregida ya no vuelve retrospectiva la previsión; sin cambios de pantalla.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T12:21:48.942Z",
+  "unitId": "video.outcomes"
+}

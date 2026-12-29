@@ -46,6 +46,7 @@ let routes: FakeRoutes;
 beforeEach(async () => {
   routes = {
     ["GET " + path]: ok({ history: [], comparable: [] }),
+    ["GET /api/forecasts/" + VID]: ok({ history: [], published: false, known: false }),
     "GET /api/production/jobs": ok({ jobs: [] }),
   };
   server = await startFakeReloop(routes);
@@ -335,6 +336,17 @@ it("a capture already confirmed keeps its day when it is sent again", async () =
     corrects: 1,
     values: { capturedAt: "2026-12-04", views: 900 },
   });
+});
+
+it("the comparison goes away with an earlier measurement in sight: it has the numbers of the last one", async () => {
+  const later = { ...measured({ capturedAt: "2026-12-10", views: 1500 }), revision: 2 };
+  routes["GET " + path] = ok({ history: [later, measured({})], comparable: [] });
+  const dialog = await openResults();
+  await dialog.findByRole("heading", { name: "Contra tus propios videos" });
+  await userEvent.selectOptions(dialog.getByLabelText("Historial"), "1");
+  expect(dialog.queryByRole("heading", { name: "Contra tus propios videos" }), `ERROR: ${guide}`).toBeNull();
+  await userEvent.selectOptions(dialog.getByLabelText("Historial"), "2");
+  expect(await dialog.findByRole("heading", { name: "Contra tus propios videos" })).toBeTruthy();
 });
 
 it("tells a corrected measurement and a percentage without its base", async () => {

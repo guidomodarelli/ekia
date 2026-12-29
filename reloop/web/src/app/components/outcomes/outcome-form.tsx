@@ -10,6 +10,7 @@ import {
   contextFields,
   contextNames,
   dayNames,
+  distributions,
   mainMetrics,
   metrics,
   metricNames,
@@ -36,9 +37,13 @@ const optionsOf = (names: Record<string, string>, empty: string) => [
   ...Object.entries(names).map(([value, label]) => ({ value, label })),
 ];
 const baseOptions = Object.entries(bases).map(([value, label]) => ({ value, label: "Sobre " + label }));
-const lists: Partial<Record<ContextField, Record<string, string>>> = { platform: platforms, source: sources };
+const lists: Partial<Record<ContextField, Record<string, string>>> = {
+  platform: platforms,
+  source: sources,
+  distribution: distributions,
+};
 /** Where and when the numbers come from. The rest of the context stays folded. */
-const mainContext: ContextField[] = ["platform", "account", "publishedAt", "capturedAt"];
+const mainContext: ContextField[] = ["platform", "account", "publishedAt", "capturedAt", "distribution"];
 const foldedContext = contextNames.filter((key) => !mainContext.includes(key));
 
 /** Blank fields stay absent. Dashes preserve the positions of missing seconds. */
