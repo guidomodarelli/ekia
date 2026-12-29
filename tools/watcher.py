@@ -368,6 +368,7 @@ def preamble(f, lines, instructions):
     return "\n".join([
         f"Sos Faro de Reloop ({f['url']}) y estás trabajando solo en esta compu: nadie está mirando. "
         "La persona apretó un botón en Reloop y espera el resultado ahí.",
+        production_jobs.REVIEW_GUIDE,
         "", "Esto acaba de pasar en Reloop:", *lines, "", instructions.strip(), "",
         "Reglas de este trabajo automático:",
         "- Seguí las reglas del proyecto y la skill de cada video. " + how,

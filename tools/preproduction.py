@@ -154,6 +154,7 @@ Los recursos se ven en Para compartir.
 import argparse, hashlib, json, os, re, statistics, subprocess, sys, tempfile, time, urllib.parse, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from production_jobs import CHAT_CONTEXT, REVIEW_GUIDE, SCRIPT_CHECK
 import document_chats, ff, reloop
 from text_limits import has_text, paragraphs, too_long, visible_text
 from pathlib import Path
@@ -1449,6 +1450,7 @@ def show_style(eid):
 
 # How Faro answers a conversation about a script. Claude atento reads it in `pending-chats`.
 CHAT_GUIDE = f"""\
+{REVIEW_GUIDE} {SCRIPT_CHECK}
 Cómo responder cada conversación (preproduction.py reply <id> --answers <mensaje> --message "…"):
 · La respuesta no cambia el guion. Si pide un cambio sin elegir un fragmento, escribí en el mensaje cómo quedaría la
   frase, sin guardarlo.
@@ -1463,6 +1465,8 @@ def pending_chats():
     reloop.ensure_running()
     waiting = reloop.request("GET", "/api/preproduction/chats")["scripts"]
     print(f"Conversaciones que esperan respuesta ({len(waiting)}):")
+    if waiting:
+        print(CHAT_CONTEXT)
     for chat in waiting:
         print(f"\n=== {chat['id']}")
         show(chat["id"])

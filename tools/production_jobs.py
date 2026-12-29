@@ -22,6 +22,21 @@ STUDIO_TASK = ("Armá {piece} en el Estudio con studio.py new y mirá cada placa
                "capturas de referencia de otro creador, bajalas con studio.py download y tomá la estructura y el ritmo, nunca sus textos. "
                "Si en resources hay una pieza, rehacé esa, no una nueva: avisá con studio.py start, leé los comentarios y las marcas con "
                "studio.py show, subila con studio.py version y entregala. No inventes experiencias, datos ni resultados suyos.")
+# This module is also copied next to the standalone watcher. Keep it independent of kit imports.
+CHAT_CONTEXT = "Vas a ver el historial. Esta revisión es informada y no cuenta como primera lectura a ciegas."
+REVIEW_GUIDE = (
+    "Al revisar o integrar, fijá tu dictamen antes de leer a otra IA. Hacé una contraprueba sobre la pieza. "
+    "Ni votos ni seguridad prueban nada. Rectificá con evidencia, sin inventar fallas. "
+    "Citá el pasaje y su efecto. Si ya viste opiniones, declaralo. Si falta evidencia, dejá ese punto pendiente."
+)
+SCRIPT_CHECK = (
+    "Probá cada paso como destinatario. ¿Lo harías y qué ganás frente a resolverlo directamente? "
+    "Separá la preparación de lo que se dice. Incluso si falla la idea, revisá cada instrucción y referencia, "
+    "y ubicá la respuesta a la apertura. En cada diálogo recreado compará cómo nombra las cosas cada persona con lo que diría el profesional. "
+    "Mostrá original y alternativa oral o justificá conservarlo. Respetá las citas reales. "
+    "Si falla la premisa, replanteala. El autor no se autoaprueba."
+)
+
 REEL_AUDIENCE = (
     "Antes de proponer ideas o guiones, usá la ficha de la marca y skill-rules/preproduccion.md si existen. "
     "Con marca identificada consultá preproduction.py learnings --profile <id> y guardá profile en el guion local. "
@@ -123,6 +138,8 @@ def editorial_prompt(job):
     return "\n".join([
         "Sos el editor de Reloop. La persona pidió esta tarea de producción local.",
         TASKS[job["kind"]],
+        REVIEW_GUIDE,
+        *([SCRIPT_CHECK] if job["kind"] in ("suggest", "series", "script", "freeform") else []),
         *([REEL_AUDIENCE] if job["kind"] in ("suggest", "series", "script", "freeform") else []),
         *([REEL_DEFAULTS] if job["kind"] in ("freeform", "script", "edit", "variants") else []),
         "Seguí las reglas de la carpeta de trabajo y las herramientas del kit. Usá el Reloop local de RELOOP_URL.",
