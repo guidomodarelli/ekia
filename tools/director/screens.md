@@ -77,7 +77,7 @@ Un formulario y un calendario copian lo que alguien pidió. Si muestran un dato 
 
 ## Si el texto es largo
 
-El nombre y el texto bajan de línea y la letra se achica hasta un mínimo que se lee en el celular. Una cifra nunca se separa de su símbolo o su unidad, como «$ 45.000» o «16 h». Si aun así no entra, la edición se detiene y te pide acortarlo o repartirlo en dos escenas. Nunca se corta.
+El nombre y el texto bajan de línea y la letra se achica hasta un mínimo que se lee en el celular. Una cifra queda en el mismo renglón que su moneda, su escala o su unidad de uso común, como «$ 45.000», «45 mil» o «16 h». Si aun así no entra, la edición se detiene y te pide acortarlo o repartirlo en dos escenas. Nunca se corta.
 
 Los emojis todavía no se pueden dibujar. EKIA avisa cuáles sacar.
 

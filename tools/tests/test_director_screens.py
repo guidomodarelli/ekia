@@ -72,7 +72,7 @@ def test_a_long_name_and_text_never_cover_each_other_or_leave_the_screen(compone
 @pytest.mark.parametrize("figure, together", [
     ("{precio} de contado", "$ 1.250.000"), ("{hora}, ¿dale?", "16 h"), ("US$ 45.000 final", "US$ 45.000"), ("20 % menos", "20 %"),
     ("U$S 45.000 final", "U$S 45.000"), ("-$ 500 menos", "-$ 500"), ("$ 45 mil, ¿sí?", "$ 45 mil"), ("$ 2 millones", "$ 2 millones"),
-    ("$ 1 250 000 final", "$ 1 250 000"), ("16 horas antes", "16 horas"), ("30 € más", "30 €")])
+    ("$ 1 250 000 final", "$ 1 250 000"), ("16 horas antes", "16 horas"), ("30 € más", "30 €"), ("u$s 45.000 final", "u$s 45.000")])
 def test_a_figure_stays_on_one_line_with_its_symbol(figure, together):
     for filler in range(1, 24):   # pushes the figure through every position of the line
         sheet = compose(screen(text=f"{'a' * filler} {figure}"))
@@ -210,6 +210,17 @@ def test_a_screen_with_many_values_does_not_keep_the_pictures_already_shown():
     assert len(alive) > 10, diagnostic("La pantalla no cambió al nombrar los datos.", "La prueba no mediría nada.", FIX)
     assert most <= 2, diagnostic(
         f"Quedaron {most} imágenes en memoria a la vez.", "Una pantalla con muchos datos agotaría la memoria.", FIX)
+
+
+@pytest.mark.parametrize("apart", [
+    "Códigos 101, 102, 103, 104, 105, 106, 107, 108.", "¿Tenés talles 100, 110, 120, 130, 140, 150 y 160?",
+    "Medidas: 100 200 300 400 500 600 700", "CBU 000 123 456 789 012 345 678 9"])
+def test_a_list_of_numbers_is_not_one_figure(apart):
+    sheet = compose(screen(text=apart))
+    sizes = {letter[4] for letter in sheet.letters if any(character.isdigit() for character in letter[0])}
+    assert sizes == {BODY_SIZES[0]}, diagnostic(
+        f"Varios números quedaron pegados como uno, con letra {sizes}.", "Un texto que entra se achicaría o se rechazaría.",
+        "Revisá _thousands en tools/director/screen_text.py.")
 
 
 def test_an_accent_written_apart_is_drawn_as_one_letter():
