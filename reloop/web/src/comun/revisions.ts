@@ -5,6 +5,7 @@
  * - A **candidate** is a whole proposal that starts from a revision and waits for a decision. It changes nothing.
  * - A **revision** is confirmed: numbered, with its base, and never written again.
  */
+import type { MeaningCheck, Protection } from "./protections.ts";
 import type { Pick, PieceList } from "./document-pieces.ts";
 
 export const DOCUMENT_KINDS = ["ideas", "scripts"] as const;
@@ -81,6 +82,10 @@ export interface CandidateSummary {
 export interface Candidate extends CandidateSummary {
   document: { kind: DocumentKind; id: string };
   content: RevisionContent;
+  /** How each protected meaning is still met, by the id of its protection, as whoever proposed it says. */
+  keeps?: Record<string, string>;
+  /** The protections it does not respect. The person unlocks them to accept it. */
+  breaks?: string[];
   /** The request that is writing it in the document. Meanwhile nobody can discard it. */
   applying?: { request: string; at: string };
 }
@@ -96,6 +101,8 @@ export interface DocumentHistory {
   revisions: RevisionSummary[];
   /** Newest first, only the ones waiting for a decision. */
   candidates: CandidateSummary[];
+  /** What the person does not want to lose, oldest first. */
+  protections: Protection[];
 }
 
 /** What `POST /api/history/:kind/:id/apply` takes: bring back a revision or accept a proposal, whole or some pieces. */
@@ -107,6 +114,8 @@ export interface ApplyRequest {
   source: { revision: number } | { candidate: string };
   /** Without them the whole text is replaced. */
   picks?: Pick[];
+  /** The protections the person takes off to let this change in. */
+  unlock?: string[];
   /** Answers what would happen and changes nothing. */
   preview?: boolean;
 }
@@ -121,4 +130,12 @@ export interface ApplyPreview {
   content: RevisionContent;
   /** What the older text named and is not there any more. It is left out. */
   lost: string[];
+}
+
+/** What a preview says about what is protected. */
+export interface ProtectedPreview extends ApplyPreview {
+  /** What this change would lose. It does not go in until the person unlocks each one. */
+  broken: Protection[];
+  /** The conditions Reloop cannot check by itself. */
+  meanings: MeaningCheck[];
 }
