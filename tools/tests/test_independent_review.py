@@ -10,7 +10,7 @@ class ReviewerContractTests(unittest.TestCase):
     def test_reviewers_load_the_same_independent_rule_in_both_clients(self):
         codex = {p.stem.replace("_", "-"): p for p in (ROOT / ".codex/agents").glob("*.toml")}
         claude = {p.stem: p for p in (ROOT / ".claude/agents").glob("*.md")}
-        expected = {"quality-reviewer"}
+        expected = {"quality-reviewer", "ui-critic"}
         self.assertEqual(set(codex), expected)
         self.assertEqual(set(claude), expected)
         policy = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
@@ -23,6 +23,13 @@ class ReviewerContractTests(unittest.TestCase):
                 self.assertTrue((ROOT / guide).is_file())
                 instructions = tomllib.loads(codex[name].read_text(encoding="utf-8"))["developer_instructions"]
                 body = claude[name].read_text(encoding="utf-8").split("\n---\n", 1)[1]
+                if name == "ui-critic":
+                    self.assertEqual(instructions.strip(), body.strip())
+                    self.assertIn("Impeccable", instructions)
+                    self.assertIn("contraprueba", instructions)
+                    self.assertIn(".agents/rules/ui-critique.md", policy)
+                    self.assertFalse(tomllib.loads(codex[name].read_text(encoding="utf-8"))["features"]["shell_tool"])
+                    continue
                 for prompt in (instructions, body):
                     self.assertIn(guide, prompt)
                     self.assertIn(rules[0], prompt.splitlines())

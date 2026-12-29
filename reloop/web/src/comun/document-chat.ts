@@ -30,6 +30,9 @@ export interface ChatMessage {
   at: string;
   /** Who it was sent to, or who answered. */
   provider?: AssistantProvider;
+  /** Settings requested for this Codex reply. The actual model is unconfirmed. */
+  requestedModel?: string;
+  requestedEffort?: string;
   /** The person took it back before it was answered. It stays in the conversation and can be asked again. */
   cancelled?: true;
   /** New each time the person asks again, so an answer to the previous request finds nothing to answer. */

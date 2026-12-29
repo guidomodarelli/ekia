@@ -396,7 +396,8 @@ describe("Guiones: el guion primero", () => {
       line.innerHTML = "Una línea recién editada.";
       fireEvent.input(line);
       await user.click(scriptTab(/^Descripción/));
-      await user.click(screen.getByRole("button", { name: "Copiar guion" }));
+      await user.click(screen.getByRole("button", { name: "Más acciones" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Copiar guion" }));
       await waitFor(() =>
         expect(
           copied,
@@ -524,7 +525,8 @@ describe("Guiones: el guion primero", () => {
       fireEvent.input(line);
       fireEvent.focusOut(line);
       await waitFor(() => expect(savesOf(FIRST_ID)).toHaveLength(1));
-      await user.click(screen.getByRole("button", { name: "Copiar guion" }));
+      await user.click(screen.getByRole("button", { name: "Más acciones" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Copiar guion" }));
       await waitFor(() => expect(copied).toHaveLength(1));
       expect(
         ["Primer gancho.", "Segundo gancho.", "Tercer gancho."].filter((hook) => !copied[0]!.includes(hook)),
