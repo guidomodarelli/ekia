@@ -7,7 +7,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/outcome-origins",
-      "commit": "2e2a8b9f8287148977435fbd727133974433ccc1",
+      "commit": "d6c9a0bebab4573e96afdf358814e48a768d0356",
       "files": {
         "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "1a4433165241ce3c",
         "reloop/web/src/ui/dialog.tsx": "48ac5dbdf879d1de",
@@ -24,7 +24,7 @@
         "reloop/web/src/app/routes/production/job-panel.tsx": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx": "f3cfedf4944d55fb",
         "reloop/web/src/app/components/outcomes/forecast-section.tsx": "a7d46f5e85304904",
-        "reloop/web/src/app/components/outcomes/outcome-form.tsx": "19bdbf642a2e5f07",
+        "reloop/web/src/app/components/outcomes/outcome-form.tsx": "e018ce5e9e2c6356",
         "reloop/web/src/app/components/outcomes/outcome-view.tsx": "59d058e910c171b4",
         "reloop/web/src/app/components/outcomes/reference-section.tsx": "fad082e0f46699bf",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
@@ -190,7 +190,7 @@
         "reloop/web/src/attentive-dock/view.ts": "87fd29f3c89d8990",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:25b2220934c402929ea671185c5d6b9681308c4812113da1749f684b59a6994a",
+      "fingerprint": "sha256:763d01bac91612cfa7975896fc5ee0f0abc14fbe5195070887447b5307e5287c",
       "inputs": {
         "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "1a4433165241ce3c",
         "pkg:lucide-react": "c9f8c585b62b74c0",
@@ -213,7 +213,7 @@
         "reloop/web/src/app/routes/production/job-panel.tsx#*": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx#*": "f3cfedf4944d55fb",
         "reloop/web/src/app/components/outcomes/forecast-section.tsx#*": "a7d46f5e85304904",
-        "reloop/web/src/app/components/outcomes/outcome-form.tsx#*": "19bdbf642a2e5f07",
+        "reloop/web/src/app/components/outcomes/outcome-form.tsx#*": "e018ce5e9e2c6356",
         "reloop/web/src/app/components/outcomes/outcome-view.tsx#*": "59d058e910c171b4",
         "reloop/web/src/app/components/outcomes/reference-section.tsx#*": "fad082e0f46699bf",
         "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
@@ -391,25 +391,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T13:08:07.954Z",
+        "recordedAt": "2026-12-29T13:13:38.395Z",
         "source": "attested",
-        "summary": "Lo escrito en un número o en su origen se conserva al ocultarlo, y no se guarda mientras está oculto."
+        "summary": "Elegir «No lo sé» quita el origen y esconde sus dos datos"
       },
       {
         "command": "cd reloop && node_modules/.bin/vitest run tests/app/outcome-capture.test.tsx",
-        "durationMs": 8552,
+        "durationMs": 8413,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "12cd35b512aca349d63d43fdd898dc619b621e3ae337b881a19688adf3b4c5ea",
-        "recordedAt": "2026-12-29T13:08:16.574Z",
+        "outputSha256": "f958fee1b8c5ae81865ef15fe2193c5c436f5b432bd201d9770d6e34f8af777f",
+        "recordedAt": "2026-12-29T13:13:46.868Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T13:08:16.631Z",
+        "recordedAt": "2026-12-29T13:13:46.925Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -418,9 +418,9 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T13:08:16.741Z",
+    "recordedAt": "2026-12-29T13:13:47.032Z",
     "result": "verified",
-    "runId": "20261229T130807Z-c59598",
+    "runId": "20261229T131338Z-9f14a9",
     "scope": {
       "decision": "incremental",
       "reasons": [
@@ -450,7 +450,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Lo escrito en un número o en su origen se conserva al ocultarlo, y no se guarda mientras está oculto.",
-    "report": "runs/20261229T130807Z-c59598.json"
+    "summary": "Elegir «No lo sé» quita el origen y esconde sus dos datos",
+    "report": "runs/20261229T131338Z-9f14a9.json"
   }
 }
