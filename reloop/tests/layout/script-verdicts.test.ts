@@ -192,7 +192,11 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
           "Línea 1: 1 error, 1 estimación",
           "Descripción: 1 objeción",
         ]);
-        await page.getByText(/de alguien que ya conocía parte del guion/).waitFor();
+        const impression = page.getByText(/^Primera impresión/).locator("..");
+        expect(await impression.textContent(), `${NOTES_ISSUE}`).toBe(
+          "Primera impresión, de alguien que ya conocía parte del guion. Hay dos planillas. Espera descubrir: Saber " +
+            "cuál es la última. Se iría: Si no lo muestra.",
+        );
 
         const focused = () => page.evaluate(() => document.activeElement?.textContent);
         await found.nth(1).focus();

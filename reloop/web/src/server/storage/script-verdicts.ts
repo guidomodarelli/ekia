@@ -77,10 +77,19 @@ async function verdictKeys(env: Bindings, script: string): Promise<string[]> {
   return keys.sort((first, second) => (first < second ? 1 : -1));
 }
 
+/** Whether it has what a reading keeps today. One without it cannot be shown: that version counts as not read. */
+const isWhole = (stored: unknown): stored is ScriptVerdict =>
+  isPlainObject(stored) &&
+  Array.isArray(stored.versions) &&
+  Array.isArray(stored.observations) &&
+  Array.isArray(stored.missing) &&
+  isPlainObject(stored.impressions);
+
 /** Every verdict of a script, newest first. */
 export async function listVerdicts(env: Bindings, script: string): Promise<ScriptVerdict[]> {
   const stored = await Promise.all((await verdictKeys(env, script)).map((key) => env.VIDEOS.get(key)));
-  return await Promise.all(stored.flatMap((object) => (object ? [object.json<ScriptVerdict>()] : [])));
+  const verdicts = await Promise.all(stored.flatMap((object) => (object ? [object.json<unknown>()] : [])));
+  return verdicts.filter(isWhole);
 }
 
 /** What the page shows when a script is opened: which versions were read as they are now, and with what result. */

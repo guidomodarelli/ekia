@@ -350,6 +350,21 @@ def test_a_finished_reading_is_kept_with_the_saved_version_without_its_notes(tmp
         boundary.stop()
 
 
+def test_a_reading_that_knew_the_script_is_kept_as_such_for_its_own_opening(tmp_path, service):
+    second = READ_CHECK.replace('"blind": True', '"blind": False').replace('"G1"', '"G2"')
+    install_verifier(tmp_path, second.replace('"score": 7.4', '"score": None').replace('"pendingScores": []', '"pendingScores": ["credibility"]'))
+    (tmp_path / "review.json").write_text(json.dumps({"critique": {"best": {"at": "G2"}}}), encoding="utf-8")
+    boundary = ReadingReloop(dict(service.script), 13)
+    try:
+        result = run_tool(tmp_path, boundary, *COMMANDS[1], "--review", "review.json")
+        assert result.returncode == 0, result.stderr
+        body = writes(boundary)[-1][2]
+        assert (body["blind"], body["score"], body["missing"]) == (False, None, ["credibility"]), VERDICT
+        assert body["observations"][0]["opening"] == 2 and list(body["impressions"]) == ["2"], VERDICT
+    finally:
+        boundary.stop()
+
+
 def test_a_reading_without_its_passages_is_refused_before_writing(tmp_path, service):
     install_verifier(tmp_path, READ_CHECK.replace('"pendingScores": [], ', ""))
     (tmp_path / "review.json").write_text(json.dumps({"critique": {"best": {"at": "G1"}}}), encoding="utf-8")

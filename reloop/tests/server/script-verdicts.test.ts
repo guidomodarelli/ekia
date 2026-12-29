@@ -265,6 +265,27 @@ describe("Dictámenes de un guion", () => {
     expect(await notes()).toEqual([first, moved(third, 2), moved(second, 3)]);
   });
 
+  it("un dictamen sin lo que guarda una lectura cuenta como no leído, y volver a leer queda guardado", async () => {
+    const id = "20261229-201900";
+    await save(id);
+    const request = await requestOver(id);
+    const {
+      observations: _observations,
+      impressions: _impressions,
+      blind: _blind,
+      missing: _missing,
+      ...bare
+    } = request;
+    const stored = { ...bare, id: "a".repeat(16), at: "2026-12-29T03:00:00.000Z", revision: 1 };
+    const key = `preproduction/verdicts/${id}/2026-12-29T03:00:00.000Z-${"a".repeat(16)}.json`;
+    await reloop.bucket.put(key, JSON.stringify(stored));
+
+    const before = await verdictsOf(id);
+    expect([decisions(before), before.verdicts]).toEqual([[null, null], []]);
+    expect((await send(id, { ...request, decision: "rewrite" }))[0]).toBe(200);
+    expect(decisions(await verdictsOf(id))).toEqual(["rewrite", "rewrite"]);
+  });
+
   it("la papelera los conserva y un guion que no está responde 404", async () => {
     const id = "20261229-200500";
     await save(id);
