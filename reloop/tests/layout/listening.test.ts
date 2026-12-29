@@ -32,6 +32,7 @@ const SCRIPT = {
 };
 
 interface Said {
+  elapsedMs?: number;
   text: string;
   voice: string;
   rate: number;
@@ -70,7 +71,15 @@ const withVoices = (page: Page, voices: FakeVoice[], mode: Positions) =>
           timers = [];
         },
         speak: (utterance: Utterance) => {
-          log.said.push({ text: utterance.text, voice: utterance.voice?.name ?? "", rate: utterance.rate });
+          const entry: Said = { text: utterance.text, voice: utterance.voice?.name ?? "", rate: utterance.rate };
+          log.said.push(entry);
+          let started = 0;
+          utterance.addEventListener("start", () => {
+            started = performance.now();
+          });
+          utterance.addEventListener("end", () => {
+            entry.elapsedMs = performance.now() - started;
+          });
           const words = [...utterance.text.matchAll(/\S+/g)];
           const tell = (event: string, extra: object, at: number) =>
             setTimeout(() => utterance.dispatchEvent(Object.assign(new Event(event), extra)), at);
@@ -98,6 +107,16 @@ afterAll(async () => {
 });
 
 const said = (page: Page) => page.evaluate(() => (window as unknown as Listened).said);
+/** Check the displayed tenth against the actual voice events, including browser timer delays. */
+async function checkShortOpening(page: Page, region: Locator) {
+  const label = await region.getByText(/^Terminó en [0-9]+(?:,[0-9])? s\.$/).innerText({ timeout: 10_000 });
+  const spoken = (await said(page)).at(-1)!;
+  expect(spoken.text, `${issue}`).toBe("¿Cuál es la última?");
+  const seconds = Number(label.split(" ")[2]!.replace(",", "."));
+  expect(seconds, `${issue}`).toBeLessThan(3);
+  expect(Math.abs(seconds * 1000 - spoken.elapsedMs!), `${issue}`).toBeLessThanOrEqual(55);
+}
+
 const textsSaid = async (page: Page) => (await said(page)).map(({ text }) => text);
 const bar = (page: Page) => page.getByRole("region", { name: "Escuchar el guion" });
 const inBar = (page: Page, name: string) => bar(page).getByRole("button", { name, exact: true });
@@ -217,9 +236,7 @@ describe.each(Object.entries(BROWSERS))("Escuchar en %s", (name, engine) => {
         await waitForSaid(page, "¿Cuál es la última?");
         await page.getByRole("textbox", { name: "Gancho 2" }).waitFor();
         // four words: it ends when the voice ends
-        await bar(page)
-          .getByText(/^Terminó en 1,[23] s\.$/)
-          .waitFor();
+        await checkShortOpening(page, bar(page));
         expect(await scriptOf(page, id), `${issue}`).toEqual(before);
 
         await inBar(page, "Escuchar de nuevo").focus();
@@ -312,7 +329,7 @@ describe.each(Object.entries(BROWSERS))("Escuchar en %s", (name, engine) => {
         ];
         await first.getByText("Tira dos planillas iguales sobre la mesa").waitFor();
         await panel.getByRole("button", { name: "Las dos seguidas" }).press("Enter");
-        await second.getByText(/^Terminó en 1,[23] s\.$/).waitFor();
+        await checkShortOpening(page, second);
         await first.getByText("Se detuvo a los 3 segundos.").waitFor();
         const [one, two] = await said(page);
         expect([one!.text, two!.text], `${issue}`).toEqual([LONG_OPENING, "¿Cuál es la última?"]);

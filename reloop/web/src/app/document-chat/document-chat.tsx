@@ -14,8 +14,6 @@ import {
   GitCompare,
   Info,
   MessageCircle,
-  Minus,
-  Plus,
   RotateCcw,
   Sparkles,
   Square,
@@ -151,12 +149,14 @@ function Message({
   informal,
   proposals,
   short = false,
+  currentProvider,
 }: {
   message: ChatMessage;
   /** It answers a critique, which is never the formal reading. */
   informal: boolean;
   proposals: ChatProposals;
   short?: boolean;
+  currentProvider?: ChatMessage["provider"] | null;
 }) {
   const { proposal } = message;
   const byFaro = message.author === "claude";
@@ -168,7 +168,9 @@ function Message({
           {AUTHOR_LABELS[message.author]}
         </span>
         <time dateTime={message.at}>{formatMessageDate(message.at)}</time>
-        {message.provider ? <span>· {ASSISTANT_PROVIDERS[message.provider]}</span> : null}
+        {message.provider && message.provider !== currentProvider ? (
+          <span>· {ASSISTANT_PROVIDERS[message.provider]}</span>
+        ) : null}
         {message.mode ? <span>· {CHAT_MODES[message.mode].label}</span> : null}
         {message.clarify ? <span>· necesita una precisión</span> : null}
         {informal ? <span>· opinión informal</span> : null}
@@ -657,7 +659,7 @@ export function DocumentChat({
               {kind === "scripts" ? (
                 <>
                   <span className="sr-only">{version} · </span>
-                  <span>{compact && provider === "codex" ? "Codex" : providerLabel}</span>
+                  <span>{providerLabel}</span>
                 </>
               ) : (
                 `${compact ? version.split(" ")[0] : "· " + version} · ${providerLabel}`
@@ -680,73 +682,105 @@ export function DocumentChat({
           />
           <ProtectedTexts kind={kind} protections={protections} content={content} />
           <DocumentPreferencesPanel target={target} seen={count} />
-          {lastAnswer && !draft.unfolded ? (
+          {count > 0 && !minimized ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="shrink-0 gap-1 px-1 text-xs max-sm:h-10"
+              aria-expanded={draft.unfolded}
+              onClick={() => change((current) => ({ ...current, unfolded: !current.unfolded }))}
+            >
+              <MessageCircle aria-hidden />
+              {draft.unfolded ? (
+                lastAnswer ? (
+                  "Última respuesta"
+                ) : (
+                  "Plegar"
+                )
+              ) : (
+                <span>
+                  <span className="max-[420px]:sr-only">Ver conversación</span> ({count})
+                </span>
+              )}
+            </Button>
+          ) : null}
+          {lastAnswer ? (
             <IconButton
-              label={minimized ? "Mostrar la última respuesta" : "Minimizar la última respuesta"}
-              icon={minimized ? <Plus /> : <Minus />}
+              label={
+                minimized
+                  ? "Mostrar la última respuesta"
+                  : draft.unfolded
+                    ? "Minimizar la conversación"
+                    : "Minimizar la última respuesta"
+              }
+              icon={minimized ? <ChevronUp /> : <ChevronDown />}
               size="icon-sm"
               className="max-sm:size-10"
               aria-expanded={!minimized}
               aria-controls={`${boxId}-answer`}
               onClick={() =>
-                change((current) => ({ ...current, minimizedAnswer: minimized ? undefined : lastAnswer.id }))
+                change((current) => ({
+                  ...current,
+                  unfolded: false,
+                  minimizedAnswer: minimized ? undefined : lastAnswer.id,
+                }))
               }
             />
+          ) : count ? (
+            <span aria-hidden className="size-8 shrink-0 max-sm:size-10" />
           ) : null}
-          {count > 0 ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="shrink-0 text-xs max-sm:h-10"
-              aria-expanded={draft.unfolded}
-              onClick={() => change((current) => ({ ...current, unfolded: !current.unfolded }))}
-            >
-              {draft.unfolded ? (
-                "Plegar"
-              ) : (
-                <>
-                  <MessageCircle aria-hidden className="min-[421px]:hidden" />
-                  <span>
-                    <span className="max-[420px]:sr-only">Conversación</span> ({count})
-                  </span>
-                </>
-              )}
-              {draft.unfolded ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden className="max-[420px]:hidden" />}
-            </Button>
-          ) : null}
-          <span aria-hidden className="shrink-0" {...{ [SEAT_ATTRIBUTE]: command ? undefined : "" }} />
           {onClose ? (
             <IconButton label="Cerrar el chat" size="icon-sm" icon={<X className="size-4" />} onClick={onClose} />
           ) : null}
         </div>
 
-        {draft.unfolded && count ? (
-          <ol
-            ref={scroller}
-            aria-label="Conversación con Faro"
-            tabIndex={0}
-            className="mt-1 mb-2.5 flex max-h-[calc(var(--visible-height,100svh)*0.4)] flex-col gap-4 overflow-y-auto overscroll-contain"
-          >
-            {messages?.map((message) => (
-              <li key={message.id}>
-                <Message message={message} informal={isInformal(message)} proposals={proposals} />
-              </li>
-            ))}
-          </ol>
-        ) : lastAnswer ? (
-          <div
-            id={`${boxId}-answer`}
-            hidden={minimized}
-            aria-label="Última respuesta de Faro"
-            role="group"
-            className="mt-1 mb-2.5"
-          >
-            <Message message={lastAnswer} informal={isInformal(lastAnswer)} proposals={proposals} short />
+        {lastAnswer || (draft.unfolded && count) ? (
+          <div id={`${boxId}-answer`} hidden={minimized} className="mt-1 mb-2.5 flow-root">
+            {draft.unfolded ? (
+              <ol
+                ref={scroller}
+                aria-label="Conversación con Faro"
+                tabIndex={0}
+                className="mt-1 flex max-h-[calc(var(--visible-height,100svh)*0.4)] flex-col gap-4 overflow-y-auto overscroll-contain"
+              >
+                {messages?.map((message) => (
+                  <li key={message.id}>
+                    <Message message={message} informal={isInformal(message)} proposals={proposals} />
+                  </li>
+                ))}
+              </ol>
+            ) : lastAnswer ? (
+              <div aria-label="Última respuesta de Faro" role="group">
+                <Message
+                  message={lastAnswer}
+                  informal={isInformal(lastAnswer)}
+                  proposals={proposals}
+                  short
+                  currentProvider={provider}
+                />
+              </div>
+            ) : null}
           </div>
         ) : null}
 
         <div role="status" className="text-[13.5px] leading-snug text-muted-foreground">
-          {status ? <p className="mb-1.5">{status}</p> : null}
+          {status || waiting.length ? (
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <p>{status}</p>
+              {waiting.length ? (
+                <Button
+                  size="sm"
+                  className="shrink-0 max-sm:h-10"
+                  variant="ghost"
+                  disabled={pending !== null}
+                  onClick={() => void run("cancel", actions.cancel)}
+                >
+                  <Square className="size-3 fill-current" aria-hidden />
+                  {pending === "cancel" ? "Cancelando…" : "Cancelar"}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {limit ? <ProtectedTimeNotice protections={protections.protections} content={content} limit={limit} /> : null}
           {!provider ? <p className="mb-1.5">{CHAT_TEXTS.unknown}</p> : null}
           {messages === undefined && !loadError ? <p className="mb-1.5">Trayendo la conversación…</p> : null}
@@ -877,29 +911,24 @@ export function DocumentChat({
               sending={pending === "send"}
               blocked={!provider || pending !== null}
               onSend={() => void send(draft.text)}
-              cancelAction={
-                waiting.length ? (
-                  <IconButton
-                    label={pending === "cancel" ? "Cancelando…" : "Cancelar"}
-                    icon={<Square className="size-3 fill-current" />}
-                    variant="outline"
-                    disabled={pending !== null}
-                    onClick={() => void run("cancel", actions.cancel)}
-                  />
-                ) : null
+              texts={compact ? { ...MESSAGE_TEXTS, placeholder: "Tu mensaje…" } : MESSAGE_TEXTS}
+              leading={
+                <span
+                  aria-hidden
+                  className="h-10 w-[4.5rem] shrink-0"
+                  {...{ [SEAT_ATTRIBUTE]: command ? undefined : "" }}
+                />
               }
-              texts={MESSAGE_TEXTS}
               controlKey={controlKey}
               boxId={boxId}
               autoFocus={autoFocus && !IS_PHONE}
-              compact
               offer={
                 <SplitOffer
                   text={draft.text}
                   onSplit={(instructions) => change((current) => ({ ...current, text: "", instructions }))}
                 />
               }
-              boxClassName="max-h-[calc(var(--visible-height,100svh)*0.25)] min-h-9"
+              boxClassName="max-h-[calc(var(--visible-height,100svh)*0.25)]"
             />
           </div>
         )}

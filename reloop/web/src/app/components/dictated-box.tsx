@@ -5,7 +5,7 @@
  * the phone Enter adds a line and the button sends. Ctrl or ⌘ with Enter sends on both.
  */
 import { useRef, useState, type AriaAttributes, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowUp } from "lucide-react";
+import { Send } from "lucide-react";
 import { cn } from "cn";
 import { Button, IconButton } from "../../ui/button.tsx";
 import { Kbd } from "../../ui/feedback.tsx";
@@ -42,16 +42,15 @@ export function DictatedBox({
   onChange,
   sending,
   onSend,
-  cancelAction,
   texts,
   controlKey,
   boxId,
   autoFocus = false,
   blocked = false,
-  compact = false,
   onBoxKeyDown,
   boxAria,
   offer,
+  leading,
   className,
   boxClassName,
 }: {
@@ -59,28 +58,25 @@ export function DictatedBox({
   onChange: (value: string) => void;
   sending: boolean;
   onSend: () => void;
-  /** Replaces the empty submit button while a previous message is waiting for a reply. */
-  cancelAction?: ReactNode;
   texts: DictatedBoxTexts;
   controlKey: boolean;
   boxId?: string;
   autoFocus?: boolean;
   blocked?: boolean;
-  /** The buttons next to the text and no key hints, for a box that is always on screen. */
-  compact?: boolean;
   /** The keys of a list over the box, before the box takes them. */
   onBoxKeyDown?: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   boxAria?: AriaAttributes;
   /** What else can be done with the text. It waits until the dictation is over. */
   offer?: ReactNode;
+  /** A persistent control inside the compact message field. */
+  leading?: ReactNode;
   className?: string;
   boxClassName?: string;
 }) {
+  const compact = !!leading;
   const api = useApi();
   const box = useRef<HTMLTextAreaElement | null>(null);
   const [notice, setNotice] = useState("");
-  /** Why it could not dictate. It stays until the person writes or tries again. */
-  const [problem, setProblem] = useState("");
   const dictation = useDictation(
     {
       target: () => ({
@@ -91,11 +87,9 @@ export function DictatedBox({
       }),
       onStart: () => {
         setNotice("");
-        setProblem("");
       },
       transcribe: async (audio) =>
         (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
-      notify: setProblem,
     },
     controlKey,
   );
@@ -120,11 +114,17 @@ export function DictatedBox({
     >
       <DictationLine
         dictation={dictation}
-        notice={problem || notice}
+        notice={notice}
         onCancel={() => (IS_PHONE ? undefined : box.current?.focus())}
       />
       {dictating ? null : offer}
-      <div className={cn(compact && "flex items-end gap-2")}>
+      <div
+        className={cn(
+          compact &&
+            "flex items-end rounded-lg ring-1 ring-inset ring-input has-[textarea:focus-visible]:ring-ring has-[textarea:focus-visible]:ring-2 dark:bg-input/30",
+        )}
+      >
+        {leading}
         <AutoGrowTextarea
           ref={box}
           id={boxId}
@@ -138,7 +138,6 @@ export function DictatedBox({
           onChange={(event) => {
             onChange(event.currentTarget.value);
             setNotice("");
-            setProblem("");
           }}
           onKeyDown={(event) => {
             onBoxKeyDown?.(event);
@@ -148,7 +147,12 @@ export function DictatedBox({
             event.preventDefault();
             if (canSend) onSend();
           }}
-          className={cn("w-full", compact && "min-w-0 flex-1", boxClassName)}
+          className={cn(
+            "w-full",
+            compact &&
+              "min-h-10 min-w-0 flex-1 border-0 px-1.5 py-2.5 leading-5 focus-visible:ring-0 dark:bg-transparent",
+            boxClassName,
+          )}
         />
         <div className={cn("flex items-center justify-between gap-3", !compact && "mt-2.5", IS_PHONE && "justify-end")}>
           {IS_PHONE || compact ? null : (
@@ -161,21 +165,18 @@ export function DictatedBox({
               <Kbd>Enter</Kbd> {texts.enter}
             </p>
           )}
-          <div className="flex shrink-0 items-center gap-2">
-            <DictateButton dictation={dictation} label={texts.dictate} disabled={sending} />
-            {cancelAction}
-            {cancelAction ? (
-              value.trim() ? (
-                <IconButton
-                  type="submit"
-                  variant="outline"
-                  label={sending ? texts.sending : texts.send}
-                  disabled={!canSend}
-                  icon={<ArrowUp />}
-                />
-              ) : null
+          <div className={cn("flex shrink-0 items-center gap-2", compact && "gap-0 [&_button]:size-10")}>
+            <DictateButton dictation={dictation} label={texts.dictate} disabled={sending} compact={compact} />
+            {compact ? (
+              <IconButton
+                type="submit"
+                label={sending ? texts.sending : texts.send}
+                disabled={!canSend}
+                className="text-primary"
+                icon={<Send />}
+              />
             ) : (
-              <Button type="submit" variant={compact ? "outline" : "default"} disabled={!canSend}>
+              <Button type="submit" disabled={!canSend}>
                 {sending ? texts.sending : texts.send}
               </Button>
             )}

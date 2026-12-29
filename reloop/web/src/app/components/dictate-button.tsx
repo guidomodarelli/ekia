@@ -12,10 +12,12 @@ export function DictateButton({
   dictation: { recording, hint, starting, toggle, stop },
   label,
   disabled,
+  compact = false,
 }: {
   dictation: DictationState;
   label: string;
   disabled: boolean;
+  compact?: boolean;
 }) {
   const timer = useRef(0);
   const held = useRef(false);
@@ -29,7 +31,7 @@ export function DictateButton({
   return (
     <IconButton
       label={recording ? "Terminar de dictar" : label}
-      variant={recording ? "destructive" : "outline"}
+      variant={recording ? "destructive" : compact ? "ghost" : "outline"}
       disabled={disabled || hint === "transcribing"}
       icon={recording ? <Square className="size-4" /> : <Mic className="size-4" />}
       // a long press neither scrolls the page nor opens the phone's menu

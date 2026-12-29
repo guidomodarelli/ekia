@@ -128,12 +128,15 @@ describe.each(Object.entries(BROWSERS))("Dictar indicaciones en %s", (name, engi
         const id = `20261229-6${tag}${String(width).padStart(4, "0")}`;
         await openScript(page, id);
 
+        await micOf(page).click({ trial: true });
         const mic = (await micOf(page).boundingBox())!;
         await page.mouse.move(mic.x + mic.width / 2, mic.y + mic.height / 2);
         await page.mouse.down();
         await chatOf(page).getByText("Decile a Faro qué necesitás. Soltá cuando termines.").waitFor();
         await chatOf(page).getByText("Reloop pasa el audio a texto con Cloudflare y no lo guarda.").waitFor();
-        await expect.poll(() => chatOf(page).getByRole("timer").textContent(), { message: `${lost}` }).toBe("0:01");
+        await expect
+          .poll(() => chatOf(page).getByRole("timer").textContent(), { message: `${lost}`, timeout: 3500 })
+          .toBe("0:01");
         await fits(page);
         if (SHOT) await page.screenshot({ path: `${SHOT}/dictate-${name}-${width}.png` });
         await page.mouse.up();
@@ -267,9 +270,7 @@ describe.each(Object.entries(BROWSERS))("Dictar indicaciones en %s", (name, engi
       await openScript(page, id);
       await boxOf(page).fill("Acortá el cierre");
       await micOf(page).click();
-      await chatOf(page)
-        .getByText(/^No (hay permiso para usar el|encontré un) micrófono\./)
-        .waitFor();
+      await page.getByText(/^No (hay permiso para usar el|encontré un) micrófono\./).waitFor();
       if (SHOT) await page.screenshot({ path: `${SHOT}/dictate-denied-${name}.png` });
       expect(await boxOf(page).inputValue(), `${lost}`).toBe("Acortá el cierre");
       await boxOf(page).press("End");

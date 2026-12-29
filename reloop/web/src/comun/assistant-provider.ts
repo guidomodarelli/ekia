@@ -1,5 +1,5 @@
 /** Motores locales que Faro puede usar. Cada uno requiere su propia sesión. */
-export const ASSISTANT_PROVIDERS = { claude: "Claude", codex: "ChatGPT (Codex)" } as const;
+export const ASSISTANT_PROVIDERS = { codex: "ChatGPT", claude: "Claude" } as const;
 export type AssistantProvider = keyof typeof ASSISTANT_PROVIDERS;
 export type WatchUpdate = { enabled: boolean } | { provider: AssistantProvider };
 

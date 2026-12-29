@@ -3,6 +3,7 @@
  * the component when it changes, and it stops (and stops listening to ⌃) when the component leaves.
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { notify } from "../../ui/toaster.tsx";
 import {
   createDictation,
   listenToControlKey,
@@ -30,11 +31,11 @@ export interface DictationState {
  * @param controlKey whether ⌃ Control also dictates (the computer's composer).
  * @returns the state and the actions.
  */
-export function useDictation(options: DictationOptions, controlKey = false): DictationState {
-  const [dictation] = useState(() => createDictation(options));
+export function useDictation(options: Omit<DictationOptions, "notify">, controlKey = false): DictationState {
+  const [dictation] = useState(() => createDictation({ ...options, notify: notify.dictation }));
   // After each render, the dictation uses that render's options (the text the composer has now).
   useEffect(() => {
-    dictation.setOptions(options);
+    dictation.setOptions({ ...options, notify: notify.dictation });
   });
   const recording = useSyncExternalStore(dictation.subscribe, dictation.recording);
   const hint = useSyncExternalStore(dictation.subscribe, dictation.hint);

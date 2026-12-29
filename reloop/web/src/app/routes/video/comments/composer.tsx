@@ -75,7 +75,6 @@ export function Composer() {
         if (review.state().draft.tin == null) review.updateDraft({ tin: review.playback.state().currentTime });
       },
       transcribe: async (audio) => (await review.calls.dictate(audio)).text ?? "",
-      notify: (text) => review.toast(text, 4000),
     },
     true,
   );

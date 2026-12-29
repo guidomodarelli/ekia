@@ -124,32 +124,100 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
         };
 
         await page.goto(`${app.url}/preproduction#/g/${first}`);
-        await boxOf(page).fill("¿Se entiende el principio?");
+        const align =
+          "ERROR: el campo y las acciones tienen alturas distintas. POR QUÉ: la fila debe ser uniforme con una línea. " +
+          "CÓMO: revisá el tamaño compacto en dictated-box.tsx.";
+        const box = boxOf(page);
+        await box.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        const singleLine = (await box.boundingBox())!;
+        for (const actionName of [/Dictar/, "Mandar"]) {
+          const action = (await chatOf(page).getByRole("button", { name: actionName }).boundingBox())!;
+          expect(action.height, `${align}`).toBe(singleLine.height);
+          expect(action.y, `${align}`).toBe(singleLine.y);
+        }
+        const stable =
+          "ERROR: Faro o las acciones saltan entre estados. POR QUÉ: el siguiente clic cambia de destino. " +
+          "CÓMO: revisá el espacio del selector en dictated-box.tsx y la posición en attentive-dock/install.ts.";
+        const faro = page.locator("[data-atento-abrir]");
+        const mic = chatOf(page).getByRole("button", { name: /Dictar/ });
+        const submit = chatOf(page).getByRole("button", { name: "Mandar" });
+        const start = (await submit.boundingBox())!;
+        const microphone = (await mic.boundingBox())!;
+        const anchored = async () => {
+          const selector = (await faro.boundingBox())!;
+          const field = (await box.boundingBox())!;
+          const right = (await submit.boundingBox())!;
+          const dictate = (await mic.boundingBox())!;
+          return Math.max(
+            Math.abs(selector.y - singleLine.y),
+            Math.abs(selector.height - singleLine.height),
+            Math.abs(field.x - singleLine.x),
+            Math.abs(field.width - singleLine.width),
+            selector.x + selector.width - field.x,
+            Math.abs(right.x - start.x),
+            Math.abs(right.y - start.y),
+            Math.abs(dictate.x - microphone.x),
+          );
+        };
+        await expect.poll(() => anchored(), { message: stable }).toBeLessThanOrEqual(1);
+        await box.fill("¿Se entiende el principio?");
         await send(page);
         const chat = chatOf(page);
         const cancel = chat.getByRole("button", { name: "Cancelar" });
         await cancel.waitFor();
-        expect(await chat.getByRole("button", { name: "Mandar" }).count(), `${crowded}`).toBe(0);
-        expect(await bottomOf(cancel), `${crowded}`).toBe(await bottomOf(boxOf(page)));
-        await chat.getByRole("button", { name: "Conversación (1)" }).click();
+        const beforeTyping = await cancel.boundingBox();
+        await box.fill("A");
+        expect(await cancel.boundingBox(), `${stable}`).toEqual(beforeTyping);
+        expect(await anchored(), `${stable}`).toBeLessThanOrEqual(1);
+        expect(await submit.isEnabled(), `${stable}`).toBe(true);
+        await box.fill("");
+        expect(await cancel.boundingBox(), `${stable}`).toEqual(beforeTyping);
+        expect(await anchored(), `${stable}`).toBeLessThanOrEqual(1);
+        expect(await submit.isDisabled(), `${stable}`).toBe(true);
+        await chat.getByRole("button", { name: "Ver conversación (1)" }).click();
         await page.request.post(`${app.url}/api/preproduction/scripts/${first}/chat/reply`, {
           data: { answers: (await scriptChat(page, first))[0]!.id, message: "Sí, se entiende." },
         });
         await chatOf(page).getByText("Sí, se entiende.").waitFor({ timeout: 15_000 });
 
-        await chat.getByRole("button", { name: "Plegar" }).press("Enter");
+        await chat.getByRole("button", { name: "Última respuesta" }).press("Enter");
+        expect(await anchored(), `${stable}`).toBeLessThanOrEqual(1);
         await boxOf(page).fill("Borrador del primero");
         const minimize = chat.getByRole("button", { name: "Minimizar la última respuesta" });
         const restore = chat.getByRole("button", { name: "Mostrar la última respuesta" });
         const answer = chat.getByRole("group", { name: "Última respuesta de Faro" });
         const height = (await chat.boundingBox())!.height;
+        const misplaced =
+          "ERROR: minimizar o restaurar quedó entre otros controles. POR QUÉ: se pierde la posición esperada al plegar. " +
+          "CÓMO: mantené ambas acciones en el extremo derecho de la cabecera en document-chat.tsx.";
+        const corner = (await minimize.boundingBox())!;
+        const bounds = (await chat.boundingBox())!;
+        expect(corner.x + corner.width, `${misplaced}`).toBeCloseTo(bounds.x + bounds.width, 0);
         await minimize.press("Enter");
+        expect((await restore.boundingBox())!.x, `${misplaced}`).toBeCloseTo(corner.x, 0);
         expect(await answer.isVisible(), `${crowded}`).toBe(false);
         expect((await chat.boundingBox())!.height, `${crowded}`).toBeLessThan(height);
         expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Borrador del primero");
+        const history = chat.getByRole("button", { name: "Ver conversación (2)" });
+        expect(await history.isVisible(), `${misplaced}`).toBe(false);
+        const toggle = page.locator("[data-atento-abrir]");
+        await toggle.click();
+        const panel = page.locator("[data-atento-panel]");
+        await panel.waitFor();
+        const rect = (await panel.boundingBox())!;
+        expect(rect.x, `${covered}`).toBeGreaterThanOrEqual(0);
+        expect(rect.x + rect.width, `${covered}`).toBeLessThanOrEqual(viewport.width);
+        await toggle.click();
         await restore.press("Space");
         expect(await answer.getByText("Sí, se entiende.").isVisible(), `${mixed}`).toBe(true);
-        await chat.getByRole("button", { name: "Conversación (2)" }).click();
+        await history.click();
+        await chat.getByRole("button", { name: "Minimizar la conversación" }).press("Enter");
+        expect(await chat.getByRole("list", { name: "Conversación con Faro" }).isVisible(), `${misplaced}`).toBe(false);
+        await restore.press("Space");
+        expect(await answer.isVisible(), `${misplaced}`).toBe(true);
+        expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Borrador del primero");
+        await history.click();
 
         await select(page.getByText(LINES[11]!, { exact: true }).first());
         await chatOf(page).getByText(`«${LINES[11]}»`).waitFor();
@@ -177,7 +245,7 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
         const keepsFirst = async () => {
           await chatOf(page).getByText("el primero", { exact: true }).waitFor();
           await chatOf(page).getByText("Sí, se entiende.").waitFor();
-          await chatOf(page).getByRole("button", { name: "Plegar" }).waitFor();
+          await chatOf(page).getByRole("button", { name: "Última respuesta" }).waitFor();
           await chatOf(page).getByText(`«${LINES[11]}»`).waitFor();
           expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Borrador del primero");
           await expect.poll(() => scrollTop(page), { message: mixed, timeout: 10_000 }).toBe(500);
@@ -221,14 +289,14 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       await talk(one);
       await boxOf(page).fill("Para la uno");
       await send(page);
-      await chatOf(page).getByRole("button", { name: "Conversación (1)" }).waitFor();
+      await chatOf(page).getByRole("button", { name: "Ver conversación (1)" }).waitFor();
       await boxOf(page).fill("Borrador de la uno");
       await talk(two);
       await chatOf(page).getByText(two, { exact: true }).waitFor();
       expect(await boxOf(page).inputValue(), `${mixed}`).toBe("");
       expect(
         await chatOf(page)
-          .getByRole("button", { name: /^Conversación/ })
+          .getByRole("button", { name: /^Ver conversación/ })
           .count(),
         `${mixed}`,
       ).toBe(0);
@@ -237,7 +305,7 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       await chatOf(page).getByText(two, { exact: true }).waitFor();
       expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Borrador de la dos");
       await talk(one);
-      await chatOf(page).getByRole("button", { name: "Conversación (1)" }).waitFor();
+      await chatOf(page).getByRole("button", { name: "Ver conversación (1)" }).waitFor();
       expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Borrador de la uno");
 
       // the list keeps its place, reloading or coming back from another page
@@ -474,9 +542,9 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       // choosing another assistant does not hand it over
       await choose(page, "codex");
       await page.reload();
-      await chatOf(page).getByText("Se lo mandaste a Claude y ahora Faro usa ChatGPT (Codex).").waitFor();
+      await chatOf(page).getByText("Se lo mandaste a Claude y ahora Faro usa ChatGPT.").waitFor();
       expect((await scriptChat(page, id))[0]!.provider, `${resent}`).toBe("claude");
-      await chatOf(page).getByRole("button", { name: "Pedírselo a ChatGPT (Codex)" }).press("Enter");
+      await chatOf(page).getByRole("button", { name: "Pedírselo a ChatGPT" }).press("Enter");
       await expect.poll(async () => (await scriptChat(page, id))[0]!.provider, { message: resent }).toBe("codex");
 
       // a key on a button that waits for the last request does nothing
@@ -490,7 +558,7 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       await press("Cancelar");
       await chatOf(page).getByText("Cancelaste este mensaje.").waitFor();
       expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Otro pedido");
-      await press("Pedírselo a ChatGPT (Codex)");
+      await press("Pedírselo a ChatGPT");
       await chatOf(page).getByRole("button", { name: "Cancelar" }).waitFor();
       expect(await scriptChat(page, id), `${resent}`).toHaveLength(1);
       await choose(page, "claude");
@@ -524,10 +592,18 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       const model = chatOf(page).getByRole("button", { name: "gpt-6.3-astra solicitado" });
       await model.waitFor();
       const title = chatOf(page).getByText("modelo de la respuesta", { exact: true });
-      const metadata = chatOf(page).getByText("Codex", { exact: true });
+      const metadata = chatOf(page).getByText("ChatGPT", { exact: true });
       await expect.poll(() => metadata.isVisible(), { message: crowded }).toBe(true);
       expect(await metadata.evaluate((element) => element.scrollWidth <= element.clientWidth), `${crowded}`).toBe(true);
       const minimize = chatOf(page).getByRole("button", { name: "Minimizar la última respuesta" });
+      const box = boxOf(page);
+      const sendButton = chatOf(page).getByRole("button", { name: "Mandar" });
+      const rowHeight = (await sendButton.boundingBox())!.height;
+      expect((await box.boundingBox())!.height, `${crowded}`).toBe(rowHeight);
+      await box.fill("Primera línea\nSegunda línea");
+      expect((await box.boundingBox())!.height, `${crowded}`).toBeGreaterThan(rowHeight);
+      expect(await bottomOf(sendButton), `${crowded}`).toBe(await bottomOf(box));
+      await box.fill("");
       const detailsBox = (await metadata.boundingBox())!;
       expect((await minimize.boundingBox())!.height, `${crowded}`).toBeGreaterThanOrEqual(40);
       expect((await title.boundingBox())!.width, `${crowded}`).toBeGreaterThan(0);
@@ -542,7 +618,7 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       await details.waitFor({ state: "hidden" });
       await page.setViewportSize(COMPUTER);
       await expect.poll(async () => (await title.boundingBox())?.width, { message: crowded }).toBeLessThanOrEqual(1);
-      await chatOf(page).getByRole("button", { name: "Conversación (2)" }).click();
+      await chatOf(page).getByRole("button", { name: "Ver conversación (2)" }).click();
       expect(await model.count(), `${attribution}`).toBe(1);
       await model.click();
       await details.waitFor();

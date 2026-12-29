@@ -73,7 +73,7 @@ async function answerWithOptions(page: Page, id: string): Promise<void> {
   });
   expect(replied.status(), `${issue}`).toBe(200);
   await chatOf(page).getByText("Dos caminos.").waitFor({ timeout: 15_000 });
-  await chatOf(page).getByRole("button", { name: /^Ver / }).waitFor();
+  await chatOf(page).getByRole("button", { name: "Ver el cambio", exact: true }).waitFor();
 }
 
 describe.each(Object.entries(BROWSERS))("Los atajos y comandos en %s", (name, engine) => {
@@ -147,7 +147,7 @@ describe.each(Object.entries(BROWSERS))("Los atajos y comandos en %s", (name, en
       expect(await versionsOf(page).count(), `${issue}`).toBe(0);
       // a button that opens a menu keeps its arrows, so the focus goes to one that does not
       await chatOf(page)
-        .getByRole("button", { name: /^Conversación/ })
+        .getByRole("button", { name: /^Ver conversación/ })
         .focus();
       await page.keyboard.press("Alt+ArrowDown");
       const option = versionsOf(page).getByRole("status", { name: /^Opción/ });
@@ -196,7 +196,7 @@ describe.each(Object.entries(BROWSERS))("Los atajos y comandos en %s", (name, en
       await chatOf(page).getByRole("button", { name: "Mandar" }).tap();
       await modeIs(page, "Automático");
       await answerWithOptions(page, id);
-      await chatOf(page).getByRole("button", { name: /^Ver / }).tap();
+      await chatOf(page).getByRole("button", { name: "Ver el cambio", exact: true }).tap();
       const option = versionsOf(page).getByRole("status", { name: /^Opción/ });
       const first = await option.innerText();
       await versionsOf(page).getByRole("button", { name: "Opción siguiente" }).tap();

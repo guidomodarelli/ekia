@@ -384,6 +384,14 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
 
       const description = page.getByRole("textbox", { name: "Descripción de la publicación" });
       if (!(await description.isVisible())) await page.getByRole("tab", { name: /Descripción/ }).click();
+      const copy = page.getByRole("button", { name: "Copiar descripción" });
+      const button = (await copy.boundingBox())!;
+      const field = (await description.boundingBox())!;
+      const placement =
+        "ERROR: copiar quedó lejos de la pestaña. POR QUÉ: obliga a recorrer toda la descripción. " +
+        "CÓMO: ubicá la acción arriba a la derecha en copyable-text.tsx.";
+      expect(button.y + button.height, `${placement}`).toBeLessThanOrEqual(field.y);
+      expect(button.x + button.width, `${placement}`).toBeCloseTo(field.x + field.width, 0);
       await description.focus();
       await page.keyboard.press("Control+End");
       await page.keyboard.type(" Cambia la hora.");

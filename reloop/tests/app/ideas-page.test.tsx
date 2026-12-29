@@ -540,7 +540,7 @@ describe("the ideas page", () => {
         },
       ]);
       await waitFor(() => expect(messageBox().value).toBe(""));
-      fireEvent.click(within(chat()).getByRole("button", { name: "Conversación (1)" }));
+      fireEvent.click(within(chat()).getByRole("button", { name: "Ver conversación (1)" }));
       expect(within(conversation()).getByText("que el vago esté comiendo papas fritas")).toBeTruthy();
     });
 

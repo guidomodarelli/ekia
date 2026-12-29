@@ -7,14 +7,10 @@ import { useRef, type ReactNode } from "react";
 import { Mic, Square } from "lucide-react";
 import { IconButton } from "../../../ui/button.tsx";
 import { AutoGrowTextarea, TextInput } from "../../../ui/fields.tsx";
-import { notify } from "../../../ui/toaster.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { useDictation } from "../../lib/use-dictation.ts";
 import type { Idea, IdeaDraft } from "../../api/queries/ideas.ts";
 import { isRawIdea, parseTags, tagsText } from "./ideas-model.ts";
-
-/** How long a dictation notice (no microphone, not understood) stays. */
-const DICTATION_TOAST_MS = 6000;
 
 /** What the boxes hold: the tags as typed, so a comma being written is not lost. */
 export interface IdeaFieldsValue {
@@ -71,7 +67,6 @@ export function IdeaFields({
     onStart: () => undefined,
     transcribe: async (audio) =>
       (await api.call(api.rpc.api.dictate.$post(undefined, { init: { body: audio } }))).text ?? "",
-    notify: (text) => notify.info(text, DICTATION_TOAST_MS),
   });
   const dictateLabel = dictation.recording
     ? "Terminar de dictar"

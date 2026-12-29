@@ -1,5 +1,5 @@
 /**
- * Reloop's short notices at the bottom of the screen, on Sonner (ReUI's toaster, `reui/sonner.tsx`, with its look as it
+ * Reloop's short notices, on Sonner (ReUI's toaster, `reui/sonner.tsx`, with its look as it
  * is). One `<Toaster />`
  * goes in the app's layout; the pages call {@link notify}:
  *
@@ -15,10 +15,19 @@ import { useCompactLayout } from "./responsive.ts";
 import { Toaster as ReuiToaster } from "./reui/sonner.tsx";
 
 /** How long each kind of notice stays. */
-export const NOTICE_DURATION_MS = { info: 2600, undo: 8000 } as const;
+export const NOTICE_DURATION_MS = { info: 2600, undo: 8000, dictation: 6000 } as const;
 
 /** What the pages call to show a notice. */
 export const notify = {
+  /** Keep the editor free and let the person dismiss a dictation failure before it expires. */
+  dictation(text: string): void {
+    toast.error(text, {
+      id: "dictation",
+      position: "top-right",
+      closeButton: true,
+      duration: NOTICE_DURATION_MS.dictation,
+    });
+  },
   /**
    * Something that went well.
    *
@@ -119,6 +128,14 @@ export function Toaster() {
       offset={onTop ? { top: TOP_OFFSET } : { bottom: raised ? 96 : 24 }}
       mobileOffset={onTop ? { top: TOP_OFFSET } : { bottom: raised ? 96 : 16 }}
       containerAriaLabel="Avisos"
+      toastOptions={{
+        closeButtonAriaLabel: "Cerrar aviso",
+        classNames: {
+          toast: "cn-toast",
+          closeButton:
+            "static! order-last -my-2 -mr-2 ml-auto size-10! shrink-0 transform-none! border-0! bg-transparent! hover:bg-muted! [&_svg]:size-4!",
+        },
+      }}
     />
   );
 }

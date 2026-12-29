@@ -1105,7 +1105,12 @@ export function ScriptEditor({
           </div>
         ) : null}
         <ol className="m-0 mt-4 grid list-none gap-3.5 p-0" aria-label="Tu guion" inert={moving} aria-busy={moving}>
-          <OptionBlock key={`hook-${opening.key}`} order={hookOrder} index={0} className={LINE_GRID}>
+          <OptionBlock
+            key={`hook-${opening.key}`}
+            order={hookOrder}
+            index={0}
+            className={cn(LINE_GRID, "group/phrase")}
+          >
             <LineTime start={startOf(0)} labeled />
             <div className="min-w-0">
               {versions.length > 1 ? (
@@ -1173,7 +1178,7 @@ export function ScriptEditor({
                       key={row.key}
                       order={hookOrder}
                       index={index + 1}
-                      className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1"
+                      className="group/phrase grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1"
                     >
                       <div className="min-w-0">
                         <OptionLabel
@@ -1263,7 +1268,7 @@ export function ScriptEditor({
             </Collapsible>
           </li>
           {partHtml.map((html, index) => (
-            <li key={index} className={LINE_GRID}>
+            <li key={index} className={cn(LINE_GRID, "group/phrase")}>
               <LineTime start={startOf(index + 1)} />
               <div className="min-w-0">
                 <PhraseWithCamera
@@ -1295,7 +1300,12 @@ export function ScriptEditor({
             </li>
           ))}
           {shortText && !closings.chosen && !lineTexts.closing ? null : (
-            <OptionBlock key={`closing-${closings.key}`} order={closingOrder} index={0} className={LINE_GRID}>
+            <OptionBlock
+              key={`closing-${closings.key}`}
+              order={closingOrder}
+              index={0}
+              className={cn(LINE_GRID, "group/phrase")}
+            >
               <LineTime start={startOf(partHtml.length + 1)} labeled />
               <div className="min-w-0">
                 <OptionLabel order={closingOrder} index={0} name={closing.name} />
@@ -1343,7 +1353,7 @@ export function ScriptEditor({
                       order={closingOrder}
                       index={index + 1}
                       key={`${closings.key}-${index}`}
-                      className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3"
+                      className="group/phrase grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3"
                     >
                       <div className="min-w-0">
                         {closingOrder ? (

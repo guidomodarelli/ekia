@@ -195,7 +195,7 @@ describe.each(Object.entries(BROWSERS))("Los modos del chat en %s", (name, engin
       await answer("¿Qué parte querés cambiar?", { clarify: true });
       expect(await last.innerText(), `${issue}`).toContain("necesita una precisión");
       expect(await last.innerText(), `${issue}`).not.toContain("opinión informal");
-      await chatOf(page).getByRole("button", { name: "Conversación (4)" }).click();
+      await chatOf(page).getByRole("button", { name: "Ver conversación (4)" }).click();
       const talk = chatOf(page).getByRole("list", { name: "Conversación con Faro" });
       expect(await talk.getByText("· Criticar").count(), `${issue}`).toBe(1);
     } finally {

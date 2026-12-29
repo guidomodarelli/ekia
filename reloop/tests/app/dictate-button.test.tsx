@@ -23,7 +23,6 @@ function Box() {
     target: () => ({ read: () => "", write: () => undefined }),
     onStart: () => undefined,
     transcribe: async () => "",
-    notify: () => undefined,
   });
   return (
     <TooltipProvider>

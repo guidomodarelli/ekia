@@ -6,6 +6,7 @@
  * its steps, the link). It paints what `describeDock` says each time the store hears Reloop. Every text from outside
  * (titles, steps, reasons) goes in as plain text.
  */
+import codex from "../comun/faro-codex.json";
 import { DOCK_TEXTS, attentiveTurnedOnMessage } from "../comun/attentive-status";
 import { ASSISTANT_PROVIDERS, isAssistantProvider, providerOf, type WatchUpdate } from "../comun/assistant-provider";
 import { type DockDescription, type DockItem, describeDock } from "./model";
@@ -44,6 +45,10 @@ export interface AttentiveDock {
   size(): DockSize;
 }
 
+const codexModel = codex.model.replace(/^gpt-/, "GPT-").replace(/-astra$/, " Astra");
+const codexEffort = codex.effort === "medium" ? "medio" : codex.effort;
+const codexDetail = ` <small>(${codexModel} · esfuerzo ${codexEffort})</small>`;
+
 const PANEL_ID = `${DOCK_ROOT_ID}-panel`;
 /** The switch, in the bar and (when only the light fits) in the panel's header: one shows at a time. */
 const SWITCH = `<button type="button" class="fa-sw" role="switch" aria-checked="false" aria-label="${DOCK_TEXTS.nombre}" data-atento-switch><span class="fa-pista" aria-hidden="true"><i></i></span></button>`;
@@ -56,7 +61,7 @@ const SKELETON = `
     <div>${Object.entries(ASSISTANT_PROVIDERS)
       .map(
         ([value, label]) =>
-          `<label><input type="radio" name="faro-provider" value="${value}"><span>${label}</span></label>`,
+          `<label><input type="radio" name="faro-provider" value="${value}"><span>${label}${value === "codex" ? codexDetail : ""}</span></label>`,
       )
       .join("")}</div>
   </fieldset>
@@ -214,7 +219,7 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
       choice.setAttribute("aria-disabled", String(saving));
     }
     const shown = response?.working ? response.workingProvider : provider;
-    const engine = providers.hidden || !shown ? "" : shown === "codex" ? "Codex" : "Claude";
+    const engine = providers.hidden || !shown ? "" : ASSISTANT_PROVIDERS[shown];
     const prefix = engine ? `${status} · ` : status;
     $<HTMLElement>(".fa-status").hidden = idle && !engine;
     $(".fa-state").textContent = idle ? "" : prefix;
@@ -258,7 +263,13 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     toggle.setAttribute("aria-expanded", "false");
     if (focusButton) toggle.focus();
   }
-  toggle.addEventListener("click", () => (isOpen() ? close() : open()));
+  toggle.addEventListener("click", (event) => {
+    if (isOpen()) return close();
+    open();
+    // The panel precedes the trigger in the tab order. Enter and Space should take the user inside.
+    if (event.detail === 0 && !providers.hidden)
+      choices.find((choice) => choice.checked)?.focus({ preventScroll: true });
+  });
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === "Escape") hideTooltip();
     if (event.key === "Escape" && isOpen()) close(true);
@@ -325,6 +336,7 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     },
     moveLeftTo(right) {
       root.style.right = right === null ? "" : `${Math.round(right)}px`;
+      root.style.setProperty("--fa-right", root.style.right);
     },
     setSize(size) {
       root.classList.toggle(DOCK_SIZE_CLASSES.light, size === "light" || size === "hidden"); // hidden keeps the light's place
