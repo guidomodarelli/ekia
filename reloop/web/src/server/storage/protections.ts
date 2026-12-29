@@ -18,9 +18,9 @@ import { textFields } from "../../comun/document-selection.ts";
 import type { DocumentKind, RevisionContent } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
+import { changeJson, readJson } from "./stored-json.ts";
 
 const PROTECTIONS = "history/protections/";
-const WRITE_ATTEMPTS = 12;
 /** The document is not broken nor outdated: something in it is locked. */
 const LOCKED = 423;
 
@@ -33,14 +33,13 @@ const MISSING_PROTECTION = "Esa protección ya no está.";
 
 const keyOf = (kind: DocumentKind, id: string) => `${PROTECTIONS}${kind}/${id}.json`;
 
-async function snapshot(env: Bindings, kind: DocumentKind, id: string) {
-  const stored = await env.VIDEOS.get(keyOf(kind, id));
-  const protections = stored ? (await stored.json<{ protections: Protection[] }>()).protections : [];
-  return { protections, etag: stored?.etag };
+interface Stored {
+  protections: Protection[];
 }
+const NONE: Stored = { protections: [] };
 
 export const readProtections = async (env: Bindings, kind: DocumentKind, id: string): Promise<Protection[]> =>
-  (await snapshot(env, kind, id)).protections;
+  (await readJson(env, keyOf(kind, id), NONE)).protections;
 
 /** Changes the list over the newest one. `change` returns the same list to leave it as it is. */
 async function changeProtections(
@@ -49,19 +48,11 @@ async function changeProtections(
   id: string,
   change: (protections: Protection[]) => Protection[],
 ): Promise<Protection[]> {
-  for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
-    const { protections, etag } = await snapshot(env, kind, id);
-    const next = change(protections);
-    if (next === protections) return protections;
-    const written = await env.VIDEOS.put(keyOf(kind, id), JSON.stringify({ protections: next }), {
-      httpMetadata: { contentType: "application/json" },
-      onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: "*" },
-    });
-    if (written) return next;
-  }
-  throw new Error(
-    `changeProtections: no se pudo guardar ${keyOf(kind, id)} después de ${WRITE_ATTEMPTS} intentos (demasiados cambios a la vez)`,
-  );
+  const saved = await changeJson(env, keyOf(kind, id), NONE, (stored) => {
+    const protections = change(stored.protections);
+    return protections === stored.protections ? stored : { protections };
+  });
+  return saved.protections;
 }
 
 /** The protection as it was sent, checked against the text of now. */

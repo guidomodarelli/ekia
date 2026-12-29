@@ -1,0 +1,217 @@
+/** The comments about the words of a document (`history/comments/<kind>/<id>.json`), apart from its text. */
+import { isContentId } from "../../comun/content-id.ts";
+import { MAX_QUOTE_LENGTH } from "../../comun/document-chat.ts";
+import {
+  isChangeIn,
+  MAX_COMMENT_LENGTH,
+  MAX_COMMENTS,
+  type AddressedComments,
+  type CommentReply,
+  type DocumentComment,
+} from "../../comun/document-comments.ts";
+import type { DocumentKind, Revision, RevisionAuthor } from "../../comun/revisions.ts";
+import type { Bindings } from "../env.ts";
+import { fail } from "../http.ts";
+import { settledPlace, type TalkedDocument } from "./document-chat.ts";
+import { changeJson, readJson } from "./stored-json.ts";
+
+const COMMENTS = "history/comments/";
+const NOT_A_COMMENT = "Elegí en el texto lo que querés comentar.";
+const EMPTY_COMMENT = "Escribí el comentario antes de guardarlo.";
+const LONG_COMMENT = `El comentario puede tener hasta ${MAX_COMMENT_LENGTH} caracteres.`;
+const LONG_QUOTE = `Elegí un fragmento de hasta ${MAX_QUOTE_LENGTH} caracteres para comentarlo.`;
+const TOO_MANY = `Van hasta ${MAX_COMMENTS} comentarios por documento. Borrá alguno que ya no haga falta.`;
+const MISSING_COMMENT = "Ese comentario ya no está. Actualizá la página.";
+const NOT_AN_EDIT = "Mandá el texto del comentario (text) o si está resuelto (resolved).";
+
+const keyOf = (kind: DocumentKind, id: string) => `${COMMENTS}${kind}/${id}.json`;
+
+interface Stored {
+  comments: DocumentComment[];
+}
+const NONE: Stored = { comments: [] };
+
+export const readComments = async (env: Bindings, kind: DocumentKind, id: string): Promise<DocumentComment[]> =>
+  (await readJson(env, keyOf(kind, id), NONE)).comments;
+
+/** Changes the list over the newest one. `change` returns the same list to leave it as it is. */
+async function changeComments(
+  env: Bindings,
+  kind: DocumentKind,
+  id: string,
+  change: (comments: DocumentComment[]) => DocumentComment[],
+): Promise<DocumentComment[]> {
+  const saved = await changeJson(env, keyOf(kind, id), NONE, (stored) => {
+    const comments = change(stored.comments);
+    return comments === stored.comments ? stored : { comments };
+  });
+  return saved.comments;
+}
+
+function checkedText(sent: unknown): string {
+  const text = typeof sent === "string" ? sent.replaceAll("\r\n", "\n").trim() : "";
+  if (!text) return fail(400, EMPTY_COMMENT);
+  return text.length > MAX_COMMENT_LENGTH ? fail(400, LONG_COMMENT) : text;
+}
+
+const checkedId = (sent: unknown): string =>
+  typeof sent === "string" && isContentId(sent) ? sent : fail(400, NOT_A_COMMENT);
+
+/**
+ * Adds a comment about some words of the text of now. The same one sent twice stays once.
+ *
+ * @param version gives the version with that text. It is asked for last: a refused comment leaves none behind.
+ * @throws a 409 when the words are not there any more.
+ */
+export async function addComment(
+  env: Bindings,
+  document: TalkedDocument & { id: string },
+  sent: Record<string, unknown>,
+  author: RevisionAuthor,
+  version: () => Promise<number>,
+): Promise<DocumentComment[]> {
+  const { kind, id: documentId } = document;
+  const id = checkedId(sent.id);
+  const known = await readComments(env, kind, documentId);
+  if (known.some((comment) => comment.id === id)) return known;
+  if (known.length >= MAX_COMMENTS) return fail(409, TOO_MANY);
+  const text = checkedText(sent.text);
+  const quote = typeof sent.quote === "string" ? sent.quote.trim() : "";
+  if (!quote) return fail(400, NOT_A_COMMENT);
+  if (quote.length > MAX_QUOTE_LENGTH) return fail(400, LONG_QUOTE);
+  const place = settledPlace(document, quote, sent.place);
+  const at = new Date().toISOString();
+  const comment = { id, author, text, at, quote, place, revision: await version(), replies: [] };
+  return await changeComments(env, kind, documentId, (comments) =>
+    comments.some((one) => one.id === id) ? comments : [...comments, comment],
+  );
+}
+
+/** Changes one comment. @throws a 404 when it is not there. */
+const changeComment = (
+  env: Bindings,
+  kind: DocumentKind,
+  id: string,
+  commentId: string,
+  change: (comment: DocumentComment) => DocumentComment,
+) =>
+  changeComments(env, kind, id, (comments) => {
+    const known = comments.find((comment) => comment.id === commentId) ?? fail(404, MISSING_COMMENT);
+    const next = change(known);
+    return next === known ? comments : comments.map((comment) => (comment === known ? next : comment));
+  });
+
+export function replyToComment(
+  env: Bindings,
+  kind: DocumentKind,
+  id: string,
+  commentId: string,
+  sent: Record<string, unknown>,
+  author: RevisionAuthor,
+): Promise<DocumentComment[]> {
+  const reply: CommentReply = {
+    id: checkedId(sent.id),
+    author,
+    text: checkedText(sent.text),
+    at: new Date().toISOString(),
+  };
+  return changeComment(env, kind, id, commentId, (comment) =>
+    comment.replies.some((known) => known.id === reply.id)
+      ? comment
+      : { ...comment, replies: [...comment.replies, reply] },
+  );
+}
+
+/** Writes it again, or resolves or opens it by hand. */
+export function editComment(
+  env: Bindings,
+  kind: DocumentKind,
+  id: string,
+  commentId: string,
+  sent: Record<string, unknown>,
+): Promise<DocumentComment[]> {
+  if (typeof sent.resolved === "boolean") {
+    const { resolved } = sent;
+    return changeComment(env, kind, id, commentId, (comment) => {
+      if (!!comment.resolved === resolved) return comment;
+      const { resolved: _resolved, ...open } = comment;
+      return resolved ? { ...open, resolved: { at: new Date().toISOString() } } : open;
+    });
+  }
+  if (sent.text === undefined) return fail(400, NOT_AN_EDIT);
+  const text = checkedText(sent.text);
+  return changeComment(env, kind, id, commentId, (comment) => (comment.text === text ? comment : { ...comment, text }));
+}
+
+/** @throws a 404 when it is not there. */
+export const removeComment = (env: Bindings, kind: DocumentKind, id: string, commentId: string) =>
+  changeComments(env, kind, id, (comments) => {
+    const left = comments.filter((comment) => comment.id !== commentId);
+    return left.length < comments.length ? left : fail(404, MISSING_COMMENT);
+  });
+
+/** What Faro says in the comments it leaves open. They stay open. */
+export async function replyToComments(
+  env: Bindings,
+  kind: DocumentKind,
+  id: string,
+  replies: ReadonlyMap<string, CommentReply>,
+): Promise<void> {
+  if (!replies.size) return;
+  await changeComments(env, kind, id, (comments) =>
+    comments.map((comment) => {
+      const reply = replies.get(comment.id);
+      return !reply || comment.replies.some((known) => known.id === reply.id)
+        ? comment
+        : { ...comment, replies: [...comment.replies, reply] };
+    }),
+  );
+}
+
+/** What a new version did with the comments. */
+export interface SettledComments {
+  resolved: number;
+  /** The ones the proposal answered with a change that stayed out. */
+  left: number;
+}
+
+/**
+ * Resolves the comments whose change went into a version. Bringing back a version from before opens again the ones whose
+ * change goes out with it. Repeating it leaves them the same.
+ *
+ * @param settled `addresses` of the accepted proposal, or the number of the version that was `restored`.
+ */
+export async function settleComments(
+  env: Bindings,
+  { document: { kind, id }, content, number }: Revision,
+  {
+    addresses = [],
+    restored = null,
+  }: { addresses?: readonly AddressedComments[] | undefined; restored?: number | null },
+): Promise<SettledComments> {
+  const changes = addresses.map(({ comments, change }) => ({
+    comments,
+    change,
+    done: isChangeIn(kind, content, change),
+  }));
+  const doneFor = new Map(
+    changes.flatMap(({ comments, change, done }) => (done ? comments.map((one) => [one, change] as const) : [])),
+  );
+  const left = new Set(changes.flatMap(({ comments }) => comments).filter((one) => !doneFor.has(one)));
+  const settled = await changeComments(env, kind, id, (comments) => {
+    const next = comments.map((comment) => {
+      const { resolved, ...open } = comment;
+      const change = doneFor.get(comment.id);
+      if (change && !resolved) return { ...open, resolved: { at: new Date().toISOString(), revision: number, change } };
+      const before = restored !== null && !!resolved?.revision && restored < resolved.revision;
+      return before && resolved.change && !isChangeIn(kind, content, resolved.change) ? open : comment;
+    });
+    return next.every((comment, index) => comment === comments[index]) ? comments : next;
+  });
+  return {
+    resolved: settled.filter((comment) => doneFor.has(comment.id) && comment.resolved).length,
+    left: settled.filter((comment) => left.has(comment.id) && !comment.resolved).length,
+  };
+}
+
+export const deleteComments = (env: Bindings, kind: DocumentKind, id: string) => env.VIDEOS.delete(keyOf(kind, id));

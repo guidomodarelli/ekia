@@ -18,6 +18,8 @@ import {
   type Revision,
   type RevisionContent,
 } from "../../comun/revisions.ts";
+import { locatedComments, type CommentDraft, type CommentEdit } from "../../comun/document-comments.ts";
+import { versionStamp } from "../../comun/document-selection.ts";
 import type { VersionMarkChange } from "../../comun/version-marks.ts";
 import type { Bindings, ReloopEnv } from "../env.ts";
 import { fail, isPlainObject, jsonBody, objectOrEmpty, sendJson } from "../http.ts";
@@ -31,6 +33,14 @@ import {
   pendingCandidates,
   readCandidate,
 } from "../storage/candidates.ts";
+import {
+  addComment,
+  editComment,
+  readComments,
+  removeComment,
+  replyToComment,
+  settleComments,
+} from "../storage/document-comments.ts";
 import { changeIdeas, MISSING_IDEA, readIdeas, type Idea } from "../storage/ideas.ts";
 import { isScriptId, type Script } from "../storage/preproduction.ts";
 import { wordsLost, type Protection, type ProtectionDraft } from "../../comun/protections.ts";
@@ -56,6 +66,8 @@ import { figuresOf } from "../storage/version-figures.ts";
 import { changeMark, checkedMark, readMarks } from "../storage/version-marks.ts";
 
 const MISSING_SCRIPT = "Ese guion no existe (¿lo borraste?)";
+const ONLY_THE_PERSON_SETTLES =
+  "Los comentarios los edita, resuelve y borra la persona. Contestá con reply y proponé el cambio.";
 const MISSING_CANDIDATE = "Esa propuesta no está. Volvé a abrir el historial.";
 const BEING_APPLIED = "Otra pestaña está sumando esta propuesta. Esperá un momento y volvé a intentar.";
 const DECIDED = "Esa propuesta ya se resolvió. Pedí otra si todavía la necesitás.";
@@ -100,6 +112,16 @@ function applyRequest(sent: Record<string, unknown>): ApplyRequest {
   if (sent.unlock !== undefined && !(Array.isArray(sent.unlock) && sent.unlock.every((id) => typeof id === "string")))
     fail(400, "Elegí qué protecciones desbloqueás.");
   return sent as unknown as ApplyRequest;
+}
+
+type Noted = { protections: DocumentHistory["protections"]; comments: DocumentHistory["comments"] };
+
+/** What was noted about the words of a document, with where they are now. */
+async function notedOn(env: Bindings, kind: DocumentKind, document: Idea | Script): Promise<Noted> {
+  const protections = await readProtections(env, kind, document.id);
+  const comments = await readComments(env, kind, document.id);
+  const content = contentOf(kind, document);
+  return { protections, comments: locatedComments(kind, content, versionStamp(kind, document), comments, protections) };
 }
 
 /** What a decision brings, read once: it never changes while the live document is written. */
@@ -220,7 +242,7 @@ export const historyRoutes = new Hono<ReloopEnv>()
         return mark ? { ...revision, mark } : revision;
       }),
       candidates: await pendingCandidates(c.env, kind, document.id),
-      protections: await readProtections(c.env, kind, document.id),
+      ...(await notedOn(c.env, kind, document)),
     };
     return sendJson(c, history);
   })
@@ -241,7 +263,13 @@ export const historyRoutes = new Hono<ReloopEnv>()
           at: new Date().toISOString(),
           revision: revision.number,
         });
-      return sendJson(c, { revision, document: live, lost });
+      const { source } = request;
+      const comments = await settleComments(c.env, revision, {
+        addresses:
+          "candidate" in source ? (await readCandidate(c.env, kind, id, source.candidate))?.addresses : undefined,
+        restored: "revision" in source ? source.revision : null,
+      });
+      return sendJson(c, { revision, document: live, lost, comments });
     };
     if (!request.preview) {
       const repeated =
@@ -372,6 +400,32 @@ export const historyRoutes = new Hono<ReloopEnv>()
     return sendJson(c, {
       protections: await removeProtection(c.env, kind, document.id, c.req.param("protection")),
     });
+  })
+  // what is noted about some words, apart from the text and from the reading of the whole script
+  .post("/api/history/:kind/:id/comments", jsonBody<CommentDraft>(), async (c) => {
+    const { kind, document, at } = await liveDocument(c);
+    const talked = { kind, id: document.id, content: contentOf(kind, document), stamp: versionStamp(kind, document) };
+    const version = async () => (await confirmRevision(c.env, kind, document, at)).number;
+    await addComment(c.env, talked, objectOrEmpty(c.req.valid("json")), signatureOf(c.req).author, version);
+    return sendJson(c, await notedOn(c.env, kind, document));
+  })
+  .post("/api/history/:kind/:id/comments/:comment/replies", jsonBody<{ id: string; text: string }>(), async (c) => {
+    const { kind, document } = await liveDocument(c);
+    const sent = objectOrEmpty(c.req.valid("json"));
+    await replyToComment(c.env, kind, document.id, c.req.param("comment"), sent, signatureOf(c.req).author);
+    return sendJson(c, await notedOn(c.env, kind, document));
+  })
+  .put("/api/history/:kind/:id/comments/:comment", jsonBody<CommentEdit>(), async (c) => {
+    const { kind, document } = await liveDocument(c);
+    if (signatureOf(c.req).author === "claude") fail(403, ONLY_THE_PERSON_SETTLES);
+    await editComment(c.env, kind, document.id, c.req.param("comment"), objectOrEmpty(c.req.valid("json")));
+    return sendJson(c, await notedOn(c.env, kind, document));
+  })
+  .delete("/api/history/:kind/:id/comments/:comment", async (c) => {
+    const { kind, document } = await liveDocument(c);
+    if (signatureOf(c.req).author === "claude") fail(403, ONLY_THE_PERSON_SETTLES);
+    await removeComment(c.env, kind, document.id, c.req.param("comment"));
+    return sendJson(c, await notedOn(c.env, kind, document));
   })
   // what the person writes about a version, never inside it
   .put("/api/history/:kind/:id/:number/mark", jsonBody<VersionMarkChange>(), async (c) => {

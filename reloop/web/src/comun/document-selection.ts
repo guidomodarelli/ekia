@@ -166,7 +166,12 @@ export function placesIn(text: string, words: string, { before, after }: Pick<Se
 }
 
 /** Every place of the document of now that could be the selected words. */
-function placesOf(kind: DocumentKind, content: RevisionContent, quote: string, place: SelectedPlace): FoundPlace[] {
+function placesOf(
+  kind: DocumentKind,
+  content: RevisionContent,
+  quote: string,
+  place: Pick<SelectedPlace, "before" | "after">,
+): FoundPlace[] {
   const words = readWords(quote);
   if (!words) return [];
   return textFields(kind, content).flatMap((field) => {
@@ -177,6 +182,27 @@ function placesOf(kind: DocumentKind, content: RevisionContent, quote: string, p
       const entity = syntax === "plain" ? null : ENTITY.exec(field.text.slice(last));
       return { field, from: reading.at[from]!, to: last + (entity?.[0].length ?? 1) };
     });
+  });
+}
+
+/** Every place of a document with those words, whatever is around, with what is. */
+export function wordPlaces(
+  kind: DocumentKind,
+  content: RevisionContent,
+  quote: string,
+): (FoundPlace & { before: string; after: string })[] {
+  const words = readWords(quote);
+  if (!words) return [];
+  return textFields(kind, content).flatMap((field) => {
+    const { text } = readingOf(syntaxOf(kind, field.id), field.text);
+    const arounds: { before: string; after: string }[] = [];
+    for (let from = text.indexOf(words); from >= 0; from = text.indexOf(words, from + 1))
+      arounds.push(aroundOf(text, from, words.length));
+    return arounds.flatMap((around) =>
+      placesOf(kind, content, quote, around)
+        .filter((place) => place.field.id === field.id)
+        .map((place) => ({ ...place, ...around })),
+    );
   });
 }
 

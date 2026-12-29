@@ -1,0 +1,305 @@
+// @vitest-environment node
+/** A comment belongs to some words of a version. Only what goes into the text resolves it, or the person by hand. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { ChatMessage } from "../../web/src/comun/document-chat.ts";
+import type { LocatedComment } from "../../web/src/comun/document-comments.ts";
+import type { Candidate, DocumentHistory, Revision } from "../../web/src/comun/revisions.ts";
+import type { Idea } from "../../web/src/server/storage/ideas.ts";
+import type { Script } from "../../web/src/server/storage/preproduction.ts";
+import { startTestServer, type TestServer } from "./server-harness.ts";
+
+let reloop: TestServer;
+beforeAll(async () => {
+  reloop = await startTestServer();
+});
+afterAll(() => reloop.stop());
+
+const asClaude = { headers: { "x-reloop-author": "claude" } };
+const OPENING = "¿Cuál es la última?";
+const BODY = ["Abrí las dos planillas.", "Compará la hora y el nombre.", "Borrá la vieja.", "Avisale al equipo."];
+let count = 0;
+
+async function ok<Answer>(method: string, path: string, json?: object, options: object = {}): Promise<Answer> {
+  const [status, answer] = await reloop.json<Answer>(method, path, { ...(json ? { json } : {}), ...options });
+  expect({ status, answer }).toMatchObject({ status: 200 });
+  return answer;
+}
+const lines = (texts: readonly string[]) => texts.map((texto) => ({ texto }));
+const scriptPath = (id: string) => `/api/preproduction/scripts/${id}`;
+const pathOf = (id: string, kind = "scripts") => `/api/history/${kind}/${id}`;
+const read = (id: string) => ok<Script>("GET", scriptPath(id));
+const historyOf = (id: string, kind?: string) => ok<DocumentHistory>("GET", pathOf(id, kind));
+const commentsOf = async (id: string, kind?: string) => (await historyOf(id, kind)).comments;
+const newId = () => `dddddddd${String(count++).padStart(4, "0")}`;
+const letters = (text: string) => text.replaceAll(/\s/g, "");
+
+async function newScript(body: readonly string[] = BODY): Promise<string> {
+  const id = `20261229-14${String(count++).padStart(4, "0")}`;
+  const draft = {
+    titulo: "Dos planillas",
+    ganchos: [{ dice: OPENING }],
+    partes: lines(body),
+    cierre: "¿Cómo hacés vos?",
+  };
+  await ok("PUT", scriptPath(id), draft, asClaude);
+  return id;
+}
+/** The words chosen in a text, as the page sends them. */
+async function chosen(id: string, field: string, text: string, quote: string, alone = true) {
+  const from = letters(text).indexOf(letters(quote));
+  const before = letters(text).slice(Math.max(0, from - 40), from);
+  const after = letters(text)
+    .slice(from + letters(quote).length)
+    .slice(0, 40);
+  return { quote, place: { field, before, after, alone, version: String((await read(id)).editado) } };
+}
+async function comment(id: string, line: number, text: string, quote = BODY[line - 1]!): Promise<string> {
+  const sent = { id: newId(), text, ...(await chosen(id, `body-${line}`, BODY[line - 1]!, quote)) };
+  await ok("POST", `${pathOf(id)}/comments`, sent);
+  return sent.id;
+}
+async function ask(id: string, comments: readonly string[]): Promise<string> {
+  const message = newId();
+  await ok("POST", `${scriptPath(id)}/chat`, { id: message, text: "Resolvé estos", provider: "claude", comments });
+  return message;
+}
+type Reply = { messages: ChatMessage[]; error: string };
+const answer = (id: string, message: string, extra: object) =>
+  reloop.json<Reply>("POST", `${scriptPath(id)}/chat/reply`, {
+    json: { answers: message, message: "Va.", ...extra },
+    ...asClaude,
+  });
+type Applied = { revision: Revision; comments: { resolved: number; left: number }; error: string };
+async function apply(id: string, source: object, extra: object = {}): Promise<Applied> {
+  const { version } = await historyOf(id);
+  return ok("POST", `${pathOf(id)}/apply`, { request: newId(), expected: version, source, ...extra });
+}
+const over = (line: number) => ({ list: "lines", from: line, place: { over: line } });
+const byId = (comments: readonly LocatedComment[], id: string) => comments.find((one) => one.id === id)!;
+
+describe("a comment about some words", () => {
+  it("keeps its version, its author and its replies apart from the text", async () => {
+    const id = await newScript();
+    const before = await read(id);
+    const first = await comment(id, 2, "¿Y si no coinciden?", "la hora");
+    const own = { id: newId(), text: "Falta una prueba.", ...(await chosen(id, "hook-1", OPENING, "última")) };
+    await ok("POST", `${pathOf(id)}/comments`, own, asClaude);
+    await ok("POST", `${pathOf(id)}/comments/${first}/replies`, { id: newId(), text: "Lo miro." }, asClaude);
+    const [mine, claude] = await commentsOf(id);
+    expect(mine).toMatchObject({ author: "person", revision: 1, quote: "la hora", field: "body-2", overlaps: [] });
+    expect(mine!.replies).toMatchObject([{ author: "claude", text: "Lo miro." }]);
+    expect(claude).toMatchObject({ author: "claude", field: "hook-1" });
+    expect(await read(id)).toMatchObject({ partes: before.partes, ganchos: before.ganchos });
+    // the same one sent twice stays once
+    await ok("POST", `${pathOf(id)}/comments`, own, asClaude);
+    expect(await commentsOf(id)).toHaveLength(2);
+  });
+
+  it("is refused without words, without a text, too long or about what is not there", async () => {
+    const id = await newScript();
+    const place = await chosen(id, "body-1", BODY[0]!, "planillas");
+    const send = async (sent: object) =>
+      (
+        await reloop.json("POST", `${pathOf(id)}/comments`, { json: { id: newId(), text: "Hola", ...place, ...sent } })
+      )[0];
+    expect(await send({ text: "  " })).toBe(400);
+    expect(await send({ text: "a".repeat(2001) })).toBe(400);
+    expect(await send({ quote: "" })).toBe(400);
+    expect(await send({ id: "../x" })).toBe(400);
+    expect(await send({ quote: "carpetas" })).toBe(409);
+    expect(await commentsOf(id)).toEqual([]);
+    expect((await historyOf(id)).revisions).toHaveLength(1);
+  });
+
+  it("follows its words when what is next to them changes, and never goes to another phrase", async () => {
+    const id = await newScript();
+    const own = await comment(id, 2, "Aclaralo", "la hora");
+    const write = (body: readonly string[]) => ok("POST", scriptPath(id), { partes: [...body] });
+    await write([BODY[0]!, BODY[1]!.replace("el nombre", "el tamaño de cada una"), BODY[2]!, BODY[3]!]);
+    expect(byId(await commentsOf(id), own).field).toBe("body-2");
+    // its phrase goes and the next one takes its place, with the same words
+    await write([BODY[0]!, "Mirá la hora.", BODY[3]!]);
+    expect(byId(await commentsOf(id), own)).toMatchObject({ field: null, revision: 1, quote: "la hora" });
+    await write(BODY);
+    expect(byId(await commentsOf(id), own).field).toBe("body-2");
+  });
+
+  it("is edited, resolved, opened and deleted only by the person", async () => {
+    const id = await newScript();
+    const own = await comment(id, 1, "Corto");
+    const path = `${pathOf(id)}/comments/${own}`;
+    for (const [method, json] of [
+      ["PUT", { resolved: true }],
+      ["PUT", { text: "x" }],
+      ["DELETE", undefined],
+    ] as const)
+      expect((await reloop.json(method, path, { ...(json ? { json } : {}), ...asClaude }))[0]).toBe(403);
+    await ok("PUT", path, { text: "Más corto" });
+    await ok("PUT", path, { resolved: true });
+    expect(byId(await commentsOf(id), own)).toMatchObject({ text: "Más corto", resolved: {} });
+    await ok("PUT", path, { resolved: false });
+    expect(byId(await commentsOf(id), own).resolved).toBeUndefined();
+    expect((await reloop.json("PUT", path, { json: {} }))[0]).toBe(400);
+    await ok("DELETE", path);
+    expect(await commentsOf(id)).toEqual([]);
+    expect((await reloop.json("DELETE", path))[0]).toBe(404);
+  });
+
+  it("says which others are about the same words and what is protected there", async () => {
+    const id = await newScript();
+    const whole = await comment(id, 2, "Más corta");
+    const inside = await comment(id, 2, "Más larga", "la hora");
+    const apart = await comment(id, 3, "Bien");
+    const protection = { id: newId(), mode: "words", field: "body-2", quote: "la hora y el nombre" };
+    await ok("POST", `${pathOf(id)}/protections`, protection);
+    const all = await commentsOf(id);
+    expect(byId(all, whole)).toMatchObject({ overlaps: [inside], protections: [protection.id] });
+    expect(byId(all, inside).overlaps).toEqual([whole]);
+    expect(byId(all, apart)).toMatchObject({ overlaps: [], protections: [] });
+    await ok("PUT", `${pathOf(id)}/comments/${inside}`, { resolved: true });
+    expect(byId(await commentsOf(id), whole).overlaps).toEqual([]);
+  });
+});
+
+/** Five comments: two about the same words, one the assistant leaves and two about other phrases. */
+async function batch() {
+  const id = await newScript();
+  const first = await comment(id, 1, "Decí cuáles");
+  const shorter = await comment(id, 2, "Más corta");
+  const clearer = await comment(id, 2, "¿Qué hora?", "la hora");
+  const third = await comment(id, 3, "¿Segura?");
+  const fourth = await comment(id, 4, "Sacalo");
+  const all = [first, shorter, clearer, third, fourth];
+  const message = await ask(id, all);
+  const resolve = [
+    { comments: [first], text: "Abrí las planillas de ventas." },
+    { comments: [shorter, clearer], text: "Mirá la hora de cambio." },
+    { comments: [third], text: "Guardá la vieja aparte." },
+  ];
+  const leave = [{ comment: fourth, reason: "¿Lo saco entero o lo paso al cierre?" }];
+  return { id, first, shorter, clearer, third, fourth, message, resolve, leave };
+}
+const proposalOf = async (id: string, [status, { messages, error }]: [number, Reply]) => {
+  expect({ status, error }).toEqual({ status: 200, error: undefined });
+  return ok<Candidate>("GET", `${pathOf(id)}/candidates/${messages.at(-1)!.proposal}`);
+};
+
+describe("a batch of comments", () => {
+  it("resolves only what goes into the text and leaves the rest open with its reason", async () => {
+    const { id, first, shorter, clearer, third, fourth, message, resolve, leave } = await batch();
+    const proposal = await proposalOf(id, await answer(id, message, { resolve, leave }));
+    expect(proposal.addresses!.map(({ comments }) => comments)).toEqual([[first], [shorter, clearer], [third]]);
+    expect((await commentsOf(id)).filter(({ resolved }) => resolved)).toEqual([]);
+    // the third change is rejected
+    const { comments, revision } = await apply(id, { candidate: proposal.id }, { picks: [over(0), over(1)] });
+    expect(comments).toEqual({ resolved: 3, left: 1 });
+    const after = await commentsOf(id);
+    for (const done of [first, shorter, clearer])
+      expect(byId(after, done).resolved).toMatchObject({ revision: revision.number });
+    expect(byId(after, third)).toMatchObject({ field: "body-3" });
+    expect(byId(after, third).resolved).toBeUndefined();
+    expect(byId(after, fourth).resolved).toBeUndefined();
+    expect(byId(after, fourth).replies).toMatchObject([{ author: "claude", text: leave[0]!.reason }]);
+    expect((await read(id)).partes.map(({ texto }) => texto)).toEqual([
+      resolve[0]!.text,
+      resolve[1]!.text,
+      BODY[2],
+      BODY[3],
+    ]);
+  });
+
+  it("opens them again when the person goes back, and not when the phrase is written better later", async () => {
+    const { id, first, shorter, message, resolve, leave } = await batch();
+    const proposal = await proposalOf(id, await answer(id, message, { resolve, leave }));
+    await apply(id, { candidate: proposal.id });
+    const [, second] = (await read(id)).partes.map(({ texto }) => texto);
+    await ok("POST", scriptPath(id), { partes: ["Abrí las de este mes.", second!, "Otra", BODY[3]!] });
+    await ok("POST", pathOf(id));
+    expect(byId(await commentsOf(id), first).resolved).toBeDefined();
+    await apply(id, { revision: 1 });
+    const after = await commentsOf(id);
+    expect(byId(after, first).resolved).toBeUndefined();
+    expect(byId(after, shorter)).toMatchObject({ field: "body-2" });
+    expect(byId(after, shorter).resolved).toBeUndefined();
+  });
+
+  it("leaves alone the phrase that changed meanwhile and goes on with the others", async () => {
+    const { id, first, third, message, resolve, leave } = await batch();
+    await ok("POST", scriptPath(id), { partes: ["Abrí solo la nueva.", ...BODY.slice(1)] });
+    const proposal = await proposalOf(id, await answer(id, message, { resolve, leave }));
+    expect((proposal.content.partes as { texto: string }[]).map(({ texto }) => texto)).toEqual([
+      "Abrí solo la nueva.",
+      resolve[1]!.text,
+      resolve[2]!.text,
+      BODY[3],
+    ]);
+    const after = await commentsOf(id);
+    expect(byId(after, first)).toMatchObject({ field: null, replies: [{ author: "claude" }] });
+    await apply(id, { candidate: proposal.id });
+    expect(byId(await commentsOf(id), first).resolved).toBeUndefined();
+    expect(byId(await commentsOf(id), third).resolved).toBeDefined();
+  });
+
+  it("asks for an answer to every comment, once, and only to those", async () => {
+    const { id, first, message, resolve, leave } = await batch();
+    const other = await comment(id, 4, "Otro", "equipo");
+    const refused = async (extra: object) => {
+      const [status, { error }] = await answer(id, message, extra);
+      expect(status).toBe(400);
+      return error;
+    };
+    expect(await refused({})).toContain(first);
+    expect(await refused({ resolve })).toContain(leave[0]!.comment);
+    expect(await refused({ resolve, leave: [...leave, { comment: first, reason: "No" }] })).toContain(first);
+    expect(await refused({ resolve, leave: [...leave, { comment: other, reason: "No" }] })).toContain(other);
+    expect(await refused({ resolve, leave: [{ comment: leave[0]!.comment, reason: " " }] })).toContain("motivo");
+    const joined = [{ comments: [first, resolve[2]!.comments[0]!], text: "Todo junto." }, resolve[1]!];
+    expect(await refused({ resolve: joined, leave })).toContain("distintas");
+    const apart = resolve[1]!.comments.map((one) => ({ comments: [one], text: "Mirala." }));
+    expect(await refused({ resolve: [resolve[0]!, ...apart, resolve[2]!], leave })).toContain("pisan");
+    expect(await refused({ resolve, leave, replace: [{ message, text: "x" }] })).toContain("solos");
+    expect((await historyOf(id)).candidates).toEqual([]);
+    expect(byId(await commentsOf(id), leave[0]!.comment).replies).toEqual([]);
+  });
+
+  it("does not wait for a comment the person already resolved or deleted", async () => {
+    const { id, first, fourth, message, resolve } = await batch();
+    await ok("PUT", `${pathOf(id)}/comments/${first}`, { resolved: true });
+    await ok("DELETE", `${pathOf(id)}/comments/${fourth}`);
+    const proposal = await proposalOf(id, await answer(id, message, { resolve }));
+    expect(proposal.addresses).toHaveLength(2);
+    expect((proposal.content.partes as { texto: string }[])[0]!.texto).toBe(BODY[0]);
+  });
+
+  it("cannot lose protected words without saying it", async () => {
+    const { id, message, resolve, leave } = await batch();
+    await ok("POST", `${pathOf(id)}/protections`, { id: newId(), mode: "words", field: "body-3", quote: BODY[2] });
+    const [status] = await answer(id, message, { resolve, leave });
+    expect(status).toBe(423);
+    const kept = resolve.slice(0, 2);
+    const left = [...leave, { comment: resolve[2]!.comments[0]!, reason: "Está protegida." }];
+    await proposalOf(id, await answer(id, message, { resolve: kept, leave: left }));
+  });
+});
+
+it("an idea keeps its comments the same way, and forgets them with it", async () => {
+  const body = "Un cliente pregunta por un auto.\n\nLe contestás con el precio.";
+  const idea = await ok<Idea>("POST", "/api/ideas", { title: "La consulta", body }, asClaude);
+  const quote = "Le contestás con el precio.";
+  const place = { field: "body", before: letters(body).slice(0, 27).slice(-40), after: "", alone: true };
+  const { version } = await historyOf(idea.id, "ideas");
+  const sent = { id: newId(), text: "¿Y el modelo?", quote, place: { ...place, version } };
+  await ok("POST", `${pathOf(idea.id, "ideas")}/comments`, sent);
+  const message = newId();
+  const chat = `/api/ideas/${idea.id}`;
+  await ok("POST", `${chat}/messages`, { id: message, text: "Resolvelo", provider: "claude", comments: [sent.id] });
+  const resolve = [{ comments: [sent.id], text: "Le contestás con el modelo y el precio." }];
+  const { messages } = await ok<Idea>("POST", `${chat}/reply`, { answers: message, message: "Va.", resolve }, asClaude);
+  const applied = await ok<Applied>("POST", `${pathOf(idea.id, "ideas")}/apply`, {
+    request: newId(),
+    expected: (await historyOf(idea.id, "ideas")).version,
+    source: { candidate: messages.at(-1)!.proposal },
+  });
+  expect(applied.comments).toEqual({ resolved: 1, left: 0 });
+  expect((await commentsOf(idea.id, "ideas"))[0]!.resolved).toBeDefined();
+});

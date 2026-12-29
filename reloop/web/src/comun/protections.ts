@@ -61,8 +61,13 @@ export const partName = (kind: DocumentKind, part: string): string =>
 export const protectedText = ({ condition, quote }: Protection): string => condition ?? `«${quote}»`;
 
 /** How many times its words are in their part of the document, without looking at marks nor spaces. */
-export function timesThere(kind: DocumentKind, content: RevisionContent, { part, quote }: Protection): number {
+export function timesThere(
+  kind: DocumentKind,
+  content: RevisionContent,
+  { part, quote }: Pick<Protection, "part" | "quote">,
+): number {
   const words = readWords(quote);
+  if (!words) return 0;
   return textFields(kind, content)
     .filter(({ id }) => partOf(id) === part)
     .reduce((count, { id, text }) => count + readingOf(syntaxOf(kind, id), text).text.split(words).length - 1, 0);
