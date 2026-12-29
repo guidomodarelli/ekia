@@ -22,7 +22,15 @@ La elección del tema y la verificación de lo que se verá usan datos distintos
 
 Las plantillas adicionales se consideran después de revisar la secuencia del perfil. Si una frase que sigue libre comparte vocabulario con una familia de plantillas, el modelo puede valorar esa familia y las acciones posteriores sobre el mismo objeto. Las frases ya revisadas quedan solo como contexto. Cuando el perfil carece de recursos, el director consulta las plantillas disponibles directamente para las frases sin candidato del proyecto.
 
-Una pausa de al menos 0,32 segundos corta la referencia implícita al objeto. Para una mención aislada, el director compara la frase con la toma original antes de aceptar una animación. Si el video ya muestra ejemplos o la idea es abstracta, conserva la toma. Si falta un objeto concreto, comprueba también que el estado de la plantilla propuesta coincida con la acción. La explicación de una posibilidad o de una secuencia de cambios mantiene su revisión conjunta. Dentro de los cinco segundos siguientes se evita reiniciar una plantilla sin un cambio de estado. Una nueva mención más adelante puede recuperarla.
+La pausa de la voz y el cambio de plano se deciden por separado ([`timing.py`](../editorial/timing.py)):
+
+- **Hasta 0,70 s sigue el mismo tema.** Una respiración entre «Abrís la consulta» y «la completás» conserva el objeto y el plano se estira hasta el siguiente. A partir de ahí, un pronombre ya no alcanza para mostrarlo.
+- **«Otro auto» trae uno distinto**, aunque la pausa sea mínima. Si la única imagen es la del primero, queda la persona en cámara. Lo mismo pasa cuando se nombraron dos y un pronombre puede ser cualquiera.
+- **0,32 s es solo el mínimo visible** de un plano o de una vuelta a cámara entre temas distintos.
+
+Las pausas se miden en milisegundos enteros. Llegar justo al límite cuenta como alcanzarlo, en cualquier momento del video. `decisions` guarda la pausa y si el tema se conservó (`kept`), cambió (`changed`) o quedó sin resolver (`unresolved`).
+
+Para una mención aislada, el director compara la frase con la toma original antes de aceptar una animación. Si el video ya muestra ejemplos o la idea es abstracta, conserva la toma. Si falta un objeto concreto, comprueba también que el estado de la plantilla propuesta coincida con la acción. La explicación de una posibilidad o de una secuencia de cambios mantiene su revisión conjunta. Dentro de los cinco segundos siguientes se evita reiniciar una plantilla sin un cambio de estado. Una nueva mención más adelante puede recuperarla.
 
 El [modelo local](runtime.md) recibe lotes de hasta 20 frases con su contexto anterior. El resumen de los videos largos conserva muestras de principio, desarrollo y cierre. Los índices siempre se refieren al corte completo. El detector utiliza principalmente vocabulario de español para reconocer conectores, negaciones y llamados a la acción. En las plantillas, conviene que las descripciones mencionen el objeto y el estado concreto en el idioma de la narración. La detección de referencias compartidas usa palabras del catálogo y puede omitir una metáfora si se expresa con otros términos. La estimación de una emoción y la conveniencia de una ilustración son decisiones creativas. Una coincidencia de palabras no demuestra que una imagen sea correcta.
 

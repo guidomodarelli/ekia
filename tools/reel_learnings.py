@@ -10,21 +10,21 @@ from console_ui import ACCENT, BOLD, Console
 from director.profile_data import read_record
 from editorial.audience import normalized
 from editorial.reel_context import FOCUSED, REACH, context_path, script_version
-from editorial.reel_results import MIN_COMPARABLE_REELS, hypothesis, measurement_window
+from editorial.reel_results import MIN_COMPARABLE_REELS, ORIGIN_METRICS, attributed, hypothesis, measurement_window
 from preproduction import intent_summary, is_short_text, recording_hooks, work_folder
 from text_limits import visible_text
 
 CATALOG_PATH = "/api/production/catalog"
 SCOPES = {REACH: "Alcance", FOCUSED: "Subnicho"}
 GOAL_LABELS = {"reach": "cuentas alcanzadas", "completion": "% de finalización",
-               "inquiriesPerThousand": "consultas cada 1.000 reproducciones",
+               "inquiriesPerThousand": "consultas con origen comprobable cada 1.000 reproducciones",
                "commentsPerThousand": "comentarios cada 1.000 reproducciones",
                "savesPerThousand": "guardados cada 1.000 reproducciones"}
 DISTRIBUTIONS = {"organic": "orgánica", "paid": "con publicidad", "mixed": "orgánica y con publicidad, sin separar"}
 METRICS = {"views": "Reproducciones", "reach": "Cuentas alcanzadas", "averageSeconds": "Tiempo medio (s)",
            "initialRetention": "Retención a los 3 s (%)", "completion": "Finalización (%)", "likes": "Me gusta",
-           "comments": "Comentarios", "saves": "Guardados", "shares": "Compartidos", "follows": "Seguidores nuevos",
-           "inquiries": "Consultas", "ctr": "CTR (%)", "conversion": "Conversión (%)"}
+           "comments": "Comentarios", "saves": "Guardados", "shares": "Compartidos", "profileVisits": "Visitas al perfil", "follows": "Seguidores nuevos",
+           "ctr": "CTR (%)", "inquiries": "Consultas", "conversions": "Conversiones", "conversion": "Conversión (%)"}
 
 
 def number(value):
@@ -138,6 +138,14 @@ def build_report(catalog, read, workspace="", endpoint="", profile=None):
     return {"partial": partial, "groups": list(groups.values())}
 
 
+def origin_note(values, key):
+    """Say how many inquiries or sales came from the video for sure."""
+    if key not in ORIGIN_METRICS or not values[key]:
+        return ""
+    count = attributed(values, key)
+    return " (sin atribución)" if count is None else f" ({number(count)} con origen comprobable)"
+
+
 def reel_lines(row, median):
     """Show the opening heard in the final cut only. Do not infer a reaction from the expected emotion."""
     values = row["values"]
@@ -160,7 +168,7 @@ def reel_lines(row, median):
             lines.append(f"      Motivo · {opening['motive']} · Emoción esperada · {opening['emotion']}")
     else:
         lines.append("      Gancho sin confirmar · fuera de la comparación.")
-    lines.append("      " + " · ".join(f"{label}: {number(values[key])}" for key, label in METRICS.items()
+    lines.append("      " + " · ".join(f"{label}: {number(values[key])}{origin_note(values, key)}" for key, label in METRICS.items()
                                        if values.get(key) is not None))
     period = [f"{label} {values[key]}" for key, label in (("from", "desde"), ("to", "hasta")) if values.get(key)]
     lines.append(f"      Medido el {row['savedAt'][:10]}{' (' + ' '.join(period) + ')' if period else ''}")

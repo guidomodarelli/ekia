@@ -1,0 +1,98 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/protected-text",
+    "commit": "805103b59d7b485a8a3ada8983b41db735b12813",
+    "fingerprint": "sha256:b3c3c6815e0c420d0f37e4aa031ce919c2e51d5b8bbb7471f1e0d4dd5f5e9640",
+    "uncommittedFiles": [],
+    "fileCount": 270,
+    "inputCount": 285
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T14:23:04.811Z",
+      "source": "attested",
+      "summary": "Lo protegido cuenta palabras y cifras enteras; proteger media palabra avisa qué hacer y el tiempo protegido se muestra redondeado hacia arriba."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/protected-time-notice.test.tsx tests/server/protections.test.ts tests/comun/protections.test.ts",
+      "durationMs": 5781,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "ab0bf7e1ec79811f1cd532b042522295543303e918a92c13d5df8cfe6bca5829",
+      "recordedAt": "2026-12-29T14:23:10.697Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T14:23:10.816Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T14:23:11.082Z",
+  "result": "verified",
+  "runId": "20261229T142304Z-944c80",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "4 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/protected-texts.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-selection.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/protections.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/protections.ts#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/document-chat/protected-texts.tsx (whole file)",
+      "reloop/web/src/comun/document-selection.ts (whole file)",
+      "reloop/web/src/comun/protections.ts (whole file)",
+      "reloop/web/src/server/storage/protections.ts (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Lo protegido cuenta palabras y cifras enteras; proteger media palabra avisa qué hacer y el tiempo protegido se muestra redondeado hacia arriba.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T14:23:04.690Z",
+  "unitId": "documents.chat"
+}
