@@ -19,6 +19,8 @@ const script = (hooks: string[], body: string[], closing = "", extra: string[] =
 const count = (content: ReturnType<typeof script>, ...protections: Protection[]) =>
   protectedWordCount(content, protections, countWords);
 
+const inIdea = (body: string, quote: string) => timesThere("ideas", { title: "", body }, words("body", quote));
+
 describe("the protected words of a text", () => {
   it("are found without looking at marks nor spaces, only in their part", () => {
     const content = script(["Mirá <em>la hora</em>"], ["la  hora y la&nbsp;hora", "La hora"]);
@@ -26,6 +28,33 @@ describe("the protected words of a text", () => {
     expect(timesThere("scripts", content, words("hook", "Mirá la hora"))).toBe(1);
     expect(timesThere("scripts", content, words("closing", "la hora"))).toBe(0);
     expect(timesThere("ideas", { title: "La hora", body: "- **La** hora" }, words("body", "La hora"))).toBe(1);
+  });
+
+  it.each([
+    ["15", "Ahorrás 150 minutos", 0],
+    ["15", "Ahorrás <em>15</em>0 minutos", 0],
+    ["15", "Son 15.000 pesos", 0],
+    ["15", "Son 2,15 pesos", 0],
+    ["15", "Son 15. Y otros 15, o 15", 3],
+    ["15 minutos", "Ahorrás 115 minutos", 0],
+    ["15 minutos", "Ahorrás <em>15</em>  minutos.", 1],
+    ["no", "Eso nos sirve, en la mano", 0],
+    ["no", "Eso nos sirve. ¿O <em>no</em>?", 1],
+    ["no va", "Es una nova", 0],
+    ["nova", "Eso no va", 0],
+    ["año", "Los años", 0],
+    ["la &amp; b", "la & b", 0],
+    ["la & b", "la &amp; b", 1],
+    ["hora, no", "hora,no", 1],
+  ])("«%s» in «%s» is there %i times", (quote, text, times) => {
+    expect(timesThere("scripts", script([], [text]), words("body", quote))).toBe(times);
+  });
+
+  it("the ones of an idea stay apart between lines, items and cells", () => {
+    expect(inIdea("- uno\n- dos", "uno dos")).toBe(1);
+    expect(inIdea("|uno|dos|\n|---|---|\n|tres|cuatro|", "uno dos tres")).toBe(1);
+    expect(inIdea("**15**0 casos", "15")).toBe(0);
+    expect(inIdea("## no\n\nva", "no va")).toBe(1);
   });
 
   it("are lost when one of them goes, not when they move or were already missing", () => {
@@ -50,6 +79,16 @@ describe("the time the protected words need", () => {
     expect(count(content, words("closing", "siete ocho"), words("closing", "nueve diez once doce"))).toBe(2);
     expect(count(content, meaning("body", "cuatro cinco"))).toBe(0);
     expect(count(content)).toBe(0);
+  });
+
+  it("counts every time a phrase is said, and once the words two protections share", () => {
+    const twice = script(["uno"], ["cuatro <em>cinco</em> seis, cuatro cinco seis"]);
+    expect(count(twice, words("body", "cuatro cinco seis"))).toBe(6);
+    expect(count(twice, words("body", "cuatro cinco"), words("body", "cinco seis"))).toBe(6);
+  });
+
+  it("does not count them inside a longer word or figure", () => {
+    expect(count(script(["uno"], ["150 casos y 15 dudas"]), words("body", "15"))).toBe(1);
   });
 
   it("counts once a phrase that is inside another", () => {

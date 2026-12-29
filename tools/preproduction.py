@@ -1508,16 +1508,49 @@ def pending_chats():
         print(CHAT_GUIDE, end="")
 
 
+def inside_words(read, places):
+    """The places of a text without spaces that fall inside a word or a figure («15.000»). `places` says where each
+    character was, so «no va» is not «nova»."""
+    def together(start, end):
+        return 0 <= start and end < len(read) and places[end] - places[start] == end - start
+
+    return {place for place in range(1, len(read))
+            if together(place - 1, place) and read[place - 1].isalnum() and read[place].isalnum()
+            or any(together(start, start + 2) and re.fullmatch(r"[0-9][.,][0-9]", read[start:start + 3])
+                   for start in (place - 1, place - 2))}
+
+
 def protected_seconds(script, protections, pace):
     """How long the longest version takes with nothing but its protected words: one opening, the body and the closing."""
     def in_text(part, text):
         spoken = visible_text(text or "")
-        own = {visible_text(protection["quote"]) for protection in protections
-               if protection["mode"] == "words" and protection["part"] == part}
-        said = [quote for quote in own if "".join(quote.split()) in "".join(spoken.split())]
-        # a phrase inside another protected one is said once
-        return sum(word_count(quote) for quote in said
-                   if not any(quote != other and "".join(quote.split()) in "".join(other.split()) for other in said))
+        places = [index for index, character in enumerate(spoken) if not character.isspace()]
+        read = "".join(spoken[index] for index in places)
+        glued = inside_words(read, places)
+        ranges = []
+        for protection in protections:
+            if protection["mode"] != "words" or protection["part"] != part:
+                continue
+            shown = visible_text(protection["quote"])
+            quoted = [index for index, character in enumerate(shown) if not character.isspace()]
+            quote = "".join(shown[index] for index in quoted)
+            inside = inside_words(quote, quoted)
+            start = read.find(quote) if quote else -1
+            while start >= 0:
+                end = start + len(quote)
+                whole = (start not in glued and end not in glued
+                         and {place - start for place in glued if start < place < end} == inside)
+                if whole:
+                    ranges.append((start, end))
+                start = read.find(quote, end if whole else start + 1)
+        # words that two protections share are said once
+        said = []
+        for start, end in sorted(ranges):
+            if said and start < said[-1][1]:
+                said[-1] = (said[-1][0], max(said[-1][1], end))
+            else:
+                said.append((start, end))
+        return sum(word_count(spoken[places[start]:places[end - 1] + 1]) for start, end in said)
     words = (max((in_text("hook", hook.get("dice")) for hook in recording_hooks(script)), default=0)
              + sum(in_text("body", part.get("texto")) for part in script["partes"]) + in_text("closing", script.get("cierre")))
     return round_ratio(10 * words * PACE_SCALE, round(pace * PACE_SCALE)) / 10
