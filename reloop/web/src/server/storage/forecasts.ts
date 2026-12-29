@@ -184,8 +184,8 @@ async function foundBefore(env: Bindings, { script, version, reading }: Forecast
  * publication of this video, and another cut of the same script has its own.
  */
 export async function readMoments(env: Bindings, vid: string): Promise<VideoMoments> {
-  const [history, meta, file] = await Promise.all([
-    historyOf(env, vid),
+  const [{ history }, meta, file] = await Promise.all([
+    readForecasts(env, vid),
     getMeta(env, vid),
     env.VIDEOS.head(`v/${vid}`),
   ]);

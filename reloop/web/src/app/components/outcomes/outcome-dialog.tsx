@@ -128,7 +128,9 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
       setIssue("");
       void query.refetch();
       // from now on what is written says it came after the numbers
+      // and the day these were read can show that what was there came afterwards too
       void cache.invalidateQueries({ queryKey: ["video", vid, "forecasts"] });
+      void cache.invalidateQueries({ queryKey: ["scripts", "cuts"] });
     },
     onError: (error) => {
       setIssue(reasonForPerson(error));

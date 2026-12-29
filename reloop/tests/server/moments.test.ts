@@ -251,6 +251,16 @@ it("reads the moments of each cut from its own voice and with what was known tha
   ]);
 });
 
+it("says that the forecast came afterwards when its numbers had been read before", async () => {
+  const [, script] = await server.json<Script>("GET", scriptPath);
+  const vid = await addCut([said(HOOK, 0, 2)]);
+  await expected(vid, script);
+  expect((await momentsAt(vid)).forecast!.retrospective).toBe(false);
+  const values = { views: 9, capturedAt: "2026-12-04" };
+  expect((await server.json("PUT", "/api/outcomes/" + vid, { json: { revision: 0, values } }))[0]).toBe(200);
+  expect((await momentsAt(vid)).forecast!.retrospective, `ERROR: pasó por previsión. ${guide}`).toBe(true);
+});
+
 it("says what is missing instead of guessing", async () => {
   const silent = await addVideo(server);
   expect(await momentsAt(silent)).toMatchObject({ forecast: null, moments: [], transcript: "missing" });
