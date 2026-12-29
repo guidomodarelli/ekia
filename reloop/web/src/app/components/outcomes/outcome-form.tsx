@@ -65,17 +65,13 @@ function readForm(form: HTMLFormElement, unavailable: Missing) {
     if (values[key] !== undefined && read("base." + key))
       values.bases = { ...values.bases, [key]: read("base." + key) as Base };
   for (const key of originMetrics) {
-    if (!values[key]) continue;
-    const [kind, reference, count] = [
-      read(`origin.${key}.kind`),
-      read(`origin.${key}.reference`),
-      read(`origin.${key}.count`),
-    ];
-    if (kind || reference || count)
-      values.origins = {
-        ...values.origins,
-        [key]: { kind: kind as Origin["kind"], reference, count: count ? numberFrom(count) : values[key] },
-      };
+    const kind = read(`origin.${key}.kind`) as Origin["kind"] | "";
+    if (!values[key] || !kind) continue;
+    const count = read(`origin.${key}.count`);
+    values.origins = {
+      ...values.origins,
+      [key]: { kind, reference: read(`origin.${key}.reference`), count: count ? numberFrom(count) : values[key] },
+    };
   }
   if (Object.keys(unavailable).length) values.unavailable = unavailable;
   if (read("currency")) values.currency = read("currency").toUpperCase();
@@ -123,6 +119,8 @@ function MetricFields({
 /** What happens outside the network counts for this video only with something that proves where it came from. */
 function OriginFields({ name, initial, hidden }: { name: OriginMetric; initial: Origin | undefined; hidden: boolean }) {
   const label = metrics[name].toLowerCase();
+  const [known, setKnown] = useState(!!initial);
+  const proof = known ? "grid min-w-0 gap-1.5" : "hidden";
   return (
     <div className={hidden ? "hidden" : "grid gap-3"}>
       <label className="grid min-w-0 gap-1.5">
@@ -131,10 +129,11 @@ function OriginFields({ name, initial, hidden }: { name: OriginMetric; initial: 
           className="w-full"
           name={`origin.${name}.kind`}
           defaultValue={initial?.kind ?? ""}
+          onChange={(event) => setKnown(!!event.target.value)}
           options={optionsOf(originKinds, "No lo sé")}
         />
       </label>
-      <label className="grid min-w-0 gap-1.5">
+      <label className={proof}>
         Referencia que lo prueba, sin datos personales
         <TextInput
           name={`origin.${name}.reference`}
@@ -142,7 +141,7 @@ function OriginFields({ name, initial, hidden }: { name: OriginMetric; initial: 
           defaultValue={initial?.reference}
         />
       </label>
-      <label className="grid min-w-0 gap-1.5">
+      <label className={proof}>
         Cuántas {label} tienen ese origen
         <TextInput
           name={`origin.${name}.count`}
