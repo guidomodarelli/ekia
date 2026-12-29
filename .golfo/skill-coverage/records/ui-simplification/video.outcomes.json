@@ -3,12 +3,12 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/editorial-moments",
-      "commit": "7b41c7b2fbb41661d02285b4d5e1f22737d78a3a",
+      "commit": "97cd5f605383ab2a587bb9ddbdcc2812dbf7bca6",
       "files": {
-        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "5cc7fbda2f78aea7",
+        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "b69f603b9119b628",
         "reloop/web/src/ui/dialog.tsx": "48ac5dbdf879d1de",
-        "reloop/web/src/comun/outcomes.ts": "b856a5da0cdaa37d",
-        "reloop/web/src/app/lib/local-day.ts": "47e8c0f3a4ed9060",
+        "reloop/web/src/comun/outcomes.ts": "8f9eb38113bd8b27",
+        "reloop/web/src/comun/local-day.ts": "47e8c0f3a4ed9060",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/confirm-dialog.tsx": "ce278ecdef9e40a6",
         "reloop/web/src/app/lib/use-leave-guard.ts": "9c3d3fdcfd9ab5de",
@@ -20,9 +20,9 @@
         "reloop/web/src/app/routes/production/job-panel.tsx": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx": "f3cfedf4944d55fb",
         "reloop/web/src/app/components/outcomes/forecast-section.tsx": "136c59abd88dcb12",
-        "reloop/web/src/app/components/outcomes/attention-map.tsx": "4fba0b16060f1c56",
+        "reloop/web/src/app/components/outcomes/attention-map.tsx": "159d728eb1de3793",
         "reloop/web/src/app/components/outcomes/outcome-form.tsx": "e018ce5e9e2c6356",
-        "reloop/web/src/app/components/outcomes/outcome-view.tsx": "ce48b21071ef0603",
+        "reloop/web/src/app/components/outcomes/outcome-view.tsx": "b7462ab39e8c7f98",
         "reloop/web/src/app/components/outcomes/reference-section.tsx": "fad082e0f46699bf",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
         "reloop/web/src/ui/reui/dialog.tsx": "bdfaca997185d511",
@@ -49,7 +49,7 @@
         "reloop/web/src/app/routes/preproduction/script-text.ts": "dff93ebbf8b5caa3",
         "reloop/web/src/app/routes/preproduction/script-view.ts": "61132d70c6032e05",
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx": "6ea65eaf9d2751e7",
-        "reloop/web/src/comun/moments.ts": "bf2c0e16e0fd9763",
+        "reloop/web/src/comun/moments.ts": "d31c514cb9457434",
         "reloop/web/src/app/routes/preproduction/reading-notes.ts": "0a600e01a061b222",
         "reloop/web/src/app/components/outcomes/outcome-number.ts": "71b286257b5cb49b",
         "reloop/web/src/app/components/outcomes/retention-curve.tsx": "1a2b7dd97e323dd5",
@@ -80,7 +80,7 @@
         "reloop/web/src/server/routes/stories.ts": "d1cd1974765b9b2e",
         "reloop/web/src/server/routes/skills.ts": "b02adde05d91033f",
         "reloop/web/src/server/routes/studio.ts": "fc19cd957d0782f6",
-        "reloop/web/src/server/routes/upload.ts": "a3d3d7a200e2dd2c",
+        "reloop/web/src/server/routes/upload.ts": "c31b11bdaa708706",
         "reloop/web/src/server/routes/watch.ts": "04fabf3ccfefbde3",
         "reloop/web/src/ui/reui/alert.tsx": "9134c67fa8ff8746",
         "reloop/web/src/ui/reui/checkbox.tsx": "24f997c58af2f46d",
@@ -131,7 +131,7 @@
         "reloop/web/src/server/storage/document-chat.ts": "71c2256ba018c560",
         "reloop/web/src/server/storage/watch-state.ts": "5df2ef4da89ad9c1",
         "reloop/web/src/server/storage/folders.ts": "fe1c0a6bb35b320b",
-        "reloop/web/src/server/storage/forecasts.ts": "760a6c05a9ad634c",
+        "reloop/web/src/server/storage/forecasts.ts": "4c055f8e12237b91",
         "reloop/web/src/server/production/job-store.ts": "16f9e377e751f6bc",
         "reloop/web/src/server/production/workspace.ts": "b37fae6edfae5680",
         "reloop/web/src/server/storage/references.ts": "ed50510bd74eeca2",
@@ -191,16 +191,16 @@
         "reloop/web/src/attentive-dock/view.ts": "87fd29f3c89d8990",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:840ce8eefb2df776f1e514ec05a6d5a5b519c039e67c6e80ecf15933bba5ea8f",
+      "fingerprint": "sha256:9a4e7c71ac087feb3660b2f8704454b46f66336ee9c5fb8a5c03016c48897652",
       "inputs": {
-        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "5cc7fbda2f78aea7",
+        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "b69f603b9119b628",
         "pkg:lucide-react": "c9f8c585b62b74c0",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "reloop/web/src/ui/dialog.tsx#*": "48ac5dbdf879d1de",
         "pkg:cn": "e575d68641da9c15",
-        "reloop/web/src/comun/outcomes.ts#*": "b856a5da0cdaa37d",
-        "reloop/web/src/app/lib/local-day.ts#*": "47e8c0f3a4ed9060",
+        "reloop/web/src/comun/outcomes.ts#*": "8f9eb38113bd8b27",
+        "reloop/web/src/comun/local-day.ts#*": "47e8c0f3a4ed9060",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/confirm-dialog.tsx#*": "ce278ecdef9e40a6",
         "reloop/web/src/app/lib/use-leave-guard.ts#*": "9c3d3fdcfd9ab5de",
@@ -214,9 +214,9 @@
         "reloop/web/src/app/routes/production/job-panel.tsx#*": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx#*": "f3cfedf4944d55fb",
         "reloop/web/src/app/components/outcomes/forecast-section.tsx#*": "136c59abd88dcb12",
-        "reloop/web/src/app/components/outcomes/attention-map.tsx#*": "4fba0b16060f1c56",
+        "reloop/web/src/app/components/outcomes/attention-map.tsx#*": "159d728eb1de3793",
         "reloop/web/src/app/components/outcomes/outcome-form.tsx#*": "e018ce5e9e2c6356",
-        "reloop/web/src/app/components/outcomes/outcome-view.tsx#*": "ce48b21071ef0603",
+        "reloop/web/src/app/components/outcomes/outcome-view.tsx#*": "b7462ab39e8c7f98",
         "reloop/web/src/app/components/outcomes/reference-section.tsx#*": "fad082e0f46699bf",
         "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
         "reloop/web/src/ui/reui/dialog.tsx#*": "bdfaca997185d511",
@@ -246,7 +246,7 @@
         "reloop/web/src/app/routes/preproduction/script-text.ts#*": "dff93ebbf8b5caa3",
         "reloop/web/src/app/routes/preproduction/script-view.ts#*": "61132d70c6032e05",
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*": "6ea65eaf9d2751e7",
-        "reloop/web/src/comun/moments.ts#*": "bf2c0e16e0fd9763",
+        "reloop/web/src/comun/moments.ts#*": "d31c514cb9457434",
         "reloop/web/src/app/routes/preproduction/reading-notes.ts#*": "0a600e01a061b222",
         "reloop/web/src/app/components/outcomes/outcome-number.ts#*": "71b286257b5cb49b",
         "reloop/web/src/app/components/outcomes/retention-curve.tsx#*": "1a2b7dd97e323dd5",
@@ -278,7 +278,7 @@
         "reloop/web/src/server/routes/stories.ts#*": "d1cd1974765b9b2e",
         "reloop/web/src/server/routes/skills.ts#*": "b02adde05d91033f",
         "reloop/web/src/server/routes/studio.ts#*": "fc19cd957d0782f6",
-        "reloop/web/src/server/routes/upload.ts#*": "a3d3d7a200e2dd2c",
+        "reloop/web/src/server/routes/upload.ts#*": "c31b11bdaa708706",
         "reloop/web/src/server/routes/watch.ts#*": "04fabf3ccfefbde3",
         "reloop/web/src/ui/reui/alert.tsx#*": "9134c67fa8ff8746",
         "reloop/web/src/ui/reui/checkbox.tsx#*": "24f997c58af2f46d",
@@ -330,7 +330,7 @@
         "reloop/web/src/server/storage/document-chat.ts#*": "71c2256ba018c560",
         "reloop/web/src/server/storage/watch-state.ts#*": "5df2ef4da89ad9c1",
         "reloop/web/src/server/storage/folders.ts#*": "fe1c0a6bb35b320b",
-        "reloop/web/src/server/storage/forecasts.ts#*": "760a6c05a9ad634c",
+        "reloop/web/src/server/storage/forecasts.ts#*": "4c055f8e12237b91",
         "reloop/web/src/server/production/job-store.ts#*": "16f9e377e751f6bc",
         "reloop/web/src/server/production/workspace.ts#*": "b37fae6edfae5680",
         "reloop/web/src/server/storage/references.ts#*": "ed50510bd74eeca2",
@@ -396,25 +396,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T14:39:20.147Z",
+        "recordedAt": "2026-12-29T15:11:36.317Z",
         "source": "attested",
-        "summary": "Con «Frase por frase» cada frase del guion se ubica en su segundo real, junto al riesgo previsto y la retención medida. Un video sin medir o con otro corte no muestra números ajenos."
+        "summary": "La retención de un archivo que se reemplazó no se muestra en el nuevo y la curva es de la medición elegida."
       },
       {
-        "command": "cd reloop && node_modules/.bin/vitest run tests/app/attention-map.test.tsx tests/server/moments.test.ts tests/app/outcome-capture.test.tsx",
-        "durationMs": 9016,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/app/attention-map.test.tsx tests/app/outcome-capture.test.tsx tests/server/moments.test.ts tests/layout/attention-map.test.ts",
+        "durationMs": 9052,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "0cc854d6511426b850d555a2a0544d78f0cb6278977a7ca2ebcf6967a5e15877",
-        "recordedAt": "2026-12-29T14:39:29.238Z",
+        "outputSha256": "6cab844a9d33a7979815ae8fdd9cf299118d8abf51ef13d8db0e4fa5599245bd",
+        "recordedAt": "2026-12-29T15:11:45.430Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T14:39:29.302Z",
+        "recordedAt": "2026-12-29T15:11:45.491Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -425,9 +425,9 @@
     "pendingChecks": [
       "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
     ],
-    "recordedAt": "2026-12-29T14:39:29.420Z",
+    "recordedAt": "2026-12-29T15:11:45.606Z",
     "result": "partial",
-    "runId": "20261229T143920Z-3b060b",
+    "runId": "20261229T151136Z-dfe3c0",
     "scope": {
       "decision": "full",
       "reasons": [
@@ -436,17 +436,7 @@
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/api/queries/scripts.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
           "key": "reloop/web/src/app/components/outcomes/attention-map.tsx#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/forecast-section.tsx#*",
           "reason": "code modified"
         },
         {
@@ -456,38 +446,18 @@
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/outcome-form.tsx#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
           "key": "reloop/web/src/app/components/outcomes/outcome-view.tsx#*",
           "reason": "code modified"
         },
         {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-text.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-view.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/document-chat.ts#*",
-          "reason": "code modified"
+          "change": "removed",
+          "key": "reloop/web/src/app/lib/local-day.ts#*",
+          "reason": "code removed"
         },
         {
           "change": "added",
-          "key": "reloop/web/src/comun/document-selection.ts#*",
+          "key": "reloop/web/src/comun/local-day.ts#*",
           "reason": "code added"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/forecasts.ts#*",
-          "reason": "code modified"
         },
         {
           "change": "modified",
@@ -495,68 +465,18 @@
           "reason": "code modified"
         },
         {
-          "change": "added",
-          "key": "reloop/web/src/comun/protections.ts#*",
-          "reason": "code added"
-        },
-        {
           "change": "modified",
-          "key": "reloop/web/src/comun/revisions.ts#*",
+          "key": "reloop/web/src/comun/outcomes.ts#*",
           "reason": "code modified"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/server/routes/forecasts.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/history.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/ideas.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/script-chat.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/watch.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/document-chat.ts#*",
+          "key": "reloop/web/src/server/routes/upload.ts#*",
           "reason": "code modified"
         },
         {
           "change": "modified",
           "key": "reloop/web/src/server/storage/forecasts.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/ideas.ts#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/storage/proposals.ts#*",
-          "reason": "code added"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/storage/protections.ts#*",
-          "reason": "code added"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/revisions.ts#*",
           "reason": "code modified"
         }
       ],
@@ -580,8 +500,8 @@
       "name": "ui-simplification",
       "version": "2.0.0"
     },
-    "summary": "Con «Frase por frase» cada frase del guion se ubica en su segundo real, junto al riesgo previsto y la retención medida. Un video sin medir o con otro corte no muestra números ajenos.",
-    "report": "runs/20261229T143920Z-3b060b.json"
+    "summary": "La retención de un archivo que se reemplazó no se muestra en el nuevo y la curva es de la medición elegida.",
+    "report": "runs/20261229T151136Z-dfe3c0.json"
   },
   "schemaVersion": 1,
   "skill": "ui-simplification",
