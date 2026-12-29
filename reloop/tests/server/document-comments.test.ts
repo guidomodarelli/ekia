@@ -414,3 +414,16 @@ it("an idea keeps its comments the same way, and forgets them with it", async ()
   expect(applied.comments).toEqual({ resolved: 1, left: 0 });
   expect((await commentsOf(idea.id, "ideas"))[0]!.resolved).toBeDefined();
 });
+it("dos frases eliminadas mantienen dos comentarios pendientes", async () => {
+  const id = await newScript();
+  const first = await comment(id, 1, "Revisá el arranque");
+  const second = await comment(id, 2, "Aclaralo");
+  expect((await commentsOf(id)).map((c) => c.field)).toEqual(["body-1", "body-2"]);
+  await ok("POST", scriptPath(id), { partes: BODY.slice(2) });
+  const [status, history] = await reloop.json<DocumentHistory>("GET", pathOf(id));
+  expect(status).toBe(200);
+  expect(history.comments.map((c) => [c.id, c.revision, c.field])).toEqual([
+    [first, 1, null],
+    [second, 1, null],
+  ]);
+});

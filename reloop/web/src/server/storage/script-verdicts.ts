@@ -22,10 +22,11 @@ import {
 import type { RevisionContent, RevisionSummary } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
-import { openingsOf, readingBasisOf, readPace, type Hook, type Script } from "./preproduction.ts";
+import { openingsOf, readingBasisOf, type Hook, type Script } from "./preproduction.ts";
 import { readProtections } from "./protections.ts";
 import { listRevisions, readRevision, revisionOfDraft, withContent } from "./revisions.ts";
 import { signalsOf } from "./script-signals.ts";
+import { measuredPace } from "./speaking-pace.ts";
 import { isShortText } from "./short-text.ts";
 
 const VERDICTS = "preproduction/verdicts/";
@@ -122,13 +123,19 @@ export async function readText(
   const named = isPlainObject(body) && Array.isArray(body.versions) ? body.versions.filter(isPlainObject) : [];
   const hasAll = (versions: readonly ScriptVersion[]) =>
     named.every((sent) => versions.some(({ id, opening }) => id === sent.id && opening === sent.opening));
-  if (hasAll(live)) return { versions: live, revision: null, lines: script.partes.length };
+  const basis = isPlainObject(body) ? readingBasisOf(body.basis) : undefined;
+  const matches = (known: Script["readingBasis"]) =>
+    !basis ||
+    (known?.audience === basis.audience && JSON.stringify(known.references) === JSON.stringify(basis.references));
+  const sameWords = hasAll(live);
+  if (sameWords && matches(script.readingBasis)) return { versions: live, revision: null, lines: script.partes.length };
   for (const summary of await listRevisions(env, "scripts", script.id)) {
     const revision = await readRevision(env, "scripts", script.id, summary.number);
     if (!revision) continue;
     const previous = withContent("scripts", script, revision.content);
     const versions = await versionsOf(previous);
-    if (hasAll(versions)) return { versions, revision: summary, lines: previous.partes.length };
+    if (hasAll(versions) && matches(revision.readingBasis))
+      return { versions, revision: summary, lines: previous.partes.length };
   }
   return { versions: live, revision: null, lines: script.partes.length };
 }
@@ -193,7 +200,7 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
   const [versions, verdicts, pace, protections] = await Promise.all([
     versionsOf(script),
     listVerdicts(env, script.id),
-    readPace(env),
+    measuredPace(env),
     readProtections(env, "scripts", script.id),
   ]);
   // a late report is of an older text: it does not take the place of a reading of a later one

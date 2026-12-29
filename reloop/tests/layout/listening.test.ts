@@ -44,10 +44,12 @@ const DEVICE_VOICES: FakeVoice[] = [
   { name: "Google español", lang: "es-US", localService: false },
 ];
 
+type Positions = "word" | "sentence" | "none";
+
 /** Puts a voice in the browser before the page loads. */
-const withVoices = (page: Page, voices: FakeVoice[]) =>
+const withVoices = (page: Page, voices: FakeVoice[], mode: Positions) =>
   page.addInitScript(
-    ({ available, wordMs }) => {
+    ({ available, wordMs, positions }) => {
       const log = window as unknown as Listened;
       log.said = [];
       log.stopped = 0;
@@ -74,8 +76,8 @@ const withVoices = (page: Page, voices: FakeVoice[]) =>
             setTimeout(() => utterance.dispatchEvent(Object.assign(new Event(event), extra)), at);
           timers = [
             tell("start", {}, 50),
-            ...words.map((word, index) =>
-              tell("boundary", { name: "word", charIndex: word.index }, 51 + index * wordMs),
+            ...(positions === "none" ? [] : positions === "sentence" ? words.slice(0, 1) : words).map((word, index) =>
+              tell("boundary", { name: positions, charIndex: word.index }, 51 + index * wordMs),
             ),
             tell("end", {}, 50 + words.length * wordMs),
           ];
@@ -84,7 +86,7 @@ const withVoices = (page: Page, voices: FakeVoice[]) =>
       Object.defineProperty(window, "speechSynthesis", { value: synthesis, configurable: true });
       Object.defineProperty(window, "SpeechSynthesisUtterance", { value: Utterance, configurable: true });
     },
-    { available: voices, wordMs: WORD_MS },
+    { available: voices, wordMs: WORD_MS, positions: mode },
   );
 
 let app: TestApp;
@@ -116,10 +118,11 @@ async function openScript(
   viewport: { width: number; height: number },
   id: string,
   voices = DEVICE_VOICES,
+  positions: Positions = "word",
 ) {
   const page = await browser.newPage({ viewport });
   page.setDefaultTimeout(12_000);
-  await withVoices(page, voices);
+  await withVoices(page, voices, positions);
   await page.request.put(`${app.url}/api/watch`, { data: { provider: "claude" } });
   const saved = await page.request.put(scriptPath(id), { data: SCRIPT, headers: asClaude });
   expect(saved.status(), `${issue} ${await saved.text()}`).toBe(200);
@@ -149,6 +152,31 @@ async function selectAcross(from: Locator, to: Locator): Promise<void> {
 describe.each(Object.entries(BROWSERS))("Escuchar en %s", (name, engine) => {
   const tag = name === "webkit" ? 1 : 0;
 
+  it.each(["none", "sentence"] as const)(
+    "sin posiciones de palabra (%s), se sigue desde un punto estimado",
+    async (positions) => {
+      const browser = await engine.launch();
+      try {
+        const id = `20261229-42${tag}01${positions === "none" ? 1 : 2}`;
+        const page = await openScript(browser, SCREENS[0][1], id, DEVICE_VOICES, positions);
+        const before = await scriptOf(page, id);
+        await listen(page, "Primeros 3 segundos");
+        const more = inBar(page, "Seguir escuchando");
+        await more.waitFor();
+        await shot(page, `${name}-${positions}-cut`);
+        const status = await bar(page).getByRole("status").first().innerText();
+        await more.press("Enter");
+        await page.waitForFunction(() => (window as unknown as Listened).said.length > 1);
+        expect((await textsSaid(page))[1], `${issue}`).toMatch(/^(nadie )?se da cuenta hasta el final\.$/);
+        expect(status, `${issue}`).toContain("punto aproximado");
+        expect(await scriptOf(page, id), `${issue}`).toEqual(before);
+      } finally {
+        await browser.close();
+      }
+    },
+    30_000,
+  );
+
   it.each(SCREENS)(
     "tres segundos, seguir y otra apertura, sin tocar el texto (%s)",
     async (screen, viewport) => {
@@ -168,6 +196,14 @@ describe.each(Object.entries(BROWSERS))("Escuchar en %s", (name, engine) => {
         await fitsTheScreen(page);
         await shot(page, `${name}-${screen}-cut`);
         expect(await textsSaid(page), `${issue}`).toHaveLength(1);
+        const visible = await inBar(page, "Seguir escuchando").evaluate((button) => {
+          const rect = button.getBoundingClientRect();
+          return [...document.querySelectorAll('[data-slot="tooltip-content"]')].every((tooltip) => {
+            const tip = tooltip.getBoundingClientRect();
+            return tip.bottom <= rect.top || tip.top >= rect.bottom || tip.left >= rect.right || tip.right <= rect.left;
+          });
+        });
+        expect(visible, `${issue}`).toBe(true);
 
         await inBar(page, "Seguir escuchando").press("Enter");
         await waitForSaid(page, "Abrí las dos planillas.");

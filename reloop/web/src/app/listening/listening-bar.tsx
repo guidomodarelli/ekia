@@ -122,7 +122,7 @@ function OpenBar({
           icon={sounding ? <Pause /> : <Play />}
           variant="secondary"
           size="icon-sm"
-          tooltipSide="bottom"
+          tooltipSide="top"
           disabled={!voice || (outdated && scope === "selection")}
           onClick={play}
         />
@@ -150,7 +150,7 @@ function OpenBar({
           disabled={idle || index >= phrases.length - 1}
           onClick={() => player.go(1)}
         />
-        <p className="m-0 min-w-0 flex-1 px-1 text-sm max-sm:order-first max-sm:basis-full">
+        <p className="m-0 min-w-0 flex-1 px-1 text-sm max-sm:order-last max-sm:basis-full">
           <span role={live ? "status" : undefined}>{detail}</span>
           {scope === "start" || live ? null : (
             <span className="text-muted-foreground"> · Estimado ≈ {secondsText(Math.round(estimate))}</span>

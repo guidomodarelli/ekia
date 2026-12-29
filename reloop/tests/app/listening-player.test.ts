@@ -9,8 +9,8 @@ const guide =
   "el texto tienen que ser exactos. CÓMO: revisá app/listening/listening-player.ts.";
 
 const VOICE = { name: "Prueba", lang: "es-AR" };
-const SETTINGS = { voice: VOICE, rate: 1, pause: 0.5 };
 const WORD_MS = 400;
+const SETTINGS = { voice: VOICE, voicePace: 1000 / WORD_MS, rate: 1, pause: 0.5 };
 /** How long the voice takes to begin. It is not part of what is heard. */
 const DELAY_MS = 700;
 
@@ -68,7 +68,7 @@ describe("the first three seconds", () => {
     vi.advanceTimersByTime(DELAY_MS + 2999);
     expect(player.view().status, `${guide}`).toBe("playing");
     vi.advanceTimersByTime(1);
-    expect(player.view(), `${guide}`).toMatchObject({ status: "cut", heard: 3 });
+    expect(player.view(), `${guide}`).toMatchObject({ status: "cut", heard: 3, approximate: false });
     expect(events(), `${guide}`).toBeNull();
     player.keepGoing(phrases("Sigue acá."));
     expect(texts().at(-1), `${guide}`).toBe("ocho nueve diez");
@@ -77,6 +77,27 @@ describe("the first three seconds", () => {
     expect(player.view().status, `${guide}`).toBe("done");
   });
 
+  it("sin posiciones de palabra estima solo la frase en curso y avisa al cortar", () => {
+    const { engine, texts } = timedVoice({ boundaries: false });
+    const player = playerWith(engine);
+    player.play({ phrases: phrases("Primero.", LONG), settings: SETTINGS, limit: 3 });
+    vi.advanceTimersByTime(DELAY_MS + 3000);
+    expect(player.view().approximate, `${guide}`).toBe(true);
+    player.keepGoing(phrases("Después."));
+    expect(player.view().approximate, `${guide}`).toBe(false);
+    // 3 seconds minus 400 ms of voice, 500 ms of pause and 700 ms waiting for the second phrase.
+    expect(texts().at(-1), `${guide}`).toBe("cinco seis siete ocho nueve diez");
+    vi.advanceTimersByTime(20_000);
+    expect(texts().at(-1), `${guide}`).toBe("Después.");
+  });
+  it("sin posiciones de palabra conserva la última palabra incluso si la voz va más lenta", () => {
+    const { engine, texts } = timedVoice({ boundaries: false });
+    const player = playerWith(engine);
+    player.play({ phrases: phrases(LONG), settings: { ...SETTINGS, rate: 2 }, limit: 3 });
+    vi.advanceTimersByTime(DELAY_MS + 3000);
+    player.keepGoing([]);
+    expect(texts().at(-1), `${guide}`).toBe("diez");
+  });
   it("a shorter one ends when the voice ends, without filling the time", () => {
     const { engine } = timedVoice();
     const finished = vi.fn<() => void>();
@@ -111,7 +132,7 @@ describe("the first three seconds", () => {
     const player = playerWith(engine);
     player.play({ phrases: phrases("Hola.", LONG), settings: { ...SETTINGS, pause: 2 }, limit: 2 });
     vi.advanceTimersByTime(DELAY_MS + 2000);
-    expect(player.view().status, `${guide}`).toBe("cut");
+    expect(player.view(), `${guide}`).toMatchObject({ status: "cut", approximate: false });
   });
 });
 

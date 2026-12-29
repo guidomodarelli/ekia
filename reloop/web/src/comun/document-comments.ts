@@ -124,16 +124,18 @@ export function locatedComments(
       other.comment.id !== comment.id &&
       !other.comment.resolved &&
       !comment.resolved &&
-      found?.field.id === other.found?.field.id &&
-      found!.from < other.found!.to &&
-      other.found!.from < found!.to
+      found &&
+      other.found &&
+      found.field.id === other.found.field.id &&
+      found.from < other.found.to &&
+      other.found.from < found.to
         ? [other.comment.id]
         : [],
     );
     return {
       ...comment,
       field: found?.field.id ?? null,
-      overlaps: found ? overlaps : [],
+      overlaps,
       protections: found
         ? protections
             .filter(({ part, quote }) => part === partOf(found.field.id) && shareWords(comment.quote, quote))

@@ -8,8 +8,12 @@ const seconds = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 });
 export const secondsText = (value: number) => `${seconds.format(value)} s`;
 
 /** Why it stopped, or nothing while it goes on. */
-export function endedText({ status, heard, failure }: ListeningView): string {
-  if (status === "cut") return `Se detuvo a los ${START_SECONDS} segundos.`;
+export function endedText({ status, heard, failure, approximate }: ListeningView): string {
+  if (status === "cut")
+    return (
+      `Se detuvo a los ${START_SECONDS} segundos.` +
+      (approximate ? " La voz va a retomar desde un punto aproximado." : "")
+    );
   if (status === "done") return heard === null ? "Terminó." : `Terminó en ${secondsText(heard)}.`;
   if (status === "failed")
     return failure === "no-start" || failure === "stuck"

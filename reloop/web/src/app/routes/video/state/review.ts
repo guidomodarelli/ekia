@@ -51,7 +51,7 @@ export interface Draft {
 }
 
 /** The panel's tabs. */
-export type PanelTab = "comments" | "transcript" | "pauses" | "settings";
+export type PanelTab = "comments" | "transcript" | "scenes" | "pauses" | "settings";
 
 /** A range repeating in a loop. */
 export interface LoopRange {
@@ -73,6 +73,8 @@ export interface ReviewState {
   hiddenPeople: ReadonlySet<string>;
   loop: LoopRange | null;
   tab: PanelTab;
+  /** The scene someone asked to see from a phrase or a comment. A new object each time, also for the same one. */
+  sceneAsked: { link: string } | null;
   pinOpen: boolean;
   pinText: string;
   /** The cover with the big play, before the first play or touch. */
@@ -152,6 +154,7 @@ export function createReview({ vid, calls, queryClient, runChange }: ReviewOptio
     draft: emptyDraft(),
     editing: null,
     selected: null,
+    sceneAsked: null,
     tool: null,
     drawColor: readStorage(DRAW_COLOR_STORAGE_KEY) || DRAW_COLORS[0].color,
     name: readStorage(NAME_STORAGE_KEY),
@@ -243,6 +246,7 @@ export function createReview({ vid, calls, queryClient, runChange }: ReviewOptio
     stopLoop: () => store.set({ loop: null }),
     toast,
     setTab: (tab: PanelTab) => store.set({ tab }),
+    showScene: (link: string) => store.set({ tab: "scenes", sceneAsked: { link } }),
     setPinText: (pinText: string) => store.set({ pinText }),
     openPin(previousIn: number | null) {
       inBeforePin = previousIn;

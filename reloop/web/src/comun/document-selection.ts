@@ -7,6 +7,7 @@
  */
 import { closingReviewId } from "./script-review.ts";
 import type { DocumentKind, RevisionContent } from "./revisions.ts";
+import { contentAsDirection } from "./scenes.ts";
 
 export interface SelectedPlace {
   /** The field, as {@link textFields} names it. */
@@ -37,7 +38,7 @@ export interface TextField {
 type TextSyntax = "plain" | "markdown" | "script";
 /** The page shows the title of an idea as it is written: `1. Una idea` is not a list there. */
 export const syntaxOf = (kind: DocumentKind, field: string): TextSyntax =>
-  kind === "scripts" ? "script" : field === "title" ? "plain" : "markdown";
+  kind === "scripts" ? "script" : kind === "scenes" || field === "title" ? "plain" : "markdown";
 
 /** How many characters next to a selection tell it apart. */
 export const AROUND = 40;
@@ -56,10 +57,18 @@ export function textName(kind: DocumentKind, id: string): string {
   return number === "1" ? name : `${name} ${number}`;
 }
 
+/** The id of a datum of a case among the texts of its document. */
+export const valueFieldId = (caseName: string, datum: string) => `value-${caseName}.${datum}`;
+
 /** Each text of the document that can be edited by itself, in the order it is read. */
 export function textFields(kind: DocumentKind, content: RevisionContent): TextField[] {
   const field = (id: string, words: string): TextField => ({ id, name: textName(kind, id), text: words });
   if (kind === "ideas") return [field("title", textOf(content.title)), field("body", textOf(content.body))];
+  // the data of a case is what a change of picture cannot touch, so it is what can be protected
+  if (kind === "scenes")
+    return Object.entries(contentAsDirection(content).cases).flatMap(([name, { values }]) =>
+      Object.entries(values).map(([datum, value]) => ({ id: valueFieldId(name, datum), name: datum, text: value })),
+    );
   const closings = [textOf(content.cierre), ...(Array.isArray(content.cierres_extra) ? content.cierres_extra : [])];
   return [
     ...[...texts(content.ganchos, "dice").slice(0, 1), ...texts(content.variantes, "dice")].map((hook, index) =>
