@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "documents.versions",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Ideas y Guiones",
+    "page": "Versiones",
+    "section": null,
+    "subflow": "Comparar versiones, recuperar una parte y resolver propuestas"
+  },
+  "routes": [
+    "/ideas",
+    "/preproduction"
+  ],
+  "entries": [
+    {
+      "path": "reloop/web/src/app/history/document-history-dialog.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/history/version-comparison.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/history/proposal-review.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/history/place-field.tsx",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/app/history/history-queries.ts",
+      "symbol": "*"
+    },
+    {
+      "path": "reloop/web/src/server/routes/history.ts",
+      "symbol": "*"
+    }
+  ],
+  "origin": "manual"
+}
