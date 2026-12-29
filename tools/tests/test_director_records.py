@@ -55,7 +55,7 @@ def test_the_appointment_is_under_its_day(weekday):
 
 @pytest.mark.parametrize("time, hour, minute", [
     ("{hora}", 16, 0), ("16:30", 16, 30), ("a las 4 de la tarde", 16, 0), ("9 h", 9, 0), ("a las 6 de la mañana", 6, 0),
-    ("0:15", 0, 15), ("23 h", 23, 0), ("8 p. m.", 20, 0), ("12 h", 12, 0), ("12 a. m.", 0, 0), ("12am", 0, 0), ("4pm", 16, 0), ("12:15 p. m.", 12, 15)])
+    ("0:15", 0, 15), ("23 h", 23, 0), ("8 p. m.", 20, 0), ("12 h", 12, 0), ("12 a. m.", 0, 0), ("12am", 0, 0), ("12 de la noche", 0, 0), ("4pm", 16, 0), ("12:15 p. m.", 12, 15)])
 def test_the_appointment_starts_at_its_hour(time, hour, minute):
     screen = record("calendar", time=time)
     sheet = compose(screen)
@@ -158,3 +158,9 @@ def test_a_space_between_thousands_does_not_hide_a_wrong_quote():
         record("quote", fields=fields, total="$ 45.000")
     assert record("quote", fields=fields, total="$ 46.000")["total"], diagnostic(
         "Falta el total correcto.", "No se puede leer el precio.", FIX)
+
+
+def test_the_calendar_highlights_the_date_from_the_case():
+    screen = record("calendar", date="{fecha}")
+    assert draw(screen, {}, {"fecha": 1}).tobytes() != draw(screen, {}).tobytes(), diagnostic(
+        "La fecha del turno no se ilumina.", "La voz señalaría un día sin indicarlo en el calendario.", FIX)

@@ -45,7 +45,8 @@ def _time(pieces, label):
     if period:
         if not 1 <= hour <= 12:
             raise ValueError(f"{label} mezcla una hora de 24 horas con una de 12. Corregí time.")
-        hour = hour % 12 + (12 if period in ("p", "tarde", "noche") else 0)
+        after_noon = period in ("p", "tarde") or (period == "noche" and hour != 12)
+        hour = hour % 12 + (12 if after_noon else 0)
     elif hour < FIRST_CLEAR_HOUR and ":" not in text:
         raise ValueError(f"{label} dice «{text}» en time, y puede ser a la mañana o a la tarde. Escribila como 16 h.")
     return hour, minute
@@ -162,6 +163,9 @@ def _week(sheet, screen):
         if chosen:
             sheet.shapes.append(("box", (left + 3, sheet.height, left + column - 3, sheet.height + height), ACCENT, 16))
         rows = [name[:3]]
+        if chosen and today:
+            bottom = sheet.height + height
+            sheet.marks.append((screen["date_text"][0][1], (left + column * .2, bottom - 12, left + column * .8, bottom - 5)))
         if today:
             rows.append(str((today + timedelta(days=index - screen["weekday"])).day))
         for row, text in enumerate(rows):
