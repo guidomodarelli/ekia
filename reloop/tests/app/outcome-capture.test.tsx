@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiProvider } from "../../web/src/app/api/api-context.tsx";
@@ -215,7 +215,7 @@ it("another measurement starts from the publication, and says why a number is mi
   await userEvent.type(views, "1500");
   await userEvent.click(dialog.getByRole("button", { name: "Más campos" }));
   await userEvent.selectOptions(dialog.getByLabelText("¿La red no te muestra alguno?"), "Cuentas alcanzadas");
-  await userEvent.selectOptions(dialog.getByLabelText("Cuentas alcanzadas"), "Muy pocos datos");
+  await userEvent.selectOptions(dialog.getByRole("combobox", { name: "Cuentas alcanzadas" }), "Muy pocos datos");
   await userEvent.type(dialog.getByLabelText("CTR (%)"), "2");
   await userEvent.selectOptions(dialog.getByLabelText("Sobre qué se calcula CTR (%)"), "Sobre impresiones");
   await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
@@ -360,4 +360,62 @@ it("tells a corrected measurement and a percentage without its base", async () =
     .map((option) => option.textContent!.includes("corregida después"));
   expect(labels, `ERROR: una corrección parece otra medición. ${guide}`).toEqual([false, true]);
   expect(dialog.getByText("2 sin base indicada")).toBeTruthy();
+});
+
+describe("the origin of what happens outside the network", () => {
+  const values = {
+    inquiries: 5,
+    origins: { inquiries: { kind: "code", reference: "PLANILLA", count: 3 } },
+  };
+  const correct = async () => {
+    routes["GET " + path] = ok({
+      history: [{ revision: 1, savedAt: "2026-12-21T09:00:00.000Z", values }],
+      comparable: [],
+    });
+    routes["PUT " + path] = (request) =>
+      ok({ ...(request.json as object), revision: 2, savedAt: "2026-12-21T11:00:00.000Z" });
+    const dialog = await openResults();
+    await userEvent.click(await dialog.findByRole("button", { name: "Corregir la última" }));
+    const count = await dialog.findByLabelText("Cuántas consultas tienen ese origen");
+    await userEvent.clear(count);
+    await userEvent.type(count, "4");
+    return dialog;
+  };
+  const save = async (dialog: Awaited<ReturnType<typeof correct>>) => {
+    await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+    await waitFor(() => expect(server.requests.some(({ method }) => method === "PUT")).toBe(true));
+    return (server.requests.find(({ method }) => method === "PUT")!.json as { values: unknown }).values;
+  };
+  const edited = { inquiries: { kind: "code", reference: "PLANILLA", count: 4 } };
+
+  it("stays as it was edited while the total is replaced", async () => {
+    const dialog = await correct();
+    const total = dialog.getByLabelText("Consultas");
+    await userEvent.clear(total);
+    await userEvent.type(total, "6");
+    expect(await save(dialog), `ERROR: volvió el origen anterior. ${guide}`).toEqual({ inquiries: 6, origins: edited });
+  });
+
+  it("stays as it was edited when the number was marked as missing by mistake", async () => {
+    const dialog = await correct();
+    await userEvent.selectOptions(dialog.getByLabelText("¿La red no te muestra alguno?"), "inquiries");
+    await userEvent.selectOptions(dialog.getByRole("combobox", { name: "Consultas" }), "");
+    expect(await save(dialog), `ERROR: se perdió lo escrito. ${guide}`).toEqual({ inquiries: 5, origins: edited });
+  });
+
+  it("is not saved without a number that it explains", async () => {
+    const dialog = await correct();
+    const total = dialog.getByLabelText("Consultas");
+    await userEvent.clear(total);
+    await userEvent.type(total, "0");
+    expect(await save(dialog), `ERROR: se guardó un origen de nada. ${guide}`).toEqual({ inquiries: 0 });
+  });
+
+  it("is not saved with a number that is missing", async () => {
+    const dialog = await correct();
+    await userEvent.selectOptions(dialog.getByLabelText("¿La red no te muestra alguno?"), "inquiries");
+    expect(await save(dialog), `ERROR: se guardó un número oculto. ${guide}`).toEqual({
+      unavailable: { inquiries: "noAccess" },
+    });
+  });
 });
