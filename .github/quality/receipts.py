@@ -180,15 +180,25 @@ def assigned(item, current, trusted):
             and item['user']['id'] in trusted)
 
 
-def review_exists(request, items, cutoff, repository, head, trusted, reopened, read):
+def review_exists(request, items, cutoff, repository, head, trusted, reopened, read, *, renewed=False):
     """Resolve validated GitHub anchors against the API, never as caller-supplied URLs."""
     audit, current = request['audit'], request['current']
+    def fresh(item, date):
+        if not renewed:
+            return True
+        # A new reservation is allowed, but its final text must follow all observations.
+        return (datetime.fromisoformat(item.get('created_at', date)) > reopened
+                and all(datetime.fromisoformat(run['date']) <= datetime.fromisoformat(date)
+                        for group in (current['runs'], audit['replays'], audit['controls'])
+                        for run in group.values()))
+
     link = audit['link']
     marker = f"<!-- quality:review:approved:{audit['snapshot']} -->"
     if link.lower().startswith(f'https://github.com/{repository}/issues/'):
         item = linked_comment(link, items, cutoff)
         return (assigned(item, current, trusted) and marked_text(item, marker)
-                and (not reopened or datetime.fromisoformat(item['updated_at']) > reopened))
+                and (not reopened or datetime.fromisoformat(item['updated_at']) > reopened)
+                and fresh(item, item['updated_at']))
     base, fragment = link.split('#')
     if current['kind'] != 'commit' or base.lower() != latest(current['events'], REVIEW)['change'].lower():
         return False
@@ -219,6 +229,8 @@ def review_exists(request, items, cutoff, repository, head, trusted, reopened, r
     if (not assigned(item, current, trusted) or datetime.fromisoformat(date) > cutoff
             or (reopened and datetime.fromisoformat(date) <= reopened)):
         return False
+    if not fresh(item, date):
+        return False
     if review:
         return item['state'] == 'APPROVED' and item['commit_id'] == head
     return marked_text(item, marker)
@@ -246,7 +258,7 @@ def preparation_exists(current, items, trusted):
             and marked_text(item, marker))
 
 
-def verify_single(subject, issue, items, receipt, trusted, reopened, branch, read):
+def verify_single(subject, issue, items, receipt, trusted, reopened, branch, read, *, renewed=False):
     """Combine the latest immutable report with the current checklist and destination."""
     if not receipt or receipt.invalid_files:
         return [finding('D02', 'Falta evidencia vigente del cierre.',
@@ -290,7 +302,7 @@ def verify_single(subject, issue, items, receipt, trusted, reopened, branch, rea
     if not integrated:
         return [finding('D04', 'La entrega no coincide con el destino real.',
                         'Comprobá la versión y repetí la prueba después de integrar el commit o publicar la pieza.')]
-    if not review_exists(request, items, datetime.fromisoformat(receipt.date), repository, head, trusted, reopened, read):
+    if not review_exists(request, items, datetime.fromisoformat(receipt.date), repository, head, trusted, reopened, read, renewed=renewed):
         return [finding('V04', 'No se encontró el dictamen independiente vigente.',
                         'Verificá la huella del comentario o la aprobación del último cambio antes del cierre.')]
     return []
@@ -335,9 +347,9 @@ def prior_deliveries(items, subject, receipt, trusted, branch, read):
     return history
 
 
-def verify_record(subject, issue, items, receipt, trusted, reopened, branch, read):
+def verify_record(subject, issue, items, receipt, trusted, reopened, branch, read, *, renewed=False):
     """Use the live task for the current submission and authenticated comments for prior approvals."""
-    errors = verify_single(subject, issue, items, receipt, trusted, reopened, branch, read)
+    errors = verify_single(subject, issue, items, receipt, trusted, reopened, branch, read, renewed=renewed)
     if errors:
         return errors
     history = prior_deliveries(items, subject, receipt, trusted, branch, read)

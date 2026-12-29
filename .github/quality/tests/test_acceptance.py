@@ -34,6 +34,14 @@ class AcceptanceTests(unittest.TestCase):
         self.assertIn('H01/B01/D01', {e['id'] for e in result['errors']})
         self.assertIn('H02/B01/D01', {e['id'] for e in result['errors']})
 
+    def test_only_a_new_verdict_after_the_controls_can_accept(self):
+        for start, end in ((7, 14), (9, 9), (12, 12), (13, 14)):
+            archive = Roadmap()
+            renewal(archive, SHARED, 1)
+            archive.comments(SHARED)[0].update(created_at=moment(1, start), updated_at=moment(1, end))
+            with self.subTest(start=start, end=end):
+                self.assertEqual(archive.closure()['outcome'], 'verified' if start == 13 else 'reported')
+
     def test_an_acceptance_does_not_replace_proof_or_independent_review(self):
         for defect in ('edited', 'wrong_event', 'unknown', 'review', 'digest', 'late', 'old', 'missing', 'superseded'):
             with self.subTest(defect=defect):

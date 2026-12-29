@@ -200,7 +200,8 @@ def check_node(graph, result, subject, policy, read, context):
             receipt, limit = renewed
             boundary = cutoff
             result.accepted[subject] = limit
-    errors = verify_record(subject, issue, items, receipt, trusted, boundary, branch, read)
+    errors = verify_record(subject, issue, items, receipt, trusted, boundary, branch, read,
+                           renewed=subject in result.accepted)
     if not errors and subject in result.accepted:
         if (receipt.data['issue'] != issue['body'] or any(
                 not datetime.fromisoformat(boundary) < datetime.fromisoformat(run['date']) <= datetime.fromisoformat(receipt.date)
