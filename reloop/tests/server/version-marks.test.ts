@@ -232,12 +232,16 @@ it("conserva la lectura de cada público cuando las dos versiones tienen idénti
   expect(compareScores(first.reading, second.reading)).toEqual({ comparable: false, reason: "rubric" });
 });
 
-it("ubica una lectura tardía en la versión que tenía ese público", async () => {
-  const id = "20261229-143042";
+it.each([false, true])("ubica una lectura tardía por público aunque haya otro cierre después (%s)", async (changed) => {
+  const id = changed ? "20261229-143043" : "20261229-143042";
   const path = "scripts/" + id;
-  await save(id, { readingBasis: audience("a") });
+  const saved = await save(id, { readingBasis: audience("a") });
+  const uri = pathOf(id) + "/verdicts";
+  const original = (await reloop.json<ScriptVerdicts>("GET", uri + "?draft=" + saved.draft!.id))[1];
+  const versions = original.versions.map(({ opening, id }) => ({ opening, id }));
   await save(id, { titulo: "Otro título", readingBasis: audience("b") });
-  await read(id, { fingerprint: "informe-tardio", basis: audience("a"), rubric: "Reglas-A", score: 5 });
+  if (changed) await save(id, { cierre: "Uno diferente.", readingBasis: audience("b") });
+  await read(id, { fingerprint: "informe-tardio", basis: audience("a"), rubric: "Reglas-A", score: 5, versions });
   expect((await figures(path, 2)).reading).toBeNull();
   expect((await figures(path, "now")).reading).toBeNull();
   expect((await figures(path, 1)).reading?.score).toBe(5);

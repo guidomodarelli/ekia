@@ -130,7 +130,7 @@ export async function readText(
     const revision = await readRevision(env, "scripts", script.id, summary.number);
     if (!revision) continue;
     const versions = await versionsOf(withContent("scripts", script, revision.content));
-    if (hasAll(versions) && (!sameWords || matches(revision.readingBasis))) return { versions, revision: summary };
+    if (hasAll(versions) && matches(revision.readingBasis)) return { versions, revision: summary };
   }
   return { versions: live, revision: null };
 }
