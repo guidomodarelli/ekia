@@ -5,13 +5,14 @@ import type { Bindings } from "../env.ts";
 import { readPace, type Script } from "./preproduction.ts";
 import { countWords, isShortText, readingSeconds } from "./short-text.ts";
 import { checkedSignalsOf } from "./script-signals.ts";
-import { listVerdicts, versionsOf } from "./script-verdicts.ts";
+import { changesSince, listVerdicts, versionsOf } from "./script-verdicts.ts";
 
 export async function figuresOf(
   env: Bindings,
   kind: DocumentKind,
   id: string,
   content: RevisionContent,
+  revision?: number,
 ): Promise<VersionFigures> {
   if (kind === "ideas") return { words: countWords(content.body), seconds: null, reading: null, signals: null };
   const script = { ...content, id } as unknown as Script;
@@ -19,7 +20,14 @@ export async function figuresOf(
   const words = phrases.reduce((total, phrase) => total + countWords(phrase), 0);
   const [versions, verdicts, pace] = await Promise.all([versionsOf(script), listVerdicts(env, id), readPace(env)]);
   const [first] = versions;
-  const verdict = verdicts.find((known) => known.versions.some((read) => read.id === first!.id));
+  // A newer reading of identical words may belong to a different audience or source.
+  const verdict = verdicts
+    .sort((a, b) => b.revision - a.revision)
+    .find(
+      (known) =>
+        (revision === undefined || known.revision === revision) &&
+        known.versions.some((read) => read.id === first!.id && !changesSince(known, read, first!, script, pace).length),
+    );
   const signals = await checkedSignalsOf(env, id, first!, versions);
   return {
     words,

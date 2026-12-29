@@ -19,6 +19,7 @@ const recordingAddress = `/preproduction?record=1#/g/${FIRST}`;
 const scriptOf = (id = FIRST) =>
   newScript(
     {
+      estado: "por grabar",
       titulo: id === FIRST ? "Encontrá el archivo" : "Armá la carpeta",
       ritmo: 2.4,
       ganchos: [
