@@ -118,6 +118,8 @@ def request(method, path, data=None, raw=None, content_type="application/json"):
     if body is not None:
         req.add_header("content-type", content_type)
     req.add_header("authorization", "Bearer local")
+    # who writes, for the history of ideas and scripts (reloop/web/src/comun/revisions.ts)
+    req.add_header("x-reloop-author", "claude")
     try:
         with local_http.open(req, timeout=600) as r:
             return json.loads(r.read() or b"{}")

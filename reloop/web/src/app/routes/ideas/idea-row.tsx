@@ -31,18 +31,22 @@ import {
   bodyPreview,
   formatIdeaDate,
   ideaName,
+  ideaVersion,
   isRawIdea,
   type IdeaRelations,
 } from "./ideas-model.ts";
 
 const STATUS_OPTIONS = Object.entries(IDEA_STATUS_LABELS).map(([value, label]) => ({ value, label }));
 
+/** Saves the text over the version the person was editing. Answers null, or the version to save over when it failed. */
+type SaveIdea = (draft: IdeaDraft, version: string) => Promise<string | null>;
+
 /**
  * The row.
  *
  * @param props the idea, its relations, what a raw one says next to it, whether it is being edited or highlighted (the
- *   person came from a relation), and what to do on each action. `onSave` answers whether it was saved (the editor
- *   stays open when it was not, with what the person wrote).
+ *   person came from a relation), and what to do on each action. The editor stays open when `onSave` could not
+ *   save, with what the person wrote.
  * @returns the list item.
  */
 export function IdeaRow({
@@ -73,7 +77,7 @@ export function IdeaRow({
   onEdit: () => void;
   onChat: () => void;
   onCancelEdit: () => void;
-  onSave: (draft: IdeaDraft) => Promise<boolean>;
+  onSave: SaveIdea;
   onStatusChange: (status: IdeaStatus) => void;
   onDelete: () => void;
 }) {
@@ -222,10 +226,12 @@ function IdeaEditor({
   idea: Idea;
   titleId: string;
   onCancel: () => void;
-  onSave: (draft: IdeaDraft) => Promise<boolean>;
+  onSave: SaveIdea;
 }) {
   const [fields, setFields] = useState<IdeaFieldsValue>(() => fieldsOf(idea));
   const [saving, setSaving] = useState(false);
+  // the text it opened with, not the one a refresh brings while the person writes
+  const [version, setVersion] = useState(() => ideaVersion(idea));
   const draft = draftOf(fields);
   return (
     <form
@@ -234,7 +240,9 @@ function IdeaEditor({
         event.preventDefault();
         if (!draft.title || saving) return;
         setSaving(true);
-        void onSave(draft).finally(() => setSaving(false));
+        void onSave(draft, version)
+          .then((next) => next !== null && setVersion(next))
+          .finally(() => setSaving(false));
       }}
     >
       <h2 id={titleId} className="sr-only">

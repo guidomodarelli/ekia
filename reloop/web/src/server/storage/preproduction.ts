@@ -9,6 +9,8 @@ import {
   type PhraseReviewEdit,
   type ScriptState,
 } from "../../comun/script-review.ts";
+import type { DraftStamp, RevisionContent } from "../../comun/revisions.ts";
+import { contentOf } from "./revisions.ts";
 import { carryPhraseReviews, reviewPhrase, scriptState } from "./script-review.ts";
 import { moveScriptOption, type ScriptOptionMove } from "./script-options.ts";
 import { fail, isPlainObject } from "../http.ts";
@@ -139,6 +141,8 @@ export interface Script {
   creado: number;
   editado: number;
   borrado?: number;
+  /** Who left the text as it is, for its history. */
+  draft?: DraftStamp;
 }
 
 /** A style copied from a video (`preproduction/styles/<id>.json`). */
@@ -627,6 +631,30 @@ function finishScriptEdit(previous: Script, script: Script, moved?: ReadonlyMap<
       script.reviewTerms = previous.reviewTerms.filter((term) => !term.blockId.startsWith("closing-"));
   }
   return carryPhraseReviews(previous, carryRecording(previous, script, moved), moved);
+}
+
+/**
+ * The script with the text of an older revision or of a proposal. Its recording and the review of each phrase follow the
+ * words that stayed. Nobody approved the new ones, so a script that was ready or recorded goes back to review.
+ *
+ * @throws a 400 for a text that could not be saved by hand either.
+ */
+export function replaceScriptContent(previous: Script, content: RevisionContent): Script {
+  const around = structuredClone(previous) as unknown as Record<string, unknown>;
+  for (const field of Object.keys(contentOf("scripts", previous))) delete around[field];
+  const script = { ...around, ...structuredClone(content) } as unknown as Script;
+  if (script.ganchos.length !== 1 || !visibleText(script.ganchos[0].dice))
+    return fail(400, "El guion necesita un gancho. Elegí cuál queda.");
+  if (!script.partes.length && !isShortText(script.forma)) return fail(400, "El guion necesita al menos una línea.");
+  if (script.variantes.length > MAX_HOOK_NUMBER - 1 || script.cierres_extra.length > MAX_EXTRA_CLOSINGS)
+    return fail(
+      400,
+      `Quedan demasiadas opciones. Dejá hasta ${MAX_HOOK_NUMBER} ganchos y ${MAX_EXTRA_CLOSINGS + 1} cierres.`,
+    );
+  const wordsOf = (document: Script) =>
+    JSON.stringify([recordingBlocks(document).map(({ id, text }) => [id, text]), document.cierres_extra]);
+  if (wordsOf(previous) !== wordsOf(script)) script.estado = SCRIPT_STATE.review;
+  return finishScriptEdit(previous, script);
 }
 
 /** A style copied from a video, checked. */

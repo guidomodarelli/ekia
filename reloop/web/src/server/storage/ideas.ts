@@ -8,7 +8,9 @@
  * ones (`ideas.py organize`: title, detail and tags); `raw` stays as the person said it.
  */
 import { isContentId as isIdeaId, newContentId as newIdeaId } from "../../comun/content-id.ts";
+import type { DraftStamp } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
+import { trackChange, type Signature } from "./revisions.ts";
 import { fail, isPlainObject } from "../http.ts";
 import {
   FROM_OR_SAID,
@@ -53,6 +55,8 @@ export interface Idea {
   links: IdeaLink[];
   /** What Claude merged into it (ideas the person said that were the same with something more), oldest first. */
   merges: IdeaMerge[];
+  /** Who left the text as it is, for its history. */
+  draft?: DraftStamp;
   createdAt: string;
   updatedAt: string;
 }
@@ -100,7 +104,10 @@ export interface RawIdeaDraft {
 }
 
 /** What `PATCH /api/ideas/:id` takes: at least one field. A title on a raw idea organizes it. */
-export type IdeaChanges = Partial<Omit<IdeaDraft, "links">>;
+export type IdeaChanges = Partial<Omit<IdeaDraft, "links">> & {
+  /** Which text the person was looking at (the `draft.id` of the idea, "" without one). The page says it with any text. */
+  version?: string;
+};
 
 /** What `POST /api/ideas/:id/organize` takes (Claude with `ideas.py organize`). */
 export type IdeaOrganization = Omit<IdeaDraft, "status">;
@@ -375,15 +382,20 @@ export const missingScriptIdea = (id: string) =>
  * @throws an ApiFailure 404 when the idea is not there (the script is not saved).
  */
 export async function startIdeaForScript(env: Bindings, ideaId: string, now: string): Promise<void> {
-  await changeIdeas(env, (ideas) => {
-    const source = ideas.find((idea) => idea.id === ideaId);
-    if (!source) fail(404, missingScriptIdea(ideaId));
-    if (source.status !== "new") return { ideas, result: undefined };
-    return {
-      ideas: ideas.map((idea) => (idea.id === ideaId ? { ...idea, status: "doing" as const, updatedAt: now } : idea)),
-      result: undefined,
-    };
-  });
+  // only the status changes: the text keeps its author
+  await changeIdeas(
+    env,
+    (ideas) => {
+      const source = ideas.find((idea) => idea.id === ideaId);
+      if (!source) fail(404, missingScriptIdea(ideaId));
+      if (source.status !== "new") return { ideas, result: undefined };
+      return {
+        ideas: ideas.map((idea) => (idea.id === ideaId ? { ...idea, status: "doing" as const, updatedAt: now } : idea)),
+        result: undefined,
+      };
+    },
+    { author: "person" },
+  );
 }
 
 /** Newest first (ISO UTC strings sort as the instants). */
@@ -416,26 +428,43 @@ async function snapshot(env: Bindings) {
   return { ideas, etag: stored.etag };
 }
 
+/** The ideas that changed, with the stamp of who changed their text. */
+function trackIdeas(env: Bindings, before: Idea[], after: Idea[], signature: Signature): Promise<Idea[]> {
+  const previous = new Map(before.map((idea) => [idea.id, idea]));
+  const at = new Date().toISOString();
+  return Promise.all(
+    after.map((idea) => {
+      const known = previous.get(idea.id) ?? null;
+      return known === idea
+        ? idea
+        : trackChange(env, "ideas", known, idea, { ...signature, at, previousSavedAt: known?.updatedAt ?? at });
+    }),
+  );
+}
+
 const WRITE_ATTEMPTS = 5;
 /**
  * Reapply each operation to the latest document when the other device saved in parallel.
  * @param env - Local store bindings.
  * @param change - A pure transformation. Return the original array to acknowledge a replay without writing it again.
- * @returns The result of the change that won the conditional write.
+ * @param signature - Who writes: what someone else left unconfirmed becomes a revision before it is replaced.
+ * @returns The result of the change that won the conditional write and the ideas as they were stored.
  */
 export async function changeIdeas<Result>(
   env: Bindings,
   change: (ideas: Idea[]) => { ideas: Idea[]; result: Result },
-): Promise<Result> {
+  signature: Signature,
+): Promise<{ result: Result; ideas: Idea[] }> {
   for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
     const { ideas, etag } = await snapshot(env);
     const next = change(ideas);
-    if (ideas === next.ideas) return next.result;
-    const written = await env.VIDEOS.put(IDEAS_KEY, JSON.stringify({ ideas: next.ideas }), {
+    if (ideas === next.ideas) return { result: next.result, ideas };
+    const saved = await trackIdeas(env, ideas, next.ideas, signature);
+    const written = await env.VIDEOS.put(IDEAS_KEY, JSON.stringify({ ideas: saved }), {
       httpMetadata: { contentType: "application/json" },
       onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: "*" },
     });
-    if (written) return next.result;
+    if (written) return { result: next.result, ideas: saved };
   }
   fail(409, "Hay cambios de ideas en otro dispositivo. Actualizá la lista y volvé a intentar.");
 }

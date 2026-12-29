@@ -394,7 +394,51 @@ describe("the ideas page", () => {
       title: "Podcast con dos clientes",
       body: "",
       tags: ["podcast"],
+      version: "",
     });
+  });
+
+  it("keeps what the person wrote when another tab saved first, and the next save goes over the new text", async () => {
+    const path = "/api/ideas/bbbbbbbbbbbb";
+    const answer = reloop.routes[`PATCH ${path}`]!;
+    const listed = reloop.routes["GET /api/ideas"] as () => { status: number; body: { ideas: Idea[] } };
+    reloop.routes[`PATCH ${path}`] = {
+      status: 409,
+      body: { error: "La idea cambió mientras la editabas. Lo que tenía quedó en Versiones." },
+    };
+    mountAt("/ideas", reloop.baseUrl);
+    const user = userEvent.setup();
+    const row = await screen.findByRole("listitem", { name: "Podcast con un cliente" });
+    await user.click(within(row).getByRole("button", { name: "Editar «Podcast con un cliente»" }));
+    const editor = await screen.findByRole("form", { name: "Editar «Podcast con un cliente»" });
+    const title = within(editor).getByRole("textbox", { name: "Título de la idea" }) as HTMLInputElement;
+    await user.clear(title);
+    await user.paste("Lo mío");
+    reloop.routes["GET /api/ideas"] = () => {
+      const { status, body } = listed();
+      const draft = {
+        id: "otra00000000",
+        author: "person",
+        origin: "edit",
+        base: null,
+        at: "2026-12-29T10:00:00.000Z",
+      };
+      return { status, body: { ideas: body.ideas.map((idea) => ({ ...idea, draft }) as Idea) } };
+    };
+    await user.click(within(editor).getByRole("button", { name: "Guardar" }));
+    expect((await screen.findAllByText(/La idea cambió mientras la editabas/)).length).toBeGreaterThan(0);
+    expect(title.value).toBe("Lo mío");
+
+    reloop.routes[`PATCH ${path}`] = answer;
+    await waitFor(() =>
+      expect((within(editor).getByRole("button", { name: "Guardar" }) as HTMLButtonElement).disabled).toBe(false),
+    );
+    await user.click(within(editor).getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByRole("listitem", { name: "Lo mío" })).toBeTruthy();
+    expect(requestsTo(reloop, "PATCH", path).map(({ json }) => (json as { version: string }).version)).toEqual([
+      "",
+      "otra00000000",
+    ]);
   });
 
   it("a title that is too long stays in the box with why, and saves once it is shorter", async () => {

@@ -20,6 +20,7 @@ import {
   sendJsonStatus,
 } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
+import { signatureOf, confirmRevision, deleteHistory } from "../storage/revisions.ts";
 import { startIdeaForScript } from "../storage/ideas.ts";
 import { episodeExists } from "../storage/series.ts";
 import {
@@ -39,7 +40,7 @@ import {
   type ScriptSummary,
   type Style,
 } from "../storage/preproduction.ts";
-import { changeScript } from "../storage/script-documents.ts";
+import { changeScript, savedAt } from "../storage/script-documents.ts";
 import {
   contentDispositionOf,
   deleteScriptFiles,
@@ -145,7 +146,10 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     for (const trashed of await listDocuments<Script>(c.env, PRE_TRASH)) {
       if (trashed.id && (trashed.borrado || 0) < now - TRASH_SECONDS) {
         // a script saved again with the same id (`save --id`) is alive: the files are its, not the trash copy's
-        if (!(await c.env.VIDEOS.head(`${PRE_SCRIPTS}${trashed.id}.json`))) await deleteScriptFiles(c.env, trashed.id);
+        if (!(await c.env.VIDEOS.head(`${PRE_SCRIPTS}${trashed.id}.json`))) {
+          await deleteScriptFiles(c.env, trashed.id);
+          await deleteHistory(c.env, "scripts", trashed.id);
+        }
         await c.env.VIDEOS.delete(`${PRE_TRASH}${trashed.id}.json`);
       }
     }
@@ -228,7 +232,10 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
       await writeDocument(c.env, key, checkedStyle);
       return sendJson(c, checkedStyle);
     }
-    const saved = await changeScript(c.env, id, (current) => newScript(body, id, current));
+    const signature = signatureOf(c.req);
+    const saved = await changeScript(c.env, id, (current) => newScript(body, id, current), signature);
+    // what Claude sends is a whole version; what the page saves by itself is still the person's draft
+    if (signature.author === "claude") await confirmRevision(c.env, "scripts", saved, savedAt(saved));
     return sendJson(c, saved);
   })
   // 28/11/2026: a script goes to the trash as it does from the page (restored with /api/preproduction/restore); a style is deleted
@@ -251,20 +258,25 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     const edit = isPlainObject(body) ? body : {};
     // 28/11/2026: the page sends the «editado» it had; if Claude (or another tab) saved in between, it is not
     // overwritten, not even by a save that lands while this one is being written (`changeScript`)
-    const saved = await changeScript(c.env, id, (existing) => {
-      if (!existing) fail(404, MISSING_SCRIPT);
-      if (
-        edit.editado_base != null &&
-        existing.editado != null &&
-        Math.abs(Number(edit.editado_base) - existing.editado) > 1e-3
-      ) {
-        fail(409, "El guion cambió mientras lo editabas (lo guardó Claude u otra pestaña)", {
-          conflicto: true,
-          guion: existing,
-        });
-      }
-      return editScript(existing, edit);
-    });
+    const saved = await changeScript(
+      c.env,
+      id,
+      (existing) => {
+        if (!existing) fail(404, MISSING_SCRIPT);
+        if (
+          edit.editado_base != null &&
+          existing.editado != null &&
+          Math.abs(Number(edit.editado_base) - existing.editado) > 1e-3
+        ) {
+          fail(409, "El guion cambió mientras lo editabas (lo guardó Claude u otra pestaña)", {
+            conflicto: true,
+            guion: existing,
+          });
+        }
+        return editScript(existing, edit);
+      },
+      signatureOf(c.req),
+    );
     return sendJson(c, saved);
   })
   .all("/api/preproduction", notFound)
