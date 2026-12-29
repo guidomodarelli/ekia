@@ -6,7 +6,7 @@
  * A message goes only to the assistant named above the box and nothing is sent again without the person asking. What
  * they were writing, the words they had selected and the unfolded conversation stay with each document.
  */
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { ChevronDown, ChevronUp, GitCompare, Sparkles, X } from "lucide-react";
 import { cn } from "cn";
@@ -32,6 +32,8 @@ import { DictatedBox, type DictatedBoxTexts } from "../components/dictated-box.t
 import { IS_PHONE } from "../lib/device.ts";
 import { formatScriptDate } from "../routes/preproduction/script-text.ts";
 import { readDraft, saveDraft, withoutSent, type ChatDocument, type ChatDraft } from "./chat-draft.ts";
+import { ChatCommandList, commandOptionId } from "./chat-command-menu.tsx";
+import { commandsFor, REVIEW_COMMAND, withCommand, type ChatCommand } from "./chat-commands.ts";
 import { ChatModeLine, readsEverything } from "./chat-mode-line.tsx";
 import { CommentForm, DocumentComments, useComments } from "./document-comments.tsx";
 import {
@@ -44,6 +46,7 @@ import {
 import { SELECTION_REQUESTS, SelectionActions } from "./selection-actions.tsx";
 import { COMMENT_EVENT, selectedIn, selectField, showWords, type OpenText } from "./selection-place.ts";
 import { useChatDock } from "./use-chat-dock.ts";
+import { useShortcuts } from "../shortcuts/use-shortcuts.ts";
 
 /** Who wrote each message, as the person reads it. */
 const AUTHOR_LABELS = { person: "Vos", claude: "Faro" } as const;
@@ -86,6 +89,8 @@ export interface ChatProposals {
   onOpen: (proposal: string) => void;
   /** Opens a version, for what is not in the text any more. */
   onVersion: (revision: number) => void;
+  /** Opens the versions, to compare them. */
+  onVersions: () => void;
 }
 
 /** What the page does with the conversation. Each one answers the conversation as Reloop has it now. */
@@ -334,6 +339,45 @@ export function DocumentChat({
 
   const changeMode = (mode: ChatMode | undefined) => change((current) => ({ ...current, mode }));
 
+  const commandsId = useId();
+  const [activeCommand, setActiveCommand] = useState(0);
+  /** What was typed when the person closed the list. */
+  const [closedAt, setClosedAt] = useState("");
+  const commands = draft.text === closedAt ? [] : commandsFor(draft.text);
+  const command = commands[Math.min(activeCommand, commands.length - 1)];
+
+  function runCommand(chosen: ChatCommand): void {
+    setActiveCommand(0);
+    change((current) => withCommand(current, chosen));
+    if (chosen.request) focusBox();
+    else proposals.onVersions();
+  }
+
+  function onCommandKey(event: KeyboardEvent): void {
+    if (!command || event.nativeEvent.isComposing) return;
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step) setActiveCommand((commands.indexOf(command) + step + commands.length) % commands.length);
+    else if (event.key === "Enter" && !event.shiftKey) runCommand(command);
+    else if (event.key === "Escape") setClosedAt(draft.text);
+    else return;
+    event.preventDefault();
+  }
+
+  const suggestion = messages?.filter(({ proposal }) => proposal && proposals.pending?.has(proposal)).at(-1)?.proposal;
+  const showSuggestion = suggestion ? () => proposals.onOpen(suggestion) : undefined;
+  useShortcuts({
+    edit: draft.quote
+      ? () => {
+          changeMode("edit");
+          focusBox();
+        }
+      : undefined,
+    versions: proposals.onVersions,
+    review: () => runCommand(REVIEW_COMMAND),
+    next: showSuggestion,
+    previous: showSuggestion,
+  });
+
   /** Sends a message about what is selected: what the person wrote, or one of the usual requests. */
   async function send(text: string, mode = draft.mode): Promise<void> {
     if (!provider || pending) return;
@@ -546,6 +590,7 @@ export function DocumentChat({
           kind={kind}
           mode={draft.mode}
           onModeChange={changeMode}
+          onCommand={runCommand}
           selected={fragment ? draft : null}
           onDropSelection={() => change((current) => ({ ...current, quote: "", place: undefined }))}
         />
@@ -580,19 +625,35 @@ export function DocumentChat({
             onProtect={(mode) => (mode === "words" ? void protect(mode) : setMeaning(true))}
           />
         ) : null}
-        <DictatedBox
-          value={draft.text}
-          onChange={(text) => change((current) => ({ ...current, text }))}
-          sending={pending === "send"}
-          blocked={!provider || pending !== null}
-          onSend={() => void send(draft.text)}
-          texts={MESSAGE_TEXTS}
-          controlKey={controlKey}
-          boxId={boxId}
-          autoFocus={autoFocus && !IS_PHONE}
-          compact
-          boxClassName="max-h-[calc(var(--visible-height,100svh)*0.25)] min-h-9"
-        />
+        <div className="relative">
+          {command ? (
+            <ChatCommandList id={commandsId} commands={commands} active={command} onChoose={runCommand} />
+          ) : null}
+          <DictatedBox
+            value={draft.text}
+            onChange={(text) => {
+              setClosedAt("");
+              setActiveCommand(0);
+              change((current) => ({ ...current, text }));
+            }}
+            onBoxKeyDown={onCommandKey}
+            boxAria={{
+              "aria-autocomplete": "list",
+              ...(command
+                ? { "aria-controls": commandsId, "aria-activedescendant": commandOptionId(commandsId, command) }
+                : {}),
+            }}
+            sending={pending === "send"}
+            blocked={!provider || pending !== null}
+            onSend={() => void send(draft.text)}
+            texts={MESSAGE_TEXTS}
+            controlKey={controlKey}
+            boxId={boxId}
+            autoFocus={autoFocus && !IS_PHONE}
+            compact
+            boxClassName="max-h-[calc(var(--visible-height,100svh)*0.25)] min-h-9"
+          />
+        </div>
       </section>
     </>
   );

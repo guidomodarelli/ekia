@@ -231,6 +231,11 @@ function ScriptWorkspace() {
   const [openProposal, setOpenProposal] = useState<string | null>(null);
   /** The version they open on, when it is not the last one. */
   const [openRevision, setOpenRevision] = useState<number | null>(null);
+  function openVersions(proposal: string | null = null, revision: number | null = null): void {
+    setOpenProposal(proposal);
+    setOpenRevision(revision);
+    setVersionsOpen(true);
+  }
   const scriptSettled = useRef<(() => Promise<unknown>) | null>(null);
   const projects = useQuery(scaleProjectsQuery(api));
 
@@ -717,11 +722,7 @@ function ScriptWorkspace() {
               }}
               onConflict={() => showCurrent(opened.id)}
               versionsLabel={historyLabel(versions.data)}
-              onVersions={() => {
-                setOpenProposal(null);
-                setOpenRevision(null);
-                setVersionsOpen(true);
-              }}
+              onVersions={() => openVersions()}
               settledRef={scriptSettled}
               verifyForReading={async () => {
                 // staleTime alone would reuse a refresh started before the request to read.
@@ -767,16 +768,9 @@ function ScriptWorkspace() {
               settledRef={scriptSettled}
               proposals={{
                 pending: pendingProposals(versions),
-                onOpen: (proposal) => {
-                  setOpenProposal(proposal);
-                  setOpenRevision(null);
-                  setVersionsOpen(true);
-                },
-                onVersion: (revision) => {
-                  setOpenProposal(null);
-                  setOpenRevision(revision);
-                  setVersionsOpen(true);
-                },
+                onOpen: (proposal) => openVersions(proposal),
+                onVersion: (revision) => openVersions(null, revision),
+                onVersions: () => openVersions(),
               }}
             />
           ) : null}

@@ -7,6 +7,8 @@ import { CHAT_MODES, type ChatMode } from "../../comun/chat-modes.ts";
 import type { DocumentKind } from "../../comun/revisions.ts";
 import { IconButton } from "../../ui/button.tsx";
 import { ChoiceMenu, type ChoiceMenuGroup } from "../../ui/choice-menu.tsx";
+import { ChatCommandMenu } from "./chat-command-menu.tsx";
+import type { ChatCommand } from "./chat-commands.ts";
 import { selectedName, type Selected } from "./selection-place.ts";
 
 /** How each mode reads before what it is about («Propone un cambio en todo el guion»). */
@@ -40,12 +42,14 @@ export function ChatModeLine({
   kind,
   mode,
   onModeChange,
+  onCommand,
   selected,
   onDropSelection,
 }: {
   kind: DocumentKind;
   mode: ChatMode | undefined;
   onModeChange: (mode: ChatMode | undefined) => void;
+  onCommand: (command: ChatCommand) => void;
   /** What the message is about, or null for the whole document. */
   selected: Selected | null;
   onDropSelection: () => void;
@@ -60,6 +64,7 @@ export function ChatModeLine({
         groups={MODES}
         onValueChange={(chosen) => onModeChange(chosen || undefined)}
       />
+      <ChatCommandMenu onChoose={onCommand} />
       <div className="flex min-w-0 flex-1 basis-56 items-center gap-1">
         <p role="status" aria-label="Qué va a hacer Faro" className="flex min-w-0 items-center gap-1">
           <span className="shrink-0">{WHAT_FARO_DOES[mode ?? ""]}</span>

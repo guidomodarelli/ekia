@@ -419,6 +419,7 @@ export function IdeasPage() {
               pending: pendingProposals(chatVersions),
               onOpen: (proposal) => openVersions(chatIdea.id, proposal),
               onVersion: (revision) => openVersions(chatIdea.id, null, revision),
+              onVersions: () => openVersions(chatIdea.id),
             }}
             messages={chatIdea.messages}
             controlKey={!versionsOf}
