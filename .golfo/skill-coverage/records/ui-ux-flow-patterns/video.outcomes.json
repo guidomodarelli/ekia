@@ -7,9 +7,9 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/next-experiments",
-      "commit": "7a8cb28d603918f2da6a8b4f4777befa0dbb5a86",
+      "commit": "c5b2babfde2330ccb2ec9a1db6cf582bbc660c4c",
       "files": {
-        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "75b9fab5c5a953e5",
+        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "409ee259a19733b0",
         "reloop/web/src/ui/dialog.tsx": "48ac5dbdf879d1de",
         "reloop/web/src/comun/outcomes.ts": "8f9eb38113bd8b27",
         "reloop/web/src/comun/local-day.ts": "47e8c0f3a4ed9060",
@@ -23,7 +23,7 @@
         "reloop/web/src/app/lib/device.ts": "b44779ab34a019e9",
         "reloop/web/src/app/routes/production/job-panel.tsx": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx": "f3cfedf4944d55fb",
-        "reloop/web/src/app/components/outcomes/evaluation-section.tsx": "b6e975b405c85ae5",
+        "reloop/web/src/app/components/outcomes/evaluation-section.tsx": "e8eb0ac3dd4ab0ca",
         "reloop/web/src/app/components/outcomes/forecast-section.tsx": "42ffe7d732f0bdf9",
         "reloop/web/src/app/components/outcomes/attention-map.tsx": "159d728eb1de3793",
         "reloop/web/src/app/components/outcomes/outcome-form.tsx": "e018ce5e9e2c6356",
@@ -49,7 +49,7 @@
         "reloop/web/src/app/lib/share.ts": "5bbe1b67e101521e",
         "reloop/web/src/app/routes/production/data.ts": "9c694b66d04527ba",
         "reloop/web/src/ui/file-drop-zone.tsx": "04a3a6c42af3cedc",
-        "reloop/web/src/comun/evaluations.ts": "2ffd1f1a18b34638",
+        "reloop/web/src/comun/evaluations.ts": "8c12b90aa520cf3c",
         "reloop/web/src/comun/forecasts.ts": "05b7984359d0af6d",
         "reloop/web/src/app/api/queries/scripts.ts": "8fd9074e5f23aaaa",
         "reloop/web/src/app/routes/preproduction/script-text.ts": "dff93ebbf8b5caa3",
@@ -139,7 +139,7 @@
         "reloop/web/src/server/storage/document-chat.ts": "71c2256ba018c560",
         "reloop/web/src/server/storage/watch-state.ts": "5df2ef4da89ad9c1",
         "reloop/web/src/server/storage/folders.ts": "fe1c0a6bb35b320b",
-        "reloop/web/src/server/storage/evaluations.ts": "0f4eb454d32219f5",
+        "reloop/web/src/server/storage/evaluations.ts": "bc31583f542b7a11",
         "reloop/web/src/server/storage/forecasts.ts": "2f8cb6bc8df9e548",
         "reloop/web/src/server/production/job-store.ts": "16f9e377e751f6bc",
         "reloop/web/src/server/production/workspace.ts": "b37fae6edfae5680",
@@ -199,9 +199,9 @@
         "reloop/web/src/attentive-dock/view.ts": "87fd29f3c89d8990",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:2cd3008b0fdb2fefb725db9f46429c9551b79c39575e548f1dbd312b30044d58",
+      "fingerprint": "sha256:d435d90adf7fe87ca2f79e325014ccacf173ca4b9fa7a1a8381fc255340484bd",
       "inputs": {
-        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "75b9fab5c5a953e5",
+        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "409ee259a19733b0",
         "pkg:lucide-react": "c9f8c585b62b74c0",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
@@ -221,7 +221,7 @@
         "reloop/web/src/app/lib/device.ts#*": "b44779ab34a019e9",
         "reloop/web/src/app/routes/production/job-panel.tsx#*": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx#*": "f3cfedf4944d55fb",
-        "reloop/web/src/app/components/outcomes/evaluation-section.tsx#*": "b6e975b405c85ae5",
+        "reloop/web/src/app/components/outcomes/evaluation-section.tsx#*": "e8eb0ac3dd4ab0ca",
         "reloop/web/src/app/components/outcomes/forecast-section.tsx#*": "42ffe7d732f0bdf9",
         "reloop/web/src/app/components/outcomes/attention-map.tsx#*": "159d728eb1de3793",
         "reloop/web/src/app/components/outcomes/outcome-form.tsx#*": "e018ce5e9e2c6356",
@@ -250,7 +250,7 @@
         "reloop/web/src/app/lib/share.ts#*": "5bbe1b67e101521e",
         "reloop/web/src/app/routes/production/data.ts#*": "9c694b66d04527ba",
         "reloop/web/src/ui/file-drop-zone.tsx#*": "04a3a6c42af3cedc",
-        "reloop/web/src/comun/evaluations.ts#*": "2ffd1f1a18b34638",
+        "reloop/web/src/comun/evaluations.ts#*": "8c12b90aa520cf3c",
         "reloop/web/src/comun/forecasts.ts#*": "05b7984359d0af6d",
         "reloop/web/src/app/api/queries/scripts.ts#*": "8fd9074e5f23aaaa",
         "reloop/web/src/app/routes/preproduction/script-text.ts#*": "dff93ebbf8b5caa3",
@@ -342,7 +342,7 @@
         "reloop/web/src/server/storage/document-chat.ts#*": "71c2256ba018c560",
         "reloop/web/src/server/storage/watch-state.ts#*": "5df2ef4da89ad9c1",
         "reloop/web/src/server/storage/folders.ts#*": "fe1c0a6bb35b320b",
-        "reloop/web/src/server/storage/evaluations.ts#*": "0f4eb454d32219f5",
+        "reloop/web/src/server/storage/evaluations.ts#*": "bc31583f542b7a11",
         "reloop/web/src/server/storage/forecasts.ts#*": "2f8cb6bc8df9e548",
         "reloop/web/src/server/production/job-store.ts#*": "16f9e377e751f6bc",
         "reloop/web/src/server/production/workspace.ts#*": "b37fae6edfae5680",
@@ -402,61 +402,56 @@
         "reloop/web/src/attentive-dock/view.ts#*": "87fd29f3c89d8990",
         "reloop/web/src/attentive-dock/model.ts#*": "6196309819e63d42"
       },
-      "uncommittedFiles": []
+      "uncommittedFiles": [
+        "reloop/web/src/app/components/outcomes/evaluation-section.tsx",
+        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx",
+        "reloop/web/src/comun/evaluations.ts",
+        "reloop/web/src/server/storage/evaluations.ts"
+      ]
     },
     "evidence": [
       {
-        "kind": "review",
-        "outcome": "pass",
-        "recordedAt": "2026-12-29T15:31:29.357Z",
-        "source": "attested",
-        "summary": "Evaluación después de publicar, con la fecha de lectura de los números, sus estados sin datos y el próximo experimento"
-      },
-      {
-        "command": "cd reloop && node_modules/.bin/vitest run evaluation outcome attention-map moments",
-        "durationMs": 42742,
+        "command": "cd reloop && node_modules/.bin/vitest run --maxWorkers=2 tests/app/evaluation-section.test.tsx tests/server/evaluations.test.ts",
+        "durationMs": 5959,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "5876c6d42225614d730452866f50505240aac42afadae9aa55fb8adbd89c06ee",
-        "recordedAt": "2026-12-29T15:32:12.269Z",
+        "outputSha256": "40bf524262fd030124b86c00d248c91ee42494e0f8866dcdb37884e52d75d1d7",
+        "recordedAt": "2026-12-29T15:55:51.489Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-29T15:56:07.515Z",
+        "source": "attested",
+        "summary": "Se mantiene el tema abierto al reordenar. El formulario y el aviso de conflicto sobreviven a la recarga. Puede cancelar o reintentar y, si desaparece el tema, copiar lo escrito. Sin pantallas ni pasos nuevos en el guardado habitual."
+      },
+      {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T15:32:12.420Z",
+        "recordedAt": "2026-12-29T15:58:03.836Z",
         "source": "attested",
-        "summary": "Recorrido con teclado a 375 y 1280 px.",
-        "tool": "Playwright con Chromium y WebKit"
+        "summary": "Chromium y WebKit a 375 y 1280 píxeles, con teclado en Resultados. Tras un 409 y la nueva medición, sigue visible el aviso y el texto editado. El reenvío deja una prueba. Sin desbordes medidos en formulario y mapa.",
+        "tool": "Playwright"
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T15:32:12.729Z",
+    "recordedAt": "2026-12-29T15:58:03.987Z",
     "result": "verified",
-    "runId": "20261229T153128Z-5a1c5e",
+    "runId": "20261229T155537Z-0ec109",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "22 relevant change(s) since the verified run"
+        "4 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/api/queries/scripts.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
           "key": "reloop/web/src/app/components/outcomes/evaluation-section.tsx#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/forecast-section.tsx#*",
           "reason": "visible or interactive code changed"
         },
         {
@@ -466,118 +461,20 @@
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/outcome-view.tsx#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/reading-notes.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
           "key": "reloop/web/src/comun/evaluations.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/revisions.ts#*",
           "reason": "visible or interactive code changed"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/comun/script-verdicts.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/app.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/routes/evaluations.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/history.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/preproduction.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
           "key": "reloop/web/src/server/storage/evaluations.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/forecasts.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/outcomes.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/preproduction.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/revisions.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/speaking-pace.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/video-meta.ts#*",
           "reason": "visible or interactive code changed"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/app/api/queries/scripts.ts (whole file) — behavior of this code in every state of the unit that uses it",
         "reloop/web/src/app/components/outcomes/evaluation-section.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/components/outcomes/forecast-section.tsx (whole file) — behavior of this code in every state of the unit that uses it",
         "reloop/web/src/app/components/outcomes/outcome-dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/components/outcomes/outcome-view.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/reading-notes.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file) — behavior of this code in every state of the unit that uses it",
         "reloop/web/src/comun/evaluations.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/revisions.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/app.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/routes/evaluations.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/routes/history.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/routes/preproduction.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/evaluations.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/forecasts.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/outcomes.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/preproduction.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/revisions.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/speaking-pace.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/video-meta.ts (whole file) — behavior of this code in every state of the unit that uses it"
+        "reloop/web/src/server/storage/evaluations.ts (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
@@ -594,7 +491,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "summary": "Evaluación después de publicar, con la fecha de lectura de los números, sus estados sin datos y el próximo experimento",
-    "report": "runs/20261229T153128Z-5a1c5e.json"
+    "summary": "Se conserva la edición y se comunica el conflicto en el mismo formulario. La nueva medición se ve antes de guardar otra vez.",
+    "report": "runs/20261229T155537Z-0ec109.json"
   }
 }

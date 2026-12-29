@@ -15,7 +15,7 @@ import {
   type SavedExperiment,
 } from "../../comun/evaluations.ts";
 import type { Forecast } from "../../comun/forecasts.ts";
-import type { Outcome } from "../../comun/outcomes.ts";
+import { firstSavedAt, type Outcome } from "../../comun/outcomes.ts";
 import type { Bindings } from "../env.ts";
 import { fail } from "../http.ts";
 import { cutsOf, readForecasts, readMoments } from "./forecasts.ts";
@@ -53,19 +53,30 @@ async function evaluate(
   env: Bindings,
   vid: string,
 ): Promise<{ evaluation: Evaluation | null; forecast: Forecast | null }> {
-  const [[measurement], { history }, reference, file] = await Promise.all([
+  const [results, { history }, reference, file] = await Promise.all([
     readResults(env, vid),
     readForecasts(env, vid),
     readReference(env, vid),
     env.VIDEOS.head(`v/${vid}`),
   ]);
+  const [measurement] = results;
   const forecast = history[0] ?? null;
   if (!measurement || !reference) return { evaluation: null, forecast };
   const prediction = history.find((one) => !one.retrospective && one.file.etag === file?.etag) ?? null;
   // a risk told once the numbers were known is not one that was foreseen
   const moments = await readMoments(env, vid, prediction?.id);
   const otherCuts = forecast ? await otherCutsOf(env, vid, forecast, measurement.values) : [];
-  return { evaluation: evaluationOf({ measurement, reference, prediction, moments, otherCuts }), forecast };
+  return {
+    evaluation: evaluationOf({
+      measurement,
+      firstSavedAt: firstSavedAt(results, measurement),
+      reference,
+      prediction,
+      moments,
+      otherCuts,
+    }),
+    forecast,
+  };
 }
 
 export async function readEvaluations(env: Bindings, vid: string): Promise<Evaluations> {

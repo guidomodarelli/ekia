@@ -31,7 +31,7 @@ const listed = new Intl.ListFormat("es", { type: "conjunction" });
 const RESULTS: Record<Finding["result"], string> = {
   favorable: "a favor",
   unfavorable: "para mejorar",
-  even: "igual",
+  even: "dentro de lo habitual",
   unknown: "sin comprobar",
 };
 const BEFORE = {
@@ -56,6 +56,7 @@ interface TestFormProps {
   vid: string;
   revision: number;
   finding: Finding;
+  canSave: boolean;
   onDirty: (dirty: boolean) => void;
   onClose: () => void;
   onSaved: (saved: SavedExperiment) => void;
@@ -63,7 +64,7 @@ interface TestFormProps {
   onStale: () => void;
 }
 
-function TestForm({ vid, revision, finding, onDirty, onClose, onSaved, onStale }: TestFormProps) {
+function TestForm({ vid, revision, finding, canSave, onDirty, onClose, onSaved, onStale }: TestFormProps) {
   const api = useApi();
   const errorId = useId();
   const [draft, setDraft] = useState(finding.experiment);
@@ -85,7 +86,7 @@ function TestForm({ vid, revision, finding, onDirty, onClose, onSaved, onStale }
       onSubmit={(event) => {
         event.preventDefault();
         setTried(true);
-        if (!missing) save.mutate();
+        if (canSave && !missing && !save.isPending) save.mutate();
       }}
     >
       <fieldset disabled={save.isPending} className="grid min-w-0 gap-3">
@@ -111,7 +112,7 @@ function TestForm({ vid, revision, finding, onDirty, onClose, onSaved, onStale }
           <Button variant="ghost" onClick={onClose}>
             <X aria-hidden="true" /> Cancelar
           </Button>
-          <Button type="submit" variant="outline">
+          <Button type="submit" disabled={!canSave} variant="outline">
             <Save aria-hidden="true" /> {save.isPending ? "Guardando…" : "Guardar prueba"}
           </Button>
         </div>
@@ -174,7 +175,7 @@ export function EvaluationSection({
   const api = useApi();
   const cache = useQueryClient();
   const [closed, setClosed] = useState<string | null | undefined>(undefined);
-  const [writing, setWriting] = useState<string | null>(null);
+  const [writing, setWriting] = useState<{ topic: Finding["topic"]; base: Evaluation } | null>(null);
   const [older, setOlder] = useState(false);
   const queryKey = ["video", vid, "evaluation", revision] as const;
   const query = useQuery({
@@ -182,7 +183,10 @@ export function EvaluationSection({
     queryFn: (): Promise<Evaluations> => api.call(api.rpc.api.evaluations[":vid"].$get({ param: { vid } })),
     gcTime: 0,
   });
-  const { evaluation, experiments = [] } = query.data ?? {};
+  const { evaluation: latest, experiments = [] } = query.data ?? {};
+  // Keep the edited topic mounted through a revision change, even if the new request fails.
+  const missingTopic = writing && !latest?.findings.some(({ topic }) => topic === writing.topic);
+  const evaluation = missingTopic ? writing.base : latest;
   // the first one is what to work on: it comes open
   const open = closed === undefined ? evaluation?.findings[0]?.topic : closed;
   const stop = () => {
@@ -197,6 +201,9 @@ export function EvaluationSection({
       {query.isPending ? <p role="status">Leyendo qué dicen los números…</p> : null}
       {query.isError ? (
         <ApiErrorNotice title="No pude evaluar este video." error={query.error} onRetry={() => void query.refetch()} />
+      ) : null}
+      {missingTopic && query.isSuccess ? (
+        <p role="alert">Esta conclusión ya no aparece en la última medición. Copiá tu prueba antes de cancelar.</p>
       ) : null}
       {evaluation ? (
         <>
@@ -214,10 +221,11 @@ export function EvaluationSection({
                 <p className="m-0 font-medium">{finding.conclusion}</p>
                 {finding.before ? <p className="m-0">{BEFORE[finding.before]}</p> : null}
                 <p className="m-0 text-muted-foreground">También puede ser {either.format(finding.explanations)}.</p>
-                {writing === finding.topic ? (
+                {writing?.topic === finding.topic ? (
                   <TestForm
                     vid={vid}
                     revision={evaluation.revision}
+                    canSave={!missingTopic}
                     finding={finding}
                     onDirty={onDirty}
                     onClose={stop}
@@ -240,7 +248,10 @@ export function EvaluationSection({
                       size="sm"
                       className="justify-self-start"
                       disabled={writing !== null}
-                      onClick={() => setWriting(finding.topic)}
+                      onClick={() => {
+                        setClosed(finding.topic);
+                        setWriting({ topic: finding.topic, base: evaluation });
+                      }}
                     >
                       <FlaskConical aria-hidden="true" /> Anotar esta prueba
                     </Button>

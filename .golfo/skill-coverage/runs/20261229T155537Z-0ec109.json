@@ -1,0 +1,102 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/next-experiments",
+    "commit": "c5b2babfde2330ccb2ec9a1db6cf582bbc660c4c",
+    "fingerprint": "sha256:d435d90adf7fe87ca2f79e325014ccacf173ca4b9fa7a1a8381fc255340484bd",
+    "uncommittedFiles": [
+      "reloop/web/src/app/components/outcomes/evaluation-section.tsx",
+      "reloop/web/src/app/components/outcomes/outcome-dialog.tsx",
+      "reloop/web/src/comun/evaluations.ts",
+      "reloop/web/src/server/storage/evaluations.ts"
+    ],
+    "fileCount": 189,
+    "inputCount": 200
+  },
+  "evidence": [
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run --maxWorkers=2 tests/app/evaluation-section.test.tsx tests/server/evaluations.test.ts",
+      "durationMs": 5959,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "40bf524262fd030124b86c00d248c91ee42494e0f8866dcdb37884e52d75d1d7",
+      "recordedAt": "2026-12-29T15:55:51.489Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T15:56:07.515Z",
+      "source": "attested",
+      "summary": "Se mantiene el tema abierto al reordenar. El formulario y el aviso de conflicto sobreviven a la recarga. Puede cancelar o reintentar y, si desaparece el tema, copiar lo escrito. Sin pantallas ni pasos nuevos en el guardado habitual."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T15:58:03.836Z",
+      "source": "attested",
+      "summary": "Chromium y WebKit a 375 y 1280 píxeles, con teclado en Resultados. Tras un 409 y la nueva medición, sigue visible el aviso y el texto editado. El reenvío deja una prueba. Sin desbordes medidos en formulario y mapa.",
+      "tool": "Playwright"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T15:58:03.987Z",
+  "result": "verified",
+  "runId": "20261229T155537Z-0ec109",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "4 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/evaluation-section.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/evaluations.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/evaluations.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/components/outcomes/evaluation-section.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/outcomes/outcome-dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/evaluations.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/evaluations.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Se conserva la edición y se comunica el conflicto en el mismo formulario. La nueva medición se ve antes de guardar otra vez.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T15:55:37.950Z",
+  "unitId": "video.outcomes"
+}

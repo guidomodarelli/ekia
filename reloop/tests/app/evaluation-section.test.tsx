@@ -43,10 +43,13 @@ let server: FakeReloop;
 let routes: FakeRoutes;
 let dirty: boolean[];
 let numbersAsked: number;
+const loadRevision = () => 1 + ++numbersAsked;
 /** The numbers of the video, on the same screen. */
 function Numbers() {
-  useQuery({ queryKey: ["video", VID, "outcomes"], queryFn: () => ++numbersAsked });
-  return null;
+  const numbers = useQuery({ queryKey: ["video", VID, "outcomes"], queryFn: loadRevision });
+  return numbers.data ? (
+    <EvaluationSection vid={VID} revision={numbers.data} onDirty={(value) => dirty.push(value)} />
+  ) : null;
 }
 beforeEach(async () => {
   dirty = [];
@@ -57,7 +60,6 @@ beforeEach(async () => {
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ApiProvider client={createApiClient({ baseUrl: server.baseUrl })}>
         <Numbers />
-        <EvaluationSection vid={VID} revision={2} onDirty={(value) => dirty.push(value)} />
       </ApiProvider>
     </QueryClientProvider>,
   );
@@ -135,11 +137,63 @@ it("asks for the numbers again when there are newer ones, and keeps what was wri
   const variable = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Qué cambiar" });
   await userEvent.type(variable, " Y nada más.");
   routes["POST " + path] = { status: 409, body: { error: "Los números cambiaron." } };
+  const newer = finding({ observation: "Al segundo 3 quedaba 49 %." });
+  routes["GET " + path] = {
+    status: 200,
+    body: {
+      ...answer,
+      evaluation: { ...answer.evaluation!, revision: 3, findings: [answer.evaluation!.findings[1]!, newer] },
+    },
+  };
   expect(numbersAsked).toBe(1);
   await userEvent.click(screen.getByRole("button", { name: "Guardar prueba" }));
-  await screen.findByText("Los números cambiaron.");
+  await screen.findByText("Al segundo 3 quedaba 49 %.");
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Qué cambiar" }).value).toBe(
+    "Solo la apertura. Y nada más.",
+  );
+  expect(screen.getByRole("alert").textContent).toBe("Los números cambiaron.");
   await waitFor(() => expect(numbersAsked, `ERROR: siguen a la vista los números viejos. ${guide}`).toBe(2));
-  expect(variable.value).toBe("Solo la apertura. Y nada más.");
+  expect(dirty.at(-1)).toBe(true);
+  await userEvent.click(screen.getByRole("button", { name: "Guardar prueba" }));
+  await waitFor(() => expect(sent()).toHaveLength(2));
+  expect(JSON.parse(sent()[1]!.body as string)).toMatchObject({
+    revision: 3,
+    topic: "opening",
+    variable: "Solo la apertura. Y nada más.",
+  });
+});
+
+const variableInput = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Qué cambiar" });
+const submitButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Guardar prueba" });
+
+it("keeps the draft through a failed reload and prevents submitting a topic that disappeared", async () => {
+  await userEvent.click((await screen.findAllByRole("button", { name: "Anotar esta prueba" }))[0]!);
+  await userEvent.clear(variableInput());
+  await userEvent.type(variableInput(), "Mantener la primera frase.");
+  routes["POST " + path] = { status: 409, body: { error: "Los números cambiaron." } };
+  routes["GET " + path] = { status: 500, body: { error: "Falló" } };
+
+  await userEvent.click(submitButton());
+  await screen.findByText("No pude evaluar este video.");
+  expect(variableInput().value).toBe("Mantener la primera frase.");
+  expect(submitButton().disabled).toBe(true);
+
+  routes["GET " + path] = {
+    status: 200,
+    body: {
+      ...answer,
+      evaluation: { ...answer.evaluation!, revision: 3, findings: [answer.evaluation!.findings[1]!] },
+    },
+  };
+  await userEvent.click(screen.getByRole("button", { name: "Probar de nuevo" }));
+  await screen.findByText(/Esta conclusión ya no aparece/);
+  expect(variableInput().value).toBe("Mantener la primera frase.");
+  expect(submitButton().disabled).toBe(true);
+  expect(sent()).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(dirty.at(-1)).toBe(false);
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByText("Los números cambiaron.")).toBeNull();
 });
 
 it("a failed reading can be asked again", async () => {

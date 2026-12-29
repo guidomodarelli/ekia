@@ -44,6 +44,7 @@ const against = (metric: ReferenceMetric["metric"], value: number): ReferenceMet
 const prediction = (decision: string) =>
   ({ id: "f1", retrospective: false, reading: { decision, score: 9, at: "" } }) as unknown as Forecast;
 const evidence = (values: Outcome, extra: Partial<Evidence> = {}): Evidence => ({
+  firstSavedAt: "2026-12-10T12:00:00.000Z",
   measurement: { revision: 2, savedAt: "2026-12-10T12:00:00.000Z", values },
   reference,
   prediction: null,
@@ -85,9 +86,9 @@ describe("the start", () => {
   it("dropped early in a well rated script, against the comparable ones", () => {
     const opening = finding(
       evidence(
-        { initialRetention: 45 },
+        { initialRetention: 35 },
         {
-          reference: { ...reference, metrics: [against("initialRetention", 45)] },
+          reference: { ...reference, metrics: [against("initialRetention", 35)] },
           prediction: prediction("priority"),
         },
       ),
@@ -96,18 +97,15 @@ describe("the start", () => {
     expect(opening, `ERROR: no se ve la caída temprana. ${guide}`).toMatchObject({
       result: "unfavorable",
       before: "wrong",
-      observation: "Al segundo 3 quedaba 45 %. La mediana de 5 videos comparables es 60 %, entre 40 % y 80 %.",
+      observation: "Al segundo 3 quedaba 35 %. La mediana de 5 videos comparables es 60 %, entre 40 % y 80 %.",
     });
     expect(opening.explanations.length).toBeGreaterThan(1);
     expect(experimentProblem(opening.experiment)).toBeNull();
   });
 
-  it("says where most people left with the curve alone, and no more than that", () => {
+  it("reports the measured opening without extrapolating the rest of the curve", () => {
     const early = finding(evidence({ retentionBySecond: [80, 60, 50, 45, 40] }), "opening");
-    expect([early.result, early.observation]).toEqual([
-      "unfavorable",
-      "Al segundo 3 quedaba 50 %. En el resto se fueron 10 de cada 100.",
-    ]);
+    expect([early.result, early.observation]).toEqual(["unknown", "Al segundo 3 quedaba 50 %."]);
     for (const curve of [
       [95, 92, 90, 60, 20],
       [100, 100, 100, 100],
@@ -140,8 +138,8 @@ describe("the start", () => {
           reference: { ...reference, metrics: [against("initialRetention", value)] },
         },
       );
-    expect(finding(given(45), "opening").before).toBe("right");
-    expect(finding(given(70), "opening").before).toBe("wrong");
+    expect(finding(given(35), "opening").before).toBe("right");
+    expect(finding(given(85), "opening").before).toBe("wrong");
     expect(finding(given(60), "opening")).toMatchObject({ result: "even", before: null });
   });
 });
@@ -174,16 +172,16 @@ describe("what comes after the start", () => {
       "development",
     );
     expect(one, `ERROR: no se ve la caída del desarrollo. ${guide}`).toMatchObject({
-      result: "unfavorable",
+      result: "unknown",
       observation:
-        "La mayor caída después del inicio es de 30 puntos, del segundo 4 al 5. Ahí se dice «Otra vez lo mismo».",
-      conclusion: "La mayor pérdida del video fue después de los primeros 3 segundos.",
+        "La mayor caída medida después del inicio es de 30 puntos, del segundo 4 al 5. Ahí se dice «Otra vez lo mismo».",
+      conclusion: expect.stringContaining("videos comparables"),
     });
     expect(one.experiment.signal).toContain("del segundo 4 al 5");
     // the steepest second is at the start, and that is not the development
     const both = finding(evidence({ retentionBySecond: [100, 70, 65, 55, 45, 25] }), "development");
     expect(both.observation, `ERROR: se mezcló el inicio con el desarrollo. ${guide}`).toBe(
-      "La mayor caída después del inicio es de 20 puntos, del segundo 5 al 6.",
+      "La mayor caída medida después del inicio es de 20 puntos, del segundo 5 al 6.",
     );
     const wide = finding(
       evidence(
@@ -193,7 +191,7 @@ describe("what comes after the start", () => {
       "development",
     );
     expect(wide.observation, `ERROR: se inventó el segundo de la caída. ${guide}`).toBe(
-      "La mayor caída después del inicio es de 50 puntos, del segundo 3 al 8. Ahí se dicen 2 frases y no se sabe en cuál se fueron.",
+      "La mayor caída medida después del inicio es de 50 puntos, del segundo 3 al 8. Ahí se dicen 2 frases y no se sabe en cuál se fueron.",
     );
   });
 
@@ -218,18 +216,25 @@ describe("what comes after the start", () => {
   });
 
   it("compares how many reached the end", () => {
-    expect(reachingTheEnd(45)).toMatchObject({
+    expect(reachingTheEnd(35)).toMatchObject({
       result: "unfavorable",
-      observation: "45 % llegó al final. La mediana de 5 videos comparables es 60 %, entre 40 % y 80 %.",
+      observation: "35 % llegó al final. La mediana de 5 videos comparables es 60 %, entre 40 % y 80 %.",
     });
-    expect(reachingTheEnd(70).result).toBe("favorable");
+    expect(reachingTheEnd(85).result).toBe("favorable");
     expect(reachingTheEnd(60).result).toBe("even");
   });
 
   it("a feared phrase was right only where people left", () => {
     const before = (...moments: ReturnType<typeof phrase>[]) =>
       finding(
-        evidence({ retentionBySecond: falling }, { ...withPhrases(...moments), prediction: prediction("candidate") }),
+        evidence(
+          { retentionBySecond: falling, completion: 35 },
+          {
+            ...withPhrases(...moments),
+            prediction: prediction("candidate"),
+            reference: { ...reference, metrics: [against("completion", 35)] },
+          },
+        ),
         "development",
       ).before;
     expect(before(phrase("Otra vez.", 4, 5, "forecast"))).toBe("right");
@@ -254,7 +259,8 @@ it("a script nobody trusted did better than its reference, and being over the me
     conclusion: "Superó tu referencia.",
   });
   expect(reach(70).conclusion).toContain("Está dentro de lo habitual.");
-  expect(reach(50)).toMatchObject({ result: "unfavorable", before: "right" });
+  expect(reach(50)).toMatchObject({ result: "even", before: null });
+  expect(reach(35)).toMatchObject({ result: "unfavorable", before: "right" });
   expect(reach(200, "pending").before).toBeNull();
   const alone = finding(evidence({ views: 200 }, { prediction: prediction("candidate") }), "reach");
   expect(alone, `ERROR: se comparó sin referencia. ${guide}`).toMatchObject({ result: "unknown", before: null });
@@ -446,7 +452,7 @@ it("only a forecast of this file, written before its numbers, was right or wrong
   await measure(before, 1, { ...values, retentionBySecond: [50, 40, 30, 30] });
   const opening = async () =>
     (await read(before)).evaluation!.findings.find(({ topic }) => topic === "opening")!.before;
-  expect(await opening()).toBe("right");
+  expect(await opening()).toBeNull();
   await forecast(before, { hypothesis: "Ya se fueron.", risk: { quote: "Uno", reason: "Lento." } });
   const { prediction: kept } = (await read(before)).evaluation!;
   expect(kept, `ERROR: un análisis posterior pasa por previsión. ${guide}`).toMatchObject({
@@ -618,4 +624,92 @@ describe("three pieces next to five comparable ones", () => {
     );
     expect((await read(praised)).experiments, `ERROR: se perdió o repitió la prueba. ${guide}`).toEqual([chosen]);
   });
+});
+
+it.each([
+  { seconds: 60, curve: [90, 80, 70, 68] },
+  { seconds: 10, curve: [97, 95, 93, 92, 92, 91, 91, 90, 90, 90] },
+  { seconds: 30, curve: Array.from({ length: 30 }, (_, index) => 99 - (39 * index) / 29) },
+])("reports measured intervals without judging a $seconds second video on its own", ({ seconds, curve }) => {
+  const own = evidence(
+    { retentionBySecond: curve },
+    { prediction: prediction("candidate"), moments: { ...evidence({}).moments, seconds } },
+  );
+  const opening = finding(own, "opening");
+  const development = finding(own, "development");
+
+  expect(opening).toMatchObject({
+    result: "unknown",
+    before: null,
+    observation: expect.stringContaining("Al segundo 3"),
+  });
+  expect(opening.observation).not.toContain("el resto");
+  expect(development).toMatchObject({
+    result: "unknown",
+    before: null,
+    observation: expect.stringContaining("caída medida"),
+  });
+});
+
+it.each([
+  ["views", "reach", 299, 100, 300, 500],
+  ["initialRetention", "opening", 59.9, 55, 60, 65],
+  ["completion", "development", 55, 55, 60, 65],
+  ["completion", "development", 65, 55, 60, 65],
+] as const)("leaves %s inside the usual range ungraded at %s (%s)", (metric, topic, value, lowest, median, highest) => {
+  const metrics = [{ metric, value, lowest, median, highest, videos: 5 }];
+  const own = evidence(
+    { [metric]: value },
+    { reference: { ...reference, metrics }, prediction: prediction("candidate") },
+  );
+  expect(finding(own, topic)).toMatchObject({
+    result: "even",
+    before: null,
+    conclusion: expect.stringContaining("habitual"),
+  });
+});
+
+it("keeps the first measurement date when correcting numbers after a file replacement", async () => {
+  const vid = await addVideo(server);
+  const id = "20261229-190000";
+  const [, script] = await server.json<Script>("PUT", "/api/preproduction/scripts/" + id, {
+    json: { titulo: "Venta", ganchos: [{ dice: "Uno." }], partes: [{ texto: "Mirá." }], intencion: "vender" },
+  });
+  const forecast = (seen: boolean) =>
+    server.json("POST", "/api/forecasts/" + vid, {
+      json: { script: id, editado_base: script.editado, opening: 1, hypothesis: "Siguen.", seen },
+    });
+  expect((await forecast(false))[0]).toBe(200);
+  const values = { views: 900, inquiries: 0, retentionBySecond: [90, 60, 50, 48, 46, 44, 42, 40, 38, 36] };
+  await measure(vid, 0, values);
+  expect((await about(vid, "opening")).observation).toContain("quedaba 50 %");
+
+  await replaceFile(server, vid, "nuevo corte");
+  expect((await about(vid, "opening")).observation).toContain("Registrá una previsión para este corte");
+  expect((await forecast(true))[0]).toBe(200);
+  expect((await about(vid, "opening")).observation).toContain("El archivo cambió");
+  const correction = { revision: 1, corrects: 1, values: { ...values, views: 901 } };
+  expect((await server.json("PUT", "/api/outcomes/" + vid, { json: correction }))[0]).toBe(200);
+  const { evaluation } = await read(vid);
+  expect(evaluation!.findings.map(({ observation }) => observation)).toStrictEqual(
+    Array(4).fill("El archivo cambió y estos números pueden ser del anterior."),
+  );
+  await measure(vid, 2, { ...values, views: 902 });
+  expect((await about(vid, "opening")).observation).toContain("quedaba 50 %");
+});
+
+it("does not transfer reach or attributable sales to another cut", () => {
+  const own = evidence(
+    { views: 5000, inquiries: 3 },
+    {
+      reference: { ...reference, metrics: [against("views", 5000)], sales: "met" },
+      prediction: prediction("candidate"),
+    },
+  );
+  expect(finding(own, "reach").result).toBe("favorable");
+  expect(finding(own, "sales").result).toBe("favorable");
+  const changed = { ...own, moments: { ...own.moments, replaced: true } };
+  expect(evaluationOf(changed).findings.map(({ result, before }) => [result, before])).toStrictEqual(
+    Array.from({ length: 4 }, () => ["unknown", null]),
+  );
 });

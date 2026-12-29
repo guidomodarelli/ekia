@@ -112,15 +112,17 @@ const decimal = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 });
 const show = (metric: Metric, value: number) => `${decimal.format(value)}${percentages.includes(metric) ? " %" : ""}`;
 const videosText = (count: number) => (count === 1 ? "1 video comparable" : `${count} videos comparables`);
 
-const against = ({ value, median }: ReferenceMetric): FindingResult =>
-  value > median ? "favorable" : value < median ? "unfavorable" : "even";
+/** Only values outside the observed range distinguish a video from the comparison group. */
+const against = ({ value, lowest, highest }: ReferenceMetric): FindingResult =>
+  value > highest ? "favorable" : value < lowest ? "unfavorable" : "even";
+const USUAL = "Está dentro de lo habitual.";
 const besides = ({ median, metric, lowest, highest, videos }: ReferenceMetric) =>
   `La mediana de ${videosText(videos)} es ${show(metric, median)}, entre ${show(metric, lowest)} y ${show(metric, highest)}.`;
-/** Half of any group is under its median: only leaving the group stands out. */
-const usual = ({ value, lowest, highest }: ReferenceMetric) => value >= lowest && value <= highest;
 
 export interface Evidence {
   measurement: Revision;
+  /** Date of the original measurement, retained across corrections. */
+  firstSavedAt: string;
   reference: Reference;
   /** The last forecast written before the numbers, of the file that is there now. */
   prediction: Forecast | null;
@@ -132,6 +134,8 @@ export interface Evidence {
 type Judged = Omit<Finding, "before">;
 
 const OTHER_FILE = "El archivo cambió y estos números pueden ser del anterior.";
+const OLD_FORECAST =
+  "El archivo cambió. Registrá una previsión para este corte y verificá que tenga su propia medición.";
 
 interface Drop {
   from: Reading;
@@ -162,14 +166,13 @@ function dropText(drop: Drop, moments: readonly Moment[]): string {
         ? ` Ahí se dicen ${said.length} frases y no se sabe en cuál se fueron.`
         : "";
   const points = `${decimal.format(drop.points)} ${decimal.format(drop.points) === "1" ? "punto" : "puntos"}`;
-  return `La mayor caída después del inicio es de ${points}, del segundo ${drop.from.second} al ${drop.to.second}.${where}`;
+  return `La mayor caída medida después del inicio es de ${points}, del segundo ${drop.from.second} al ${drop.to.second}.${where}`;
 }
 
-function developmentOf({ measurement, reference, moments }: Evidence): Judged {
-  const { values, savedAt } = measurement;
+function developmentOf({ measurement: { values }, reference, moments }: Evidence, otherFile: boolean): Judged {
   const compared = reference.metrics.find(({ metric }) => metric === "completion");
   const curve = values.retentionBySecond ?? [];
-  const drop = steepestAfterOpening(curve);
+  const drop = otherFile ? null : steepestAfterOpening(curve);
   const shared = {
     topic: "development" as const,
     explanations: [
@@ -180,14 +183,14 @@ function developmentOf({ measurement, reference, moments }: Evidence): Judged {
       "a quién se lo mostró la red",
     ],
     experiment: {
-      variable: "Solo el desarrollo: sacar lo que se repite o dejar la respuesta para más adelante.",
-      control: "La misma apertura, cierre y distribución. Anotá cuánto cambia la duración.",
+      variable: "Solo el desarrollo: dejar la respuesta para más adelante.",
+      control: "La misma apertura, cierre, duración y distribución.",
       signal: drop
         ? `Retención del segundo ${drop.from.second} al ${drop.to.second}, leída con los mismos días de publicado.`
         : "Finalización, leída con los mismos días de publicado.",
     },
   };
-  if (ofAnotherCut(moments, { savedAt, capturedAt: values.capturedAt }))
+  if (otherFile)
     return {
       ...shared,
       result: "unknown",
@@ -202,7 +205,7 @@ function developmentOf({ measurement, reference, moments }: Evidence): Judged {
     const conclusion = {
       favorable: "Llegó al final más gente que en tus videos comparables.",
       unfavorable: "Llegó al final menos gente que en tus videos comparables.",
-      even: "Llegó al final la misma gente que en tus videos comparables.",
+      even: USUAL,
       unknown: "",
     }[result];
     return {
@@ -214,15 +217,6 @@ function developmentOf({ measurement, reference, moments }: Evidence): Judged {
       conclusion,
     };
   }
-  const early = curve[OPENING_SECOND - 1] ?? undefined;
-  const last = curve.filter((value) => value !== null).at(-1);
-  if (drop && early !== undefined && last !== undefined && early - last > 100 - early)
-    return {
-      ...shared,
-      result: "unfavorable",
-      observation: where,
-      conclusion: `La mayor pérdida del video fue después de los primeros ${OPENING_SECOND} segundos.`,
-    };
   const seen = [finished, where].filter(Boolean).join(" ");
   return {
     ...shared,
@@ -238,7 +232,7 @@ function developmentOf({ measurement, reference, moments }: Evidence): Judged {
   };
 }
 
-function openingOf({ measurement: { values, savedAt }, reference, moments }: Evidence): Judged {
+function openingOf({ measurement: { values }, reference }: Evidence, otherFile: boolean): Judged {
   const curve = values.retentionBySecond ?? [];
   const early = values.initialRetention ?? curve[OPENING_SECOND - 1] ?? undefined;
   const compared = reference.metrics.find(({ metric }) => metric === "initialRetention");
@@ -258,7 +252,7 @@ function openingOf({ measurement: { values, savedAt }, reference, moments }: Evi
     },
   };
   const unproven = "La caída al inicio sigue sin comprobarse.";
-  if (ofAnotherCut(moments, { savedAt, capturedAt: values.capturedAt }))
+  if (otherFile)
     return {
       ...shared,
       result: "unknown",
@@ -281,20 +275,11 @@ function openingOf({ measurement: { values, savedAt }, reference, moments }: Evi
     const conclusion = {
       favorable: "El inicio retuvo más que tus videos comparables.",
       unfavorable: "El inicio perdió más gente que tus videos comparables.",
-      even: "El inicio retuvo lo mismo que tus videos comparables.",
+      even: USUAL,
       unknown: "",
     }[result];
     return { ...shared, result, observation: `${seen} ${besides(compared)}`, conclusion };
   }
-  const last = curve.filter((value) => value !== null).at(-1);
-  const lost = 100 - early;
-  if (last !== undefined && curve.length > OPENING_SECOND && lost > 0 && lost >= early - last)
-    return {
-      ...shared,
-      result: "unfavorable",
-      observation: `${seen} En el resto se fueron ${decimal.format(Math.max(0, early - last))} de cada 100.`,
-      conclusion: `La mayor pérdida del video fue en los primeros ${OPENING_SECOND} segundos.`,
-    };
   return {
     ...shared,
     result: "unknown",
@@ -303,7 +288,7 @@ function openingOf({ measurement: { values, savedAt }, reference, moments }: Evi
   };
 }
 
-function reachOf({ measurement: { values }, reference }: Evidence): Judged {
+function reachOf({ measurement: { values }, reference }: Evidence, otherFile: boolean): Judged {
   const compared = (["views", "reach"] as const).flatMap(
     (name) => reference.metrics.find(({ metric }) => metric === name) ?? [],
   )[0];
@@ -316,6 +301,13 @@ function reachOf({ measurement: { values }, reference }: Evidence): Judged {
       signal: "Reproducciones con los mismos días de publicado, contra la mediana de tus comparables.",
     },
   };
+  if (otherFile)
+    return {
+      ...shared,
+      result: "unknown",
+      observation: OTHER_FILE,
+      conclusion: "No se puede comparar el alcance de este corte.",
+    };
   if (!compared) {
     const count = reference.videos.length;
     return {
@@ -331,11 +323,10 @@ function reachOf({ measurement: { values }, reference }: Evidence): Judged {
     };
   }
   const result = against(compared);
-  const within = usual(compared) ? " Está dentro de lo habitual." : "";
   const conclusion = {
-    favorable: `Superó tu referencia.${within}`,
-    unfavorable: `Quedó por debajo de tu referencia.${within}`,
-    even: "Quedó igual que tu referencia.",
+    favorable: "Superó tu referencia.",
+    unfavorable: "Quedó por debajo de tu referencia.",
+    even: USUAL,
     unknown: "",
   }[result];
   return {
@@ -354,7 +345,7 @@ function reachOf({ measurement: { values }, reference }: Evidence): Judged {
   };
 }
 
-function salesOf({ measurement: { values }, reference: { sales } }: Evidence): Judged | null {
+function salesOf({ measurement: { values }, reference: { sales } }: Evidence, otherFile: boolean): Judged | null {
   if (!sales) return null;
   const interest = (["views", "saves", "comments"] as const).flatMap((metric) =>
     values[metric] ? [`${show(metric, values[metric])} ${metrics[metric].toLowerCase()}`] : [],
@@ -378,8 +369,13 @@ function salesOf({ measurement: { values }, reference: { sales } }: Evidence): J
   };
   return {
     topic: "sales",
-    ...said[sales],
-    observation: `${seen}${arrived.join(" ") || "No hay consultas ni conversiones anotadas."}`,
+    ...(otherFile
+      ? {
+          result: "unknown" as const,
+          observation: OTHER_FILE,
+          conclusion: "No se sabe si las consultas o ventas corresponden a este corte.",
+        }
+      : { ...said[sales], observation: `${seen}${arrived.join(" ") || "No hay consultas ni conversiones anotadas."}` }),
     explanations: [
       "un pedido poco claro al final",
       "que lo vea gente que no compra",
@@ -419,10 +415,13 @@ const ORDER: readonly FindingResult[] = ["unfavorable", "favorable", "even", "un
 export function evaluationOf(evidence: Evidence): Evaluation {
   const { measurement, reference, prediction, otherCuts } = evidence;
   const { values } = measurement;
-  const judged = [openingOf(evidence), developmentOf(evidence), reachOf(evidence), salesOf(evidence)].flatMap((one) =>
-    one ? [one] : [],
-  );
-  const findings = judged.map((one): Finding => ({ ...one, before: checked(one, evidence) }));
+  const otherFile = ofAnotherCut(evidence.moments, { savedAt: evidence.firstSavedAt, capturedAt: values.capturedAt });
+  const judged = [openingOf, developmentOf, reachOf, salesOf].flatMap((assess) => assess(evidence, otherFile) ?? []);
+  const findings = judged.map((one): Finding => ({
+    ...one,
+    observation: evidence.moments.replaced ? OLD_FORECAST : one.observation,
+    before: checked(one, evidence),
+  }));
   return {
     revision: measurement.revision,
     source: Object.fromEntries(sourceFields.flatMap((key) => (values[key] ? [[key, values[key]]] : []))),
