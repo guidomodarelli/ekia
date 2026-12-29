@@ -1,6 +1,7 @@
 """A fresh acceptance can only be used in a subsequent integration."""
 import json
 import unittest
+from assertion_guidance import failure_for
 
 from delivery_graph import LEFT, SHARED, Roadmap, moment, subject
 from artifacts import snapshot
@@ -20,6 +21,11 @@ def renewal(archive, number, day):
 
 
 class AcceptanceTests(unittest.TestCase):
+    failureException = failure_for(
+        "La aceptación posterior produjo una decisión incorrecta.",
+        "Una prueba ajena al evento o anterior al dictamen podría acreditar una dependencia.",
+        "Contrastá las fechas, el evento y la entrega en .github/quality/deliveries.py.")
+
     def test_only_a_future_consumer_can_use_the_new_review(self):
         archive = Roadmap()
         renewal(archive, SHARED, 1)
