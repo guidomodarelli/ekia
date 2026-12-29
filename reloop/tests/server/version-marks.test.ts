@@ -231,3 +231,14 @@ it("conserva la lectura de cada público cuando las dos versiones tienen idénti
   expect(second.reading).toMatchObject({ score: 9, rubric: "Reglas-B" });
   expect(compareScores(first.reading, second.reading)).toEqual({ comparable: false, reason: "rubric" });
 });
+
+it("ubica una lectura tardía en la versión que tenía ese público", async () => {
+  const id = "20261229-143042";
+  const path = "scripts/" + id;
+  await save(id, { readingBasis: audience("a") });
+  await save(id, { titulo: "Otro título", readingBasis: audience("b") });
+  await read(id, { fingerprint: "informe-tardio", basis: audience("a"), rubric: "Reglas-A", score: 5 });
+  expect((await figures(path, 2)).reading).toBeNull();
+  expect((await figures(path, "now")).reading).toBeNull();
+  expect((await figures(path, 1)).reading?.score).toBe(5);
+});

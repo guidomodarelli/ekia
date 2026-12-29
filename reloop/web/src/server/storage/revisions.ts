@@ -47,6 +47,7 @@ const OUTSIDE_THE_TEXT: Record<DocumentKind, ReadonlySet<string>> = {
 
 /** A document that can have a history. */
 export interface TrackedDocument {
+  readingBasis?: Revision["readingBasis"];
   id: string;
   draft?: DraftStamp;
 }
@@ -129,7 +130,7 @@ export async function listRevisions(env: Bindings, kind: DocumentKind, id: strin
   for (const number of await revisionNumbers(env, kind, id)) {
     const revision = await readRevision(env, kind, id, number);
     if (!revision) continue;
-    const { content: _content, document: _document, ...summary } = revision;
+    const { content: _content, document: _document, readingBasis: _basis, ...summary } = revision;
     revisions.push(summary);
   }
   return revisions;
@@ -161,6 +162,7 @@ export async function confirmRevision(
     }
     const revision: Revision = {
       document: { kind, id },
+      ...(kind === "scripts" && document.readingBasis ? { readingBasis: document.readingBasis } : {}),
       number: last + 1,
       draftId: draft?.id ?? null,
       base: draft ? draft.base : last || null,
