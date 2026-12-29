@@ -373,7 +373,7 @@ export function IdeasPage() {
                       onUnlink={(other) => unlink.mutate({ id: idea.id, other: other.id })}
                       onEdit={() => setEditingId(idea.id)}
                       onChat={() => openChat(idea.id)}
-                      onVersions={() => openVersions(idea.id)}
+                      onVersions={(revision) => openVersions(idea.id, null, revision)}
                       onCancelEdit={() => setEditingId(null)}
                       onSave={(draft, version) => saveEdit(idea.id, draft, version)}
                       onStatusChange={(status) => changeStatus.mutate({ id: idea.id, changes: { status } })}

@@ -51,6 +51,7 @@ guion.json (lo escribe Claude). Usá el formato de la página Guiones con una ap
   "idea": "qué obtiene quien mira y para qué le sirve",
   "estado": "en revisión",   (para propuestas y nuevas versiones a revisar)
   "idea_id": "el id de la idea de la página Ideas, si el pedido dice «Sale de la idea <id>» (opcional)",
+  "idea_draft": "el identificador exacto de idea_draft del pedido, junto con idea_id. Si no figura omitilo, nunca lo inventes.",
   "episodio_id": "el id del episodio de la página Series, si el pedido dice «Sale del episodio <id>» (opcional)",
   "segundos": 30,   (opcional, referencia para el video completo)
   "intencion": "educar | inspirar | entretener | vender",
@@ -241,7 +242,7 @@ MAX_DELIVERY_NOTE_LENGTH = 160   # how to say a phrase: one short note, read at 
 SHOT_TEXT_LIMITS = {"lugar": 60, "accion": 200}
 SHOT_TEXT_NAMES = {"lugar": "el lugar", "accion": "la acción"}
 # Fields shared by the authoring document and the normalized script. Direction belongs to each phrase.
-SCRIPT_FIELDS = ("titulo", "idea", "idea_id", "episodio_id", "segundos", "intencion", "forma",
+SCRIPT_FIELDS = ("titulo", "idea", "idea_id", "idea_draft", "episodio_id", "segundos", "intencion", "forma",
                  "pedido", "falta", "descripcion", "recursos", "estilo", "estado", "ritmo", "profile", "audience")
 DIRECTION_FIELDS = ("tomas", "como_decirlo")   # how to record a phrase and how to say it, next to its text
 MAX_SHOTS = 6   # shots of one line (a hook usually has 2 to 4)

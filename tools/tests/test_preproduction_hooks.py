@@ -27,6 +27,11 @@ def opening_warnings(g):
 
 
 class HookOpeningTests(unittest.TestCase):
+    def test_idea_draft_reaches_the_server(self):
+        source = {"idea_id": "123456789abc", "idea_draft": "abc123456789"}
+        full = preproduction.simple_to_full(dict(script("Principal"), **source))
+        self.assertEqual({key: full.get(key) for key in source}, source)
+
     def test_extra_hooks_follow_the_main_one_in_recording_order(self):
         self.assertEqual(opening_warnings(script("Opción elegida.", "Opción distinta.")), [
             "los ganchos 1 y 2 arrancan igual («opción»): que cada uno empiece de otra forma"

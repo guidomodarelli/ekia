@@ -76,8 +76,11 @@ export function piecesOf(kind: DocumentKind, content: RevisionContent): Document
     cierres_extra: extraClosings,
     cierres_extra_tomas: extraShots,
     descripcion,
+    idea_revision,
     ...fields
   } = content;
+  // Una recuperación parcial debe traer la idea y su versión juntas.
+  if (idea_revision !== undefined) fields.idea_id = { idea_id: fields.idea_id, idea_revision };
   const alternatives = Array.isArray(extraClosings) ? (extraClosings as string[]) : [];
   const alternativeShots = Array.isArray(extraShots) ? (extraShots as unknown[]) : [];
   return {
@@ -106,11 +109,15 @@ export function piecesOf(kind: DocumentKind, content: RevisionContent): Document
 export function contentFrom(kind: DocumentKind, { fields, lists }: DocumentPieces): RevisionContent {
   if (kind === "scenes") return { ...directionFrom(fields) };
   if (kind === "ideas") return { ...fields, body: joinProse(lists.body ?? []) };
+  const origin = fields.idea_id;
   const [opening, ...alternatives] = (lists.openings ?? []).map(({ text, extra }) => ({ ...extra, dice: text }));
   const [closing, ...otherClosings] = lists.closings ?? [];
   const otherShots = otherClosings.map(({ extra }) => (extra.tomas as unknown[] | undefined) ?? []);
   return {
     ...fields,
+    ...(origin && typeof origin === "object" && "idea_id" in origin && "idea_revision" in origin
+      ? { idea_id: origin.idea_id, idea_revision: origin.idea_revision }
+      : {}),
     ganchos: opening ? [opening] : [],
     variantes: alternatives.map((hook) => ({ angulo: "", ...hook })),
     partes: (lists.lines ?? []).map(({ text, extra }) => ({ ...extra, texto: text })),

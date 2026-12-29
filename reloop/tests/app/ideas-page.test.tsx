@@ -803,6 +803,10 @@ describe("the ideas page", () => {
       fireEvent.click(screen.getByRole("button", { name: "Probar de nuevo" }));
 
       expect(await within(row).findByText(/Guion:/)).toBeTruthy();
+      expect(
+        within(row).getByText("Versión de origen no disponible"),
+        "ERROR: origen del guion incorrecto. POR QUÉ: solo las versiones comprobadas se pueden comparar. CÓMO: revisá idea_revision en idea-row.tsx.",
+      ).toBeTruthy();
       expect(within(row).getByRole("link", { name: "Crear guion" })).toBeTruthy();
       expect(screen.queryByText("No se pudieron traer tus guiones.")).toBeNull();
     });
@@ -836,7 +840,12 @@ describe("the ideas page", () => {
         status: 200,
         body: {
           guiones: [
-            { id: "20261130-100000", titulo: "Errores al grabar <em>con el celu</em>", idea_id: "aaaaaaaaaaaa" },
+            {
+              id: "20261130-100000",
+              titulo: "Errores al grabar <em>con el celu</em>",
+              idea_id: "aaaaaaaaaaaa",
+              idea_revision: 3,
+            },
             { id: "20261130-110000", titulo: "Otro guion", idea_id: "" },
           ],
           ritmoPorDefecto: 2.7,
@@ -845,6 +854,10 @@ describe("the ideas page", () => {
       mountAt("/ideas", reloop.baseUrl);
       const row = await screen.findByRole("listitem", { name: "Errores al grabar con el celu" });
       const script = await within(row).findByRole("link", { name: "Errores al grabar con el celu" });
+      expect(
+        within(row).getByRole("button", { name: "Comparar con la V3 de la idea" }),
+        "ERROR: origen del guion incorrecto. POR QUÉ: solo las versiones comprobadas se pueden comparar. CÓMO: revisá idea_revision en idea-row.tsx.",
+      ).toBeTruthy();
       expect(script.getAttribute("href")).toBe("/preproduction#/g/20261130-100000");
       expect(within(row).getByText(/Guion:/)).toBeTruthy();
       expect(within(rowOf("Podcast con un cliente")).queryByText(/Guion:/)).toBeNull();

@@ -36,7 +36,8 @@ import { DocumentHistoryDialog } from "../../history/document-history-dialog.tsx
 import type { PassageNote } from "../../history/version-comparison.tsx";
 import { versionStamp } from "../../../comun/document-selection.ts";
 import { historyLabel, pendingProposals } from "../../history/history-model.ts";
-import { historyKeys, historyQuery } from "../../history/history-queries.ts";
+import { useConfirm } from "../../../ui/confirm-dialog.tsx";
+import { historyKeys, historyQuery, revisionQuery } from "../../history/history-queries.ts";
 import { RecordingPage } from "../recording/recording-entry.tsx";
 import { isRecordingSearch } from "../recording/recording-links.ts";
 import { useApi } from "../../api/api-context.tsx";
@@ -124,7 +125,13 @@ function savedOrigin(): ScriptOrigin | null {
         title: String(saved.title),
         seriesTitle: "seriesTitle" in saved ? String(saved.seriesTitle) : "",
       };
-    if (saved.kind === "idea") return { kind: "idea", id: String(saved.id), title: String(saved.title) };
+    if (saved.kind === "idea")
+      return {
+        kind: "idea",
+        id: String(saved.id),
+        title: String(saved.title),
+        ...("draft" in saved && typeof saved.draft === "string" ? { draft: saved.draft } : {}),
+      };
     return null;
   } catch (parseError) {
     console.warn("preproduction:savedOrigin la idea de origen guardada no es JSON: se ignora", parseError);
@@ -194,6 +201,8 @@ function ScriptWorkspace() {
   // an idea or an episode that just arrived goes to the composer, whatever script the address had
   const openId = fromIdea || fromEpisode ? null : scriptIdOf(hash);
   const showsList = !!fromIdea || !!fromEpisode || hash === ALL_SCRIPTS_HASH;
+  const confirm = useConfirm();
+  const composerVersion = useRef(0);
   const [origin, setOrigin] = useState<ScriptOrigin | null>(savedOrigin);
 
   const [idea, setIdea] = useState(() => readPreference(PREPRODUCTION_STORAGE_KEYS.idea) ?? "");
@@ -438,14 +447,23 @@ function ScriptWorkspace() {
   }
 
   function changeIdea(text: string): void {
+    composerVersion.current++;
     setIdea(text);
     savePreference(PREPRODUCTION_STORAGE_KEYS.idea, text);
   }
 
   function changeOrigin(next: ScriptOrigin | null): void {
+    composerVersion.current++;
     setOrigin(next);
     savePreference(PREPRODUCTION_STORAGE_KEYS.ideaOrigin, next ? JSON.stringify(next) : null);
   }
+
+  const pinIdea = useMutation({
+    mutationFn: async ({ id, draft }: { id: string; draft: string }) => {
+      const request = { param: { kind: "ideas", id }, query: { draft } };
+      return api.call(api.rpc.api.history[":kind"][":id"].$post(request));
+    },
+  });
 
   async function submitIdea(): Promise<void> {
     const text = (ideaField.current?.value ?? idea).trim();
@@ -455,26 +473,83 @@ function ScriptWorkspace() {
       return;
     }
     // the idea stays in the box if Reloop did not take the request, and so does what was written meanwhile
-    if (!(await newScript.send(scriptRequest(seconds, text, origin, { intent, shape })))) return;
+    const version = composerVersion.current;
+    let source = origin;
+    if (origin?.kind === "idea" && origin.draft) {
+      if (pinIdea.isPending) return;
+      try {
+        const revision = await pinIdea.mutateAsync({ id: origin.id, draft: origin.draft });
+        source = {
+          kind: "idea",
+          id: origin.id,
+          title: origin.title,
+          ...(revision.draftId ? { draft: revision.draftId } : {}),
+        };
+      } catch (error) {
+        setNotice(`No se pudo confirmar la idea de origen: ${messageForPerson(error)}`);
+        return;
+      }
+    }
+    if (composerVersion.current !== version) return;
+    if (!(await newScript.send(scriptRequest(seconds, text, source, { intent, shape })))) return;
     setNotice("");
-    if ((ideaField.current?.value ?? "").trim() !== text) return;
+    if (composerVersion.current !== version || (ideaField.current?.value ?? "").trim() !== text) return;
     changeIdea("");
     changeOrigin(null);
   }
 
-  function bringIdeaBack(text: string): void {
+  async function canReplaceRequest(): Promise<boolean> {
+    if (!idea.trim() && !origin) return true;
+    const version = composerVersion.current;
+    const accepted = await confirm({
+      title: "¿Reemplazar el pedido pendiente?",
+      description: "Si aceptás, vas a perder el pedido que tenés sin enviar.",
+      confirmLabel: "Reemplazar pedido",
+    });
+    return accepted && composerVersion.current === version;
+  }
+
+  async function bringIdeaBack(text: string, sourceScript: Script): Promise<void> {
+    const version = composerVersion.current;
+    if (!(await canReplaceRequest())) return;
+    let source: ScriptOrigin | null = null;
+    if (sourceScript.idea_id && sourceScript.idea_revision) {
+      try {
+        const revision = await queryClient.fetchQuery(
+          revisionQuery(api, { kind: "ideas", id: sourceScript.idea_id }, sourceScript.idea_revision),
+        );
+        if (revision.draftId) {
+          source = {
+            kind: "idea",
+            id: sourceScript.idea_id,
+            title: String(revision.content.title || "Idea sin título"),
+            draft: revision.draftId,
+          };
+        }
+      } catch (error) {
+        notify.error(`No se pudo recuperar la idea de origen. ${messageForPerson(error)}`);
+        return;
+      }
+    }
+    if (onScreen.current.id !== sourceScript.id || composerVersion.current !== version) return;
+    changeOrigin(source);
     changeIdea(text);
     openComposer();
   }
 
   // «Crear guion» on Ideas: the idea goes into the composer, and its id leaves the address
-  const onIdeaToScript = useEffectEvent((id: string, all: Idea[]) => {
+  const onIdeaToScript = useEffectEvent(async (id: string, all: Idea[]) => {
     const chosen = all.find((one) => one.id === id);
-    if (chosen) {
+    if (chosen && (await canReplaceRequest())) {
       changeIdea(ideaAsScriptIdea(chosen));
-      changeOrigin({ kind: "idea", id: chosen.id, title: ideaName(chosen) });
+      changeOrigin({
+        kind: "idea",
+        id: chosen.id,
+        title: ideaName(chosen),
+        ...(chosen.draft ? { draft: chosen.draft.id } : {}),
+      });
       ideaField.current?.focus();
-    } else {
+    } else if (!chosen) {
       setNotice(MISSING_IDEA);
     }
     void navigate({ to: "/preproduction", search: {}, hash: ALL_SCRIPTS_HASH, replace: true });
@@ -493,10 +568,10 @@ function ScriptWorkspace() {
   );
 
   // «Crear guion» on a Series episode: its text, intention and format go into the composer, and its id leaves the address
-  const onEpisodeToScript = useEffectEvent((id: string, all: Series[]) => {
+  const onEpisodeToScript = useEffectEvent(async (id: string, all: Series[]) => {
     const owner = all.find((one) => one.episodes.some((episode) => episode.id === id));
     const chosen = owner?.episodes.find((episode) => episode.id === id);
-    if (owner && chosen) {
+    if (owner && chosen && (await canReplaceRequest())) {
       changeIdea(episodeAsScriptIdea(owner, chosen));
       changeOrigin({ kind: "episode", id: chosen.id, title: chosen.topic, seriesTitle: owner.title });
       // what the episode has not decided is «Que Claude proponga», not what was chosen for another script
@@ -507,7 +582,7 @@ function ScriptWorkspace() {
       setShape(episodeShape);
       savePreference(PREPRODUCTION_STORAGE_KEYS.shape, episodeShape || null);
       ideaField.current?.focus();
-    } else {
+    } else if (!chosen) {
       setNotice(MISSING_EPISODE);
     }
     void navigate({ to: "/preproduction", search: {}, hash: ALL_SCRIPTS_HASH, replace: true });
@@ -705,7 +780,7 @@ function ScriptWorkspace() {
               savePreference(PREPRODUCTION_STORAGE_KEYS.shape, value || null);
             }}
             online={online}
-            sending={newScript.sending}
+            sending={newScript.sending || pinIdea.isPending}
             notice={notice}
             onNotice={setNotice}
             origin={origin}
@@ -778,7 +853,7 @@ function ScriptWorkspace() {
               }}
               askClaude={(request) => void aboutScript.send(request)}
               askingClaude={aboutScript.sending}
-              onUseIdea={bringIdeaBack}
+              onUseIdea={(text) => void bringIdeaBack(text, opened)}
               onReadingChange={(open) => {
                 onScreen.current.reading = open;
                 // two voices at once are not understood

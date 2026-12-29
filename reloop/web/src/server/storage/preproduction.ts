@@ -127,6 +127,8 @@ export interface Script {
   idea: string;
   /** The idea of the Ideas page it came from («Crear guion»), or "" (the field stays in Spanish, as every Guiones one). */
   idea_id: string;
+  /** Versión comprobada de la idea que dio origen al guion. */
+  idea_revision?: number;
   /** The episode of a series (Series page, «Crear guion») it came from, or "": the episode shows its script from it. */
   episodio_id: string;
   /** What the video does to whoever watches it (`SCRIPT_INTENTS`). */
@@ -237,6 +239,8 @@ export interface ScriptSummary {
   ganchos: number;
   /** The idea it came from, or "". */
   idea_id: string;
+  /** Versión comprobada de la idea que dio origen al guion. */
+  idea_revision?: number;
   /** The episode of a series it came from, or "". */
   episodio_id: string;
 }
@@ -480,7 +484,7 @@ function targetSeconds(value: unknown, previous = 0): number {
  *
  * @throws When the script has no hooks, no lines or too many options (the route answers 400).
  */
-export function newScript(body: unknown, id: string, existing: Script | null): Script {
+export function newScript(body: unknown, id: string, existing: Script | null, sourceRevision?: number): Script {
   const sent = isPlainObject(body) ? body : {};
   const mainHooks = objects(sent.ganchos).filter((hook) => preClean(hook.dice));
   if (mainHooks.length > 1) throw new Error("Enviá un solo gancho principal y las otras aperturas en «variantes».");
@@ -516,6 +520,8 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
   const style = isPlainObject(sent.estilo) ? sent.estilo : {};
   const reviewTerms = reviewTermsOf(sent.reviewTerms);
   const readingBasis = readingBasisOf(sent.readingBasis);
+  const ideaId = typeof sent.idea_id === "string" ? cut(sent.idea_id, 40).trim() : existing?.idea_id || "";
+  const ideaRevision = existing?.idea_id === ideaId ? existing.idea_revision : sourceRevision;
   const script: Script = {
     id,
     ...(reviewTerms.length ? { reviewTerms } : {}),
@@ -530,7 +536,8 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     variantes: extraHooks(sent.variantes),
     idea: withinLimit(String(sent.idea ?? ""), MAX_IDEA_LENGTH, "La idea"),
     // saved again without it (another round of Claude with --id), it keeps the idea it came from
-    idea_id: typeof sent.idea_id === "string" ? cut(sent.idea_id, 40).trim() : existing?.idea_id || "",
+    idea_id: ideaId,
+    ...(ideaId && ideaRevision ? { idea_revision: ideaRevision } : {}),
     // the same for the episode of a series it came from
     episodio_id: typeof sent.episodio_id === "string" ? cut(sent.episodio_id, 40).trim() : existing?.episodio_id || "",
     // saved again without them (another round of Claude with --id), they stay as they were
@@ -759,6 +766,7 @@ export function scriptSummary(script: Script): ScriptSummary {
       countWords(script.cierre),
     ganchos: 1 + (script.variantes || []).length,
     idea_id: script.idea_id || "",
+    ...(script.idea_revision ? { idea_revision: script.idea_revision } : {}),
     episodio_id: script.episodio_id || "",
   };
 }

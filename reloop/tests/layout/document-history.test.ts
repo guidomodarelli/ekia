@@ -64,6 +64,140 @@ const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
+  it("protege el pedido escrito mientras llega una idea y permite decidir después de recargar", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: PHONE });
+      page.setDefaultTimeout(5000);
+      const idea = await (
+        await page.request.post(app.url + "/api/ideas", {
+          data: { title: "Agenda", body: "Mirá la fecha de hoy" },
+        })
+      ).json();
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route("**/api/ideas", async (route) => {
+        await pending;
+        await route.continue();
+      });
+      const arrival = page.waitForRequest((req) => req.url().endsWith("/api/ideas"));
+      const address = app.url + "/preproduction?idea=" + idea.id;
+      await page.goto(address);
+      await arrival;
+      const box = page.getByRole("textbox", { name: "Tu idea" });
+      const work = "Otro guion que quiero conservar";
+      await box.fill(work);
+      release();
+      await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+      await page.waitForURL((url) => !url.search);
+      await page.reload();
+      expect(await box.inputValue(), `${issue}`).toBe(work);
+      expect(await page.getByText("Desde la idea «Agenda»").count(), `${issue}`).toBe(0);
+      await page.goto(address);
+      await page.getByRole("button", { name: "Reemplazar pedido" }).click();
+      await page.getByText("Desde la idea «Agenda»").waitFor();
+      expect(await box.inputValue(), `${issue}`).toContain("Mirá la fecha de hoy");
+    } finally {
+      await browser.close();
+    }
+  }, 30000);
+
+  it("al reutilizar otra idea se reemplaza el origen solo si la persona acepta", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: COMPUTER });
+      page.setDefaultTimeout(5000);
+      await page.request.put(app.url + "/api/watch", { data: { provider: "claude" } });
+      const create = async (title: string) =>
+        (
+          await page.request.post(app.url + "/api/ideas", { data: { title, body: "Abrí el presupuesto de " + title } })
+        ).json();
+      const first = await create("Taller A");
+      const second = await create("Cartera B");
+      await page.request.post(app.url + "/api/history/ideas/" + second.id);
+      const id = name === "webkit" ? "20261229-301011" : "20261229-301021";
+      const text = "Abrí el presupuesto de Cartera B";
+      await page.request.put(app.url + "/api/preproduction/scripts/" + id, {
+        headers: asClaude,
+        data: { ...script([FIRST]), idea: text, idea_id: second.id, idea_draft: second.draft.id },
+      });
+      await page.goto(app.url + "/preproduction?idea=" + first.id);
+      await page.getByText("Desde la idea «Taller A»").waitFor();
+      await page.goto(app.url + "/preproduction#/g/" + id);
+      await page.getByRole("tab", { name: "Resumen" }).click();
+      const reuse = page.getByRole("button", { name: "Escribir otro guion con esta idea" });
+      await reuse.click();
+      await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+      await reuse.click();
+      await page.getByRole("button", { name: "Reemplazar pedido" }).click();
+      const box = page.getByRole("textbox", { name: "Tu idea" });
+      await box.waitFor();
+      await page.reload();
+      expect(await box.inputValue(), `${issue}`).toBe(text);
+      const sent = page.waitForRequest((req) => !!req.postData()?.includes(text));
+      await page.getByRole("button", { name: "Pedírselo a Faro" }).click();
+      const payload = (await sent).postData()!;
+      expect(payload, `${issue}`).toContain("Sale de la idea " + second.id);
+      expect(payload, `${issue}`).toContain("idea_draft: " + second.draft.id);
+      expect(payload, `${issue}`).not.toContain(first.id);
+    } finally {
+      await browser.close();
+    }
+  }, 30000);
+
+  it.each([PHONE, COMPUTER])(
+    "compara la versión de la idea usada para pedir el guion tras reiniciar ($width)",
+    async (viewport) => {
+      const browser = await engine.launch();
+      try {
+        const touch = viewport.width === PHONE.width;
+        const page = await browser.newPage({ viewport, hasTouch: touch });
+        page.setDefaultTimeout(8000);
+        const title = "Turnos " + name + " " + viewport.width;
+        await page.request.put(app.url + "/api/watch", { data: { provider: "claude" } });
+        const idea = await (
+          await page.request.post(app.url + "/api/ideas", { data: { title, body: "Mirá la hora en el mensaje." } })
+        ).json();
+        const row = page.getByRole("listitem", { name: title, exact: true });
+        await page.goto(app.url + "/ideas");
+        const create = row.getByRole("link", { name: "Crear guion" });
+        if (touch) await create.tap();
+        else await create.press("Enter");
+        await page.getByText("Desde la idea «" + title + "»").waitFor();
+        const sent = page.waitForRequest((req) => !!req.postData()?.includes("Sale de la idea"));
+        await page.getByRole("button", { name: "Pedírselo a Faro" }).press("Enter");
+        const draft = (await sent).postData()?.match(/idea_draft: (\w+)/)?.[1];
+        expect(draft, `${issue}`).toBe(idea.draft.id);
+        const path = app.url + "/api/ideas/" + idea.id;
+        const second = await (
+          await page.request.patch(path, { data: { body: "Consultá la agenda.", version: draft } })
+        ).json();
+        await page.request.post(app.url + "/api/history/ideas/" + idea.id);
+        await page.request.patch(path, { data: { body: "Anotá tu turno.", version: second.draft.id } });
+        const id = "20261229-42" + (name === "webkit" ? "1" : "0") + viewport.width.toString().slice(-3);
+        const saved = await page.request.put(app.url + "/api/preproduction/scripts/" + id, {
+          headers: asClaude,
+          data: { ...script([FIRST, LAST]), idea_id: idea.id, idea_draft: draft },
+        });
+        expect(saved.status(), `${issue}`).toBe(200);
+        await app.restart();
+        await page.goto(app.url + "/ideas");
+        const compare = row.getByRole("button", { name: "Comparar con la V1 de la idea" });
+        if (touch) await compare.tap();
+        else await compare.press("Enter");
+        const dialog = dialogOf(page);
+        expect(await dialog.getByLabel("Desde", { exact: true }).inputValue(), `${issue}`).toBe("1");
+        expect(await dialog.getByLabel("Hasta", { exact: true }).inputValue(), `${issue}`).toBe("now");
+        expect(await overflow(page), `${issue}`).toBeLessThanOrEqual(1);
+      } finally {
+        await browser.close();
+      }
+    },
+    60000,
+  );
+
   it.each([
     ["celular", PHONE],
     ["computadora", COMPUTER],
