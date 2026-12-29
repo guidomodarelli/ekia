@@ -23,7 +23,12 @@ CONTEXT_AFTER = 2
 MIN_REPEAT_MS = 1000  # Earlier changes explain the sequence. A short isolated replay adds no information.
 PHRASE_LIMIT_MS = round(PHRASE_LIMIT * 1000)
 # "Este otro auto" brings a second one, however short the pause before it.
-ANOTHER = re.compile(r"\b(?:otr[oa]s?(?!\s+(?:vez|veces|d[ií]a|lado)\b)|another|other(?!\s+(?:day|side|hand)\b))\b", re.I)
+ANOTHER = re.compile(r"\b(?:otr[oa]s?(?!\s+(?:vez|veces|d[ií]a|lado)\b)|another|other(?!\s+(?:day|side|hand)\b))\b"
+                     r"(?:\s+(\w+))?", re.I)
+# "Le agregás otro dato" adds something to the same query. An unknown word is taken as a second object: the camera is safe.
+PARTS = re.compile(r"(?:dato|campo|detalle|nota|comentario|mensaje|respuesta|pregunta|número|nombre|fecha|hora|horario|precio|"
+                   r"monto|foto|imagen|archivo|adjunto|línea|renglón|fila|columna|casillero|etiqueta|paso|cambio|motivo|"
+                   r"detail|field|note|comment|message|answer|question|date|price|photo|file|line|step|change)s?", re.I)
 
 
 @dataclass(frozen=True)
@@ -231,6 +236,12 @@ def _same_subject(first, second):
     return first["id"] == second["id"] or bool(first.get("family")) and first["family"] == second.get("family")
 
 
+def _brings_another(text, item):
+    """Whether the voice names a second object like the one on screen, and not one more thing about the same."""
+    shown = _terms(item["description"])
+    return any(not noun or not PARTS.fullmatch(noun) or noun.casefold() in shown for noun in ANOTHER.findall(text))
+
+
 def _timeline(clauses, catalog, approved, decisions):
     """Each shot with its moment. How the subject passes from one to the next is decided here, never by the renderer."""
     inserts = []
@@ -242,7 +253,8 @@ def _timeline(clauses, catalog, approved, decisions):
         following = previous_index == index - 1
         pause = pause_ms(clauses[previous_index].end, start) if following else None
         same = following and _same_subject(catalog[inserts[-1]["id"]], catalog[identifier])
-        if following and identifier == inserts[-1]["id"] and (replaced == identifier or ANOTHER.search(clause.text)):
+        if following and identifier == inserts[-1]["id"] and (
+                replaced == identifier or _brings_another(clause.text, catalog[identifier])):
             # The voice brings a second one and the only picture is the first: the person stays on screen.
             decisions.append({"start": start, "id": identifier, "continuity": UNRESOLVED, "pause_ms": pause})
             replaced = identifier
