@@ -1,0 +1,79 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/history-view",
+    "commit": "fecb0b4579864c00b7452f07b8dbd57c79c93622",
+    "fingerprint": "sha256:3b18dc58cdd1daa8ec6bef91013f3982dde2aab10e64351d5b6ecc2e8e02e782",
+    "uncommittedFiles": [],
+    "fileCount": 138,
+    "inputCount": 148
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T06:13:20.399Z",
+      "source": "attested",
+      "summary": "Al recuperar una alternativa que hoy es la elegida, cada lugar ofrecido se puede guardar y la elegida solo sale si otra ocupa su lugar."
+    },
+    {
+      "command": "sh -c 'cd reloop && node_modules/.bin/vitest run tests/layout/document-history tests/app/proposal-picks tests/comun/document-diff tests/server/history-apply'",
+      "durationMs": 20719,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "5031e0769ef47320785733298fa4eb971566f3da28e4ade40777206baa337877",
+      "recordedAt": "2026-12-29T06:13:41.179Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T06:13:41.242Z",
+      "source": "attested",
+      "summary": "Recorridos con teclado en Ideas y Guiones: otra pestaña escribe durante la vista previa, cierre mientras guarda, borrador sin guardar y relación perdida.",
+      "tool": "Playwright: Chromium y WebKit"
+    }
+  ],
+  "limitations": [
+    "Sin lector de pantalla real."
+  ],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T06:13:41.349Z",
+  "result": "verified",
+  "runId": "20261229T061320Z-f8744a",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "1 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/proposal-picks.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/history/proposal-picks.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "b27c2a155455a418",
+      "references/action-catalog.md": "559f6001b563cbca",
+      "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+      "references/framework-primitives.md": "16fc928cc9cc1f3c",
+      "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+      "references/optimistic-decision.md": "62c41b62a67ed97a"
+    },
+    "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+    "name": "optimistic-action-mutations",
+    "version": "1.3.0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T06:13:20.338Z",
+  "unitId": "documents.versions"
+}
