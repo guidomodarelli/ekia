@@ -453,7 +453,7 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
         data: { body: proposal },
         headers: asClaude,
       });
-      expect(response.status()).toBe(200);
+      expect({ [issue]: response.status() }).toEqual({ [issue]: 200 });
       await page.goto(`${app.url}/ideas`);
       await page.getByRole("button", { name: `Versiones de «${title}»` }).press("Enter");
       const dialog = dialogOf(page);
@@ -464,7 +464,12 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
         await Promise.all(el.getAnimations().map((a) => a.finished));
       });
       const heading = dialog.getByRole("heading", { name: "Versiones", exact: true });
-      expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual((await dialog.boundingBox())!.y);
+      const reason =
+        "ERROR: el título de Versiones quedó recortado. POR QUÉ: al enfocar una casilla se desplazó también el diálogo. " +
+        "CÓMO: revisá el tamaño large en web/src/ui/dialog.tsx para que solo se desplace la lista.";
+      const titleBox = await heading.boundingBox();
+      const panel = await dialog.boundingBox();
+      if (!titleBox || !panel || titleBox.y < panel.y) throw new Error(reason);
     } finally {
       await browser.close();
     }
