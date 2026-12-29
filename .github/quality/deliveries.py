@@ -7,7 +7,7 @@ from dependencies import GUIDANCE, row
 from github_api import RELATIONS, GitHubError, identity, listing, numeric_id, relation_count, relations
 from issue import finding
 from references import valid_commit
-from receipts import DELIVERY, Receipt, comments, integrated_at, record, verify_record
+from receipts import DELIVERY, Receipt, acceptance, comments, integrated_at, record, verify_record
 
 
 @dataclass(frozen=True)
@@ -115,6 +115,7 @@ def live_issue(read, endpoint, subject):
 class Assessment:
     errors: list[dict]
     receipts: dict[str, Receipt] = field(default_factory=dict, repr=False)
+    accepted: dict[str, str] = field(default_factory=dict)
     closures: dict[str, Closure] = field(default_factory=dict)
     invalid: set[str] = field(default_factory=set, repr=False)
 
@@ -157,8 +158,9 @@ def check_order(graph, assessment):
             if not assessment.matches(child, inputs[child]):
                 assessment.reject(parent, row(path, 'D02'), 'Cambió la entrega utilizada en la integración.',
                                   'Contrastá el comprobante de la entrega y volvé a probar el conjunto.')
-            if datetime.fromisoformat(graph.documents[child]['closed_at']) >= integration:
-                assessment.reject(parent, row(path, 'D01'), 'El cierre de la entrega no precede a la prueba de integración.',
+            ready = assessment.accepted.get(child, graph.documents[child]['closed_at'])
+            if datetime.fromisoformat(ready) >= integration:
+                assessment.reject(parent, row(path, 'D01'), 'La aceptación de la entrega no precede a la prueba de integración.',
                                   'Repetí la prueba integral con todas las entregas ya comprobadas.')
 
 
@@ -188,8 +190,24 @@ def check_node(graph, result, subject, policy, read, context):
         if issue.get('state_reason') == 'reopened' and not closure.reopened:
             raise GitHubError('incomplete')
         items = comments(read, endpoint, issue)
-    receipt = record(items, DELIVERY, trusted, cutoff, closure.reopened)
-    errors = verify_record(subject, issue, items, receipt, trusted, closure.reopened, branch, read)
+    boundary, limit = closure.reopened, issue.get('closed_at')
+    receipt = record(items, DELIVERY, trusted, cutoff, boundary)
+    # Never substitute evidence when auditing the original event itself.
+    # External repositories may require a signed review this verifier cannot certify.
+    if subject != graph.root and repository == graph.root.partition('#')[0] and closure.identifier and receipt is None:
+        renewed = acceptance(items, trusted, closure.identifier, cutoff, datetime.now(timezone.utc).isoformat())
+        if renewed:
+            receipt, limit = renewed
+            boundary = cutoff
+            result.accepted[subject] = limit
+    errors = verify_record(subject, issue, items, receipt, trusted, boundary, branch, read,
+                           renewed=subject in result.accepted)
+    if not errors and subject in result.accepted:
+        if (receipt.data['issue'] != issue['body'] or any(
+                not datetime.fromisoformat(boundary) < datetime.fromisoformat(run['date']) <= datetime.fromisoformat(receipt.date)
+                for run in receipt.data['current']['runs'].values())):
+            errors = [finding('D02', 'La nueva aceptación no acredita el contrato actual.',
+                              'Repetí las pruebas después del cierre con la tarea vigente.')]
     if not errors:
         result.receipts[subject] = receipt
         result.closures[subject] = closure
