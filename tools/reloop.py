@@ -24,6 +24,9 @@
   python reloop.py forecast <id> --script-id ID --hypothesis "…" [--opening N] [--risk "…"] [--quote "…"] [--seen yes|no]
       Anota qué se espera de un video antes de ver sus números, con la versión del guion que lleva. No se modifica
       después. Con los números ya cargados queda como análisis retrospectivo. Sin --hypothesis, muestra lo anotado.
+  python reloop.py reference <id>
+      Compara la última medición de un video con la mediana de los propios que se pueden comparar (misma red, cuenta,
+      distribución, propósito y formato, medidos con parecidos días publicados), en JSON. Con menos de 5 dice qué falta.
   python reloop.py pauses list <id> [--json]
   python reloop.py pauses mark <id> <id_pausa> ok|keep|shorten --author claude [--needs-review] [--note "…"]
   python reloop.py pauses sync [<id> ...]
@@ -734,6 +737,15 @@ def forecast(link, script_id, hypothesis, opening=None, risk="", quote="", seen=
                                                   "version")}, ensure_ascii=False))
 
 
+def reference(link):
+    """Show how a measured video did next to the comparable ones, or what is missing to compare it."""
+    ensure_running()
+    answer = request("GET", f"/api/outcomes/{video_id_of(link)}/reference")
+    if not answer:
+        sys.exit("Ese video todavía no tiene números: cargalos en «Resultados»")
+    print(json.dumps(answer, ensure_ascii=False, indent=2))
+
+
 def wait_for_status(statuses, from_now=True, interval=10):
     """Watches Reloop until a video moves to one of those statuses (for example «redo») and prints it.
 
@@ -1029,6 +1041,9 @@ def build_parser():
     upload_parser.add_argument("--code", default="", help="el código de su lugar en el tablero de Variantes de video")
     upload_parser.add_argument("--pauses", nargs="+", default=[], metavar="RUTA",
                                help="la carpeta del proyecto o los .pauses.json de cut.py: Reloop muestra cada pausa para marcarla")
+    reference_parser = commands.add_parser("reference", allow_abbrev=False,
+                                           help="compara un video medido con la mediana de los propios comparables")
+    reference_parser.add_argument("video", help="id o link del video")
     forecast_parser = commands.add_parser("forecast", allow_abbrev=False,
                                           help="anota qué se espera de un video antes de ver sus números")
     forecast_parser.add_argument("video", help="id o link del video")
@@ -1110,6 +1125,8 @@ def main(argv):
                options.pauses, options.script_id)
     elif command == "pauses":
         return pauses_cmd(options)
+    elif command == "reference":
+        reference(options.video)
     elif command == "forecast":
         forecast(options.video, options.script_id, options.hypothesis, options.opening, options.risk, options.quote,
                  options.seen)

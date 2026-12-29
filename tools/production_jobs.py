@@ -95,7 +95,7 @@ TASKS = {
                 "solo si se lee: views, reach, impressions, clicks o inquiries. Si se leen, sumá platform (instagram, tiktok, youtube, "
                 "facebook u other), account, publication con el enlace o identificador, publishedAt, y from y to si los números son de un "
                 "período, con fechas AAAA-MM-DD. Si la imagen muestra el día en que se sacó o el archivo dice cuándo se exportó, ponelo en "
-                "capturedAt; si no, omitilo. source es capture para una imagen y export para un CSV. No guardes el resultado: lo confirma la persona. Si no se lee "
+                "capturedAt; si no, omitilo. distribution va solo si se lee: organic, paid si los números son de un anuncio, o mixed si los suma. source es capture para una imagen y export para un CSV. No guardes el resultado: lo confirma la persona. Si no se lee "
                 "ningún número, usá fail y explicá qué captura hace falta."),
     "variants": "Generá las piezas pedidas con el mismo material. Verificá y vinculá cada entrega por separado.",
 }
@@ -154,7 +154,7 @@ def editorial_prompt(job):
 
 BRIEF_FIELDS = ("audience", "goal", "action")
 TEXT_METRICS = ("campaign", "audience", "from", "to", "currency", "platform", "account", "publication", "publishedAt",
-                "capturedAt", "source")
+                "capturedAt", "source", "distribution")
 # what each percentage is a part of and why a number is missing: a text for each metric
 METRIC_NOTES = ("bases", "unavailable")
 

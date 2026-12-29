@@ -304,6 +304,8 @@ export function ForecastSection({ vid, onDirty }: { vid: string; onDirty: (dirty
             );
             stop();
             void cache.invalidateQueries({ queryKey: ["scripts", "cuts"] });
+            // the script says what the video is for, and that decides which ones it is compared with
+            void cache.invalidateQueries({ queryKey: ["video", vid, "reference"] });
           }}
         />
       ) : (
