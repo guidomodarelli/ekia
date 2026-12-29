@@ -27,6 +27,9 @@ async function addScript(id: string): Promise<Script> {
       cierre: "¿Cómo las distinguís?",
       idea: "Saber cuál abrir",
       intencion: "educar",
+      forma: "demo",
+      segundos: 30,
+      pedido: { tipo: "comenta", palabra: "COPIA", que: "Una plantilla" },
     },
     headers: { "x-reloop-author": "claude" },
   });
@@ -76,6 +79,7 @@ it("finds the forecast written before and which of the variants was published", 
     revision: 1,
     hook: HOOKS[0],
     angle: "pregunta",
+    mechanism: "pregunta",
     topic: "Saber cuál abrir",
     lines: ["Compará la hora."],
     closing: "¿Cómo las distinguís?",
@@ -155,6 +159,9 @@ it("does not guess the opening, nor lose or repeat a forecast", async () => {
 
 it.each([
   ["sin hipótesis", { hypothesis: "  " }, 400],
+  ["un público vacío", { audience: "  " }, 400],
+  ["un juicio inválido", { judgment: 2 }, 400],
+  ["una promesa demasiado larga", { promise: "a".repeat(601) }, 400],
   ["una hipótesis demasiado larga", { hypothesis: "a".repeat(601) }, 400],
   ["un riesgo sin motivo", { risk: { quote: "la hora" } }, 400],
   ["un guion que no existe", { script: "20200101-000000" }, 404],
@@ -231,4 +238,36 @@ it.each([
   ["una apertura vacía", "Hola", [""], null],
 ])("hears the opening: %s", (_name, says, hooks, expected) => {
   expect(heardOpening(says, hooks)).toBe(expected);
+});
+
+it("conserva la lectura previa junto con la apertura, el pedido y el corte que se juzgaron", async () => {
+  const script = await addScript("20261229-102030");
+  const vid = await addCut("¿Cuál es la última planilla?");
+  const context = {
+    plannedFirstFrame: "Dos archivos con el mismo nombre.",
+    mechanism: "Una pregunta obliga a elegir.",
+    promise: "Distinguir la copia más nueva.",
+    demonstration: "Dos fechas en pantalla.",
+    audience: "Quienes comparten planillas.",
+    narrative: "Problema, comparación y decisión.",
+    judgment: "Se entiende la prueba, pero llega tarde.",
+  };
+  const issue = `ERROR: cambió el contexto de una previsión. ${guide}`;
+  const [status, first] = await write(vid, script, context);
+  expect(status, `${issue}`).toBe(200);
+  expect(first, `${issue}`).toMatchObject({
+    ...context,
+    angle: "pregunta",
+    request: "comenta",
+    keyword: "COPIA",
+    offer: "Una plantilla",
+    format: "demo",
+    planned: 30,
+  });
+  expect((await write(vid, script, { ...context, promise: "  " + context.promise }))[1].id, `${issue}`).toBe(first.id);
+  await measure(vid);
+  const [, other] = await write(vid, script, { ...context, judgment: "Después de ver los datos." });
+  expect(other.id, `${issue}`).not.toBe(first.id);
+  expect(other.retrospective, `${issue}`).toBe(true);
+  expect((await read(vid)).history, `${issue}`).toEqual([other, first]);
 });

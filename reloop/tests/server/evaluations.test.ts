@@ -319,25 +319,57 @@ it("names everything that changed between two cuts, also what nobody told", () =
     account: "x",
     distribution: "organic",
     publishedAt: "2026-12-01",
+    publishedTime: "08:30",
+    audience: "Docentes",
+    campaign: "Marzo",
+    firstFrame: "Dos planillas",
   };
   const cut = { values, seconds: 20, forecast };
-  expect(changesBetween(cut, { ...cut, values: { ...values, account: "@X" } })).toEqual([]);
+  expect(changesBetween(cut, { ...cut, values: { ...values, account: "@X" } })).toEqual({ changed: [], missing: [] });
   expect(
     changesBetween(cut, {
-      values: { ...values, distribution: "paid", publishedAt: "2026-12-02" },
+      values: {
+        ...values,
+        distribution: "paid",
+        publishedAt: "2026-12-02",
+        publishedTime: "10:00",
+        audience: "Estudiantes",
+        campaign: "Abril",
+        firstFrame: "Un recibo",
+      },
+      seconds: 30,
       forecast: { ...forecast, hook: "Dos" },
     }),
     `ERROR: se escondió un cambio que impide aislar el efecto. ${guide}`,
-  ).toEqual(["la apertura", "la duración", "la distribución (con publicidad)", "el día de publicación"]);
+  ).toEqual({
+    changed: [
+      "la apertura",
+      "la duración",
+      "la distribución (Orgánica → Con publicidad)",
+      "el día de publicación (2026-12-01 → 2026-12-02)",
+      "la hora de publicación (08:30 → 10:00)",
+      "la primera imagen (Dos planillas → Un recibo)",
+      "la audiencia (Docentes → Estudiantes)",
+      "la campaña (Marzo → Abril)",
+    ],
+    missing: [],
+  });
   // nobody told it for any of the two: it cannot be said to be the same
   const untold = { values: {}, forecast };
-  expect(changesBetween(untold, untold)).toEqual([
-    "la duración",
-    "la red (sin anotar)",
-    "la cuenta",
-    "la distribución (sin anotar)",
-    "el día de publicación",
-  ]);
+  expect(changesBetween(untold, untold)).toEqual({
+    changed: [],
+    missing: [
+      "la duración",
+      "la red",
+      "la cuenta",
+      "la distribución",
+      "el día de publicación",
+      "la hora de publicación",
+      "la primera imagen",
+      "la audiencia",
+      "la campaña",
+    ],
+  });
 });
 
 let server: TestServer;
@@ -529,16 +561,36 @@ it("another cut of the script brings its differences, only when it was measured,
   }
   const [published, draft] = cuts as [string, string];
   const values: Outcome = { platform: "instagram", account: "x", distribution: "organic", publishedAt: "2026-12-01" };
-  await measure(published, 0, { ...values, views: 900, initialRetention: 40 });
+  await measure(published, 0, {
+    ...values,
+    views: 900,
+    initialRetention: 40,
+    publishedTime: "08:45",
+    firstFrame: "Planilla",
+  });
   expect(
     (await read(published)).evaluation!.otherCuts,
     `ERROR: un corte inédito cuenta como publicado. ${guide}`,
   ).toEqual([]);
   expect((await read(draft)).evaluation, `ERROR: un corte inédito heredó números. ${guide}`).toBeNull();
-  await measure(draft, 0, { ...values, views: 5 });
+  await measure(draft, 0, { ...values, views: 5, publishedTime: "16:30", firstFrame: "Recibo" });
   expect((await read(published)).evaluation!.otherCuts).toEqual([
-    { vid: draft, title: "Video de prueba", changed: ["la apertura"] },
+    {
+      vid: draft,
+      title: "Video de prueba",
+      changed: ["la apertura", "la hora de publicación (08:45 → 16:30)", "la primera imagen (Planilla → Recibo)"],
+      missing: ["la audiencia", "la campaña"],
+    },
   ]);
+  await replaceFile(server, draft, "otro archivo de prueba");
+  expect(
+    (await read(published)).evaluation!.otherCuts,
+    `ERROR: se comparó la imagen de otro archivo. ${guide}`,
+  ).toEqual([]);
+  expect(
+    (await read(draft)).evaluation!.otherCuts,
+    `ERROR: el corte nuevo heredó datos del anterior. ${guide}`,
+  ).toEqual([]);
 });
 
 const about = async (vid: string, topic: Topic) =>

@@ -24,6 +24,7 @@
       Skills: reel, intro-podcast, podcast, carrusel-podcast, ugly-ads, ecommerce, escala, historias, otro,
       y las que la persona creó y sumó a Reloop (reloop.py skills).
   python reloop.py forecast <id> --script-id ID --hypothesis "…" [--opening N] [--risk "…"] [--quote "…"] [--seen yes|no]
+      [--planned-first-frame "…"] [--audience "…"] [--mechanism "…"] [--promise "…"] [--demonstration "…"] [--narrative "…"] [--judgment "…"]
       Anota qué se espera de un video antes de ver sus números, con la versión del guion que lleva. No se modifica
       después. Con los números ya cargados queda como análisis retrospectivo. Sin --hypothesis, muestra lo anotado.
   python reloop.py reference <id>
@@ -745,8 +746,21 @@ def upload(video, title, folder_name, status, fps, skill, transcript, code="", p
     print(json.dumps(answer, ensure_ascii=False))
 
 
-def forecast(link, script_id, hypothesis, opening=None, risk="", quote="", seen=None):
+FORECAST_NOTES = {
+    "plannedFirstFrame": "qué se espera ver al empezar el video",
+    "audience": "a quién le sirve el video",
+    "mechanism": "cómo capta la atención el gancho",
+    "promise": "qué espera conseguir quien lo mira",
+    "demonstration": "cómo se comprueba lo prometido",
+    "narrative": "cómo avanza la historia",
+    "judgment": "valoración del corte antes de conocer los resultados",
+}
+
+
+def forecast(link, script_id, hypothesis, opening=None, risk="", quote="", seen=None, notes=None):
     """Keep what is expected of a video before its numbers. Without a hypothesis, show what is already there."""
+    if notes and not hypothesis:
+        sys.exit("Para guardar la lectura previa, indicá qué esperás con --hypothesis.")
     ensure_running()
     path = f"/api/forecasts/{video_id_of(link)}"
     if not hypothesis:
@@ -758,6 +772,8 @@ def forecast(link, script_id, hypothesis, opening=None, risk="", quote="", seen=
         sys.exit("--quote señala la frase donde puede perder gente: contá por qué con --risk")
     script = request("GET", f"/api/preproduction/scripts/{script_id}")
     body = {"script": script_id, "editado_base": script["editado"], "hypothesis": hypothesis}
+    if notes:
+        body.update({key: notes[key] for key in FORECAST_NOTES if key in notes})
     if opening is not None:
         body["opening"] = opening
     if risk:
@@ -1135,6 +1151,9 @@ def build_parser():
     forecast_parser.add_argument("video", help="id o link del video")
     forecast_parser.add_argument("--script-id", metavar="ID", help="el guion del que salió")
     forecast_parser.add_argument("--hypothesis", metavar="TEXTO", help="qué se espera que pase y por qué (sin esto, muestra lo anotado)")
+    for name, help_text in FORECAST_NOTES.items():
+        flag = "--planned-first-frame" if name == "plannedFirstFrame" else "--" + name
+        forecast_parser.add_argument(flag, dest=name, metavar="TEXTO", help=help_text)
     forecast_parser.add_argument("--opening", type=int, metavar="N", help="qué apertura lleva (1 es la principal; si falta, la que se escucha)")
     forecast_parser.add_argument("--risk", default="", metavar="TEXTO", help="por qué puede perder gente")
     forecast_parser.add_argument("--quote", default="", metavar="FRASE", help="la frase donde puede pasar")
@@ -1226,7 +1245,7 @@ def main(argv):
         reference(options.video)
     elif command == "forecast":
         forecast(options.video, options.script_id, options.hypothesis, options.opening, options.risk, options.quote,
-                 options.seen)
+                 options.seen, {key: vars(options)[key] for key in FORECAST_NOTES if vars(options)[key] is not None})
     elif command == "list":
         list_videos()
     elif command == "feedback":

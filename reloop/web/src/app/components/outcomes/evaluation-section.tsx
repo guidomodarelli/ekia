@@ -140,7 +140,7 @@ function OtherCuts({ cuts }: { cuts: Evaluation["otherCuts"] }) {
   if (!cuts.length) return null;
   return (
     <ul className="m-0 grid list-none gap-1 p-0 text-muted-foreground wrap-anywhere">
-      {cuts.map(({ vid, title, changed }) => (
+      {cuts.map(({ vid, title, changed, missing }) => (
         <li key={vid}>
           Del mismo guion también publicaste{" "}
           <a href={`/v/${vid}`} className="underline">
@@ -150,7 +150,7 @@ function OtherCuts({ cuts }: { cuts: Evaluation["otherCuts"] }) {
           {changed.length
             ? `Cambió ${listed.format(changed)}.${changed.length > 1 ? " Con más de un cambio no se sabe cuál influyó." : ""}`
             : "No hay diferencias anotadas."}{" "}
-          Revisá también si cambiaron la primera imagen y la hora.
+          {missing.length ? `Faltan datos para comparar ${listed.format(missing)}.` : null}
         </li>
       ))}
     </ul>

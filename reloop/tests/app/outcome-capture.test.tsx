@@ -624,3 +624,46 @@ describe("the origin of what happens outside the network", () => {
     });
   });
 });
+
+it("compara la primera imagen y la hora sin asignar los comentarios desconocidos a una consigna", async () => {
+  const details = {
+    publishedTime: "08:30",
+    firstFrame: "Tabla de precios",
+    comments: 8,
+    commentBreakdown: { spontaneous: 2 },
+  };
+  const peer = {
+    ...measured({ publishedTime: "12:15", comments: 7, commentBreakdown: { prompted: 7 } }),
+    vid: "f1f1f1f1f1",
+    title: "Otra publicación",
+  };
+  routes["GET " + path] = ok({ history: [measured(details)], comparable: [peer] });
+  routes["PUT " + path] = (request) =>
+    ok({ ...(request.json as object), revision: 2, savedAt: "2026-12-29T11:00:00.000Z" });
+  const dialog = await openResults();
+  const reason = `ERROR: se mezclaron publicaciones o tipos de comentario. ${guide}`;
+  const image = within(await dialog.findByRole("row", { name: /Primera imagen del video/ }));
+  expect(
+    image.getAllByRole("cell").map((cell) => cell.textContent),
+    `${reason}`,
+  ).toStrictEqual(["Tabla de precios", "Sin dato"]);
+  expect(dialog.getByText("Comentarios espontáneos: 2 · 6 sin clasificar"), `${reason}`).toBeTruthy();
+  expect(dialog.getByText("Respuestas a una consigna: 7"), `${reason}`).toBeTruthy();
+  await userEvent.click(dialog.getByRole("button", { name: "Corregir la última" }));
+  const prompted = await dialog.findByLabelText("Respuestas a una consigna");
+  await userEvent.type(prompted, "7");
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  expect((await dialog.findByRole("alert")).textContent, `${reason}`).toContain("superan el total");
+  expect(
+    server.requests.filter(({ method, path: sent }) => method === "PUT" && sent === path),
+    `${reason}`,
+  ).toHaveLength(0);
+  await userEvent.clear(prompted);
+  await userEvent.type(prompted, "0");
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await dialog.findByText(/Resultados guardados/);
+  expect(sentResult().values, `${reason}`).toMatchObject({
+    ...details,
+    commentBreakdown: { spontaneous: 2, prompted: 0 },
+  });
+}, 15000);

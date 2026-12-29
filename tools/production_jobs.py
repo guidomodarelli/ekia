@@ -99,11 +99,15 @@ TASKS = {
                 "revision y una ruta libre para la nueva versión. Para layers usá el proyecto editable. "
                 "Si falta el material de origen, explicá qué hace falta."),
     "results": ("Bajá cada captura de context.captures desde RELOOP_URL a una carpeta temporal y mirala con Read. Copiá en metrics solo los "
-                "números que se leen, sin estimar ni completar. Pasá «1,2 mil» a 1200 y los minutos a segundos. Claves: views reproducciones, "
+                "números que se leen, sin estimar ni completar. Pasá «1,2 mil» a 1200 y los minutos a segundos. Claves: views reproducciones, replays repeticiones explícitas, "
                 "likes me gusta, comments comentarios, saves guardados, shares compartidos, reach cuentas alcanzadas, follows seguidores "
                 "nuevos, profileVisits visitas al perfil, averageSeconds tiempo medio en segundos, initialRetention retención a los 3 s en porcentaje, completion "
                 "finalización en porcentaje, inquiries consultas, conversions conversiones (cantidad), ctr y conversion en porcentaje, costPerCustomer costo por cliente con "
-                "currency (ARS, USD). retentionBySecond es una lista de porcentajes desde el segundo 1 y va solo si la captura muestra "
+                "currency (ARS, USD). Nunca calcules replays por diferencia. Con el total comments, incluí en commentBreakdown solo los "
+                "conteos explícitos de comentarios espontáneos (spontaneous) o respuestas a una consigna (prompted). Dejá el resto sin clasificar. "
+                "Si se leen, agregá a metrics audience y campaign de la publicación, publishedTime en HH:mm del horario de la cuenta y "
+                "firstFrame con la descripción de la primera imagen del video. No uses la hora de captura ni confundas la portada con el primer cuadro. "
+                "retentionBySecond es una lista de porcentajes desde el segundo 1 y va solo si la captura muestra "
                 "los valores escritos: no los saques de la forma del gráfico. Un cero escrito va como 0 y lo que no aparece "
                 "se omite. Si la red dice que no lo muestra, ponelo en unavailable, por ejemplo {\"reach\":\"noAccess\"}: noAccess sin "
                 "permiso, notApplicable no corresponde, smallSample muy pocos datos. En bases decí sobre qué se calcula ctr o conversion, "
@@ -171,7 +175,7 @@ def editorial_prompt(job):
 
 BRIEF_FIELDS = ("audience", "goal", "action")
 TEXT_METRICS = ("campaign", "audience", "from", "to", "currency", "platform", "account", "publication", "publishedAt",
-                "capturedAt", "source", "distribution")
+                "publishedTime", "firstFrame", "capturedAt", "source", "distribution")
 # what each percentage is a part of and why a number is missing: a text for each metric
 METRIC_NOTES = ("bases", "unavailable")
 
@@ -187,10 +191,35 @@ def is_measurement(value):
     return filled(value) if isinstance(value, str) else isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+def is_count(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
 def metrics_are_valid(metrics):
-    return isinstance(metrics, dict) and all(
-        isinstance(value, dict) and all(filled(text) for text in value.values()) if key in METRIC_NOTES
-        else is_measurement(value) and (not isinstance(value, str) or key in TEXT_METRICS) for key, value in metrics.items())
+    if not isinstance(metrics, dict):
+        return False
+    for key, value in metrics.items():
+        if key == "commentBreakdown":
+            total = metrics.get("comments")
+            if (not isinstance(value, dict) or not value or not is_count(total)
+                    or not value.keys() <= {"spontaneous", "prompted"}
+                    or not all(is_count(count) for count in value.values()) or sum(value.values()) > total):
+                return False
+        elif key == "replays":
+            if not is_count(value):
+                return False
+        elif key == "publishedTime":
+            if not filled(value) or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", value):
+                return False
+        elif key in TEXT_METRICS:
+            if not filled(value):
+                return False
+        elif key in METRIC_NOTES:
+            if not isinstance(value, dict) or not all(filled(text) for text in value.values()):
+                return False
+        elif isinstance(value, str) or not is_measurement(value):
+            return False
+    return True
 
 
 def learned_from(answer):

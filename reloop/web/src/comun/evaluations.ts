@@ -56,6 +56,7 @@ export interface OtherCut {
   vid: string;
   title: string;
   changed: string[];
+  missing: string[];
 }
 
 const sourceFields = [
@@ -64,6 +65,10 @@ const sourceFields = [
   "publication",
   "distribution",
   "publishedAt",
+  "publishedTime",
+  "firstFrame",
+  "audience",
+  "campaign",
   "from",
   "to",
   "capturedAt",
@@ -449,25 +454,36 @@ export interface PublishedCut {
   seconds?: number | undefined;
   forecast: Pick<Forecast, "opening" | "hook" | "lines" | "closing">;
 }
-/** What is not the same between two published cuts of a script. What nobody told may be another difference. */
-export function changesBetween(own: PublishedCut, other: PublishedCut): string[] {
-  const changes: string[] = [];
-  if (own.forecast.hook !== other.forecast.hook) changes.push("la apertura");
-  if (JSON.stringify(own.forecast.lines) !== JSON.stringify(other.forecast.lines)) changes.push("el desarrollo");
-  if (own.forecast.closing !== other.forecast.closing) changes.push("el cierre");
-  if (!own.seconds || !other.seconds || Math.round(own.seconds) !== Math.round(other.seconds))
-    changes.push("la duración");
-  const differs = (key: "platform" | "account" | "distribution" | "publishedAt") =>
-    !own.values[key] || !sameContext(key, own.values, other.values);
-  if (differs("platform"))
-    changes.push(`la red (${other.values.platform ? platforms[other.values.platform] : "sin anotar"})`);
-  if (differs("account")) changes.push("la cuenta");
-  if (differs("distribution"))
-    changes.push(
-      `la distribución (${other.values.distribution ? distributions[other.values.distribution].toLowerCase() : "sin anotar"})`,
-    );
-  if (differs("publishedAt")) changes.push("el día de publicación");
-  return changes;
+/** Differences are directional, from this video to the other one. Unknown factors cannot count as changes. */
+export function changesBetween(own: PublishedCut, other: PublishedCut): Pick<OtherCut, "changed" | "missing"> {
+  const changed: string[] = [];
+  const missing: string[] = [];
+  if (own.forecast.hook !== other.forecast.hook) changed.push("la apertura");
+  if (JSON.stringify(own.forecast.lines) !== JSON.stringify(other.forecast.lines)) changed.push("el desarrollo");
+  if (own.forecast.closing !== other.forecast.closing) changed.push("el cierre");
+  if (!own.seconds || !other.seconds) missing.push("la duración");
+  else if (Math.round(own.seconds) !== Math.round(other.seconds)) changed.push("la duración");
+  for (const [key, label] of [
+    ["platform", "la red"],
+    ["account", "la cuenta"],
+    ["distribution", "la distribución"],
+    ["publishedAt", "el día de publicación"],
+    ["publishedTime", "la hora de publicación"],
+    ["firstFrame", "la primera imagen"],
+    ["audience", "la audiencia"],
+    ["campaign", "la campaña"],
+  ] as const) {
+    if (!own.values[key] || !other.values[key]) missing.push(label);
+    else if (!sameContext(key, own.values, other.values)) {
+      const display = (values: Outcome) => {
+        if (key === "platform" && values.platform) return platforms[values.platform];
+        if (key === "distribution" && values.distribution) return distributions[values.distribution];
+        return values[key];
+      };
+      changed.push(`${label} (${display(own.values)} → ${display(other.values)})`);
+    }
+  }
+  return { changed, missing };
 }
 
 /** What is wrong with a test somebody wrote, or null. */

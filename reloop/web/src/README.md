@@ -504,3 +504,9 @@ Para registrar una medición, enviá `PUT` a la misma URL con la revisión leíd
 Las capturas se suben con `POST /api/outcomes/:vid/captures` (PNG, JPG, WEBP o CSV de hasta 20 MB), que devuelve su `id`, y se leen en `/api/outcomes/:vid/captures/:id`. El pedido las lista en `captures`, el asistente informa los números en `metrics` y el `PUT` que los confirma lleva el id del pedido en `job`. La medición guarda esas capturas en `captures`. Para corregir una medición, también si cambia su fecha, mandá su revisión en `corrects`. Se borran con el video al vaciar la papelera.
 
 Si la revisión cambió, llega 409 y hay que volver a leer antes de guardar.
+
+### Evaluar un corte sin adelantar resultados
+
+En el menú del video, elegí «Evaluar a ciegas» antes de abrir Resultados. El selector pide solamente identificador, título, fecha de edición, aperturas y vínculo de grabación. No trae los dictámenes ni los resultados. Los textos del guion son literales, así que usá material que no revele el resultado en el título o en la locución. Si falla el guardado, corregí o reintentá sin perder lo escrito. Al guardar se abre Resultados. Si ya había cifras o las habías visto, el juicio queda como retrospectivo.
+
+«Lectura previa del video» permite anotar público, primer fotograma previsto, mecanismo, promesa, demostración, narrativa y valoración. Consultalos en «Notas de la evaluación». En la publicación anotá la hora local de la cuenta y describí la primera imagen observada. Al comparar cortes, revisá también público, campaña y distribución. Una diferencia no demuestra qué causó el resultado. Cargá repeticiones y comentarios espontáneos o por consigna solo cuando la fuente los distinga. El resto de los comentarios queda sin clasificar.

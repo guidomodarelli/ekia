@@ -184,8 +184,19 @@ class ReadCaptureTest(unittest.TestCase):
         report = self.finish({"event": "complete", "message": "Listo", "outputs": [], "metrics": metrics})
         self.assertEqual(report.get("metrics"), metrics, f"ERROR: se perdió qué significa cada número. {self.GUIDE}")
 
+    def test_capture_keeps_only_reported_factors_and_classified_comments(self):
+        metrics = {"publishedTime": "00:00", "firstFrame": "Tabla de costos", "comments": 12,
+                   "commentBreakdown": {"prompted": 7}, "replays": 0}
+        report = self.finish({"event": "complete", "message": "Listo", "outputs": [], "metrics": metrics})
+        self.assertEqual(report.get("metrics"), metrics, f"ERROR: la captura perdió datos o completó cifras. {self.GUIDE}")
+
     def test_numbers_that_are_not_numbers_fail_with_a_readable_reason(self):
-        for metrics in ([1200], {"views": "1.200"}, {"views": True}, {"unavailable": {"reach": 1}}, {"bases": "views"}):
+        for metrics in ([1200], {"views": "1.200"}, {"views": True}, {"unavailable": {"reach": 1}}, {"bases": "views"},
+                        {"publishedTime": "24:01"}, {"firstFrame": 1}, {"replays": -1},
+                        {"comments": 5, "commentBreakdown": {"prompted": True}},
+                        {"comments": 5, "commentBreakdown": {"unknown": 1}},
+                        {"comments": 5, "commentBreakdown": {"prompted": 4, "spontaneous": 2}},
+                        {"commentBreakdown": {"spontaneous": 3}}):
             with self.subTest(metrics=metrics):
                 report = self.finish({"event": "complete", "message": "Listo", "outputs": [], "metrics": metrics})
                 self.assertEqual((report["event"], report["message"]), ("fail", production_jobs.BAD_REPLY),
@@ -199,7 +210,8 @@ class ReadCaptureTest(unittest.TestCase):
         with open(OUTCOMES_FILE, encoding="utf-8") as source:
             names = re.search(r"metrics = \{(.*?)\n\}", source.read(), re.S).group(1)
         for name in [*re.findall(r"^\s*(\w+):", names, re.M), "unavailable", "noAccess", "notApplicable", "smallSample", "bases",
-                     "publishedAt", "platform", "source"]:
+                     "publishedAt", "platform", "source", "publishedTime", "firstFrame", "audience", "campaign",
+                     "commentBreakdown", "spontaneous", "prompted"]:
             self.assertIn(name, prompt, f"ERROR: Claude no sabe que puede informar {name}. {self.GUIDE}")
 
 

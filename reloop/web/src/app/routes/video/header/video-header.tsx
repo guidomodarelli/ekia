@@ -6,7 +6,16 @@ import { ThemeToggle } from "../../../components/theme-toggle.tsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ChartNoAxesCombined, Download, Ellipsis, FolderOpen, Layers3, Link as LinkIcon, Trash2 } from "lucide-react";
+import {
+  ChartNoAxesCombined,
+  Download,
+  EyeOff,
+  Ellipsis,
+  FolderOpen,
+  Layers3,
+  Link as LinkIcon,
+  Trash2,
+} from "lucide-react";
 import { LIBRARY_KEYS, type LibraryVideo } from "../../../api/queries/library.ts";
 import type { RevealStatus } from "../../../api/queries/video.ts";
 import { VIDEO_ATTENTIVE_TEXTS } from "../../../../comun/attentive-status.ts";
@@ -18,6 +27,7 @@ import { Button, IconButton } from "../../../../ui/button.tsx";
 import { useConfirm } from "../../../../ui/confirm-dialog.tsx";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../../../../ui/popover.tsx";
 import { Tooltip } from "../../../../ui/tooltip.tsx";
+import { BlindForecast } from "../../../components/outcomes/forecast-section.tsx";
 import { OutcomeDialog } from "../../../components/outcomes/outcome-dialog.tsx";
 import { hasLocalWorkspace } from "../../../lib/device.ts";
 import { RelatedPieces } from "../../production/related-pieces.tsx";
@@ -43,6 +53,7 @@ const isWindows = (): boolean => /Win/.test(navigator.platform || navigator.user
  */
 export function VideoHeader() {
   const review = useReview();
+  const [blind, setBlind] = useState(false);
   const [resultsOpen, setResultsOpen] = useState(false);
   const [relatedOpen, setRelatedOpen] = useState(false);
   const { settings, meta } = useVideoMeta();
@@ -184,6 +195,15 @@ export function VideoHeader() {
               <IconButton variant="outline" label="Más opciones" icon={<Ellipsis />} />
             </MenuTrigger>
             <MenuContent align="end" className="min-w-60">
+              <MenuItem
+                onSelect={() => {
+                  review.playback.pause();
+                  setBlind(true);
+                }}
+              >
+                <EyeOff aria-hidden />
+                Evaluar a ciegas
+              </MenuItem>
               {downloads.canShare ? (
                 <MenuItem
                   onSelect={() => {
@@ -232,6 +252,17 @@ export function VideoHeader() {
       {downloads.sheet}
       {relatedOpen && review.isOwner ? (
         <RelatedPieces resource={"video:" + review.vid} close={() => setRelatedOpen(false)} />
+      ) : null}
+      {blind && review.isOwner ? (
+        <BlindForecast
+          key={review.vid}
+          vid={review.vid}
+          close={() => setBlind(false)}
+          reveal={() => {
+            setBlind(false);
+            setResultsOpen(true);
+          }}
+        />
       ) : null}
       {resultsOpen && review.isOwner ? (
         <OutcomeDialog key={review.vid} vid={review.vid} close={() => setResultsOpen(false)} />

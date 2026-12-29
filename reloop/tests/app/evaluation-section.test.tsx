@@ -34,7 +34,14 @@ const answer: Evaluations = {
       finding({}),
       finding({ topic: "reach", result: "unknown", observation: "Tuvo 9.", conclusion: "Sin comparar.", before: null }),
     ],
-    otherCuts: [{ vid: "b1b1b1b1b1", title: "Otro corte", changed: ["la apertura", "la duración"] }],
+    otherCuts: [
+      {
+        vid: "b1b1b1b1b1",
+        title: "Otro corte",
+        changed: ["la apertura", "la duración"],
+        missing: ["la primera imagen", "la hora de publicación"],
+      },
+    ],
   },
   experiments: [],
 };
@@ -74,6 +81,7 @@ it("shows the first finding with what else it could be, and folds the rest", asy
   const first = await screen.findByRole("button", { name: "Inicio · para mejorar" });
   expect(first.getAttribute("aria-expanded")).toBe("true");
   expect(screen.getByText("Al segundo 3 quedaba 45 %.")).toBeTruthy();
+  expect(screen.getByText(/Faltan datos para comparar la primera imagen y la hora de publicación/)).toBeTruthy();
   expect(screen.getAllByText("También puede ser la primera imagen o el sonido.")[0]).toBeTruthy();
   expect(screen.getByText("El inicio perdió más gente.")).toBeTruthy();
   expect(screen.getByText(/antes de publicarlo no acertó/)).toBeTruthy();

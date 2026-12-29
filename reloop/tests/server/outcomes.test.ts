@@ -335,3 +335,63 @@ it("puts every number in one group", () => {
   expect(Object.values(metricGroups).flat()).toHaveLength(metricNames.length);
   expect(new Set(Object.values(metricGroups).flat())).toEqual(new Set(metricNames));
 });
+
+it("guarda la hora de la cuenta y los comentarios clasificados sin inventar el resto", async () => {
+  const vid = await addVideo(server);
+  const values = {
+    publishedTime: "00:00",
+    replays: 0,
+    firstFrame: "La tabla de costos",
+    comments: 9,
+    commentBreakdown: { spontaneous: 0, prompted: 5 },
+  };
+  expect((await save(vid, 0, values))[0], `ERROR: se perdió el cero declarado. ${guide}`).toBe(200);
+  const [, results] = await server.json<Results>("GET", "/api/outcomes/" + vid);
+  expect(results.history[0]!.values, `ERROR: la lectura completó datos desconocidos. ${guide}`).toStrictEqual(values);
+});
+
+it.each([
+  { replays: -1 },
+  { replays: 1.5 },
+  { publishedTime: "24:00" },
+  { publishedTime: "08:60" },
+  { publishedTime: "9:32" },
+  { firstFrame: " " },
+  { commentBreakdown: { prompted: 1 } },
+  { comments: 1, commentBreakdown: { spontaneous: 1, prompted: 1 } },
+  { comments: 4, commentBreakdown: { spontaneous: -1 } },
+  { comments: 4, commentBreakdown: { prompted: 0.4 } },
+  { comments: 4, commentBreakdown: { other: 1 } },
+  { comments: 4, commentBreakdown: [] },
+])("rechaza datos de publicación o comentarios inválidos %j", async (fields) => {
+  const vid = await addVideo(server);
+  expect((await save(vid, 0, { views: 1, ...fields }))[0], `ERROR: se aceptó una medición inválida. ${guide}`).toBe(
+    400,
+  );
+});
+
+it("no usa la primera imagen ni el desglose de comentarios de otra publicación", () => {
+  const previous: Outcome = {
+    publishedAt: "2026-12-01",
+    publishedTime: "19:30",
+    firstFrame: "Tabla",
+    comments: 8,
+    commentBreakdown: { prompted: 4 },
+  };
+  expect(publicationOf(previous)).toStrictEqual({
+    publishedAt: "2026-12-01",
+    publishedTime: "19:30",
+    firstFrame: "Tabla",
+  });
+  expect(withReading(previous, { publishedAt: "2026-12-02", comments: 3 })).toStrictEqual({
+    publishedAt: "2026-12-02",
+    comments: 3,
+  });
+  expect(withReading(previous, { publishedTime: "10:00", comments: 8 })).toStrictEqual({
+    publishedAt: "2026-12-01",
+    publishedTime: "10:00",
+    comments: 8,
+  });
+  expect(withReading(previous, { comments: 5 }).commentBreakdown).toBeUndefined();
+  expect(withReading(previous, { views: 100 }).commentBreakdown).toStrictEqual({ prompted: 4 });
+});
