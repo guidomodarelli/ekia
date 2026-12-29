@@ -2,6 +2,7 @@
  * The options of one request, one at a time: its number never changes, the arrows go through the ones that wait for a
  * decision, and the star keeps one at hand. Choosing parts of several makes a new option and changes nothing else.
  */
+import type { ProposalDecisions } from "./proposal-review.tsx";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Combine, Sparkles } from "lucide-react";
 import { setOf, type Candidate, type DocumentHistory, type NumberedCandidate } from "../../comun/revisions.ts";
@@ -19,7 +20,7 @@ import { FavoriteToggle } from "./version-marks.tsx";
 export interface Combination {
   /** New with each choice: the same one sent again never makes two options. */
   id: string;
-  parts: Readonly<Record<string, { choices: Readonly<Record<string, boolean>>; picks: Pick[] }>>;
+  parts: Readonly<Record<string, ProposalDecisions & { picks: Pick[] | null }>>;
 }
 
 /** The parts of the combination that are still there, in the order of the options. */
@@ -172,20 +173,25 @@ export function CombinationFooter({
   onCancel: () => void;
 }) {
   const parts = partsOf(combination, options);
+  const waiting = options.find(({ id }) => combination.parts[id]?.picks === null);
   const taken = parts.map(({ option }) => {
     const count = Object.values(combination.parts[option.id]!.choices).filter(Boolean).length;
     return `${count} de la ${option.number}`;
   });
   return (
     <>
-      <Button disabled={!parts.length || pending} onClick={onCombine}>
+      <Button disabled={!!waiting || !parts.length || pending} onClick={onCombine}>
         {pending ? "Armando…" : "Ver la combinación"}
       </Button>
       <Button variant="outline" disabled={pending} onClick={onCancel}>
         Cancelar
       </Button>
       <p role="status" className="m-0 text-sm text-muted-foreground">
-        {taken.length ? `Cambios elegidos: ${taken.join(", ")}` : "Marcá qué sumar de cada opción. Podés pasar a otra."}
+        {waiting
+          ? `Elegí dónde va el cambio de la opción ${waiting.number}.`
+          : taken.length
+            ? `Cambios elegidos: ${taken.join(", ")}`
+            : "Marcá qué sumar de cada opción. Podés pasar a otra."}
       </p>
     </>
   );
