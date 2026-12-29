@@ -109,7 +109,7 @@ def pull(request, workspace, vid, draft_file):
     try:
         if _written(path) != direction:
             copy = _replace_direction(path, direction)
-        draft = read_draft(workspace, path)
+        draft = read_draft(workspace, path, exported=True)
     except (OSError, KeyError, ValueError) as error:
         if copy:
             os.replace(copy, path)
@@ -123,7 +123,7 @@ def propose(request, workspace, vid, draft_file):
     """The scenes of the draft as a proposal over the ones in Reloop. The person decides there."""
     path = Path(draft_file).expanduser().resolve()
     try:
-        read_draft(workspace, path)
+        read_draft(workspace, path, exported=True)
     except (OSError, ValueError) as error:
         raise SceneBoardError(f"No propuse nada. {error}") from error
     return request("POST", f"/api/history/scenes/{vid}/candidates", _written(path))

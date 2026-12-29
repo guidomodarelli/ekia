@@ -181,3 +181,28 @@ def test_a_proposal_carries_the_written_scenes(piece):  # noqa: F811
     scene_board.propose(reloop, folder, "abc", write(scene()))
     assert reloop.sent == [("POST", "/api/history/scenes/abc/candidates", {"cases": {"auto": CASE}, "scenes": [scene()]})], diagnostic(
         "La propuesta no lleva el borrador.", reloop.sent, FIX)
+
+
+@pytest.mark.parametrize("operation", [scene_board.pull, scene_board.propose])
+def test_exported_drafts_still_sync_without_replacing_the_video(piece, operation):
+    folder, project, write = piece
+    path = write(scene())
+    shutil.copyfile(project.work / "picture.mp4", project.output)
+    before = project.output.read_bytes()
+    board = Board(scene("Cotizá mi {marca} {modelo} {año}."))
+    operation(board, folder, "abc", path)
+    assert board.sent and project.output.read_bytes() == before, diagnostic(
+        "Cambió la exportación o no se sincronizó.", "Se perdería el video anterior.", FIX)
+    with pytest.raises(ValueError, match="ya tiene archivos"):
+        read_draft(folder, path)
+
+
+@pytest.mark.parametrize("setting", ["zoom", "gap", "strength"])
+def test_effective_editorial_settings_expire_the_preview(piece, setting):
+    folder, _, write = piece
+    draft = read_draft(folder, write(scene()))
+    draft.context["preferences"][setting] = 1
+    before = times_of(draft)
+    draft.context["preferences"][setting] = .25
+    assert times_of(draft)[0]["look"] != before[0]["look"], diagnostic(
+        "No cambió la huella de la edición.", "La miniatura seguiría mostrando el encuadre anterior.", FIX)
