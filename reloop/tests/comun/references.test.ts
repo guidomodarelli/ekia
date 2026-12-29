@@ -2,7 +2,13 @@
 /** Which videos a reference is made of, and when there is none. Every video here is made up. */
 import { describe, expect, it } from "vitest";
 import type { Outcome } from "../../web/src/comun/outcomes.ts";
-import { daysCovered, MIN_COMPARABLE, referenceOf, type MeasuredVideo } from "../../web/src/comun/references.ts";
+import {
+  daysCovered,
+  MIN_COMPARABLE,
+  referenceOf,
+  type MeasuredVideo,
+  type SalesState,
+} from "../../web/src/comun/references.ts";
 
 const guide =
   "ERROR: comparó números que no significan lo mismo. POR QUÉ: una mediana de videos distintos parece un resultado y no lo es. CÓMO: revisá comun/references.ts.";
@@ -29,6 +35,9 @@ const at = (capturedAt: string, views: number, revision: number) => ({
   revision,
   savedAt: "",
   values: { ...measured, capturedAt, views },
+});
+const origin = (count: number) => ({
+  origins: { inquiries: { kind: "code" as const, reference: "PLANILLA", count } },
 });
 const VIEWS = [100, 900, 300, 400, 200];
 
@@ -148,6 +157,39 @@ describe("La referencia de un video", () => {
       { metric: "costPerCustomer", videos: 4 },
     ]);
     expect(reference.differences.seconds).toEqual([30, 90]);
+  });
+
+  it("compara solo las consultas que vinieron del video, y un cero no necesita prueba", () => {
+    const others = [
+      ...[1, 2, 3, 4].map((count, index) => video(`p${index}`, { inquiries: 9, ...origin(count) })),
+      video("p4", { inquiries: 0 }),
+      video("late", { inquiries: 900 }),
+    ];
+    const reference = referenceOf(video("own", { inquiries: 7, ...origin(5) }), others)!;
+    expect(reference.metrics, `${guide}`).toEqual([
+      { metric: "inquiries", value: 5, median: 2, lowest: 0, highest: 4, videos: 5 },
+    ]);
+    const unknown = referenceOf(video("own", { inquiries: 7, conversions: 0 }), others)!;
+    expect([unknown.metrics, unknown.unattributed], `${guide}`).toEqual([[], ["inquiries"]]);
+  });
+
+  it.each<[string, Outcome, SalesState]>([
+    [
+      "pocas vistas y una consulta con origen",
+      { views: 12, inquiries: 4, origins: { inquiries: { kind: "link", reference: "enlace-1", count: 1 } } },
+      "met",
+    ],
+    [
+      "una venta con origen y consultas sin él",
+      { inquiries: 4, conversions: 1, origins: { conversions: { kind: "report", reference: "Informe", count: 1 } } },
+      "met",
+    ],
+    ["muchas vistas y consultas posteriores sin referencia", { views: 90_000, inquiries: 40 }, "unattributed"],
+    ["ninguna consulta", { views: 90_000, inquiries: 0 }, "none"],
+    ["nadie las contó", { views: 90_000, saves: 900 }, "unmeasured"],
+  ])("en un video para vender: %s", (_what, values, sales) => {
+    expect(referenceOf(video("own", values, { intent: "vender" }), [])!.sales, `${guide}`).toBe(sales);
+    expect(referenceOf(video("own", values), [])!.sales).toBeNull();
   });
 
   it("cuenta una sola vez cada publicación y nunca la propia", () => {
