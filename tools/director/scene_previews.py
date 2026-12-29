@@ -2,6 +2,7 @@
 
 It is drawn with the renderer's own functions from the validated draft, so a preview never promises something else.
 """
+from dataclasses import replace
 from hashlib import sha256
 import io
 import json
@@ -20,9 +21,10 @@ from editorial.plan import build_plan
 from editorial.visual import draw, layout_config, plans_at
 from reel import clip_filters
 from update import sha256_of
-from .composition import FOCUS_SECONDS
+from .composition import FOCUS_SECONDS, closer
 from .profile_data import KINETIC
-from .screens import ENTER, SCREEN, frames
+from .screen_text import SHARPNESS
+from .screens import ENTER, RISE, SCREEN, frames
 
 # A phone shows a third of the frame. Half of it keeps the letters sharp on any of them.
 PREVIEW_SCALE = 2
@@ -75,21 +77,56 @@ def times_of(draft):
     return [_time_of(draft, scene) for scene in draft.direction["scenes"]]
 
 
-def _instant(scene, duration):
+def settled_frame(scene, duration):
     """A frame where the scene is in its place and the last value the voice names is lit."""
     first, stop = frame_range(scene["start"], scene["end"], duration, FPS)
     named = max((value["at"] + FOCUS_SECONDS for value in scene["shows"]), default=scene["start"])
     return min(max(first, ceil(max(scene["start"] + ENTER, named) * FPS)), stop - 1)
 
 
-def _picture(draft, scene, index, folder):
-    """The file the scene shows at that frame."""
-    files = draft.context["files"]
-    if SCREEN not in scene:
-        return files[scene["component"]]
-    path = Path(folder) / f"{scene['insert']}.png"
-    next(frames(scene[SCREEN], scene["shows"], files, scene["start"], index, 1, FPS)).save(path)
-    return str(path)
+def _screen(scene, files, index, path):
+    """The screen the draft asks for at that frame, drawn now. Returns its size."""
+    picture = next(frames(scene[SCREEN], scene["shows"], files, scene["start"], index, 1, FPS))
+    picture.save(path)
+    return picture.size
+
+
+def _card(placement, picture, plan, size):
+    """Where the paper of a screen is seen in the frame, with the room it rises through left out."""
+    (width, height), (room_width, room_height) = picture, placement.viewport
+    scale = min(room_width / width, room_height / height)
+    room = RISE * SHARPNESS
+    box = {"x": placement.x + (room_width - width * scale) / 2, "width": width * scale,
+           "y": placement.y + (room_height - height * scale) / 2 + room * scale, "height": (height - 2 * room) * scale}
+    for zoom, _ in plan.camera:
+        box = closer(box, zoom, *size)
+    return box
+
+
+def frames_at(settings, words, duration, moments, files):
+    """What the renderer draws at some frames of a job, with each screen written again from its scene.
+
+    moments are (position in b_roll, scene, frame). Yields the RGB frame and the box of its screen, or None without one.
+    """
+    size = FRAME_SIZES[settings["format"]]
+    cfg = layout_config(settings)
+    report = {"duration": duration, "width": size[0], "height": size[1], "fps": FPS, "events": build_plan(words, duration, cfg)}
+    plans = plans_at(report, words, cfg, size, [index for *_, index in moments])
+    placed = placements(cfg, report, words, clip_filters)
+    with tempfile.TemporaryDirectory() as folder:
+        for position, scene, index in moments:
+            placement, card = placed[position], None
+            if SCREEN in scene:
+                path = str(Path(folder) / f"{position}-{index}.png")
+                card = _card(placement, _screen(scene, files, index, path), plans[index], size)
+                placement = replace(placement, path=path, filters="")
+            planes = Planes([placement], FPS)
+            try:
+                pixels = planes.cover(index, np.full((size[1], size[0], 4), (*MATTE, 255), np.uint8))
+            finally:
+                planes.close()
+            # over a cutaway the camera always closes in on the center
+            yield draw(pixels, plans[index], lambda _: CENTER)[..., :3], card
 
 
 def draw_previews(draft, links):
@@ -97,28 +134,18 @@ def draw_previews(draft, links):
     wanted = [scene for scene in draft.direction["scenes"] if link_of(scene) in links and not undrawn_reason(draft, scene)]
     if not wanted:
         return {}
-    size, duration = FRAME_SIZES[draft.orientation], ff.duration(draft.video)
-    instants = {link_of(scene): _instant(scene, duration) for scene in wanted}
-    with tempfile.TemporaryDirectory() as folder:
-        entries = [{"start": scene["start"], "end": scene["end"],
-                    "path": _picture(draft, scene, instants[link_of(scene)], folder)} for scene in wanted]
-        cfg = layout_config({**draft.context["render"], "format": draft.orientation, "hook": draft.direction["hook"],
-                             "editorial": draft.editorial(), "b_roll": entries})
-        report = {"duration": duration, "width": size[0], "height": size[1], "fps": FPS,
-                  "events": build_plan(draft.words, duration, cfg)}
-        plans = plans_at(report, draft.words, cfg, size, instants.values())
-        placed = placements(cfg, report, draft.words, clip_filters)
-        previews = {}
-        for scene in wanted:
-            index = instants[link_of(scene)]
-            planes = Planes(placed, FPS)
-            try:
-                pixels = planes.cover(index, np.full((size[1], size[0], 4), (*MATTE, 255), np.uint8))
-            finally:
-                planes.close()
-            image = Image.fromarray(draw(pixels, plans[index], lambda _: CENTER)[..., :3])
-            output = io.BytesIO()
-            image.resize((size[0] // PREVIEW_SCALE, size[1] // PREVIEW_SCALE), Image.Resampling.LANCZOS).save(
-                output, "JPEG", quality=JPEG_QUALITY)
-            previews[link_of(scene)] = output.getvalue()
-        return previews
+    files, duration = draft.context["files"], ff.duration(draft.video)
+    # a screen has no file until it is drawn
+    entries = [{"start": scene["start"], "end": scene["end"], "path": files.get(scene["component"], "screen.png")}
+               for scene in wanted]
+    settings = {**draft.context["render"], "format": draft.orientation, "hook": draft.direction["hook"],
+                "editorial": draft.editorial(), "b_roll": entries}
+    moments = [(position, scene, settled_frame(scene, duration)) for position, scene in enumerate(wanted)]
+    previews = {}
+    for scene, (pixels, _) in zip(wanted, frames_at(settings, draft.words, duration, moments, files), strict=True):
+        image = Image.fromarray(pixels)
+        output = io.BytesIO()
+        image.resize((image.width // PREVIEW_SCALE, image.height // PREVIEW_SCALE), Image.Resampling.LANCZOS).save(
+            output, "JPEG", quality=JPEG_QUALITY)
+        previews[link_of(scene)] = output.getvalue()
+    return previews
