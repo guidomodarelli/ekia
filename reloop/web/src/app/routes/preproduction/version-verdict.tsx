@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { CornerDownRight } from "lucide-react";
 import { cn } from "cn";
 import { isApproved, type ScriptVersionStatus, type VerdictDecision } from "../../../comun/script-verdicts.ts";
 import { Button } from "../../../ui/button.tsx";
@@ -84,6 +85,7 @@ export function VersionVerdict({ script, opening, unsaved, onShow }: VersionVerd
           {passages.map(({ place, label }) => (
             <li key={place.at}>
               <Button variant="link" size="sm" className="px-0 text-xs" onClick={() => onShow(place)}>
+                <CornerDownRight aria-hidden="true" />
                 {label}
               </Button>
             </li>
