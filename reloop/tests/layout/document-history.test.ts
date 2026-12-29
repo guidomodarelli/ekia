@@ -237,6 +237,13 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
           .poll(marks, { message: lost })
           .toEqual({ name: "La más corta", favorite: true, note: "Probar este arranque" });
 
+        const notes = dialog.getByRole("textbox", { name: "Notas" });
+        await notes.fill("Revisar la última frase");
+        // After Tab, the previous button’s tooltip can still own the first Escape.
+        await page.getByRole("tooltip").first().waitFor({ state: "hidden" });
+        await notes.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+        await expect.poll(marks, { message: lost }).toMatchObject({ note: "Revisar la última frase" });
         await app.restart();
         await page.reload();
         await opener.press("Enter");

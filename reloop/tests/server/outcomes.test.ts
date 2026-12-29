@@ -168,6 +168,22 @@ it("keeps every window with its own meaning, and reading one again does not repe
   expect((await save(vid, 4, days))[1]["revision"], `ERROR: no se puede volver a un número. ${guide}`).toBe(5);
 });
 
+it("a measurement corrected with the day of another one is kept, once", async () => {
+  const vid = await addVideo(server);
+  const [early, late] = ["2026-12-04", "2026-12-08"].map((capturedAt) => ({ ...publication, capturedAt, views: 900 }));
+  expect((await save(vid, 0, early))[0]).toBe(200);
+  expect((await save(vid, 1, late))[0]).toBe(200);
+  const correct = (revision: number) =>
+    server.json("PUT", "/api/outcomes/" + vid, { json: { revision, values: early, corrects: 2 } });
+  expect((await correct(2))[1], `ERROR: la corrección se perdió sin avisar. ${guide}`).toMatchObject({
+    revision: 3,
+    corrects: 2,
+  });
+  // the same save again, because its answer was lost
+  expect((await correct(2))[1]["revision"], `ERROR: la corrección quedó dos veces. ${guide}`).toBe(3);
+  expect((await historyOf(vid)).length).toBe(3);
+});
+
 it("tells zero, no permission, not applicable, too little data and nothing apart", async () => {
   const vid = await addVideo(server);
   const values = {

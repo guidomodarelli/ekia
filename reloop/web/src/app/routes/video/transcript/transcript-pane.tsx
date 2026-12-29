@@ -13,6 +13,7 @@ import { Button } from "../../../../ui/button.tsx";
 import { Spinner } from "../../../../ui/feedback.tsx";
 import { currentSentenceIndex, sentencesOf, type TranscriptSentence } from "../model/sentences.ts";
 import { clockTime } from "../model/time.ts";
+import { scenesBetween, useSceneBoard } from "../scenes/scene-queries.ts";
 import { usePlayback, useReview, useVideoMeta } from "../state/review-context.tsx";
 
 /** While Reloop transcribes, the page asks for the meta again this often. */
@@ -31,6 +32,7 @@ function Sentences({ sentences, active }: { sentences: TranscriptSentence[]; act
   const review = useReview();
   const currentTime = usePlayback((state) => state.currentTime);
   const current = currentSentenceIndex(sentences, currentTime);
+  const board = useSceneBoard().data;
   const boxRef = useRef<HTMLDivElement>(null);
   const hoveringRef = useRef(false);
   const wasActiveRef = useRef<boolean | null>(null);
@@ -64,28 +66,43 @@ function Sentences({ sentences, active }: { sentences: TranscriptSentence[]; act
       }}
     >
       {sentences.map((sentence, index) => (
-        <Button
-          // a sentence is its place in the transcript
-          // oxlint-disable-next-line react/no-array-index-key
-          key={index}
-          variant="ghost"
-          data-sentence={index}
-          aria-current={index === current ? "true" : undefined}
-          // a row of text: as tall as its sentence, which wraps; the one being said, ReUI's primary tint
-          className={cn(
-            "h-auto w-full items-start justify-start gap-4 py-2 text-left leading-normal font-normal whitespace-normal",
-            index === current && "bg-primary/10 hover:bg-primary/10",
+        // a sentence is its place in the transcript
+        // oxlint-disable-next-line react/no-array-index-key
+        <div key={index}>
+          <Button
+            variant="ghost"
+            data-sentence={index}
+            aria-current={index === current ? "true" : undefined}
+            // a row of text: as tall as its sentence, which wraps; the one being said, ReUI's primary tint
+            className={cn(
+              "h-auto w-full items-start justify-start gap-4 py-2 text-left leading-normal font-normal whitespace-normal",
+              index === current && "bg-primary/10 hover:bg-primary/10",
+            )}
+            onClick={() => {
+              review.playback.seek(sentence.start);
+              review.playback.play();
+            }}
+          >
+            <span className="w-10 flex-none pt-0.5 text-xs text-muted-foreground tabular-nums">
+              {clockTime(sentence.start)}
+            </span>
+            <span className="[overflow-wrap:anywhere]">{sentence.text}</span>
+          </Button>
+          {scenesBetween(board, sentence.start, sentences[index + 1]?.start ?? Number.POSITIVE_INFINITY).map(
+            ({ link }) => (
+              <Button
+                key={link}
+                variant="link"
+                size="xs"
+                className="ml-16 h-auto max-w-[calc(100%-4rem)] justify-start pb-2 text-left whitespace-normal"
+                aria-label={`Ver la escena de «${link}»`}
+                onClick={() => review.showScene(link)}
+              >
+                Ver escena
+              </Button>
+            ),
           )}
-          onClick={() => {
-            review.playback.seek(sentence.start);
-            review.playback.play();
-          }}
-        >
-          <span className="w-10 flex-none pt-0.5 text-xs text-muted-foreground tabular-nums">
-            {clockTime(sentence.start)}
-          </span>
-          <span className="[overflow-wrap:anywhere]">{sentence.text}</span>
-        </Button>
+        </div>
       ))}
     </div>
   );
