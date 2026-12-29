@@ -146,12 +146,13 @@ export function ProtectedTimeNotice({
   content: RevisionContent;
   limit: TimeLimit;
 }) {
-  const seconds = Math.round(protectedWordCount(content, protections, countWords) / limit.wordsPerSecond);
+  // to the tenth, as `preproduction.py protected` tells it
+  const seconds = Math.round((10 * protectedWordCount(content, protections, countWords)) / limit.wordsPerSecond) / 10;
   if (!limit.seconds || seconds <= limit.seconds) return null;
   return (
     <p className="mb-1.5">
-      Lo protegido solo ya lleva unos {seconds} s y elegiste hasta {limit.seconds} s. Para que entre, quitá una
-      protección o elegí más tiempo.
+      Lo protegido solo ya lleva unos {Math.ceil(seconds)} s y elegiste hasta {limit.seconds} s. Para que entre, quitá
+      una protección o elegí más tiempo.
     </p>
   );
 }

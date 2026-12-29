@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ChatMessage } from "../../web/src/comun/document-chat.ts";
 import { versionStamp } from "../../web/src/comun/document-selection.ts";
-import type { Protection } from "../../web/src/comun/protections.ts";
+import { MAX_PROTECTIONS, type Protection } from "../../web/src/comun/protections.ts";
 import type { Candidate, DocumentHistory, ProtectedPreview, Revision } from "../../web/src/comun/revisions.ts";
 import type { Idea } from "../../web/src/server/storage/ideas.ts";
 import type { Script } from "../../web/src/server/storage/preproduction.ts";
@@ -60,6 +60,7 @@ const benefit = {
 };
 const propose = (id: string, json: object, options: object = {}) =>
   reloop.json<Candidate & Failure>("POST", `${pathOf(id)}/candidates`, { json, ...options });
+const over = (line: number) => ({ list: "lines", from: line, place: { over: line } });
 async function preview(id: string, source: object, picks?: object[]): Promise<ProtectedPreview> {
   const { version } = await historyOf(id);
   const request = { request: "000000000000", expected: version, source, preview: true, ...(picks ? { picks } : {}) };
@@ -225,6 +226,67 @@ describe("a rewrite over what is protected", () => {
     expect({ broken, hook: (content.ganchos as { dice: string }[])[0]!.dice }).toEqual({ broken: [], hook: OPENING });
     expect((await apply(id, source, { picks }))[0]).toBe(200);
     expect((await historyOf(id)).protections).toEqual([words]);
+  });
+
+  it("a meaning the proposal breaks is not broken while the phrase that breaks it stays out", async () => {
+    const id = await newScript();
+    const meaning = await protect(id, benefit);
+    const [, rewritten] = await propose(id, {
+      ganchos: [{ dice: "¿Cuál va?" }],
+      partes: lines([BODY[0]!, "Mirá la hora.", "Guardá la nueva."]),
+      breaks: [meaning.id],
+    });
+    const source = { candidate: rewritten.id };
+    expect((await preview(id, source, [over(1)])).broken).toEqual([meaning]);
+    expect((await preview(id, source, [{ list: "openings", from: 0, place: { over: 0 } }])).broken).toEqual([]);
+    // the phrase that says it is still there
+    const picks = [over(2)];
+    expect((await preview(id, source, picks)).broken).toEqual([]);
+    // when the proposal keeps the phrase, another one is what breaks it
+    const [, contradicts] = await propose(id, {
+      partes: lines([BODY[0]!, BODY[1]!, "Con la hora alcanza."]),
+      breaks: [meaning.id],
+    });
+    expect((await preview(id, { candidate: contradicts.id }, picks)).broken).toEqual([meaning]);
+    // and not while only another part goes in
+    const [, elsewhere] = await propose(id, {
+      ganchos: [{ dice: "¿Cuál va?" }],
+      partes: lines([BODY[0]!, BODY[1]!, "Con la hora alcanza."]),
+      breaks: [meaning.id],
+    });
+    const onlyOpening = [{ list: "openings", from: 0, place: { over: 0 } }];
+    expect((await preview(id, { candidate: elsewhere.id }, onlyOpening)).broken).toEqual([]);
+    expect((await apply(id, source, { picks }))[0]).toBe(200);
+    expect((await historyOf(id)).protections).toEqual([meaning]);
+  });
+
+  it.each([
+    ["15", "Ahorrás 15 minutos.", "Ahorrás 150 minutos."],
+    ["no", "Eso no sirve.", "Eso nos sirve."],
+  ])("«%s» is lost when it grows into another word or figure", async (quote, said, grown) => {
+    const id = await newScript();
+    await ok("POST", scriptPath(id), { partes: [said] });
+    const words = await protect(id, { mode: "words", field: "body-1", quote });
+    const change = { partes: lines([grown]) };
+    expect((await propose(id, change))[0]).toBe(423);
+    const [, candidate] = await propose(id, { ...change, breaks: [words.id] });
+    expect((await preview(id, { candidate: candidate.id })).broken).toEqual([words]);
+    expect((await apply(id, { candidate: candidate.id }))[0]).toBe(423);
+    const whole = { json: draftOf({ partes: lines([grown]) }), ...asClaude };
+    expect((await reloop.json("PUT", scriptPath(id), whole))[0]).toBe(423);
+    expect((await read(id)).partes[0]!.texto).toBe(said);
+  });
+
+  it("only takes whole words, and up to thirty protections", async () => {
+    const id = await newScript();
+    const add = (quote: string) =>
+      reloop.json<Failure>("POST", `${pathOf(id)}/protections`, {
+        json: { id: newId(), mode: "meaning", field: "body-1", quote, condition: `Condición ${count}` },
+      });
+    expect(await add("planill")).toMatchObject([400, { error: "Elegí palabras enteras para protegerlas." }]);
+    for (let index = 0; index < MAX_PROTECTIONS; index++) expect((await add("planillas"))[0]).toBe(200);
+    expect((await add("planillas"))[0]).toBe(409);
+    expect((await historyOf(id)).protections).toHaveLength(MAX_PROTECTIONS);
   });
 
   it("a whole save of Claude cannot replace the words, and the person goes on writing freely", async () => {

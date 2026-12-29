@@ -14,7 +14,7 @@ import {
   wordsLost,
   type Protection,
 } from "../../comun/protections.ts";
-import { textFields } from "../../comun/document-selection.ts";
+import { readingOf, readWords, syntaxOf, textFields } from "../../comun/document-selection.ts";
 import type { DocumentKind, RevisionContent } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
@@ -28,6 +28,7 @@ const NOT_A_PROTECTION = "Elegí en el texto lo que querés proteger.";
 const NO_CONDITION = "Escribí qué tiene que seguir diciendo el texto.";
 const LONG_CONDITION = `Contalo en hasta ${MAX_CONDITION_LENGTH} caracteres.`;
 const LOST_WORDS = "Ese fragmento cambió o ya no está. Volvé a elegirlo en el texto.";
+const PART_OF_A_WORD = "Elegí palabras enteras para protegerlas.";
 const TOO_MANY = `Van hasta ${MAX_PROTECTIONS} protecciones por documento. Quitá alguna que ya no haga falta.`;
 const MISSING_PROTECTION = "Esa protección ya no está.";
 
@@ -65,7 +66,13 @@ function checkedProtection(kind: DocumentKind, content: RevisionContent, sent: u
     return fail(400, NOT_A_PROTECTION);
   if (!field) return fail(409, LOST_WORDS);
   const protection: Protection = { id: sent.id, mode, part: partOf(field.id), quote, at: new Date().toISOString() };
-  if (!timesThere(kind, content, protection)) return fail(409, LOST_WORDS);
+  if (!timesThere(kind, content, protection)) {
+    const cut = textFields(kind, content).some(
+      ({ id, text }) =>
+        partOf(id) === protection.part && readingOf(syntaxOf(kind, id), text).text.includes(readWords(quote)),
+    );
+    return cut ? fail(400, PART_OF_A_WORD) : fail(409, LOST_WORDS);
+  }
   if (mode === "words") return protection;
   const condition = typeof sent.condition === "string" ? sent.condition.replace(/\s+/g, " ").trim() : "";
   if (!condition) return fail(400, NO_CONDITION);

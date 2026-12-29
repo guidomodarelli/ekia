@@ -115,20 +115,26 @@ const MARKS: Readonly<Record<TextSyntax, RegExp | null>> = {
 };
 /** What a selection of the page and the stored text may not both have. */
 const SILENT = /[\s*_`~|\\[\]]/;
+/** The ones that keep two words apart. */
+const APART = /[\s|]/;
 
 interface Reading {
   text: string;
   /** Where each character of `text` is in the stored one. */
   at: number[];
+  /** The places of `text` that start apart from what is before them. */
+  apart: ReadonlySet<number>;
 }
 
 /** The characters that are read, with the place each one has in the stored text. */
 export function readingOf(syntax: TextSyntax, stored: string): Reading {
   const text: string[] = [];
   const at: number[] = [];
+  const apart = new Set<number>();
   const add = (characters: string, start: number, whole = false) => {
     for (let index = 0; index < characters.length; index++) {
       const character = characters[index]!;
+      if (APART.test(character)) apart.add(text.length);
       if (SILENT.test(character)) continue;
       text.push(character);
       at.push(whole ? start : start + index);
@@ -143,7 +149,45 @@ export function readingOf(syntax: TextSyntax, stored: string): Reading {
     end = mark.index + mark[0].length;
   }
   add(stored.slice(end), end);
-  return { text: text.join(""), at };
+  return { text: text.join(""), at, apart };
+}
+
+const LETTER = /[\p{L}\p{N}]/u;
+/** «15.000» and «15,5» are one figure. */
+const FIGURE = /^\d[.,]\d$/;
+
+/** Whether what is before that place of a reading and what is after it are the same word or the same figure. */
+function isInsideWord({ text, apart }: Reading, place: number): boolean {
+  if (place <= 0 || place >= text.length || apart.has(place)) return false;
+  if (LETTER.test(text[place - 1]!) && LETTER.test(text[place]!)) return true;
+  return (
+    (!apart.has(place + 1) && FIGURE.test(text.slice(place - 1, place + 2))) ||
+    (place > 1 && !apart.has(place - 1) && FIGURE.test(text.slice(place - 2, place + 1)))
+  );
+}
+
+/**
+ * Every place of a reading that says exactly those words, without looking at marks nor how many spaces there are. «15»
+ * is not in «150», «no» is not in «nos» and «no va» is not in «nova».
+ */
+export function wordRanges(reading: Reading, shown: string): { from: number; to: number }[] {
+  const words = readingOf("plain", shown);
+  const { length } = words.text;
+  const ranges: { from: number; to: number }[] = [];
+  if (!length) return ranges;
+  let from = reading.text.indexOf(words.text);
+  while (from >= 0) {
+    const start = from;
+    const whole =
+      !isInsideWord(reading, start) &&
+      !isInsideWord(reading, start + length) &&
+      Array.from({ length }, (_, index) => index).every(
+        (index) => !index || isInsideWord(reading, start + index) === isInsideWord(words, index),
+      );
+    if (whole) ranges.push({ from: start, to: start + length });
+    from = reading.text.indexOf(words.text, start + (whole ? length : 1));
+  }
+  return ranges;
 }
 
 /** Words as the page shows them, to look for them in a {@link Reading}. */
