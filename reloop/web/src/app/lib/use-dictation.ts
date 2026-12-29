@@ -15,6 +15,10 @@ import {
 export interface DictationState {
   recording: boolean;
   hint: DictationHint;
+  /** The browser is asking for the microphone. */
+  starting: boolean;
+  wrote: Dictation["wrote"];
+  cancel: Dictation["cancel"];
   toggle: Dictation["toggle"];
   stop: Dictation["stop"];
 }
@@ -34,6 +38,7 @@ export function useDictation(options: DictationOptions, controlKey = false): Dic
   });
   const recording = useSyncExternalStore(dictation.subscribe, dictation.recording);
   const hint = useSyncExternalStore(dictation.subscribe, dictation.hint);
+  const starting = useSyncExternalStore(dictation.subscribe, dictation.starting);
   useEffect(() => {
     const stopListening = controlKey ? listenToControlKey(dictation) : () => undefined;
     return () => {
@@ -41,13 +46,14 @@ export function useDictation(options: DictationOptions, controlKey = false): Dic
       dictation.stop();
     };
   }, [dictation, controlKey]);
-  return { recording, hint, toggle: dictation.toggle, stop: dictation.stop };
+  const { toggle, stop, cancel, wrote } = dictation;
+  return { recording, hint, starting, toggle, stop, cancel, wrote };
 }
 
 /** What the notice above a dictated box says while the dictation listens (or ⌃ is held), transcribes and after it. */
 export interface DictationNotices {
   listening: string;
-  /** While ⌃ Control is held (by default, the `listening` one). */
+  /** While ⌃ Control or the button is held (by default, the `listening` one). */
   holding?: string;
   transcribing: string;
   /** Once the text is in the box: what to do with it. */
@@ -56,11 +62,11 @@ export interface DictationNotices {
 
 /**
  * Keeps the notice above a dictated box following what the dictation really does (without a microphone it never
- * starts, so nothing is said): listening, transcribing and, when it ends, the review one if the box has text (or none).
+ * starts, so nothing is said): listening, transcribing and, when it ends, the review one if it left text to read (or none).
  *
  * @param hint the dictation's {@link DictationState.hint}.
  * @param notices the texts.
- * @param hasText whether the box has text now.
+ * @param hasText whether there is text to read now.
  * @param onNotice shows the notice ("" hides it).
  */
 export function useDictationNotice(

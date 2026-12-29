@@ -1,16 +1,21 @@
 /**
  * What a reading found in a phrase and what the kit suggests cutting from it: a mark under it that opens the detail.
+ * From there the person asks Faro for the change or for alternatives, or answers: an answer leaves the error in place.
  * It belongs to the saved words: while someone types it is out of the way, and undoing brings it back.
  */
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, Gauge, MessageCircleWarning, Scissors, type LucideIcon } from "lucide-react";
 import { cn } from "cn";
-import type { ReadingObservation } from "../../../comun/script-verdicts.ts";
+import type { LocatedComment } from "../../../comun/document-comments.ts";
+import type { FoundObservation, ReadingObservation } from "../../../comun/script-verdicts.ts";
+import { Button } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { scriptVerdictsQuery, type Script } from "../../api/queries/scripts.ts";
-import { KIND_LABELS, type PassagePlace } from "./reading-notes.ts";
+import { askAboutObservation, type ObservationRequest } from "../../document-chat/selection-place.ts";
+import { historyQuery } from "../../history/history-queries.ts";
+import { answersTo, fieldAt, KIND_LABELS, type PassagePlace } from "./reading-notes.ts";
 
 interface PassageNotesProps {
   script: Script;
@@ -44,10 +49,54 @@ function endsOf(quote: string): string {
 
 const LINE = "m-0 mb-1 text-xs leading-5 text-muted-foreground";
 
+function Finding({
+  observation,
+  field,
+  answers,
+}: {
+  observation: FoundObservation;
+  field: string | null;
+  answers: readonly LocatedComment[];
+}) {
+  const { kind, quote, reason, fix } = observation;
+  const ask = (what: ObservationRequest["what"]) => () => askAboutObservation({ what, field, observation });
+  return (
+    <div role="group" aria-label={`${KIND_LABELS[kind].title}: ${reason}`} className="mb-2">
+      <p className={LINE}>
+        <span className={cn("font-medium", kind === "error" ? "text-destructive" : "text-foreground")}>
+          {KIND_LABELS[kind].title}
+        </span>
+        {FIELD_NOTES[observation.field]} · «{endsOf(quote)}» {reason}{" "}
+        <span className="text-foreground">Cambio: {fix}</span>
+      </p>
+      {answers.map(({ id, text }) => (
+        <p key={id} className={cn(LINE, "[overflow-wrap:anywhere]")}>
+          <span className="font-medium text-foreground">Tu respuesta:</span> {text}
+        </p>
+      ))}
+      <div className="flex flex-wrap gap-1.5">
+        <Button variant="outline" size="xs" onClick={ask("change")}>
+          Proponer el cambio
+        </Button>
+        <Button variant="outline" size="xs" onClick={ask("alternatives")}>
+          Alternativas
+        </Button>
+        {field ? (
+          <Button variant="outline" size="xs" onClick={ask("answer")}>
+            {kind === "error" ? "Responder" : "Descartar con motivo"}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export function PassageNotes({ script, at, opening, unsaved, jump }: PassageNotesProps) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
-  const { data } = useQuery(scriptVerdictsQuery(useApi(), script.id, script.editado));
+  const api = useApi();
+  const { data } = useQuery(scriptVerdictsQuery(api, script.id, script.editado));
+  const history = useQuery(historyQuery(api, { kind: "scripts", id: script.id }));
   const show = useEffectEvent(() => {
     if (jump.place?.at !== at || jump.place.opening !== opening) return;
     jump.arrived();
@@ -63,12 +112,11 @@ export function PassageNotes({ script, at, opening, unsaved, jump }: PassageNote
     string,
     { quote: string; reason: string; alternative: string; costs: Map<string, number[]> }
   >();
-  const observations = new Map<string, ReadingObservation>();
+  const observations = new Map<string, FoundObservation>();
   for (const version of data.versions) {
     if (opening && version.opening !== opening) continue;
     for (const observation of version.verdict?.observations ?? [])
-      if (observation.at === at)
-        observations.set([observation.kind, observation.quote, observation.reason].join("\n"), observation);
+      if (observation.at === at) observations.set(observation.id, observation);
     for (const { quote, reason, effect, alternative } of version.signals.filter((signal) => signal.at === at)) {
       const key = `${quote}\n${reason}`;
       const passage = passages.get(key) ?? { quote, reason, alternative, costs: new Map<string, number[]>() };
@@ -110,13 +158,13 @@ export function PassageNotes({ script, at, opening, unsaved, jump }: PassageNote
         open={open}
         onOpenChange={setOpen}
       >
-        {found.map(({ kind, field, quote, reason, fix }) => (
-          <p key={`${kind}\n${quote}\n${reason}`} className={LINE}>
-            <span className={cn("font-medium", kind === "error" ? "text-destructive" : "text-foreground")}>
-              {KIND_LABELS[kind].title}
-            </span>
-            {FIELD_NOTES[field]} · «{endsOf(quote)}» {reason} <span className="text-foreground">Cambio: {fix}</span>
-          </p>
+        {found.map((observation) => (
+          <Finding
+            key={observation.id}
+            observation={observation}
+            field={fieldAt(opening ? { at, opening } : { at })}
+            answers={answersTo(history.data?.comments ?? [], [observation.id])}
+          />
         ))}
         {[...passages].map(([key, { quote, reason, alternative, costs }]) => (
           <p key={key} className={LINE}>

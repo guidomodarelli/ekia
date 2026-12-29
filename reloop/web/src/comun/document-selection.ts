@@ -193,6 +193,12 @@ export function wordRanges(reading: Reading, shown: string): { from: number; to:
 /** Words as the page shows them, to look for them in a {@link Reading}. */
 export const readWords = (shown: string) => [...shown].filter((character) => !SILENT.test(character)).join("");
 
+/** Position of the quoted words in normalized text, or -1 when the whole field must be used. */
+export function uniqueQuoteStart(text: string, words: string): number {
+  const from = words ? text.indexOf(words) : -1;
+  return from >= 0 && text.indexOf(words, from + 1) < 0 ? from : -1;
+}
+
 /** The words around a slice of a reading. */
 export const aroundOf = (text: string, from: number, length: number) => ({
   before: text.slice(Math.max(0, from - AROUND), from),
@@ -210,7 +216,12 @@ export function placesIn(text: string, words: string, { before, after }: Pick<Se
 }
 
 /** Every place of the document of now that could be the selected words. */
-function placesOf(kind: DocumentKind, content: RevisionContent, quote: string, place: SelectedPlace): FoundPlace[] {
+function placesOf(
+  kind: DocumentKind,
+  content: RevisionContent,
+  quote: string,
+  place: Pick<SelectedPlace, "before" | "after">,
+): FoundPlace[] {
   const words = readWords(quote);
   if (!words) return [];
   return textFields(kind, content).flatMap((field) => {
@@ -221,6 +232,27 @@ function placesOf(kind: DocumentKind, content: RevisionContent, quote: string, p
       const entity = syntax === "plain" ? null : ENTITY.exec(field.text.slice(last));
       return { field, from: reading.at[from]!, to: last + (entity?.[0].length ?? 1) };
     });
+  });
+}
+
+/** Every place of a document with those words, whatever is around, with what is. */
+export function wordPlaces(
+  kind: DocumentKind,
+  content: RevisionContent,
+  quote: string,
+): (FoundPlace & { before: string; after: string })[] {
+  const words = readWords(quote);
+  if (!words) return [];
+  return textFields(kind, content).flatMap((field) => {
+    const { text } = readingOf(syntaxOf(kind, field.id), field.text);
+    const arounds: { before: string; after: string }[] = [];
+    for (let from = text.indexOf(words); from >= 0; from = text.indexOf(words, from + 1))
+      arounds.push(aroundOf(text, from, words.length));
+    return arounds.flatMap((around) =>
+      placesOf(kind, content, quote, around)
+        .filter((place) => place.field.id === field.id)
+        .map((place) => ({ ...place, ...around })),
+    );
   });
 }
 

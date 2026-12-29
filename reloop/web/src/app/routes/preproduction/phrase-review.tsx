@@ -1,24 +1,20 @@
 /**
- * Per-phrase review controls used in Guiones. Saves never include the script text.
+ * What the owner says about each phrase in Guiones: a vote, or a comment, which they write in the chat like any other
+ * about the document. Votes never include the script text.
  * @module phrase-review
  */
-import { useId, useRef, useState } from "react";
-import { Check, MessageSquare, RotateCcw, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { MessageSquare, RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react";
 import { cn } from "cn";
-import { MAX_PHRASE_COMMENT_LENGTH, type PhraseFeedback, type PhraseReviewEdit } from "../../../comun/script-review.ts";
-import { tooLong } from "../../../comun/length-limits.ts";
-import { phraseDraftKey, readDraft, writeDraft } from "./review-drafts.ts";
-import type { Hook } from "../../../server/storage/preproduction.ts";
-import { plainTextOf } from "./script-text.ts";
+import type { PhraseFeedback, PhraseReviewEdit } from "../../../comun/script-review.ts";
 import { Button, IconButton } from "../../../ui/button.tsx";
-import { Popover, PopoverContent, PopoverTrigger } from "../../../ui/popover.tsx";
-import { AutoGrowTextarea } from "../../../ui/fields.tsx";
+import { askToComment } from "../../document-chat/selection-place.ts";
+import { plainTextOf } from "./script-text.ts";
 
 export interface ReviewTools {
-  scriptId: string;
-  onClosed?: () => void;
-  hooks: readonly Partial<Hook>[];
   values: Record<string, PhraseFeedback> | undefined;
+  /** How many open comments each phrase has. */
+  comments: ReadonlyMap<string, number>;
   disabled: boolean;
   /** Resolves once the editor has reconciled the version and its feedback. */
   save: (change: PhraseReviewEdit) => Promise<boolean>;
@@ -29,84 +25,48 @@ interface ReviewProps {
   id: string;
   name: string;
   text: string;
-  /** Editors supply the last confirmed wording. */
+  /** The last confirmed wording: a vote is about those words. */
   savedText?: string;
-  /** Repeated alternatives have distinct drafts even when their text is identical. */
-  previousOptions?: readonly string[];
 }
 
 /** Only mounts the interactive controls while this nonempty phrase is in review. */
-export function PhraseReview({ tools, id, name, text, savedText = text, previousOptions = [] }: ReviewProps) {
+export function PhraseReview({ tools, id, name, text, savedText = text }: ReviewProps) {
   if (!tools || !text.trim()) return null;
-  const draftText = plainTextOf(savedText) === plainTextOf(text) ? savedText : text;
-  const draftKey = phraseDraftKey(tools.scriptId, id, draftText, previousOptions, tools.hooks);
-  return (
-    <ReviewRow key={draftKey} draftKey={draftKey} tools={tools} id={id} text={text} name={name} savedText={savedText} />
-  );
+  const wording = plainTextOf(text);
+  const feedback = wording === plainTextOf(savedText) ? tools.values?.[id] : undefined;
+  return <ReviewRow key={`${id} ${wording}`} tools={tools} id={id} name={name} saved={feedback?.vote} />;
 }
 
 function ReviewRow({
   tools,
   id,
   name,
-  text,
-  savedText,
-  draftKey,
-}: ReviewProps & { tools: ReviewTools; draftKey: string }) {
-  const errorId = useId();
-  const feedback = plainTextOf(text) === plainTextOf(savedText) ? tools.values?.[id] : undefined;
-  const confirmed = feedback?.comment ?? "";
-  const [draft, setDraft] = useState(() => readDraft(draftKey));
+  saved,
+}: {
+  tools: ReviewTools;
+  id: string;
+  name: string;
+  saved: "up" | "down" | undefined;
+}) {
   const [pending, setPending] = useState<PhraseReviewEdit | null>(null);
   const [failed, setFailed] = useState<PhraseReviewEdit | null>(null);
-  const commentLabel = `Comentario sobre ${name}`;
-  const input = useRef<HTMLTextAreaElement>(null);
   const lastVote = useRef<HTMLButtonElement>(null);
-  const [editing, setEditing] = useState(false);
   const locked = tools.disabled || !!pending;
-  const canOpen = !pending && (!tools.disabled || !!confirmed || draft !== null);
-  const vote = pending && "vote" in pending ? pending.vote : feedback?.vote;
-  const value = draft ?? confirmed;
-  const lengthError = tooLong(value.trim(), MAX_PHRASE_COMMENT_LENGTH, "El comentario");
-  const changed = editing && !lengthError && value.trim() !== confirmed;
-  function closeComment() {
-    setDraft(null);
-    setEditing(false);
-    writeDraft(draftKey, null);
-    setFailed(null);
-  }
+  const vote = pending ? pending.vote : saved;
+  const comments = tools.comments.get(id) ?? 0;
   async function submit(change: PhraseReviewEdit) {
     if (locked) return;
     setPending(change);
     setFailed(null);
-    const saved = await tools.save(change);
+    const isSaved = await tools.save(change);
     setPending(null);
-    if (!saved) setFailed(change);
-    else if ("comment" in change) closeComment();
+    if (!isSaved) setFailed(change);
   }
   function choose(next: "up" | "down", button: HTMLButtonElement) {
     if (locked) return;
     lastVote.current = button;
     void submit({ id, vote: vote === next ? null : next });
   }
-  const failure = failed ? (
-    <div className="mt-1 flex flex-wrap items-center gap-2 text-sm" role="alert">
-      {"vote" in failed ? "No se guardó el voto." : "No se guardó el comentario."}
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={locked}
-        onClick={() => {
-          if ("vote" in failed) lastVote.current?.focus();
-          else input.current?.focus();
-          void submit(failed);
-        }}
-      >
-        <RotateCcw aria-hidden="true" />
-        Reintentar
-      </Button>
-    </div>
-  ) : null;
   return (
     <div className="mt-1 min-w-0">
       <div className="flex flex-wrap items-center gap-1 text-muted-foreground">
@@ -128,88 +88,37 @@ function ReviewRow({
           aria-disabled={locked}
           onClick={(event) => choose("down", event.currentTarget)}
         />
-        <Popover
-          open={editing}
-          onOpenChange={(open) => {
-            if (pending || (open && !canOpen)) return;
-            // During the exit animation Radix keeps the field mounted and won't run onOpenAutoFocus again.
-            if (open) input.current?.focus({ preventScroll: true });
-            setEditing(open);
-          }}
-        >
-          <PopoverTrigger asChild>
-            <IconButton
-              size="icon-sm"
-              label={confirmed ? `Editar comentario sobre ${name}` : `Comentar ${name}`}
-              icon={<MessageSquare fill={confirmed ? "currentColor" : "none"} />}
-              className={cn(
-                "max-sm:size-10",
-                (editing || !!confirmed || draft !== null) && "text-primary",
-                draft !== null && "bg-primary/10",
-              )}
-              aria-description={draft !== null ? "Borrador sin guardar" : undefined}
-              aria-disabled={!canOpen}
-            />
-          </PopoverTrigger>
-          <PopoverContent
-            aria-label={commentLabel}
-            data-script-comment=""
-            onCloseAutoFocus={() => tools.onClosed?.()}
-            align="start"
-            sideOffset={6}
-            className="w-[min(22rem,calc(100vw-1.5rem))] gap-3 p-4"
-            onOpenAutoFocus={(event) => {
-              event.preventDefault();
-              input.current?.focus({ preventScroll: true });
-            }}
-            onEscapeKeyDown={(event) => {
-              if (event.isComposing || pending) event.preventDefault();
+        <IconButton
+          size="icon-sm"
+          label={`Comentar ${name}`}
+          icon={<MessageSquare fill={comments ? "currentColor" : "none"} />}
+          className={cn("max-sm:size-10", comments && "text-primary")}
+          {...(comments
+            ? {
+                "aria-description":
+                  comments === 1 ? "Tiene un comentario abierto" : `Tiene ${comments} comentarios abiertos`,
+              }
+            : {})}
+          onClick={() => askToComment(id)}
+        />
+      </div>
+      {failed ? (
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm" role="alert">
+          No se guardó el voto.
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={locked}
+            onClick={() => {
+              lastVote.current?.focus();
+              void submit(failed);
             }}
           >
-            <p className="text-sm font-medium">{commentLabel}</p>
-            <AutoGrowTextarea
-              ref={input}
-              aria-label={commentLabel}
-              placeholder="¿Qué cambiarías de esta frase?"
-              aria-invalid={!!lengthError}
-              aria-describedby={lengthError ? errorId : undefined}
-              className="min-h-16 text-base sm:text-sm"
-              readOnly={locked}
-              value={value}
-              onChange={(event) => {
-                const comment = event.currentTarget.value;
-                setDraft(comment);
-                writeDraft(draftKey, comment);
-                setFailed(null);
-              }}
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return;
-                if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && changed) {
-                  event.preventDefault();
-                  void submit({ id, comment: value });
-                }
-              }}
-            />
-            {lengthError ? (
-              <p id={errorId} role="alert" className="text-sm text-destructive">
-                {lengthError}
-              </p>
-            ) : null}
-            {failed && "comment" in failed ? failure : null}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={() => void submit({ id, comment: value })} disabled={locked || !changed}>
-                <Check aria-hidden="true" />
-                {value.trim() || !confirmed ? "Guardar comentario" : "Borrar comentario"}
-              </Button>
-              <Button size="sm" variant="ghost" disabled={!!pending} onClick={closeComment}>
-                <X aria-hidden="true" />
-                Cancelar
-              </Button>
-            </div>
-          </PopoverContent>
-        </Popover>
-      </div>
-      {failed && "vote" in failed ? failure : null}
+            <RotateCcw aria-hidden="true" />
+            Reintentar
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

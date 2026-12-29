@@ -78,7 +78,13 @@ export function ScriptChat({
   /** The words that were selected have to be in the script Reloop has: a tap on a button may not leave the line. */
   async function saved(): Promise<void> {
     const line = document.activeElement;
-    if (line instanceof HTMLElement && document.getElementById(SCRIPT_SECTION_ID)?.contains(line)) line.blur();
+    // a button keeps the keyboard where it was
+    if (
+      line instanceof HTMLElement &&
+      !(line instanceof HTMLButtonElement) &&
+      document.getElementById(SCRIPT_SECTION_ID)?.contains(line)
+    )
+      line.blur();
     await settledRef.current?.();
   }
 

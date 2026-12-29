@@ -1,5 +1,6 @@
 /** WebMCP solo comparte el guion visible. Ninguna herramienta recibe acceso al guardado. */
-import { closingReviewId, MAX_PHRASE_COMMENT_LENGTH } from "../../../comun/script-review.ts";
+import { MAX_COMMENT_LENGTH } from "../../../comun/document-comments.ts";
+import { closingReviewId } from "../../../comun/script-review.ts";
 import type { Script, ScriptEdit } from "../../api/queries/scripts.ts";
 import { plainTextOf } from "./script-text.ts";
 
@@ -43,7 +44,7 @@ type Snapshot = ReturnType<typeof visibleScript>;
 export type Suggestion = Snapshot["frases"][number] & { version: number; propuesta: string; motivo: string };
 
 const clean = (value: unknown) =>
-  typeof value === "string" && value.length <= MAX_PHRASE_COMMENT_LENGTH && !/[<>\uE000\uE001]/.test(value)
+  typeof value === "string" && value.length <= MAX_COMMENT_LENGTH && !/[<>\uE000\uE001]/.test(value)
     ? value.replace(/\s+/g, " ").trim()
     : "";
 
@@ -87,8 +88,8 @@ export function connectScriptAgent(read: () => Snapshot | null, suggest: (change
     version: { type: "number" },
     frase: { type: "string", description: "Id de una frase devuelta por leer_guion_abierto." },
     original: { type: "string" },
-    propuesta: { type: "string", maxLength: MAX_PHRASE_COMMENT_LENGTH },
-    motivo: { type: "string", maxLength: MAX_PHRASE_COMMENT_LENGTH },
+    propuesta: { type: "string", maxLength: MAX_COMMENT_LENGTH },
+    motivo: { type: "string", maxLength: MAX_COMMENT_LENGTH },
   };
   // Chromium también puede rechazar el registro si el editor se desmonta antes de completarlo.
   const failed = (error: unknown) => {
