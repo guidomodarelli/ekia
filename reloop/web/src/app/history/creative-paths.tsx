@@ -156,7 +156,7 @@ export function PromiseCheck({ result }: { result: DocumentPieces }) {
   const singular = promised.endsWith("es") ? promised.slice(0, -2) : promised.slice(0, -1);
   const body = lines.map(({ text }) =>
     plain(text)
-      .split(/[.,!?:;\n]|\bpero\b/u)
+      .split(/[.,!?:;\n]|\b(?:pero|y)\b/u)
       .filter((part) => !/\b(?:no|nunca|tampoco)\b/u.test(part)),
   );
   const mentionsSecond = (part: string) => {

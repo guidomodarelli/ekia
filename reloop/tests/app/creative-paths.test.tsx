@@ -7,6 +7,9 @@ afterEach(cleanup);
 it.each([
   ["Compará dos títulos.", "Solo se ve un título.", true],
   ["Compará dos títulos.", "Hay un solo título. No aparece el segundo.", true],
+  ["Compará dos títulos.", "Hay un solo título y no aparece el segundo.", true],
+  ["Compará dos títulos.", "Hay un solo título y nunca se ve el segundo.", true],
+  ["Compará dos títulos.", "Hay un solo título y tampoco aparece el segundo.", true],
   ["Compará dos títulos.", "Hay un solo título. No se ve el segundo.", true],
   ["Compará dos títulos.", "Hay un solo título. Aparece el segundo precio.", true],
   ["Compará dos títulos.", "No hay un solo título. Hay dos títulos.", false],
