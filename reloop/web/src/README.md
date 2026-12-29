@@ -216,6 +216,12 @@ Convenciones:
   - En Guiones, conversar no cambia el guion ni crea una versión (`routes/preproduction/script-chat.tsx`,
     `tools/preproduction.py reply`). La conversación sigue al guion a la papelera y vuelve con él.
   - Las reglas de qué espera respuesta están en `comun/document-chat.ts`.
+  - Si lo elegido está dentro de un solo texto (`data-chat-field`), aparecen Mejorar, Acortar, Alternativas, Preguntar y
+    «Más» (`selection-actions.tsx`). Salen de un toque y no tocan el borrador. Lo que cruza varios textos es solo una cita.
+  - El fragmento viaja con las palabras de alrededor (`comun/document-selection.ts`). Reloop lo ubica al recibir el
+    mensaje y otra vez al contestar. Si cambió o puede ser más de uno, pide elegirlo de nuevo: nunca cambia otra frase.
+  - Faro contesta con `reply … --replace <mensaje> "<texto>"`. Eso crea una propuesta que cambia solo ese fragmento
+    (`server/storage/proposals.ts`), y «Ver el cambio» la abre en «Versiones» para aceptarla o descartarla.
 - **Ideas** (`routes/ideas/`): un solo cuadro (`new-idea-box.tsx`) para escribir o dictar (⌃ Control en la compu, el
   micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Faro con
   `tools/ideas.py organize`. Mientras haya una sin ordenar, la lista se vuelve a pedir cada 3 s y la fila dice
@@ -282,7 +288,17 @@ Hoy, Crear, Biblioteca y los editores comparten la barra izquierda
 
 ## Resultados por video
 
-En la revisión de escritorio elegí **Más opciones → Resultados**. En el celular buscá **Este video → Resultados**, debajo de los comentarios. Subí hasta cinco capturas de las estadísticas: sale un pedido `results`, Claude lee los números y los ves junto a la captura para corregirlos y guardarlos. Nada queda guardado hasta que confirmás. También podés cargarlos a mano, solo los que tengas. En **Más campos** están los de anuncios, la campaña, la audiencia, las fechas y la retención por segundo. Cada guardado conserva las revisiones anteriores y se puede comparar con cualquier otro video medido. La aplicación no consulta ni publica en redes.
+En la revisión de escritorio elegí **Más opciones → Resultados**. En el celular buscá **Este video → Resultados**, debajo de los comentarios. Subí hasta cinco capturas de las estadísticas, o el archivo CSV que exporta la red: sale un pedido `results`, Claude lee los números y los ves junto a la captura para corregirlos y guardarlos. Nada queda guardado hasta que confirmás. También podés cargarlos a mano, solo los que tengas. En **Más campos** están los de anuncios, la campaña, la audiencia, el período y la retención por segundo.
+
+Cada medición conserva qué significa:
+
+- **Publicación.** Red, cuenta, enlace o identificador y día en que se publicó. Pasan solos a la medición siguiente. Si la nueva es de otra red, otra cuenta u otro enlace, lo que era de la publicación anterior no pasa.
+- **Ventana.** Sin período, los números van desde la publicación hasta el día en que se leyeron (`capturedAt`). Con `from` y `to`, solo cubren esos días. **Cargar otra medición** empieza sin los números anteriores. **Corregir la última** los trae.
+- **Unidad y denominador.** La retención inicial y la finalización son porcentajes de las reproducciones. En CTR y conversión se elige sobre qué se calculan (`bases`). Un porcentaje sobre cero se rechaza.
+- **Procedencia.** `source` dice si se anotó a mano (`typed`), salió de una captura (`capture`) o de un archivo (`export`).
+- **Número que falta.** Cero es un número. Un campo vacío es un dato que nadie miró. `unavailable` guarda el motivo: sin permiso (`noAccess`), no corresponde (`notApplicable`) o muy pocos datos (`smallSample`).
+
+La misma lectura guardada dos veces responde la medición que ya estaba. Una corrección o una ventana distinta se agregan sin pisar nada. Una captura tiene los números de un solo día: si volvés a mandarla otro día, corrige la medición que salió de ella (`corrects`) y el historial marca la anterior como «corregida después». Una captura vieja propone el día en que la mandaste, así que revisá la fecha. Se puede comparar con cualquier otro video medido. La aplicación no consulta ni publica en redes.
 
 La API requiere la sesión del propietario.
 
@@ -292,12 +308,25 @@ curl "http://127.0.0.1:8795/api/outcomes/$VID"
 
 La respuesta trae `history` de más reciente a más antigua y `comparable` con la última medición de hasta 20 videos de la biblioteca, primero los medidos hace menos. Si hay más, llega `truncated: true`. El orden no es un ranking: fijate cuánto llevaba publicado cada video al medirlo.
 
-Para registrar una medición, enviá `PUT` a la misma URL con la revisión leída de `history[0].revision`, o 0 para el primer registro. Los campos y sus límites están en `comun/outcomes.ts`; todos son opcionales, pero tiene que haber al menos una medición. `retentionBySecond` arranca en el segundo 1, con `null` donde falte un dato, y `costPerCustomer` va con `currency`.
+Para registrar una medición, enviá `PUT` a la misma URL con la revisión leída de `history[0].revision`, o 0 para el primer registro. Los campos y sus límites están en `comun/outcomes.ts`; todos son opcionales, pero tiene que haber al menos un número o el motivo por el que falta. `retentionBySecond` arranca en el segundo 1, con `null` donde falte un dato, y `costPerCustomer` va con `currency`.
 
 ```json
-{ "revision": 0, "values": { "views": 1200, "likes": 84, "shares": 0, "averageSeconds": 7.5 } }
+{
+  "revision": 0,
+  "values": {
+    "platform": "instagram",
+    "publishedAt": "2026-12-01",
+    "capturedAt": "2026-12-08",
+    "source": "typed",
+    "views": 1200,
+    "shares": 0,
+    "ctr": 1.8,
+    "bases": { "ctr": "impressions" },
+    "unavailable": { "reach": "noAccess" }
+  }
+}
 ```
 
-Las capturas se suben con `POST /api/outcomes/:vid/captures` (PNG, JPG o WEBP de hasta 20 MB), que devuelve su `id`, y se leen en `/api/outcomes/:vid/captures/:id`. El pedido las lista en `captures`, el asistente informa los números en `metrics` y el `PUT` que los confirma lleva el id del pedido en `job`. Se borran con el video al vaciar la papelera.
+Las capturas se suben con `POST /api/outcomes/:vid/captures` (PNG, JPG, WEBP o CSV de hasta 20 MB), que devuelve su `id`, y se leen en `/api/outcomes/:vid/captures/:id`. El pedido las lista en `captures`, el asistente informa los números en `metrics` y el `PUT` que los confirma lleva el id del pedido en `job`. La medición guarda esas capturas en `captures`. Para corregir una medición, también si cambia su fecha, mandá su revisión en `corrects`. Se borran con el video al vaciar la papelera.
 
 Si la revisión cambió, llega 409 y hay que volver a leer antes de guardar.

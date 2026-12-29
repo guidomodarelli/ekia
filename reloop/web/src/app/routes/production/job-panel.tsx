@@ -41,7 +41,7 @@ function handoff(job: Job) {
               .join(" y ") +
             ' del mismo Reloop. Informá complete con metrics y solo los números que se leen, por ejemplo {"views":1200,"likes":84}. Las claves son ' +
             metricNames.join(", ") +
-            ". No guardes el resultado: lo confirma la persona.",
+            ". Si se leen, sumá platform, account, publication, publishedAt, from y to (fechas AAAA-MM-DD), bases con sobre qué se calcula ctr o conversion, y unavailable con noAccess, notApplicable o smallSample para lo que la red dice que no muestra. Un cero va como 0 y lo que no aparece se omite. No guardes el resultado: lo confirma la persona.",
         ]
       : []),
     "Usá las herramientas del kit y los controles de entrega. Conservá los originales y no repitas entregas confirmadas. No publiques en redes.",

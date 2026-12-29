@@ -1,0 +1,178 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/outcome-observations",
+    "commit": "587d766b726ed52810e174913fb11cfd4e6a69d0",
+    "fingerprint": "sha256:aba21153678d1bb231b713a59086741b59e83692434154972aab46f41413d6de",
+    "uncommittedFiles": [],
+    "fileCount": 161,
+    "inputCount": 172
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T09:28:41.797Z",
+      "source": "attested",
+      "summary": "Medición de otra publicación sin datos heredados, captura repetida que corrige la suya, corrección que cambia la fecha"
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/outcome-capture.test.tsx tests/layout/outcomes.test.ts",
+      "durationMs": 7729,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "6756bb23084173b31fa7ffc1cc34645efad5079b1f209aa69eecb9e96c215098",
+      "recordedAt": "2026-12-29T09:28:49.587Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T09:28:49.648Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [
+    "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
+  ],
+  "recordedAt": "2026-12-29T09:28:49.757Z",
+  "result": "partial",
+  "runId": "20261229T092841Z-84c22c",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "previous run was partial and there is no verified coverage: only a full analysis can accredit the unit"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-form.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-view.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/install.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/document-chat.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/outcomes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/script-verdicts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/app.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/ideas.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/outcomes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/preproduction.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/routes/script-chat.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/watch.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/document-chat.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/ideas.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/outcome-captures.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/outcomes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/watch-state.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/collapsible.tsx#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis",
+      "whole unit video.outcomes"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Medición de otra publicación sin datos heredados, captura repetida que corrige la suya, corrección que cambia la fecha",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T09:28:41.735Z",
+  "unitId": "video.outcomes"
+}

@@ -199,7 +199,7 @@ Antes de ordenarla, comparala con las ideas que ya tiene (abajo, «Las ideas que
 # How Claude answers a conversation about an idea («Editar con Faro»). Claude atento reads it in `pending-chats`
 # (reloop/web/src/server/routes/watch.ts sends it there) and so does Claude in the chat (AGENTS.md). The idea keeps the
 # format of ORGANIZE_GUIDE, printed right after it.
-REPLY_GUIDE = """\
+REPLY_GUIDE = f"""\
 Cómo responder cada conversación (ideas.py reply <id> --answers <mensaje> --message "…" [--title "…"] [--body "…"] [--tag …]):
 La persona te escribe sobre una idea que ya ordenaste: responde tus «Preguntas para vos», te pide un cambio («que el vago
 esté comiendo papas fritas») o te pide otra vuelta. Seguís siendo su director creativo.
@@ -207,7 +207,7 @@ esté comiendo papas fritas») o te pide otra vuelta. Seguís siendo su director
 · Aplicá sobre la idea lo que pidió, respetando el formato de la guía de abajo: pasá el detalle entero con --body (no
   solo lo que cambió), el título con --title si cambia y todas las etiquetas con --tag si cambian. Lo que no pasás queda
   como está. Si contestó una de tus preguntas, sacala de «Preguntas para vos» y usá la respuesta en la idea.
-· --message es tu respuesta en la conversación: breve (una a tres oraciones), en castellano y en texto plano, diciendo
+{document_chats.REPLACE_GUIDE}· --message es tu respuesta en la conversación: breve (una a tres oraciones), en castellano y en texto plano, diciendo
   qué cambiaste.
 · Si falta algo para hacer bien el cambio, no lo inventes: preguntalo en el mensaje (una o dos preguntas) y aplicá solo
   lo que ya está claro.
@@ -242,10 +242,10 @@ def pending_chats():
         print(ORGANIZE_GUIDE, end="")
 
 
-def reply(idea_id, answers, message, title, body, tags):
+def reply(idea_id, answers, message, title, body, tags, replace=None):
     reloop.ensure_running()
     sent = {"answers": answers, "message": message, **{field: value for field, value in (("title", title), ("body", body), ("tags", tags))
-                                   if value is not None}}
+                                   if value is not None}, **document_chats.replacements(replace)}
     idea = reloop.request("POST", f"{IDEAS_PATH}/{idea_id}/reply", sent)
     print(f"✔ Respondiste sobre «{idea['title']}»")
 
@@ -353,6 +353,7 @@ def build_parser():
     command.add_argument("id")
     command.add_argument("--answers", required=True, metavar="MENSAJE", help="el último mensaje que leíste (lo muestra pending-chats)")
     command.add_argument("--message", required=True, help="tu respuesta para la persona: qué cambiaste o qué le preguntás")
+    document_chats.add_replace_option(command)
     command.add_argument("--title", help="el título nuevo (si cambia)")
     command.add_argument("--body", help="el detalle nuevo, entero (si cambia)")
     command.add_argument("--tag", action="append", help="reemplaza todas las etiquetas (repetilo para varias)")
@@ -381,7 +382,7 @@ def main(argv=None):
     elif args.command == "pending-chats":
         pending_chats()
     elif args.command == "reply":
-        reply(args.id, args.answers, args.message, args.title, args.body, args.tag)
+        reply(args.id, args.answers, args.message, args.title, args.body, args.tag, args.replace)
     elif args.command == "show":
         show(args.id)
     elif args.command == "status":

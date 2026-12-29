@@ -27,7 +27,7 @@ Cuando la voz dice «la marca, el modelo y el año», la imagen puede mostrar un
 }
 ```
 
-Comprobalo con `auto_edit.py finish "primera.work/draft.json" --check`. Devuelve cada escena con su inicio, su fin y el instante en que la voz nombra cada dato (`at`). Al exportar, lo mismo queda en `direction.scenes` del informe.
+Comprobalo con `auto_edit.py finish "primera.work/draft.json" --check`. Muestra cómo se reconoce cada ejemplo y devuelve cada escena con su inicio, su fin y el instante en que la voz nombra cada dato (`at`). Al exportar, lo mismo queda en `direction.scenes` del informe.
 
 ## El caso
 
@@ -38,7 +38,7 @@ Comprobalo con `auto_edit.py finish "primera.work/draft.json" --check`. Devuelve
 | `origin` | `example`, un ejemplo, con `identified`, que cuenta cómo lo reconoce quien mira. O `documented`, un caso real, con `source`, que dice de dónde sale. |
 | `illustrative` | En un caso documentado, los datos que faltaban y se completaron con un ejemplo. También pide `identified`. |
 
-Si falta un valor, dejalo en `null` mientras lo pedís. La edición se detiene y nombra el dato que falta. EKIA nunca lo completa por su cuenta.
+Si falta un valor, dejalo en `null` mientras lo pedís. «?» o «pendiente» también cuentan como ausentes. La edición se detiene y nombra el dato que falta. EKIA nunca lo completa por su cuenta.
 
 ### El mismo auto en dos escenas
 

@@ -77,6 +77,8 @@ export interface DocumentHistoryProps {
   onChanged: () => void | Promise<void>;
   /** Asks Faro about the document and answers whether it was sent. Absent where nobody can be asked. */
   onAsk?: ((request: string) => Promise<boolean>) | undefined;
+  /** Opens on this proposal instead of the last changes. */
+  proposal?: string | null;
   /** The button that opens it. Saving a version draws the page again, and the focus has to go back there. */
   openerId: string;
 }
@@ -109,13 +111,13 @@ export function DocumentHistoryDialog({
   );
 }
 
-function HistoryBody({ target, approved, onChanged, onAsk }: DocumentHistoryProps) {
+function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentHistoryProps) {
   const api = useApi();
   const queryClient = useQueryClient();
   const compact = useCompactLayout();
   const history = useQuery({ ...historyQuery(api, target), refetchOnMount: "always" });
   const [chosen, setChosen] = useState<{ from: VersionRef; to: VersionRef } | null>(null);
-  const [view, setView] = useState<View>({ name: "compare" });
+  const [view, setView] = useState<View>(proposal ? { name: "proposal", candidate: proposal } : { name: "compare" });
   const [layout, setLayout] = useState<ComparisonLayout>("inline");
   const [notice, setNotice] = useState<ReactNode>(null);
   // what was decided about each proposal, over the document it was decided on

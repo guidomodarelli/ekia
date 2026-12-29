@@ -63,6 +63,9 @@ def check(options, console):
     for scene in draft.direction["scenes"]:
         console.status("ok", f"{scene['start']:.1f} a {scene['end']:.1f} s · «{scene['phrase']}» · {scene['component']}",
                        " · ".join(f"{value['field']} {value['value']} ({value['origin']})" for value in scene["shows"]))
+    for case in draft.direction["cases"].values():
+        if case.get("identified"):
+            console.status("ok", f"{case['concept']} es un ejemplo", f"Quien mira lo reconoce porque: {case['identified']}")
     warnings = [*draft.context["warnings"], *notices(draft.direction["narrative"])]
     for warning in warnings:
         console.status("warn", warning)
