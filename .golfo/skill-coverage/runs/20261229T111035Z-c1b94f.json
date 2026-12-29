@@ -1,0 +1,207 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/stale-checks",
+    "commit": "2a43df3e92087e2c4e9864e24a814165b6b0af5f",
+    "fingerprint": "sha256:dc0975b3d8bccabdb91bfd847993b76844a1ae8f50fa13b9703ef03d7e323d1c",
+    "uncommittedFiles": [],
+    "fileCount": 114,
+    "inputCount": 122
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T11:10:35.335Z",
+      "source": "attested",
+      "summary": "Qué cambió desde la última lectura, qué volver a mirar, informe tardío y aviso antes de aceptar una propuesta"
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/layout/script-verdicts.test.ts tests/server/script-verdicts.test.ts",
+      "durationMs": 16678,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "c3ff1305a1b8a32c45f72765f8f74a14d5ea0547035d856cf07a9c20cc4e6bb4",
+      "recordedAt": "2026-12-29T11:10:52.071Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T11:10:52.129Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T11:10:52.228Z",
+  "result": "verified",
+  "runId": "20261229T111035Z-c1b94f",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "22 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/scripts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/reading-notes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/document-chat.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/document-selection.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/protections.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/revisions.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/script-verdicts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/app.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/history.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/ideas.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/preproduction.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/routes/script-chat.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/watch.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/document-chat.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/ideas.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/preproduction.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/proposals.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/protections.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/revisions.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/watch-state.ts#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/api/queries/scripts.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/reading-notes.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file)",
+      "reloop/web/src/comun/document-chat.ts (whole file)",
+      "reloop/web/src/comun/document-selection.ts (whole file)",
+      "reloop/web/src/comun/protections.ts (whole file)",
+      "reloop/web/src/comun/revisions.ts (whole file)",
+      "reloop/web/src/comun/script-verdicts.ts (whole file)",
+      "reloop/web/src/server/app.ts (whole file)",
+      "reloop/web/src/server/routes/history.ts (whole file)",
+      "reloop/web/src/server/routes/ideas.ts (whole file)",
+      "reloop/web/src/server/routes/preproduction.ts (whole file)",
+      "reloop/web/src/server/routes/script-chat.ts (whole file)",
+      "reloop/web/src/server/routes/watch.ts (whole file)",
+      "reloop/web/src/server/storage/document-chat.ts (whole file)",
+      "reloop/web/src/server/storage/ideas.ts (whole file)",
+      "reloop/web/src/server/storage/preproduction.ts (whole file)",
+      "reloop/web/src/server/storage/proposals.ts (whole file)",
+      "reloop/web/src/server/storage/protections.ts (whole file)",
+      "reloop/web/src/server/storage/revisions.ts (whole file)",
+      "reloop/web/src/server/storage/script-verdicts.ts (whole file)",
+      "reloop/web/src/server/storage/watch-state.ts (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Qué cambió desde la última lectura, qué volver a mirar, informe tardío y aviso antes de aceptar una propuesta",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T11:10:35.271Z",
+  "unitId": "scripts.verdicts"
+}
