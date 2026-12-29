@@ -39,6 +39,8 @@ Adaptado de Trama (`AGENTS.md`, «Orquestación con subagentes»).
 
 En Guiones, la barra lateral abre la lista, con intención y formato. El editor muestra las frases y sus controles de cámara sin pestañas encima. Las propuestas quedan «En revisión», con votos y comentarios por frase, hasta que la persona las pase a «Por grabar». «Resumen» reúne estado, tiempos, intención, formato, pedido e idea. «Descripción» y «Para compartir» (si hay recursos) quedan junto al resumen, a la derecha en escritorio y en «Detalles del guion» en pantallas angostas.
 
+Las versiones de una idea o de un guion se abren desde el botón «Versiones» del documento. Ahí se comparan dos cualesquiera, se recupera una entera o una parte y se resuelven las propuestas sin decidir. Mirar y comparar no cambia nada. Recuperar o aceptar muestra antes cómo queda y suma una versión nueva sin borrar las anteriores. Si la persona cambió el texto después de una propuesta, lo suyo queda y elige qué partes sumar.
+
 Cada pantalla existe para una tarea: diseñala para que esa tarea salga rápido, con pocos clics y sin buscar.
 
 - **Un protagonista por pantalla.** Identificá qué viene a ver o a hacer la persona en esa sección y mostralo apenas entra, sin pasos intermedios. Si hay varios, abrí el último que usó o el siguiente pendiente. El listado y la creación quedan a un clic (migas de pan, botón «Nuevo»), no delante.

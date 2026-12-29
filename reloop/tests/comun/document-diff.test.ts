@@ -1,11 +1,13 @@
 /** The net difference between two versions, and what recovering some pieces leaves in the document. */
 import { describe, expect, it } from "vitest";
 import {
-  compareContents,
-  picksFor,
   SEPARATION,
-  wordChanges,
+  compareContents,
+  comparePieces,
+  picksFor,
+  placeOfAddition,
   type DocumentDiff,
+  wordChanges,
 } from "../../web/src/comun/document-diff.ts";
 import { applyPicks, contentFrom, PickError, piecesOf, type Pick } from "../../web/src/comun/document-pieces.ts";
 
@@ -32,6 +34,8 @@ const outline = (diff: DocumentDiff, list = "lines") =>
   passages(diff, list)
     .filter(({ kind }) => kind !== "same")
     .map(({ kind, from, to }) => [kind, from, to]);
+
+const parts = (...texts: string[]) => piecesOf("scripts", script({ partes: texts.map((texto) => ({ texto })) }));
 
 describe("Diferencias entre dos versiones", () => {
   it("compara los extremos y omite lo que se agregó y se sacó en el medio", () => {
@@ -206,6 +210,20 @@ describe("Recuperar piezas de otra versión", () => {
     expect(recover([{ list: "description", from: 0, place: { before: 1 } }], current, source).descripcion).toBe(
       "Primera. Una suelta. Segunda.",
     );
+  });
+
+  it("ubica lo que agrega una propuesta entre las frases que tenía al lado", () => {
+    const original = parts("Uno.", "Dos.", "Tres.");
+    const proposal = parts("Uno.", "Algo muy distinto.", "Otra idea nueva.", "Tres.");
+    const { passages: changes } = comparePieces(original, proposal).lists.find(({ list }) => list === "lines")!;
+    const added = changes.filter(({ kind }) => kind === "added");
+    const placed = (current: ReturnType<typeof parts>) =>
+      added.map((change) => placeOfAddition("lines", changes, change, original.lists.lines!, current.lists.lines!));
+    expect(added).toHaveLength(2);
+    expect(placed(original)).toEqual([{ before: 2 }, { before: 2 }]);
+    expect(placed(parts("Cero.", "Uno.", "Dos.", "Tres."))).toEqual([{ before: 3 }, { before: 3 }]);
+    // someone wrote in the middle: only they can tell
+    expect(placed(parts("Uno.", "Dos.", "Lo escribí yo.", "Tres."))).toEqual([null, null]);
   });
 
   it("no deja una opción vacía al traer un cierre que era alternativa", () => {

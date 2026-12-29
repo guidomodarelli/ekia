@@ -15,7 +15,7 @@
  */
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { FileText, Pencil, Sparkles, Trash2 } from "lucide-react";
+import { FileText, History, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { Badge } from "../../../ui/badge.tsx";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { SelectField } from "../../../ui/fields.tsx";
@@ -60,6 +60,7 @@ export function IdeaRow({
   onUnlink,
   onEdit,
   onChat,
+  onVersions,
   onCancelEdit,
   onSave,
   onStatusChange,
@@ -76,6 +77,8 @@ export function IdeaRow({
   onUnlink: (other: Idea) => void;
   onEdit: () => void;
   onChat: () => void;
+  /** Opens the versions of the idea. */
+  onVersions: () => void;
   onCancelEdit: () => void;
   onSave: SaveIdea;
   onStatusChange: (status: IdeaStatus) => void;
@@ -128,6 +131,12 @@ export function IdeaRow({
                 />
               )}
               <IconButton label={`Editar «${name}»`} icon={<Pencil className="size-4" />} onClick={onEdit} />
+              <IconButton
+                id={ideaVersionsId(idea.id)}
+                label={`Versiones de «${name}»`}
+                icon={<History className="size-4" />}
+                onClick={onVersions}
+              />
               <IconButton label={`Borrar «${name}»`} icon={<Trash2 className="size-4" />} onClick={onDelete} />
             </div>
           </div>
@@ -180,6 +189,9 @@ export function IdeaRow({
     </li>
   );
 }
+
+/** The button that opens the versions of an idea: the focus goes back there. */
+export const ideaVersionsId = (id: string) => `idea-versions-${id}`;
 
 /** The id of an idea's row in the page (a relation scrolls to it). */
 export const ideaRowId = (id: string) => `idea-${id}`;

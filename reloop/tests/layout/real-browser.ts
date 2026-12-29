@@ -27,6 +27,8 @@ const VITE_COMMAND = path.join(RELOOP_DIR, "node_modules", "vite", "bin", "vite.
 /** A running Reloop and its store. */
 export interface TestApp {
   url: string;
+  /** Turns the server off and on over the same store, at the same URL. */
+  restart: () => Promise<void>;
   stop: () => Promise<void>;
 }
 
@@ -64,15 +66,15 @@ export async function startApp(): Promise<TestApp> {
   const folder = mkdtempSync(path.join(tmpdir(), "reloop-layout-"));
   const removeFolder = () => rmSync(folder, { recursive: true, force: true });
   let server: PreviewServer;
-  try {
-    const settings = { ...(await buildCopy(folder)), RELOOP_DEV_DATA_DIR: path.join(folder, "data") };
+  let settings: Record<string, string>;
+  const serve = async (port: number): Promise<PreviewServer> => {
     const previous = Object.keys(settings).map((name) => [name, process.env[name]] as const);
     Object.assign(process.env, settings);
     try {
-      server = await preview({
+      return await preview({
         configFile: VITE_CONFIG,
         logLevel: "silent",
-        preview: { host: "127.0.0.1", port: await freePort(), strictPort: true, open: false },
+        preview: { host: "127.0.0.1", port, strictPort: true, open: false },
       });
     } finally {
       for (const [name, value] of previous) {
@@ -80,6 +82,10 @@ export async function startApp(): Promise<TestApp> {
         else process.env[name] = value;
       }
     }
+  };
+  try {
+    settings = { ...(await buildCopy(folder)), RELOOP_DEV_DATA_DIR: path.join(folder, "data") };
+    server = await serve(await freePort());
   } catch (startError) {
     removeFolder();
     throw new Error(
@@ -91,6 +97,10 @@ export async function startApp(): Promise<TestApp> {
   const { port } = server.httpServer.address() as AddressInfo;
   return {
     url: `http://127.0.0.1:${port}`,
+    restart: async () => {
+      await server.close();
+      server = await serve(port);
+    },
     stop: async () => {
       await server.close();
       removeFolder();
