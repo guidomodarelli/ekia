@@ -19,6 +19,8 @@ import { ApiErrorNotice, reasonForPerson } from "../api-error-notice.tsx";
 
 const day = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short" });
 const HEARD = "";
+/** The opening that was picked is not in the script any more. */
+const MOVED = "moved";
 
 /** Which version this cut is, and whether somebody had read it. */
 function versionLine({ opening, revision, reading }: Forecast): string {
@@ -68,24 +70,27 @@ const openingsOf = (script: Script | undefined) =>
 
 interface ForecastFormProps {
   vid: string;
-  /** It is out and Reloop has no numbers: only the person knows whether they saw them. */
-  asksIfSeen: boolean;
+  published: boolean;
+  /** Reloop has its numbers. Until then, only the person knows whether they saw them. */
+  known: boolean;
   last: Forecast | undefined;
   onDirty: (dirty: boolean) => void;
   onClose: (() => void) | undefined;
   onSaved: (saved: Forecast) => void;
 }
 
-function ForecastForm({ vid, asksIfSeen, last, onDirty, onClose, onSaved }: ForecastFormProps) {
+function ForecastForm({ vid, published, known, last, onDirty, onClose, onSaved }: ForecastFormProps) {
   const api = useApi();
   const errorId = useId();
   const scripts = useQuery(scriptListQuery(api));
   const [picked, setPicked] = useState<string | null>(null);
-  const [opening, setOpening] = useState(HEARD);
+  // the option as it was read: its number alone would point at another opening once the script changes
+  const [opening, setOpening] = useState<{ value: string; label: string } | null>(null);
   const [hypothesis, setHypothesis] = useState("");
   const [reason, setReason] = useState("");
   const [quote, setQuote] = useState("");
-  const [seen, setSeen] = useState("");
+  // one that is not out has no numbers to see, but Reloop may not know that it is
+  const [seen, setSeen] = useState(published ? "" : "no");
   const [more, setMore] = useState(false);
   const list = scripts.data?.guiones ?? [];
   const recorded = list.filter((item) => item.recording?.videoIds.includes(vid));
@@ -97,15 +102,19 @@ function ForecastForm({ vid, asksIfSeen, last, onDirty, onClose, onSaved }: Fore
     // the script changed meanwhile: its openings come again and what was written stays
     onError: () => void script.refetch(),
   });
+  const openings = openingsOf(script.data);
+  const moved = opening !== null && !openings.some(({ label }) => label === opening.label);
   const missing = !scriptId
     ? "Elegí el guion de este video."
-    : !hypothesis.trim()
-      ? "Contá qué esperás que pase."
-      : asksIfSeen && !seen
-        ? "Indicá si ya viste los números."
-        : quote.trim() && !reason.trim()
-          ? "Contá por qué puede perder gente en esa frase."
-          : "";
+    : script.data && moved
+      ? "El guion cambió. Elegí de nuevo la apertura de este video."
+      : !hypothesis.trim()
+        ? "Contá qué esperás que pase."
+        : !known && !seen
+          ? "Indicá si ya viste los números."
+          : quote.trim() && !reason.trim()
+            ? "Contá por qué puede perder gente en esa frase."
+            : "";
   const [tried, setTried] = useState(false);
   const problem = tried && missing ? missing : save.isError ? reasonForPerson(save.error) : "";
   if (scripts.isError)
@@ -125,10 +134,10 @@ function ForecastForm({ vid, asksIfSeen, last, onDirty, onClose, onSaved }: Fore
         save.mutate({
           script: scriptId,
           editado_base: script.data.editado,
-          ...(opening === HEARD ? {} : { opening: Number(opening) }),
+          ...(opening ? { opening: Number(opening.value) } : {}),
           hypothesis,
           ...(reason.trim() ? { risk: { reason, ...(quote.trim() ? { quote } : {}) } } : {}),
-          ...(asksIfSeen ? { seen: seen === "yes" } : {}),
+          ...(known ? {} : { seen: seen === "yes" }),
         });
       }}
     >
@@ -152,7 +161,7 @@ function ForecastForm({ vid, asksIfSeen, last, onDirty, onClose, onSaved }: Fore
               disabled={scripts.isPending}
               onValueChange={(id) => {
                 setPicked(id);
-                setOpening(HEARD);
+                setOpening(null);
               }}
               options={[
                 { value: "", label: scripts.isPending ? "Buscando guiones…" : "Elegí el guion", disabled: true },
@@ -164,16 +173,20 @@ function ForecastForm({ vid, asksIfSeen, last, onDirty, onClose, onSaved }: Fore
             Apertura
             <SelectField
               className="w-full"
-              value={opening}
+              value={moved ? MOVED : (opening?.value ?? HEARD)}
               disabled={!script.data}
-              onValueChange={setOpening}
-              options={[{ value: HEARD, label: "La que se escucha en el video" }, ...openingsOf(script.data)]}
+              onValueChange={(value) => setOpening(openings.find((option) => option.value === value) ?? null)}
+              options={[
+                ...(moved ? [{ value: MOVED, label: "Elegí de nuevo la apertura", disabled: true }] : []),
+                { value: HEARD, label: "La que se escucha en el video" },
+                ...openings,
+              ]}
             />
           </label>
         </div>
-        {asksIfSeen ? (
+        {known ? null : (
           <label className="grid min-w-0 gap-1.5">
-            El video ya está publicado. ¿Viste sus números?
+            ¿Ya viste sus números?
             <SelectField
               className="w-full"
               value={seen}
@@ -185,7 +198,7 @@ function ForecastForm({ vid, asksIfSeen, last, onDirty, onClose, onSaved }: Fore
               ]}
             />
           </label>
-        ) : null}
+        )}
         <Collapsible label="Dónde puede perder gente" open={more} onOpenChange={setMore} keepMounted>
           <div className="grid gap-3 pt-2">
             <label className="grid min-w-0 gap-1.5">
@@ -237,13 +250,16 @@ export function ForecastSection({ vid, onDirty }: { vid: string; onDirty: (dirty
   const cache = useQueryClient();
   const [writing, setWriting] = useState(false);
   const [older, setOlder] = useState(false);
+  /** The form was just closed: the keyboard goes back to the button that opened it. */
+  const [returned, setReturned] = useState(false);
   const queryKey = ["video", vid, "forecasts"] as const;
   const forecasts = useQuery({
     queryKey,
     queryFn: (): Promise<Forecasts> => api.call(api.rpc.api.forecasts[":vid"].$get({ param: { vid } })),
   });
   if (forecasts.isPending) return <p role="status">Leyendo lo que esperabas…</p>;
-  if (forecasts.isError)
+  // a failed refresh keeps what is on screen: there may be a forecast half written
+  if (!forecasts.data)
     return (
       <ApiErrorNotice
         title="No pude leer lo que esperabas de este video."
@@ -255,6 +271,7 @@ export function ForecastSection({ vid, onDirty }: { vid: string; onDirty: (dirty
   const [last, ...before] = history;
   const stop = () => {
     setWriting(false);
+    setReturned(true);
     onDirty(false);
   };
   return (
@@ -274,7 +291,8 @@ export function ForecastSection({ vid, onDirty }: { vid: string; onDirty: (dirty
       {writing ? (
         <ForecastForm
           vid={vid}
-          asksIfSeen={published && !known}
+          published={published}
+          known={known}
           last={last}
           onDirty={onDirty}
           onClose={stop}
@@ -293,7 +311,13 @@ export function ForecastSection({ vid, onDirty }: { vid: string; onDirty: (dirty
           }}
         />
       ) : (
-        <Button variant="ghost" size="sm" className="-ml-2 justify-self-start" onClick={() => setWriting(true)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-2 justify-self-start"
+          autoFocus={returned}
+          onClick={() => setWriting(true)}
+        >
           <Pencil aria-hidden="true" />
           {last ? "Anotar otra previsión" : known ? "Anotar un análisis retrospectivo" : "Anotar qué esperás"}
         </Button>

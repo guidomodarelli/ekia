@@ -7,14 +7,13 @@
  * they were writing, the words they had selected and the unfolded conversation stay with each document.
  */
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Sparkles, X } from "lucide-react";
+import { ChevronDown, ChevronUp, GitCompare, Sparkles, X } from "lucide-react";
 import { cn } from "cn";
 import { SEAT_ATTRIBUTE } from "../../attentive-dock/install.ts";
 import { ASSISTANT_PROVIDERS, providerOf, type AssistantProvider } from "../../comun/assistant-provider.ts";
 import { describeNextAssistant, type AttentiveResponse } from "../../comun/attentive-status.ts";
 import { newContentId } from "../../comun/content-id.ts";
 import {
-  MAX_QUOTE_LENGTH,
   cancelledMessages,
   waitingMessages,
   type ChatMessage,
@@ -28,6 +27,8 @@ import { DictatedBox, type DictatedBoxTexts } from "../components/dictated-box.t
 import { IS_PHONE } from "../lib/device.ts";
 import { formatScriptDate } from "../routes/preproduction/script-text.ts";
 import { readDraft, saveDraft, withoutSent, type ChatDocument, type ChatDraft } from "./chat-draft.ts";
+import { SelectionActions } from "./selection-actions.tsx";
+import { selectedIn, selectedName, type OpenText } from "./selection-place.ts";
 import { useChatDock } from "./use-chat-dock.ts";
 
 /** Who wrote each message, as the person reads it. */
@@ -64,6 +65,13 @@ export function chatWaitText(response: AttentiveResponse | null): string {
   return estado === "vivo" || estado === "trab" || estado === "arranca" ? CHAT_TEXTS.answering : detalle;
 }
 
+/** The proposals Faro made about the open document. */
+export interface ChatProposals {
+  /** The ones without a decision, or undefined until they are known. */
+  pending: ReadonlySet<string> | undefined;
+  onOpen: (proposal: string) => void;
+}
+
 /** What the page does with the conversation. Each one answers the conversation as Reloop has it now. */
 export interface ChatActions {
   send: (message: ChatMessageDraft) => Promise<unknown>;
@@ -83,7 +91,16 @@ const FAILURES: Record<Exclude<Pending, null>, string> = {
 
 const formatMessageDate = (at: string) => formatScriptDate(Date.parse(at) / 1000);
 
-function Message({ message, short = false }: { message: ChatMessage; short?: boolean }) {
+function Message({
+  message,
+  proposals,
+  short = false,
+}: {
+  message: ChatMessage;
+  proposals: ChatProposals;
+  short?: boolean;
+}) {
+  const { proposal } = message;
   const byFaro = message.author === "claude";
   return (
     <div className={cn(byFaro && "border-l-2 border-primary pl-3")}>
@@ -98,7 +115,7 @@ function Message({ message, short = false }: { message: ChatMessage; short?: boo
       </p>
       {message.quote ? (
         <p className="mt-1 text-[13.5px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
-          Sobre «{message.quote}»
+          {message.place ? `${message.place.name}: ` : "Sobre "}«{message.quote}»
         </p>
       ) : null}
       <p
@@ -110,6 +127,14 @@ function Message({ message, short = false }: { message: ChatMessage; short?: boo
       >
         {message.text}
       </p>
+      {!proposal ? null : proposals.pending && !proposals.pending.has(proposal) ? (
+        <p className="mt-1 text-[13px] text-muted-foreground">Ya resolviste esta propuesta.</p>
+      ) : (
+        <Button variant="outline" size="sm" className="mt-1.5" onClick={() => proposals.onOpen(proposal)}>
+          <GitCompare aria-hidden />
+          Ver el cambio
+        </Button>
+      )}
     </div>
   );
 }
@@ -126,6 +151,8 @@ export function DocumentChat({
   title,
   version,
   regionId,
+  openText,
+  proposals,
   messages,
   loadError,
   actions,
@@ -139,6 +166,9 @@ export function DocumentChat({
   title: string;
   version: string;
   regionId: string;
+  /** What tells where a selection is in the document. */
+  openText: Omit<OpenText, "kind">;
+  proposals: ChatProposals;
   messages: ChatMessage[] | undefined;
   loadError?: unknown;
   actions: ChatActions;
@@ -176,11 +206,11 @@ export function DocumentChat({
 
   // the words selected in the document stay while the person writes about them
   const onSelection = useEffectEvent(() => {
-    const selection = window.getSelection();
-    const region = window.document.getElementById(regionId);
-    if (!region?.contains(selection?.anchorNode ?? null) || !region.contains(selection?.focusNode ?? null)) return;
-    const quote = String(selection).replace(/\s+/g, " ").trim().slice(0, MAX_QUOTE_LENGTH);
-    change((current) => (current.quote === quote ? current : { ...current, quote }));
+    const selected = selectedIn(regionId, { kind, ...openText });
+    if (!selected) return;
+    change((current) =>
+      !selected.quote && !current.quote ? current : { ...current, quote: selected.quote, place: selected.place },
+    );
   });
   useEffect(() => {
     const listen = () => onSelection();
@@ -223,13 +253,15 @@ export function DocumentChat({
     }
   }
 
-  async function send(): Promise<void> {
+  /** Sends a message about what is selected: what the person wrote, or one of the usual requests. */
+  async function send(text: string): Promise<void> {
     if (!provider || pending) return;
-    const { text, quote, attempt } = draft;
+    const { quote, place, attempt } = draft;
     const same = attempt?.text === text && attempt.quote === quote;
     const sending = { id: same ? attempt.id : newContentId(), text, quote };
     change((current) => ({ ...current, attempt: sending }));
-    if (await run("send", () => actions.send({ id: sending.id, text, provider, ...(quote ? { quote } : {}) }))) {
+    const about = { ...(quote ? { quote } : {}), ...(quote && place ? { place } : {}) };
+    if (await run("send", () => actions.send({ id: sending.id, text, provider, ...about }))) {
       // also when the person changed of document meanwhile
       saveDraft({ kind, id }, withoutSent(readDraft({ kind, id })));
       change(withoutSent);
@@ -303,13 +335,13 @@ export function DocumentChat({
           >
             {messages?.map((message) => (
               <li key={message.id}>
-                <Message message={message} />
+                <Message message={message} proposals={proposals} />
               </li>
             ))}
           </ol>
         ) : lastAnswer ? (
           <div aria-label="Última respuesta de Faro" role="group" className="mt-1 mb-2.5">
-            <Message message={lastAnswer} short />
+            <Message message={lastAnswer} proposals={proposals} short />
           </div>
         ) : null}
 
@@ -357,21 +389,30 @@ export function DocumentChat({
         ) : null}
         {draft.quote ? (
           <p className="mb-1.5 flex items-center gap-1 text-[13px] text-muted-foreground">
-            <span className="min-w-0 truncate">Sobre «{draft.quote}»</span>
+            <span className="shrink-0 text-foreground">{selectedName(kind, draft)}</span>
+            <span className="min-w-0 truncate">«{draft.quote}»</span>
             <IconButton
               label="Quitar el fragmento elegido"
               size="icon-xs"
               icon={<X className="size-3" />}
-              onClick={() => change((current) => ({ ...current, quote: "" }))}
+              onClick={() => change((current) => ({ ...current, quote: "", place: undefined }))}
             />
           </p>
+        ) : null}
+        {draft.quote && draft.place ? (
+          <SelectionActions
+            kind={kind}
+            disabled={!provider || pending !== null}
+            onAsk={(request) => void send(request)}
+            onWrite={() => window.document.getElementById(boxId)?.focus()}
+          />
         ) : null}
         <DictatedBox
           value={draft.text}
           onChange={(text) => change((current) => ({ ...current, text }))}
           sending={pending === "send"}
           blocked={!provider || pending !== null}
-          onSend={() => void send()}
+          onSend={() => void send(draft.text)}
           texts={MESSAGE_TEXTS}
           controlKey={controlKey}
           boxId={boxId}

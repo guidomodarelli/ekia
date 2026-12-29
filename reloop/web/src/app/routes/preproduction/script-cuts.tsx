@@ -16,8 +16,8 @@ function cutLine({ opening, heard, published, current, retrospective }: ScriptCu
   ].join(" · ");
 }
 
-export function ScriptCuts({ scriptId }: { scriptId: string }) {
-  const cuts = useQuery(scriptCutsQuery(useApi(), scriptId));
+export function ScriptCuts({ scriptId, editado }: { scriptId: string; editado: number }) {
+  const cuts = useQuery(scriptCutsQuery(useApi(), scriptId, editado));
   if (cuts.isError)
     return (
       <p role="status" className="mt-4 mb-0 text-sm">

@@ -2,6 +2,8 @@
  * What the person left half done in the conversation about each document, for as long as the tab lives: the text, the
  * words they had selected, whether the conversation was unfolded and where they were reading. Each document has its own.
  */
+import type { Selected } from "./selection-place.ts";
+
 export interface ChatDocument {
   kind: "ideas" | "scripts";
   id: string;
@@ -10,6 +12,8 @@ export interface ChatDocument {
 export interface ChatDraft {
   text: string;
   quote: string;
+  /** Where those words are, when they can be edited. */
+  place?: Selected["place"];
   /** The conversation was unfolded. */
   unfolded: boolean;
   /** The last send, to repeat it as the same message when its answer was lost. */
@@ -60,7 +64,7 @@ export function withoutSent(draft: ChatDraft): ChatDraft {
     ...draft,
     attempt: undefined,
     text: draft.text === attempt.text ? "" : draft.text,
-    quote: draft.quote === attempt.quote ? "" : draft.quote,
+    ...(draft.quote === attempt.quote ? { quote: "", place: undefined } : {}),
   };
 }
 

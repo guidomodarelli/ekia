@@ -1,0 +1,97 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/publication-forecasts",
+    "commit": "01884447f6810ae16e3ddf6d31befc1cc2104335",
+    "fingerprint": "sha256:415b11d6abf25ce6feef0d6902a8ca86f63e9a8feb397fda98fa095286b8ba23",
+    "uncommittedFiles": [],
+    "fileCount": 177,
+    "inputCount": 188
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T12:18:44.378Z",
+      "source": "attested",
+      "summary": "Previsión que vuelve a una apertura anterior, pregunta por los números siempre a la vista, borrador que sobrevive a una recarga fallida y foco al cerrar."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/forecast-section.test.tsx tests/server/forecasts.test.ts",
+      "durationMs": 6498,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "42ab863dde6d49e2e29840f90a93a4aeb4f3a1f4c7bc74e98be7b304721400a0",
+      "recordedAt": "2026-12-29T12:18:50.962Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T12:18:51.059Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T12:18:51.241Z",
+  "result": "verified",
+  "runId": "20261229T121844Z-2f6aa5",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "4 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/forecast-section.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/forecasts.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/forecasts.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/forecasts.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/components/outcomes/forecast-section.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/forecasts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/forecasts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/forecasts.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Previsión que vuelve a una apertura anterior, pregunta por los números siempre a la vista, borrador que sobrevive a una recarga fallida y foco al cerrar.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T12:18:44.297Z",
+  "unitId": "video.outcomes"
+}

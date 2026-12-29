@@ -11,6 +11,7 @@ import {
   type ForecastVersion,
   type ScriptCut,
 } from "../../comun/forecasts.ts";
+import { replaces } from "../../comun/outcomes.ts";
 import { tooLong } from "../../comun/length-limits.ts";
 import { momentsOf, type VideoMoments } from "../../comun/moments.ts";
 import type { Publication } from "../../comun/production/catalog.ts";
@@ -34,18 +35,33 @@ async function historyOf(env: Bindings, vid: string): Promise<Forecast[]> {
 }
 
 async function publicationOf(env: Bindings, vid: string) {
-  const [object, [result], hasFiles] = await Promise.all([
+  const [object, results, hasFiles] = await Promise.all([
     env.VIDEOS.get(publicationKey("video:" + vid)),
     readResults(env, vid),
     hasCaptures(env, vid),
   ]);
-  return { published: isOut(await object?.json<Publication>(), result), known: !!result || hasFiles };
+  const published = isOut(await object?.json<Publication>(), results[0]);
+  return { published, known: results.length > 0 || hasFiles, results };
 }
 
-/** The forecasts of a video, without its numbers: whoever judges it afterwards does not see them here. */
+/** When a day is over everywhere, so that a measurement of the same day never counts as an earlier one. */
+const dayIsOver = (day: string) => Date.parse(day) + 36 * 3_600_000;
+
+/**
+ * The forecasts of a video, without its numbers: whoever judges it afterwards does not see them here. Numbers told later
+ * but read before a forecast show that it came afterwards. What was written is not touched.
+ */
 export async function readForecasts(env: Bindings, vid: string): Promise<Forecasts> {
-  const [history, state] = await Promise.all([historyOf(env, vid), publicationOf(env, vid)]);
-  return { history, ...state };
+  const [stored, { published, known, results }] = await Promise.all([historyOf(env, vid), publicationOf(env, vid)]);
+  // a day written by mistake and corrected afterwards says nothing
+  const standing = results.filter((item) => !results.some((later) => replaces(later, item)));
+  const days = standing.flatMap(({ values }) => (values.capturedAt ? [dayIsOver(values.capturedAt)] : []));
+  const firstRead = Math.min(...days);
+  const history = stored.map((item) => ({
+    ...item,
+    retrospective: item.retrospective || firstRead < Date.parse(item.at),
+  }));
+  return { history, published, known };
 }
 
 function textOf(value: unknown, limit: number, name: string, missing: string): string {
@@ -67,15 +83,16 @@ const spokenIn = (tx: Transcription | null | undefined) =>
   tx?.status === "done" ? tx.text || tx.segments?.map((segment) => segment.t).join(" ") : undefined;
 
 /**
- * Keeps what is expected of a video. The same text over the same version, sent again, answers the one that is there.
+ * Keeps what is expected of a video. The last one, sent again, answers itself; an earlier one is written again.
  *
+ * @param confirmed leaves this version in the history of the script and says its number. Only for what is saved.
  * @throws a 409 when the script or the list changed meanwhile, a 400 when it does not say which version it is.
  */
 export async function saveForecast(
   env: Bindings,
   vid: string,
   script: Script,
-  revision: number,
+  confirmed: () => Promise<number>,
   sent: Record<string, unknown>,
 ): Promise<Forecast> {
   const hypothesis = textOf(
@@ -92,7 +109,7 @@ export async function saveForecast(
   // dated before looking for the numbers: one that says it knew none is older than any measurement
   const object = await env.VIDEOS.get(forecastsKey(vid));
   const at = new Date().toISOString();
-  const [meta, file, { published, known }, { versions }, pace] = await Promise.all([
+  const [meta, file, { known }, { versions }, pace] = await Promise.all([
     getMeta(env, vid),
     env.VIDEOS.head(`v/${vid}`),
     publicationOf(env, vid),
@@ -109,9 +126,8 @@ export async function saveForecast(
   if (!version)
     return fail(400, "No pude reconocer qué apertura del guion lleva este video. Elegila antes de guardar.");
   const hook = hooks[version.opening - 1]!;
-  const cut: ForecastVersion = {
+  const cut: Omit<ForecastVersion, "revision"> = {
     script: script.id,
-    revision,
     opening: version.opening,
     version: version.id,
     title: script.titulo,
@@ -126,19 +142,20 @@ export async function saveForecast(
     planned: script.segundos,
   };
   const history = object ? await object.json<Forecast[]>() : [];
-  const id = await contentId({ hypothesis, risk, script: cut.script, version: cut.version, opening: cut.opening });
-  const repeated = history.find((item) => item.id === id);
-  if (repeated) return repeated;
-  if (published && !known && seen === undefined)
-    return fail(400, "El video ya está publicado. Indicá si ya viste sus números.");
+  const { script: from, version: said, opening } = cut;
+  const idAt = (place: number) => contentId({ place, hypothesis, risk, from, said, opening, heard, file: file.etag });
+  const [last] = history;
+  if (last && last.id === (await idAt(history.length - 1))) return last;
+  if (!known && seen === undefined) return fail(400, "Indicá si ya viste los números de este video.");
   const { verdict } = version;
   const seconds = meta?.duration;
   const entry: Forecast = {
-    id,
+    id: await idAt(history.length),
     at,
     retrospective: known || seen === true,
     ...cut,
     pace,
+    revision: await confirmed(),
     hypothesis,
     ...(risk ? { risk } : {}),
     reading: verdict ? { decision: verdict.decision, score: verdict.score, at: verdict.at } : null,

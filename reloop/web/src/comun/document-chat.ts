@@ -4,6 +4,7 @@
  * talked about, or when the person asks again.
  */
 import type { AssistantProvider } from "./assistant-provider.ts";
+import type { SelectedPlace } from "./document-selection.ts";
 
 export interface ChatMessage {
   id: string;
@@ -12,6 +13,10 @@ export interface ChatMessage {
   text: string;
   /** The words of the document the person had selected. */
   quote?: string;
+  /** Where those words were, when they can be edited. Without it they are only what the message talks about. */
+  place?: ChatPlace;
+  /** In an answer, the proposal it brings (`revisions.ts`). It changes nothing until the person accepts it. */
+  proposal?: string;
   /** When it was written, ISO UTC. */
   at: string;
   /** Who it was sent to, or who answered. */
@@ -24,11 +29,17 @@ export interface ChatMessage {
   answers?: string[];
 }
 
+/** A place with how its field is called («Línea 2»). */
+export interface ChatPlace extends SelectedPlace {
+  name: string;
+}
+
 /** What the page sends. Its id makes a retry after a lost answer the same message. */
 export interface ChatMessageDraft {
   id: string;
   text: string;
   quote?: string;
+  place?: SelectedPlace;
   provider: AssistantProvider;
 }
 

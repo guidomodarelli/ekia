@@ -34,7 +34,7 @@ async function addScript(id: string, extra: object): Promise<Script> {
 }
 async function addMeasured(script: Script, views: number, extra: Outcome = {}): Promise<string> {
   const vid = await addVideo(server);
-  const forecast = { script: script.id, editado_base: script.editado, opening: 1, hypothesis: "Siguen." };
+  const forecast = { script: script.id, editado_base: script.editado, opening: 1, hypothesis: "Siguen.", seen: false };
   expect((await server.json("POST", "/api/forecasts/" + vid, { json: forecast }))[0]).toBe(200);
   await measure(vid, 0, { ...values, views, ...extra });
   return vid;

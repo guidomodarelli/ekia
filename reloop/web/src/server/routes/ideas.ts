@@ -19,7 +19,7 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { ReloopEnv } from "../env.ts";
-import { fail, isPlainObject, jsonBody, sendJson, type ReceivedJson } from "../http.ts";
+import { fail, isPlainObject, jsonBody, objectOrEmpty, sendJson, type ReceivedJson } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
 import {
   MISSING_IDEA,
@@ -42,11 +42,20 @@ import {
   withClaudeReply,
   withConversation,
 } from "../storage/ideas.ts";
-import { signatureOf, confirmRevision, deleteHistory, versionOf } from "../storage/revisions.ts";
+import { answerWithProposal } from "../storage/proposals.ts";
+import { contentOf, signatureOf, confirmRevision, deleteHistory, versionOf } from "../storage/revisions.ts";
 import { NOT_LINKED, linksTo, withoutLinksTo, type IdeaMergeDraft } from "../storage/idea-links.ts";
 import type { AssistantProvider } from "../../comun/assistant-provider.ts";
+import { versionStamp } from "../../comun/document-selection.ts";
 import { waitingFor, type ChatMessage, type ChatMessageDraft } from "../../comun/document-chat.ts";
-import { NOT_A_MESSAGE, askedAgain, chatFor, withPersonMessage, withoutWaiting } from "../storage/document-chat.ts";
+import {
+  NOT_A_MESSAGE,
+  askedAgain,
+  chatFor,
+  withPersonMessage,
+  withoutWaiting,
+  type TalkedDocument,
+} from "../storage/document-chat.ts";
 import { currentProvider, notifyWatch } from "../storage/watch-state.ts";
 
 const NOT_JSON = 'Mandá la idea como un objeto JSON: {"title": "…"}.';
@@ -110,10 +119,21 @@ async function replaceIdea(
   return savedIdea(c, saved, id);
 }
 
+const talked = (idea: Idea): TalkedDocument => ({
+  kind: "ideas",
+  content: contentOf("ideas", idea),
+  stamp: versionStamp("ideas", idea),
+});
+
 /** Changes the conversation about the idea and hands it to Faro while something waits for the chosen assistant. */
-async function converse(c: Context<ReloopEnv>, change: (messages: ChatMessage[], at: string) => ChatMessage[]) {
+async function converse(
+  c: Context<ReloopEnv>,
+  change: (messages: ChatMessage[], at: string, document: TalkedDocument) => ChatMessage[],
+) {
   const at = now();
-  const idea = await replaceIdea(c, (current) => withConversation(current, (messages) => change(messages, at), at));
+  const idea = await replaceIdea(c, (current) =>
+    withConversation(current, (messages) => change(messages, at, talked(current)), at),
+  );
   // with the switch off nothing is recorded: turning it on hands the conversations still waiting
   const provider = await currentProvider(c.env);
   if (waitingFor(idea.messages, provider).length)
@@ -197,16 +217,27 @@ export const ideasRoutes = new Hono<ReloopEnv>()
   })
   .post("/api/ideas/:id/messages", jsonBody<ChatMessageDraft>(), (c) => {
     const sent = receivedBody(c.req.valid("json"), NOT_A_MESSAGE);
-    return converse(c, (messages, at) => withPersonMessage(messages, sent, at));
+    return converse(c, (messages, at, document) => withPersonMessage(messages, sent, at, document));
   })
   .post("/api/ideas/:id/messages/cancel", (c) => converse(c, withoutWaiting))
   .post("/api/ideas/:id/messages/retry", jsonBody<{ provider: AssistantProvider }>(), (c) => {
     const sent = receivedBody(c.req.valid("json"));
     return converse(c, (messages) => askedAgain(messages, sent));
   })
-  .post("/api/ideas/:id/reply", jsonBody<ClaudeReply>(), async (c) =>
-    sendJson(c, await replaceIdea(c, (idea) => withClaudeReply(idea, receivedBody(c.req.valid("json")), now()))),
-  )
+  .post("/api/ideas/:id/reply", jsonBody<ClaudeReply>(), async (c) => {
+    const received = c.req.valid("json");
+    const sent = receivedBody(received);
+    const ideas = await readIdeas(c.env);
+    const idea = ideas[indexOfIdea(ideas, ideaIdParam(c))]!;
+    const live = { kind: "ideas" as const, document: idea, at: idea.updatedAt };
+    const author = signatureOf(c.req).author;
+    return sendJson(
+      c,
+      await answerWithProposal(c.env, live, idea.messages, objectOrEmpty(received), author, (proposal) =>
+        replaceIdea(c, (current) => withClaudeReply(current, sent, now(), proposal)),
+      ),
+    );
+  })
   .post("/api/ideas/:id/merge", jsonBody<IdeaMergeDraft>(), async (c) => {
     const id = ideaIdParam(c);
     const sent = receivedBody(c.req.valid("json"));
