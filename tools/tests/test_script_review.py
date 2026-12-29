@@ -288,8 +288,22 @@ request = json.load(sys.stdin)
 review = request.get("review") or {}
 print(json.dumps({"fingerprint": "huella", "errors": [], "warnings": [],
                   "reading": {"decision": "rewrite", "score": 7.4, "approved": False,
-                              "critique": review.get("critique")}}))
+                              "critique": review.get("critique"), "pendingScores": [], "blind": True,
+                              "source": "Fuente privada", "observations": [
+                                  {"at": "G1", "field": "text", "quote": "Mirá esta foto.", "kind": "error",
+                                   "reason": "La foto no se ve.", "fix": "Mostrala.", "fact": "Dato privado"},
+                                  {"at": "B1", "field": "card", "quote": "Papelera", "kind": "estimate",
+                                   "reason": "Puede cortar el interés.", "fix": "Acortala."}],
+                              "firstImpressions": {"G1": {"understood": "Hay una foto.", "expects": "Encontrarla.",
+                                                          "leave": "Si tarda.", "reader": "Nombre privado"}}}}))
 """
+NOTES = {"observations": [
+    {"at": "G", "opening": 1, "field": "text", "quote": "Mirá esta foto.", "kind": "error",
+     "reason": "La foto no se ve.", "fix": "Mostrala."},
+    {"at": "B1", "field": "card", "quote": "Papelera", "kind": "estimate", "reason": "Puede cortar el interés.",
+     "fix": "Acortala."}],
+    "impressions": {"1": {"understood": "Hay una foto.", "expects": "Encontrarla.", "leave": "Si tarda."}},
+    "blind": True, "missing": []}
 
 
 class ReadingReloop(FakeReloop):
@@ -329,11 +343,18 @@ def test_a_finished_reading_is_kept_with_the_saved_version_without_its_notes(tmp
         assert method == "POST" and path.endswith("/verdicts"), VERDICT
         assert len(body.pop("evidence")) == 64, VERDICT
         assert body == {"fingerprint": "huella", "decision": "rewrite", "score": 7.4, "best": 1, "pace": 2.5,
-                        "editado_base": 13,
+                        "editado_base": 13, **NOTES,
                         "versions": [{"opening": 1, "id": "v-uno"}, {"opening": 2, "id": "v-dos"}]}, VERDICT
         assert "privad" not in str(writes(boundary)), PRIVACY
     finally:
         boundary.stop()
+
+
+def test_a_reading_without_its_passages_is_refused_before_writing(tmp_path, service):
+    install_verifier(tmp_path, READ_CHECK.replace('"pendingScores": [], ', ""))
+    (tmp_path / "review.json").write_text(json.dumps({"critique": {"best": {"at": "G1"}}}), encoding="utf-8")
+    result = run_tool(tmp_path, service, *COMMANDS[0], "--review", "review.json")
+    assert result.returncode == 1 and "incompleta" in result.stderr and writes(service) == [], VERDICT + result.stderr
 
 
 def test_words_edited_right_after_the_save_do_not_receive_the_verdict(tmp_path, service):
