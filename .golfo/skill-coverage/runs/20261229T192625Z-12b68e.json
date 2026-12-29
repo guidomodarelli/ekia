@@ -1,0 +1,163 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/interest-by-passage",
+    "commit": "eacb47802efad086c60b9fee7a38caf0294a3e35",
+    "fingerprint": "sha256:bd3ba2b840fa94a9aef6bff29cdb77cff2ce529f1b2de8603980d619099beff8",
+    "uncommittedFiles": [],
+    "fileCount": 316,
+    "inputCount": 331
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T19:26:25.534Z",
+      "source": "attested",
+      "summary": "Se integraron los controles de Faro y el dictado. Se comprobaron posición tras recarga, atajos, foco y escucha."
+    },
+    {
+      "command": "cd reloop && node node_modules/vitest/vitest.mjs run --maxWorkers=1 tests/app/dictation.test.ts",
+      "durationMs": 1993,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "f1b363b404f7cf6801bb8052f239b46c8648f9d6798f7406d4d73a104610b4c3",
+      "recordedAt": "2026-12-29T19:26:27.643Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T19:26:27.720Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 320 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T19:26:27.877Z",
+  "result": "verified",
+  "runId": "20261229T192625Z-12b68e",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "15 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/dictate-button.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/dictated-box.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/lib/dictation.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/lib/use-dictation.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/copyable-text.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/phrase-review.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-actions.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/install.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/styles.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/view.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/assistant-provider.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/faro-codex.json#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/toaster.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/components/dictate-button.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/dictated-box.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/document-chat/document-chat.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/lib/dictation.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/lib/use-dictation.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/copyable-text.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/phrase-review.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-actions.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/attentive-dock/install.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/attentive-dock/styles.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/attentive-dock/view.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/assistant-provider.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/faro-codex.json (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/ui/toaster.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Se integraron los controles de Faro y el dictado. Se comprobaron posición tras recarga, atajos, foco y escucha.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T19:26:25.378Z",
+  "unitId": "documents.chat"
+}
