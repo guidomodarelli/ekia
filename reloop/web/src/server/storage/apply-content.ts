@@ -103,6 +103,7 @@ export function settleReferences(kind: DocumentKind, id: string, content: Revisi
   const lost: string[] = [];
   if (content.idea_id && !alive.ideas.has(String(content.idea_id))) {
     settled.idea_id = "";
+    delete settled.idea_revision;
     lost.push("El vínculo con la idea de la que salió, porque se borró");
   }
   if (content.episodio_id && !alive.episode(String(content.episodio_id))) {

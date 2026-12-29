@@ -658,6 +658,7 @@ describe("Guiones", () => {
     const IDEA_ID = "aaaaaaaaaaaa";
     const IDEA = {
       id: IDEA_ID,
+      draft: { id: "abc123456789" },
       title: "🤖 Pedido vago vs. pedido claro",
       body:
         "## 💡 La idea\n- Un **pedido vago** contra uno claro\n\n## 🎬 Cómo se vería\n- El vago *come* papas fritas\n" +
@@ -675,6 +676,10 @@ describe("Guiones", () => {
     };
 
     it("loads the composer with the idea as text for a script, and the request carries the idea's id", async () => {
+      routes[`POST /api/history/ideas/${IDEA_ID}?draft=abc123456789`] = {
+        status: 200,
+        body: { number: 1, draftId: "abc123456789" },
+      };
       routes["GET /api/ideas"] = { status: 200, body: { ideas: [IDEA] } };
       const router = mountAt(`/preproduction?idea=${IDEA_ID}`, reloop.baseUrl);
 
@@ -696,7 +701,32 @@ describe("Guiones", () => {
         /^Armame un guion de 25–35 s \(30 de referencia\) con esta idea: Pedido vago vs\. pedido claro\n/,
       );
       expect(jobs.sent[0]!.request).toContain(`Sale de la idea ${IDEA_ID} de la página Ideas.`);
+      expect(jobs.sent[0]!.request, `ERROR: falta el borrador confirmado. ${REQUEST_GUIDE}`).toContain(
+        "idea_draft: abc123456789",
+      );
       expect(screen.queryByText(/Desde la idea/)).toBeNull();
+    });
+
+    it("conserva el pedido si ya no puede confirmar la versión de la idea", async () => {
+      const guide =
+        "ERROR: se perdió el pedido o salió con otra idea. POR QUÉ: cambió el borrador en otra pestaña. CÓMO: revisá submitIdea en preproduction-page.tsx.";
+      routes["GET /api/ideas"] = { status: 200, body: { ideas: [IDEA] } };
+      routes[`POST /api/history/ideas/${IDEA_ID}?draft=abc123456789`] = {
+        status: 409,
+        body: { error: "La idea cambió." },
+      };
+      mountAt(`/preproduction?idea=${IDEA_ID}`, reloop.baseUrl);
+      await screen.findByText(/Desde la idea/);
+      const field = screen.getByRole("textbox", { name: "Tu idea" }) as HTMLTextAreaElement;
+      const text = field.value + " Una corrección mía.";
+      fireEvent.change(field, { target: { value: text } });
+      fireEvent.click(screen.getByRole("button", { name: "Pedírselo a Faro" }));
+      expect(
+        await screen.findByText(/No se pudo confirmar la idea de origen.*La idea cambió/),
+        `${guide}`,
+      ).toBeTruthy();
+      expect(field.value, `${guide}`).toBe(text);
+      expect(jobs.sent, `${guide}`).toHaveLength(0);
     });
 
     it("says so when the idea is not there any more, and leaves the composer as it was", async () => {

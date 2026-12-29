@@ -72,7 +72,7 @@ TASKS = {
                "Antes de ofrecer un gancho contrastá su promesa con la frase o toma que la cumple. "
                "Distinguí los ejemplos de los casos documentados. Si hay revisión local, antes de guardar o sumar "
                "un gancho usá --check y --review según esa guía. Resolvé los avisos y conservá la revisión en privado. "
-               "Un guion nuevo se guarda con preproduction.py save, con el idea_id o el episodio_id si el pedido dice de cuál sale. Para lo que quede sin elegir, "
+               "Un guion nuevo se guarda con preproduction.py save, con el idea_id y su idea_draft exacto cuando figuren en el pedido, o el episodio_id si sale de una serie. Para lo que quede sin elegir, "
                "aplicá «elegí vos» a la intención, el formato, el gancho y el cierre. Explicá la recomendación en una línea. "
                "Si en resources hay un guion, leelo con preproduction.py show. Otra versión es un guion nuevo con la misma intención, "
                "formato, pedido y segundos, sin volver a preguntarlos. Otro gancho se suma con preproduction.py hook. Para editar solo la descripción o los recursos "

@@ -255,12 +255,13 @@ const decisionLines = ({ intent, shape }: ScriptChoices): string =>
 
 /** What a script is made from when it does not come from the composer's own idea: an idea of the Ideas page or an episode of a series. */
 export type ScriptOrigin =
-  { kind: "idea"; id: string; title: string } | { kind: "episode"; id: string; title: string; seriesTitle: string };
+  | { kind: "idea"; id: string; title: string; draft?: string }
+  | { kind: "episode"; id: string; title: string; seriesTitle: string };
 
 /** The line of the request with the id of what the script comes from, so the script keeps it. */
 const originLine = (origin: ScriptOrigin): string =>
   origin.kind === "idea"
-    ? `Sale de la idea ${origin.id} de la página Ideas.`
+    ? `Sale de la idea ${origin.id} de la página Ideas.${origin.draft ? `\nidea_draft: ${origin.draft}` : ""}`
     : `Sale del episodio ${origin.id} de la serie «${origin.seriesTitle}» de la página Series.`;
 
 /**

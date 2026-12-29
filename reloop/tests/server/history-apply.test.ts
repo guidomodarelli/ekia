@@ -80,6 +80,20 @@ async function sevenVersions(id: string): Promise<void> {
 }
 
 describe("Restaurar una versión", () => {
+  it("recupera la versión de la idea junto al vínculo en una restauración parcial", async () => {
+    const id = nextId();
+    const original = await send<Idea>("POST", "/api/ideas", { title: "La hora" });
+    await send("POST", "/api/history/ideas/" + original.id);
+    await save(id, { idea_id: original.id, idea_draft: original.draft!.id });
+    const next = await send<Idea>("POST", "/api/ideas", { title: "El día" });
+    await save(id, { idea_id: next.id });
+    const { document } = await applied("scripts/" + id, { revision: 1 }, [{ field: "idea_id" }]);
+    expect(
+      [document.idea_id, document.idea_revision],
+      "ERROR: se recuperó un vínculo incompleto. POR QUÉ: el número pertenece a una sola idea. CÓMO: agrupá ambos datos en document-pieces.ts.",
+    ).toEqual([original.id, 1]);
+  });
+
   it("restaura la 2 desde la 7 como versión 8 y conserva las del medio", async () => {
     const id = nextId();
     await sevenVersions(id);

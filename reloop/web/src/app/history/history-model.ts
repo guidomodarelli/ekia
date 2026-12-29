@@ -88,6 +88,7 @@ export function valueText(value: unknown): string {
   if (typeof value === "boolean") return value ? "Sí" : "No";
   if (Array.isArray(value)) return value.length ? value.map(valueText).join(", ") : "Vacío";
   if (typeof value !== "object") return VALUE_NAMES[String(value)] ?? String(value).replaceAll("_", " ");
+  if ("idea_id" in value && "idea_revision" in value) return `${value.idea_id} · V${value.idea_revision}`;
   const parts = Object.entries(value)
     .filter(([key, entry]) => key !== "id" && entry !== null && entry !== "" && entry !== undefined)
     .map(([, entry]) => valueText(entry))

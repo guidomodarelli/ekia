@@ -20,7 +20,7 @@ import {
   sendJsonStatus,
 } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
-import { signatureOf, confirmRevision, deleteHistory } from "../storage/revisions.ts";
+import { signatureOf, confirmRevision, deleteHistory, revisionOfDraft } from "../storage/revisions.ts";
 import { missingScriptIdea, readIdeas, startIdeaForScript } from "../storage/ideas.ts";
 import { episodeExists } from "../storage/series.ts";
 import {
@@ -301,11 +301,19 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     if (sentIdea && !(await readIdeas(c.env)).some((idea) => idea.id === sentIdea)) {
       fail(404, missingScriptIdea(sentIdea));
     }
+    const source =
+      sentIdea &&
+      sentIdea !== existing?.idea_id &&
+      isPlainObject(body) &&
+      typeof body.idea_draft === "string" &&
+      body.idea_draft
+        ? await revisionOfDraft(c.env, "ideas", sentIdea, body.idea_draft)
+        : null;
     if (checkedStyle) {
       await writeDocument(c.env, key, checkedStyle);
       return sendJson(c, checkedStyle);
     }
-    const saved = await changeScript(c.env, id, (current) => newScript(body, id, current), signature);
+    const saved = await changeScript(c.env, id, (current) => newScript(body, id, current, source?.number), signature);
     // what Claude sends is a whole version; what the page saves by itself is still the person's draft
     if (signature.author === "claude") await confirmRevision(c.env, "scripts", saved, savedAt(saved));
     // Un rechazo al reintentar la escritura no debe marcar una idea como empezada.

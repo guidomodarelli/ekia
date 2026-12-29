@@ -80,7 +80,7 @@ export function IdeaRow({
   onEdit: () => void;
   onChat: () => void;
   /** Opens the versions of the idea. */
-  onVersions: () => void;
+  onVersions: (revision?: number) => void;
   onCancelEdit: () => void;
   onSave: SaveIdea;
   onStatusChange: (status: IdeaStatus) => void;
@@ -139,7 +139,7 @@ export function IdeaRow({
                 id={ideaVersionsId(idea.id)}
                 label={`Versiones de «${name}»`}
                 icon={<History className="size-4" />}
-                onClick={onVersions}
+                onClick={() => onVersions()}
               />
               <IconButton label={`Borrar «${name}»`} icon={<Trash2 className="size-4" />} onClick={onDelete} />
             </div>
@@ -187,6 +187,13 @@ export function IdeaRow({
                 >
                   {plainTextOf(script.titulo)}
                 </Link>
+                {script.idea_revision ? (
+                  <Button variant="link" size="sm" onClick={() => onVersions(script.idea_revision)}>
+                    Comparar con la V{script.idea_revision} de la idea
+                  </Button>
+                ) : (
+                  <span>Versión de origen no disponible</span>
+                )}
               </p>
               <LinkedInterest id={script.id} />
             </div>

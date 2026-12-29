@@ -337,9 +337,16 @@ Convenciones:
   «Relacionada con: …» como links que llevan a esa idea (si el filtro la esconde, pasa a «Todas» y la resalta), con ✕
   para quitarlas, y la nota de lo que Claude sumó con las palabras de la persona plegadas. «Crear guion» lleva a
   `/preproduction?idea=<id>`: Guiones lee la idea de la API, la pone en el compositor como texto para un guion
-  (`ideaAsScriptIdea`: título y detalle sin Markdown y sin «Preguntas para vos»), saca el id de la dirección y el pedido
-  lleva el id para que el guion lo guarde (`idea_id`); la fila muestra «Guion: …» con el link. Una idea puede
-  tener varios guiones; hasta que llega la lista de guiones, la fila no muestra ni el guion ni «Crear guion».
+  (`ideaAsScriptIdea`: título y detalle sin Markdown y sin «Preguntas para vos»), saca el id de la dirección y confirma el
+  borrador al enviar con `POST /api/history/ideas/<id>?draft=<borrador>`. Si otra pestaña lo reemplazó antes de
+  confirmarlo y no quedó en el historial, el formulario conserva el pedido y avisa cómo volver a la idea.
+  Faro recibe `idea_id` e `idea_draft`. El servidor busca el borrador en las versiones de esa idea y guarda
+  `idea_revision` en el guion. Los reintentos para la misma idea conservan ese origen aunque llegue otra versión.
+  Junto al enlace de cada guion se puede comparar la versión de origen con la actual. Si falta el dato comprobable,
+  aparece «Versión de origen no disponible». Una idea puede tener varios guiones.
+  Al reutilizar el texto desde Resumen, se recupera el origen del guion abierto. Si quedó otro pedido sin enviar,
+  se puede cancelar el reemplazo y conservarlo.
+  Hasta que llega la lista de guiones, la fila no muestra ni el guion ni «Crear guion».
 - **Pausas** (`components/pause-review.tsx`, con su lógica en `lib/pause-review.ts` y la API en `api/queries/pauses.ts`):
   las pausas entre palabras que midió `cut.py` y las marcas de la persona y de Claude (`pauses/<vid>.json`, servidor en
   `server/routes/pauses.ts` y `server/storage/pauses.ts`, con la forma de los archivos de slate). La misma lista va en la

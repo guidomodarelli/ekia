@@ -628,6 +628,40 @@ describe("a script made from an idea («Crear guion» on Ideas)", () => {
   const ideaStatus = async (id: string) =>
     (await linked.json<{ ideas: IdeaRow[] }>("GET", "/api/ideas"))[1].ideas.find((idea) => idea.id === id)?.status;
 
+  it("conserva la versión de la idea del pedido aunque la editen antes de guardar", async () => {
+    const guide =
+      "ERROR: se atribuyó otra versión de origen. POR QUÉ: una edición posterior no debe mover el vínculo. CÓMO: revisá revisionOfDraft en routes/preproduction.ts y el alta en storage/preproduction.ts.";
+    const [, idea] = await linked.json<{ id: string; draft: { id: string } }>("POST", "/api/ideas", {
+      json: { title: "La cita", body: "El lunes." },
+    });
+    const history = "/api/history/ideas/" + idea.id;
+    const first = idea.draft.id;
+    const [status, pinned] = await linked.json<{ number: number }>("POST", history + "?draft=" + first);
+    expect([status, pinned.number], `${guide}`).toEqual([200, 1]);
+    const [, changed] = await linked.json<{ draft: { id: string } }>("PATCH", "/api/ideas/" + idea.id, {
+      json: { body: "El martes.", version: first },
+    });
+    expect((await linked.json("POST", history + "?draft=123456789abc"))[0], `${guide}`).toBe(409);
+    expect((await linked.json("POST", history + "?draft=" + first))[0], `${guide}`).toBe(200);
+    const save = (id: string, draft?: string) =>
+      linked.json<{ idea_revision?: number }>("PUT", "/api/preproduction/scripts/" + id, {
+        json: { ...script, idea_id: idea.id, idea_draft: draft, idea_revision: 99 },
+      });
+    const id = "20261229-123451";
+    expect((await save(id, first))[1].idea_revision, `${guide}`).toBe(1);
+    await linked.json("POST", history + "?draft=" + changed.draft.id);
+    expect((await save(id, changed.draft.id))[1].idea_revision, `${guide}`).toBe(1);
+    expect((await save(id))[1].idea_revision, `${guide}`).toBe(1);
+    expect((await save("20261229-123452", "123456789abc"))[1].idea_revision, `${guide}`).toBeUndefined();
+    expect((await save("20261229-123453"))[1].idea_revision, `${guide}`).toBeUndefined();
+    expect((await save("20261229-123454", changed.draft.id))[1].idea_revision, `${guide}`).toBe(2);
+    const [, list] = await linked.json<{ guiones: { id: string; idea_revision?: number }[] }>(
+      "GET",
+      "/api/preproduction",
+    );
+    expect(list.guiones.find((row) => row.id === id)?.idea_revision, `${guide}`).toBe(1);
+  });
+
   it("remembers the idea it came from, lists it, and puts a new idea «doing»", async () => {
     const idea = await newIdea();
     const [saved, body] = await linked.json<Script & { idea_id: string }>(

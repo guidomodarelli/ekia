@@ -285,6 +285,13 @@ export const historyRoutes = new Hono<ReloopEnv>()
   })
   .post("/api/history/:kind/:id", async (c) => {
     const { kind, document, at } = await liveDocument(c);
+    // Crear guion lleva el borrador que se mostró al abrir el formulario, incluso si otra pestaña avanzó.
+    const draft = c.req.query("draft");
+    if (kind === "ideas" && draft !== undefined && draft !== versionOf(document)) {
+      const pinned = await revisionOfDraft(c.env, kind, document.id, draft);
+      if (!pinned) fail(409, "La idea cambió. Volvé a abrirla desde Ideas para elegir el texto de origen.");
+      return sendJson(c, pinned);
+    }
     return sendJson(c, await confirmRevision(c.env, kind, document, at));
   })
   .post("/api/history/:kind/:id/apply", jsonBody<ApplyRequest>(), async (c) => {
