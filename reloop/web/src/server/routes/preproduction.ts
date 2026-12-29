@@ -52,15 +52,23 @@ import {
   storeScriptFile,
 } from "../storage/script-files.ts";
 import { cutsOf } from "../storage/forecasts.ts";
-import { checkedVerdict, deleteVerdicts, saveVerdict, verdictsOf, versionsOf } from "../storage/script-verdicts.ts";
-import type { VerdictRequest } from "../../comun/script-verdicts.ts";
+import {
+  checkedVerdict,
+  deleteVerdicts,
+  readText,
+  readAtOf,
+  saveVerdict,
+  scriptOfDraft,
+  verdictsOf,
+  versionsOf,
+} from "../storage/script-verdicts.ts";
+import type { KeptVerdict, VerdictRequest } from "../../comun/script-verdicts.ts";
 import type { SignalsRequest } from "../../comun/script-signals.ts";
+import { DEFAULT_PACE, PACE_KEY } from "../storage/speaking-pace.ts";
 import { checkedSignals, deleteSignals, saveSignals } from "../storage/script-signals.ts";
 
-const PACE_KEY = "preproduction/pace.json";
 /** Deleted scripts wait this long in the trash. */
 const TRASH_SECONDS = 7 * 86400;
-const DEFAULT_PACE = 2.7;
 const MISSING_SCRIPT = "Ese guion no existe (¿lo borraste?)";
 
 const readDocument = async <T>(env: Bindings, key: string): Promise<T | null> => {
@@ -215,15 +223,20 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
   .get("/api/preproduction/scripts/:id/verdicts", async (c) => {
     const script = await readDocument<Script>(c.env, keyOf("scripts", scriptIdOf(c)));
     if (!script) fail(404, MISSING_SCRIPT);
-    return sendJson(c, await verdictsOf(c.env, script));
+    // with `draft`, the versions of the text that was saved then: someone may have edited it since
+    const draft = c.req.query("draft");
+    return sendJson(c, await verdictsOf(c.env, draft ? await scriptOfDraft(c.env, script, draft) : script));
   })
   .post("/api/preproduction/scripts/:id/verdicts", jsonBody<VerdictRequest>(), async (c) => {
     const id = scriptIdOf(c);
     const script = await readDocument<Script>(c.env, keyOf("scripts", id));
     if (!script) fail(404, MISSING_SCRIPT);
-    const verdict = checkedVerdict(parsedOrThrow(c.req.valid("json")), script, await versionsOf(script));
-    const revision = await confirmRevision(c.env, "scripts", script, savedAt(script));
-    return sendJson(c, await saveVerdict(c.env, id, verdict, revision.number));
+    const sent = parsedOrThrow(c.req.valid("json"));
+    const read = await readText(c.env, script, sent);
+    const verdict = checkedVerdict(sent, read.versions);
+    const revision = read.revision ?? (await confirmRevision(c.env, "scripts", script, savedAt(script)));
+    const saved = await saveVerdict(c.env, id, verdict, revision.number, readAtOf(sent) ?? read.revision?.at ?? null);
+    return sendJson(c, { ...saved, late: read.revision !== null } satisfies KeptVerdict);
   })
   // what the kit suggests cutting in the version it just saved
   .post("/api/preproduction/scripts/:id/signals", jsonBody<SignalsRequest>(), async (c) => {

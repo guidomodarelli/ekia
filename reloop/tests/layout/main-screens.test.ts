@@ -757,6 +757,13 @@ it("reordena ganchos y cierres desde el texto, permite deshacer y conserva el or
     .toBe(true);
   await second.fill("Otra apertura");
   await page.keyboard.press("Enter");
+  // nothing can be moved while that text is being saved
+  await expect
+    .poll(async () => (await (await page.request.get(url)).json()).variantes[0].dice, { message: issue })
+    .toBe("Otra apertura");
+  await expect
+    .poll(() => page.getByRole("button", { name: "Copiar guion" }).isDisabled(), { message: issue })
+    .toBe(false);
   await second.dragTo(first, { sourcePosition: { x: 10, y: 12 }, targetPosition: { x: 8, y: 2 } });
   await expect.poll(() => first.innerText(), { message: issue }).toBe("Otra apertura");
   const closing = page.getByRole("textbox", { name: "Cierre", exact: true });
