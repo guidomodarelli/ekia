@@ -1,0 +1,182 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/partial-acceptance",
+    "commit": "24809fe7f09ee17d7263cccdd52e983c38805903",
+    "fingerprint": "sha256:cfe65e8f9018a199eabb97aa058b4a8e1c4148adcc0bb7f71cf96a3e58a0090a",
+    "uncommittedFiles": [],
+    "fileCount": 154,
+    "inputCount": 164
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T12:53:13.347Z",
+      "source": "attested",
+      "summary": "Los cambios con el mismo dato se avisan juntos, también en el título."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/linked-changes.test.ts tests/layout/document-history.test.ts",
+      "durationMs": 23150,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "835f491dcc84e3bbb3dccf580adbd2d12ba11a7a45f451d3a34f93bc2dc8f1ae",
+      "recordedAt": "2026-12-29T12:53:36.569Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T12:53:36.633Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T12:53:36.737Z",
+  "result": "verified",
+  "runId": "20261229T125313Z-67a01b",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "18 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/linked-changes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/forecasts.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/outcomes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/references.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/app.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/asset-readers.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/catalog.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/production/publication-state.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/publications.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/routes/forecasts.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/outcomes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/preproduction.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/forecasts.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/outcome-captures.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/outcomes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/references.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/video-meta.ts#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/history/linked-changes.ts (whole file)",
+      "reloop/web/src/comun/forecasts.ts (whole file)",
+      "reloop/web/src/comun/outcomes.ts (whole file)",
+      "reloop/web/src/comun/references.ts (whole file)",
+      "reloop/web/src/server/app.ts (whole file)",
+      "reloop/web/src/server/production/asset-readers.ts (whole file)",
+      "reloop/web/src/server/production/catalog.ts (whole file)",
+      "reloop/web/src/server/production/publication-state.ts (whole file)",
+      "reloop/web/src/server/production/publications.ts (whole file)",
+      "reloop/web/src/server/routes/forecasts.ts (whole file)",
+      "reloop/web/src/server/routes/outcomes.ts (whole file)",
+      "reloop/web/src/server/routes/preproduction.ts (whole file)",
+      "reloop/web/src/server/storage/forecasts.ts (whole file)",
+      "reloop/web/src/server/storage/outcome-captures.ts (whole file)",
+      "reloop/web/src/server/storage/outcomes.ts (whole file)",
+      "reloop/web/src/server/storage/references.ts (whole file)",
+      "reloop/web/src/server/storage/script-verdicts.ts (whole file)",
+      "reloop/web/src/server/storage/video-meta.ts (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Los cambios con el mismo dato se avisan juntos, también en el título.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T12:53:13.281Z",
+  "unitId": "documents.versions"
+}
