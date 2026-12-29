@@ -158,6 +158,17 @@ describe.each(Object.entries(BROWSERS))("Frase por frase en %s", (_name, engine)
         const spare = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
         expect(spare, `${issue}`).toBeLessThanOrEqual(0);
         if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/form-${viewport.width}.png` });
+        for (const action of ["Cargar otra medición", "Corregir la última"]) {
+          await dialog.getByRole("button", { name: action }).press("Enter");
+          await dialog.getByRole("button", { name: "Cancelar" }).press("Enter");
+          await dialog.getByRole("button", { name: action }).waitFor();
+          expect(
+            await dialog
+              .getByRole("textbox", { name: "Qué cambiar" })
+              .evaluateAll((fields) => fields.map((field) => (field as HTMLTextAreaElement).value)),
+            `ERROR: se perdió la prueba al cancelar «${action}». POR QUÉ: editar los números no descarta el texto. CÓMO: revisá outcome-dialog.tsx.`,
+          ).toEqual(["Solo la primera frase."]);
+        }
         const changed = await page.request.put(`${app.url}/api/outcomes/${vid}`, {
           data: { revision: 1, values: { platform: "instagram", retentionBySecond: [91, 87, 84, 81] } },
         });
