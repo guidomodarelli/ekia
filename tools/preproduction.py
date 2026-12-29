@@ -173,7 +173,7 @@ from editorial.narrative import review_script
 from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, opening_times
 from editorial.reel_context import PRIVATE_FIELDS, context_path, private_fields, publication_context, save_context
 import script_batch
-from script_review import ScriptReviewError, add_review_options, reading_basis, verify_script
+from script_review import ScriptReviewError, add_review_options, reading_basis, verify_caption, verify_script
 
 DATA_DIR = os.path.join(ff.EDITORIAL_DATA, "preproduction")
 STYLES_DIR = os.path.join(DATA_DIR, "styles")
@@ -1324,6 +1324,11 @@ def save_recording(gid, path):
     stored = stored_script(gid)
     if stored is None:
         sys.exit(f"✗ No hay un guion con el id {gid}: «recording» solo completa uno que ya está guardado (mirá los ids con «list», o creá el guion con «save»).")
+    if edit.get("descripcion"):
+        try:
+            verify_caption(work_folder(), gid, edit["descripcion"])
+        except ScriptReviewError as error:
+            raise SystemExit(str(error)) from error
     if isinstance(edit.get("recursos"), dict) and isinstance(edit["recursos"].get("archivos"), list):
         upload_resource_files(gid, edit, files)
     d = post_script_edit(gid, stored, edit, "recording")

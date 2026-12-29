@@ -156,3 +156,20 @@ def verify_script(work_folder, script, openings, pace, notices, review_path, che
     for warning in report["warnings"]:
         console.status("warn", warning)
     return review, verdict
+
+
+def verify_caption(work_folder, document_id, caption):
+    """A recording edit has no review file. Personal exceptions require a full reviewed save."""
+    try:
+        verifier = _verifier(work_folder, False)
+        if verifier is None:
+            return
+        owner = document_chats.preferences_of("scripts", document_id)["owner"]
+        report = _report(verifier, {"caption": caption, "profile": owner, "documentId": document_id})
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+        raise ScriptReviewError(f"No pude revisar la descripción. {error}") from error
+    if report["errors"]:
+        raise ScriptReviewError("No guardé la descripción. Revisá el guion con save y --review.\n"
+                                + "\n".join(report["errors"]))
+    for warning in report["warnings"]:
+        Console().status("warn", warning)
