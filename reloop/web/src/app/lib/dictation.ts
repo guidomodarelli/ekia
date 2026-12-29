@@ -155,8 +155,7 @@ export function createDictation(options: DictationOptions): Dictation {
     // the last one is still being written
     if (session || (current.canStart && !current.canStart())) return;
     const target = current.target();
-    const before = target.read();
-    const own = { target, before, asking: true };
+    const own = { target, before: "", asking: true };
     const cancelled = (): boolean => session !== own;
     session = own;
     wroteText = false;
@@ -185,6 +184,8 @@ export function createDictation(options: DictationOptions): Dictation {
       return;
     }
     own.asking = false;
+    const before = target.read();
+    own.before = before;
     const base = before ? before.replace(/\s*$/, " ") : "";
     active = true;
     setRecording(true);

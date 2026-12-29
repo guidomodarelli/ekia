@@ -580,7 +580,7 @@ describe("the ideas page", () => {
       fireEvent.click(within(chat()).getByRole("button", { name: "Mandar" }));
 
       expect((await within(chat()).findByRole("alert")).textContent).toBe(
-        "No se pudo mandar el mensaje: No pude guardar",
+        "No se pudo confirmar el envío: No pude guardar",
       );
       expect(messageBox().value).toBe("un mensaje que no se pierde");
 

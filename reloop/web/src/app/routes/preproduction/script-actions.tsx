@@ -1,5 +1,4 @@
 /** Acciones inmediatas del guion y menú de operaciones secundarias. */
-import type { ReactNode } from "react";
 import { History, ListChecks, Copy, CircleCheck, MessageSquare, Ellipsis, Layers3, RefreshCw } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../../ui/popover.tsx";
@@ -37,7 +36,6 @@ export function ScriptActions({
   onScale,
   onDelete,
   related,
-  listen,
 }: {
   recorded: boolean;
   reviewing: boolean;
@@ -58,8 +56,6 @@ export function ScriptActions({
   onDelete: () => void;
   /** Opens what goes with the script. Absent where there is no local workspace. */
   related: { resource: string; open: () => void } | undefined;
-  /** «Escuchar», for a script that someone says. */
-  listen: ReactNode;
 }) {
   const scaleLabel = hasProject ? "Abrir variantes" : "Crear variantes";
   const scaleIsNext = !reviewing && (recorded || hasProject);
@@ -98,7 +94,6 @@ export function ScriptActions({
           <CircleCheck aria-hidden="true" /> Ya lo grabé
         </Button>
       )}
-      {spoken ? listen : null}
       {showReader ? (
         <Tooltip label="Leé con desplazamiento automático o escuchá cada frase" side="bottom">
           <Button

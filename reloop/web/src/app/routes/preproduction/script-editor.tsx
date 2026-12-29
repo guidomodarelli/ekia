@@ -971,7 +971,6 @@ export function ScriptEditor({
         />
         <ScriptActions
           spoken={!shortText}
-          listen={listen}
           recorded={recorded}
           hasProject={projectId !== null}
           online={online}
@@ -994,11 +993,14 @@ export function ScriptEditor({
       </header>
       <ScriptAside
         versions={
-          <ScriptVersions
-            label={versionsLabel}
-            disabled={!online || changingStatus || moving || afterSave?.action === "versions"}
-            open={() => setAfterSave({ action: "versions", failures: saving.current.failures })}
-          />
+          <>
+            {!shortText ? listen : null}
+            <ScriptVersions
+              label={versionsLabel}
+              disabled={!online || changingStatus || moving || afterSave?.action === "versions"}
+              open={() => setAfterSave({ action: "versions", failures: saving.current.failures })}
+            />
+          </>
         }
         status={status}
         intencion={decisions.intencion}

@@ -49,6 +49,24 @@ const settle = async (): Promise<void> => {
 };
 
 describe("dictation", () => {
+  it("conserva lo escrito mientras se habilita el micrófono al dictar y cancelar", async () => {
+    microphone = installFakeMicrophone();
+    let text = "Borrador";
+    const page = dictationOver(text, {
+      target: () => ({ read: () => text, write: (written) => void (text = written) }),
+    });
+    const opening = page.dictation.toggle();
+    text += " con cambios";
+    await opening;
+    microphone.recognitions[0]!.hear("y dictado");
+    const issue =
+      "ERROR: El dictado perdió el borrador. POR QUÉ: se escribió durante el permiso. CÓMO: leé el campo al recibir el micrófono.";
+    expect(text, `${issue}`).toBe("Borrador con cambios y dictado");
+    page.dictation.cancel();
+    await settle();
+    expect(text, `${issue}`).toBe("Borrador con cambios");
+  });
+
   it("writes live after what was already written and does not send the audio to Reloop", async () => {
     microphone = installFakeMicrophone();
     const page = dictationOver("Ojo con");

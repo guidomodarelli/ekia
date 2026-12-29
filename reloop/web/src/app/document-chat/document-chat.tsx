@@ -467,11 +467,12 @@ export function DocumentChat({
    */
   async function send(
     text: string,
-    mode = draft.mode,
+    chosenMode?: ChatDraft["mode"],
     before?: () => Promise<unknown>,
     elsewhere = false,
   ): Promise<boolean> {
     if (!provider || pending) return false;
+    const mode = chosenMode === undefined ? draft.mode : chosenMode;
     const { attempt } = draft;
     const { quote, place } = readsEverything(mode) ? { quote: "", place: undefined } : draft;
     const same = attempt?.text === text && attempt.quote === quote && attempt.mode === mode;
