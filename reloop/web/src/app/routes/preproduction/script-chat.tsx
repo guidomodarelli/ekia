@@ -1,17 +1,46 @@
 /** The chat about the open script. Talking does not change the script or make a version. */
+import { useEffect, type RefObject } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ChatMessage } from "../../../comun/document-chat.ts";
 import { useApi } from "../../api/api-context.tsx";
 import { scriptChatKey, scriptChatQuery } from "../../api/queries/document-chat.ts";
-import { DocumentChat } from "../../document-chat/document-chat.tsx";
+import { historyKeys } from "../../history/history-queries.ts";
+import { DocumentChat, type ChatProposals } from "../../document-chat/document-chat.tsx";
 import { SCRIPT_SECTION_ID } from "./script-editor.tsx";
 
-export function ScriptChat({ id, title, version }: { id: string; title: string; version: string }) {
+export function ScriptChat({
+  id,
+  title,
+  version,
+  stamp,
+  proposals,
+  settledRef,
+}: {
+  id: string;
+  title: string;
+  version: string;
+  stamp: string;
+  proposals: ChatProposals;
+  /** Waits for what the person has just written in the script. */
+  settledRef: RefObject<(() => Promise<unknown>) | null>;
+}) {
   const api = useApi();
   const queryClient = useQueryClient();
   const conversation = useQuery(scriptChatQuery(api, id));
   const route = api.rpc.api.preproduction.scripts[":id"].chat;
   const param = { id };
+
+  const lastProposal = conversation.data?.filter(({ proposal }) => proposal).at(-1)?.proposal;
+  useEffect(() => {
+    if (lastProposal) void queryClient.invalidateQueries({ queryKey: historyKeys.list({ kind: "scripts", id }) });
+  }, [queryClient, id, lastProposal]);
+
+  /** The words that were selected have to be in the script Reloop has: a tap on a button may not leave the line. */
+  async function saved(): Promise<void> {
+    const line = document.activeElement;
+    if (line instanceof HTMLElement && document.getElementById(SCRIPT_SECTION_ID)?.contains(line)) line.blur();
+    await settledRef.current?.();
+  }
 
   /** What Reloop answers is newer than any read already on its way. */
   async function changed(answer: Promise<{ messages: ChatMessage[] }>): Promise<void> {
@@ -26,12 +55,17 @@ export function ScriptChat({ id, title, version }: { id: string; title: string; 
       title={title}
       version={version}
       regionId={SCRIPT_SECTION_ID}
+      openText={{ stamp }}
+      proposals={proposals}
       messages={conversation.data}
       loadError={conversation.error}
       controlKey
       boxId="script-chat-message"
       actions={{
-        send: (json) => changed(api.call(route.$post({ param, json }))),
+        send: async (json) => {
+          await saved();
+          await changed(api.call(route.$post({ param, json })));
+        },
         cancel: () => changed(api.call(route.cancel.$post({ param }))),
         askAgain: (provider) => changed(api.call(route.retry.$post({ param, json: { provider } }))),
         refresh: () => void conversation.refetch(),

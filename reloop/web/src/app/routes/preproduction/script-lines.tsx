@@ -7,6 +7,7 @@ import { cn } from "cn";
 import { Video } from "lucide-react";
 import { Button } from "../../../ui/button.tsx";
 import { Tooltip } from "../../../ui/tooltip.tsx";
+import { CHAT_FIELD_ATTRIBUTE } from "../../document-chat/selection-place.ts";
 import { scriptHtml } from "./script-text.ts";
 
 /** Enter leaves the line (a line is one sentence block; the save happens on leaving). */
@@ -37,6 +38,7 @@ export const UNDER_FIRST_COLUMN = "pl-11 sm:pl-14";
 /** An editable line: its name, its first HTML and what to do as the person types and leaves. */
 export function EditableLine({
   label,
+  field,
   html,
   placeholder,
   className,
@@ -45,6 +47,8 @@ export function EditableLine({
   onLeave,
 }: {
   label: string;
+  /** Its id in the document, for what is selected in it (`document-selection.ts`). */
+  field: string;
   html: string;
   placeholder?: string;
   className?: string;
@@ -61,6 +65,7 @@ export function EditableLine({
       spellCheck={false}
       role="textbox"
       aria-label={label}
+      {...{ [CHAT_FIELD_ATTRIBUTE]: field }}
       data-placeholder={placeholder}
       dangerouslySetInnerHTML={{ __html: scriptHtml(html) }}
       onInput={onInput}

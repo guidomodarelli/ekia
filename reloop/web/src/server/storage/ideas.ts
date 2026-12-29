@@ -11,7 +11,7 @@ import { isContentId as isIdeaId, newContentId as newIdeaId } from "../../comun/
 import type { DraftStamp } from "../../comun/revisions.ts";
 import type { ChatMessage } from "../../comun/document-chat.ts";
 import type { Bindings } from "../env.ts";
-import { cleanMessage, withReply } from "./document-chat.ts";
+import { answeredBy, cleanMessage, withReply, type ChatReply } from "./document-chat.ts";
 import { trackChange, type Signature } from "./revisions.ts";
 import { fail, isPlainObject } from "../http.ts";
 import {
@@ -67,11 +67,7 @@ export interface Idea {
  * What `POST /api/ideas/:id/reply` takes (Claude with `ideas.py reply`): its answer for the person and, optionally, the
  * idea's new title, detail and tags, applied in the same step.
  */
-export interface ClaudeReply extends Partial<Omit<IdeaDraft, "status">> {
-  message: string;
-  /** The last message Claude had read. */
-  answers: string;
-}
+export type ClaudeReply = ChatReply & Partial<Omit<IdeaDraft, "status">>;
 
 /** An organized idea for `POST /api/ideas` (Claude with `ideas.py add`): only the title is required. */
 export interface IdeaDraft {
@@ -107,6 +103,8 @@ const RAW_OR_TITLE =
   "Mandá title (una idea ya ordenada) o raw (lo que dijo la persona, para que Claude la ordene), no los dos.";
 export const ALREADY_ORGANIZED = "Esa idea ya está ordenada: cambiala con ideas.py edit.";
 const TAGS_NOT_A_LIST = 'Las etiquetas (tags) van como una lista de textos: ["público", "reels"].';
+const ONLY_THE_SELECTION =
+  "Eligió un fragmento: proponé el texto nuevo con replace. El título, el texto y las etiquetas no se cambian así.";
 const STILL_RAW = "Esa idea todavía no está ordenada: Faro la ordena primero y después le podés pedir cambios.";
 
 export { isIdeaId, newIdeaId };
@@ -317,9 +315,15 @@ export function withConversation(idea: Idea, change: (messages: ChatMessage[]) =
  * @throws an ApiFailure 409 when that message no longer waits, 400 for a missing message or a wrong field (nothing
  *   changes).
  */
-export function withClaudeReply(idea: Idea, body: unknown, now: string): Idea {
+export function withClaudeReply(idea: Idea, body: unknown, now: string, proposal?: string): Idea {
   const sent = sentObject(body);
-  const messages = withReply(idea.messages, sent, now);
+  const messages = withReply(idea.messages, sent, now, proposal);
+  // who selected some words asked about them: the rest of the idea is not touched
+  if (
+    answeredBy(idea.messages, messages.at(-1)!).some(({ place }) => place) &&
+    ["title", "body", "tags"].some((field) => Object.hasOwn(sent, field))
+  )
+    fail(400, ONLY_THE_SELECTION);
   return {
     ...idea,
     ...(Object.hasOwn(sent, "title") ? { title: cleanTitle(sent.title) } : {}),
