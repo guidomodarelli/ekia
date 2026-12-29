@@ -139,6 +139,48 @@ describe.each(Object.entries(BROWSERS))("Frase por frase en %s", (_name, engine)
         expect(boxes.traced, `ERROR: la curva empieza en otro segundo. ${issue}`).toBeCloseTo(0.1, 2);
         expect(boxes.aligned, `${issue}`).toBeLessThan(1);
         expect(boxes.overflow, `${issue}`).toBeLessThanOrEqual(0);
+        const start = dialog.getByRole("button", { name: "Inicio · sin comprobar" });
+        await start.waitFor();
+        const development = dialog.getByRole("button", { name: "Desarrollo · sin comprobar" });
+        await development.press("Enter");
+        const drop =
+          "La mayor caída medida después del inicio es de 16 puntos, del segundo 5 al 6. Ahí se dice «Compará la hora";
+        await dialog.getByText(drop).waitFor();
+        if (process.env.SHOT) {
+          await development.scrollIntoViewIfNeeded();
+          await dialog.getByRole("button", { name: "Anotar esta prueba" }).scrollIntoViewIfNeeded();
+          await page.screenshot({ path: `${process.env.SHOT}/findings-${viewport.width}.png` });
+        }
+        await start.press("Enter");
+        await dialog.getByText(drop).waitFor({ state: "hidden" });
+        await dialog.getByRole("button", { name: "Anotar esta prueba" }).press("Enter");
+        await dialog.getByRole("textbox", { name: "Qué cambiar" }).fill("Solo la primera frase.");
+        const spare = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
+        expect(spare, `${issue}`).toBeLessThanOrEqual(0);
+        if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/form-${viewport.width}.png` });
+        for (const action of ["Cargar otra medición", "Corregir la última"]) {
+          await dialog.getByRole("button", { name: action }).press("Enter");
+          await dialog.getByRole("button", { name: "Cancelar" }).press("Enter");
+          await dialog.getByRole("button", { name: action }).waitFor();
+          expect(
+            await dialog
+              .getByRole("textbox", { name: "Qué cambiar" })
+              .evaluateAll((fields) => fields.map((field) => (field as HTMLTextAreaElement).value)),
+            `ERROR: se perdió la prueba al cancelar «${action}». POR QUÉ: editar los números no descarta el texto. CÓMO: revisá outcome-dialog.tsx.`,
+          ).toEqual(["Solo la primera frase."]);
+        }
+        const changed = await page.request.put(`${app.url}/api/outcomes/${vid}`, {
+          data: { revision: 1, values: { platform: "instagram", retentionBySecond: [91, 87, 84, 81] } },
+        });
+        expect(changed.status()).toBe(200);
+        const submit = dialog.getByRole("button", { name: "Guardar prueba" });
+        await submit.press("Enter");
+        await dialog.getByText("Al segundo 3 quedaba 84 %.").waitFor();
+        expect(await dialog.getByRole("textbox", { name: "Qué cambiar" }).inputValue()).toBe("Solo la primera frase.");
+        expect(await dialog.getByText(/Los números cambiaron/).isVisible()).toBe(true);
+        await submit.press("Enter");
+        await dialog.getByRole("button", { name: "Pruebas anotadas (1)" }).waitFor();
+        await dialog.getByText("Solo la primera frase.").waitFor();
         await row.getByRole("link", { name: "Probar otra apertura" }).click();
         await page.waitForURL(/\/preproduction#\/g\/20261229-150000\/hooks$/);
         // the opening that was published stays as it is: another one is written next to it
