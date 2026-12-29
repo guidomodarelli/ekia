@@ -242,86 +242,99 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
     120_000,
   );
 
-  it("pide el cambio una sola vez, lo suma solo si la persona lo acepta y se puede deshacer", async () => {
-    const browser = await engine.launch();
-    try {
-      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-      const id = `20261230-2${tag}0000`;
-      await sendReading(page, id, await newScript(page, id), FOUND);
-      await open(page, id);
-      const requests: string[] = [];
-      page.on("request", (request) => {
-        if (request.method() === "POST" && /\/(chat|verdicts)/.test(request.url())) requests.push(request.url());
-      });
-      const message = page.getByRole("textbox", { name: "Tu mensaje para Faro" });
-      await message.fill("Algo que estaba escribiendo");
-      const third = page.getByRole("textbox", { name: "Línea 3", exact: true });
-      await third.press("Control+End");
-      await page.keyboard.type(" Dale.");
-      for (let index = 0; index < " Dale.".length; index++) await page.keyboard.press("Backspace");
-      await third.blur();
-      const verdict = page.getByRole("button", { name: /hay que corregir antes de grabar/ }).first();
-      await verdict.press("Enter", { timeout: 15_000 });
-      // writing asks nobody
-      expect(requests, `${issue}`).toEqual([]);
+  it.each(["actualizar", "reintentar"])(
+    "al %s pide el cambio una sola vez y permite aceptarlo y deshacerlo",
+    async (recovery) => {
+      const browser = await engine.launch();
+      try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+        const id = `20261230-${recovery === "actualizar" ? 7 : 2}${tag}0000`;
+        await sendReading(page, id, await newScript(page, id), FOUND);
+        await open(page, id);
+        const requests: string[] = [];
+        page.on("request", (request) => {
+          if (request.method() === "POST" && /\/(chat|verdicts)/.test(request.url())) requests.push(request.url());
+        });
+        const message = page.getByRole("textbox", { name: "Tu mensaje para Faro" });
+        await message.fill("Algo que estaba escribiendo");
+        const third = page.getByRole("textbox", { name: "Línea 3", exact: true });
+        await third.press("Control+End");
+        await page.keyboard.type(" Dale.");
+        for (let index = 0; index < " Dale.".length; index++) await page.keyboard.press("Backspace");
+        await third.blur();
+        const verdict = page.getByRole("button", { name: /hay que corregir antes de grabar/ }).first();
+        await verdict.press("Enter", { timeout: 15_000 });
+        // writing asks nobody
+        expect(requests, `${issue}`).toEqual([]);
 
-      await first(page).getByRole("button", { name: "Línea 2" }).press("Enter");
-      const error = about(page, "Motivo de vendiste");
-      const change = error.getByRole("button", { name: "Proponer el cambio" });
-      // the answer to the first try is lost and nobody knows it arrived: trying again is the same message
-      const tried: string[] = [];
-      await page.route(`**/api/preproduction/scripts/${id}/chat`, async (route) => {
-        if (route.request().method() !== "POST") return tried.length === 1 ? route.abort() : route.continue();
-        tried.push(route.request().postDataJSON().id);
-        if (tried.length > 1) return route.continue();
-        await route.fetch();
-        return route.abort();
-      });
-      await change.press("Enter");
-      const failure = chatOf(page).getByRole("alert").filter({ hasText: "No se pudo confirmar el envío" });
-      await failure.waitFor();
-      await expect.poll(async () => (await messagesOf(page, id)).length, { message: issue }).toBe(1);
-      await change.press("Enter");
-      await expect.poll(() => tried.length, { message: issue }).toBe(2);
-      expect(tried[1], `${issue}`).toBe(tried[0]);
-      await failure.waitFor({ state: "detached" });
-      const [asked, ...others] = await messagesOf(page, id);
-      expect(others, `${issue}`).toEqual([]);
-      expect(asked, `${issue}`).toMatchObject({
-        text: "Proponeme el cambio que pide esta observación de la lectura. Motivo de vendiste. Cambio de vendiste.",
-        quote: "vendiste",
-        place: { field: "body-2" },
-      });
-      expect(await message.inputValue(), `${issue}`).toBe("Algo que estaba escribiendo");
-      expect(await focused(page), `${issue}`).toBe("Proponer el cambio");
+        await first(page).getByRole("button", { name: "Línea 2" }).press("Enter");
+        const error = about(page, "Motivo de vendiste");
+        const change = error.getByRole("button", { name: "Proponer el cambio" });
+        // the answer to the first try is lost and nobody knows it arrived: trying again is the same message
+        const tried: string[] = [];
+        await page.route(`**/api/preproduction/scripts/${id}/chat`, async (route) => {
+          if (route.request().method() !== "POST") return tried.length === 1 ? route.abort() : route.continue();
+          tried.push(route.request().postDataJSON().id);
+          if (tried.length > 1) return route.continue();
+          await route.fetch();
+          return route.abort();
+        });
+        await change.press("Enter");
+        const failure = chatOf(page).getByRole("alert").filter({ hasText: "No se pudo confirmar el envío" });
+        await failure.waitFor();
+        await expect.poll(async () => (await messagesOf(page, id)).length, { message: issue }).toBe(1);
+        if (recovery === "actualizar") {
+          const refresh = chatOf(page).getByRole("button", { name: "Actualizar conversación" });
+          await refresh.waitFor();
+          await page.unroute(`**/api/preproduction/scripts/${id}/chat`);
+          await refresh.click();
+        } else {
+          await change.press("Enter");
+        }
+        await failure.waitFor({ state: "detached" });
+        const [asked, ...others] = await messagesOf(page, id);
+        expect(tried, `${issue}`).toEqual(recovery === "actualizar" ? [asked.id] : [asked.id, asked.id]);
+        expect(others, `${issue}`).toEqual([]);
+        expect(asked, `${issue}`).toMatchObject({
+          text: "Proponeme el cambio que pide esta observación de la lectura. Motivo de vendiste. Cambio de vendiste.",
+          quote: "vendiste",
+          place: { field: "body-2" },
+        });
+        expect(await message.inputValue(), `${issue}`).toBe("Algo que estaba escribiendo");
+        const expectedFocus = expect.any(String);
+        expect(await focused(page), `${issue}`).toEqual(
+          recovery === "reintentar" ? "Proponer el cambio" : expectedFocus,
+        );
 
-      const before = await textsOf(page, id);
-      const answered = await page.request.post(`${scriptPath(id)}/chat/reply`, {
-        data: {
-          answers: asked.id,
-          message: "Digo lo que se vio.",
-          replace: [{ message: asked.id, text: "te contestaron" }],
-        },
-        headers: asClaude,
-      });
-      expect(answered.status(), `${issue}`).toBe(200);
-      expect(await textsOf(page, id), `${issue}`).toEqual(before);
-      await chatOf(page).getByRole("button", { name: "Ver el cambio" }).click({ timeout: 15_000 });
-      const versions = page.getByRole("dialog", { name: "Versiones" });
-      await versions.getByRole("button", { name: "Ver cómo queda" }).click();
-      await versions.getByRole("button", { name: /^Guardar/ }).click();
-      const accepted = before.map((text) => text.replace("vendiste", "te contestaron"));
-      await expect.poll(() => textsOf(page, id), { message: issue }).toEqual(accepted);
-      // what was accepted is another version: nobody read it
-      const verdicts = async () => (await verdictsOf(page, id)).versions.map((version) => !!version.verdict);
-      expect(await verdicts(), `${issue}`).toEqual([false, false]);
-      await versions.getByRole("button", { name: /Deshacer/ }).click();
-      await versions.getByRole("button", { name: /^Guardar/ }).click();
-      await expect.poll(() => textsOf(page, id), { message: issue }).toEqual(before);
-    } finally {
-      await browser.close();
-    }
-  }, 120_000);
+        const before = await textsOf(page, id);
+        const answered = await page.request.post(`${scriptPath(id)}/chat/reply`, {
+          data: {
+            answers: asked.id,
+            message: "Digo lo que se vio.",
+            replace: [{ message: asked.id, text: "te contestaron" }],
+          },
+          headers: asClaude,
+        });
+        expect(answered.status(), `${issue}`).toBe(200);
+        expect(await textsOf(page, id), `${issue}`).toEqual(before);
+        await chatOf(page).getByRole("button", { name: "Ver el cambio" }).click({ timeout: 15_000 });
+        const versions = page.getByRole("dialog", { name: "Versiones" });
+        await versions.getByRole("button", { name: "Ver cómo queda" }).click();
+        await versions.getByRole("button", { name: /^Guardar/ }).click();
+        const accepted = before.map((text) => text.replace("vendiste", "te contestaron"));
+        await expect.poll(() => textsOf(page, id), { message: issue }).toEqual(accepted);
+        // what was accepted is another version: nobody read it
+        const verdicts = async () => (await verdictsOf(page, id)).versions.map((version) => !!version.verdict);
+        expect(await verdicts(), `${issue}`).toEqual([false, false]);
+        await versions.getByRole("button", { name: /Deshacer/ }).click();
+        await versions.getByRole("button", { name: /^Guardar/ }).click();
+        await expect.poll(() => textsOf(page, id), { message: issue }).toEqual(before);
+      } finally {
+        await browser.close();
+      }
+    },
+    120_000,
+  );
 
   it.each([
     [320, 700],

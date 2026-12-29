@@ -274,7 +274,7 @@ export function DocumentChat({
   const { kind, id } = target;
   const [draft, setDraft] = useState(() => readDraft(target));
   const [pending, setPending] = useState<Pending>(null);
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<{ reason: string; requestId: string | undefined } | null>(null);
   const [meaning, setMeaning] = useState(false);
   const protections = useProtections(target);
   const lastAnswer = messages?.filter(({ author }) => author === "claude").at(-1);
@@ -362,11 +362,19 @@ export function DocumentChat({
   const arrived = !!attemptId && !!messages?.some((message) => message.id === attemptId);
   const onArrived = useEffectEvent(() => {
     change(withoutSent);
-    setFailure("");
+    setFailure(null);
   });
   useEffect(() => {
     if (arrived) onArrived();
   }, [arrived]);
+
+  // A request from a reading has its own ID and never owns the text in the box.
+  useEffect(() => {
+    const failedRequest = failure?.requestId;
+    if (!failedRequest || !messages?.some((message) => message.id === failedRequest)) return;
+    if (requestAttempt.current?.id === failedRequest) requestAttempt.current = null;
+    setFailure(null);
+  }, [failure, messages]);
 
   const count = messages?.length ?? 0;
   useEffect(() => {
@@ -374,9 +382,13 @@ export function DocumentChat({
     if (element) element.scrollTop = element.scrollHeight;
   }, [count, draft.unfolded]);
 
-  async function run(what: Exclude<Pending, null>, action: () => Promise<unknown>): Promise<boolean> {
+  async function run(
+    what: Exclude<Pending, null>,
+    action: () => Promise<unknown>,
+    requestId?: string,
+  ): Promise<boolean> {
     setPending(what);
-    setFailure("");
+    setFailure(null);
     try {
       await action();
       setPending(null);
@@ -384,7 +396,7 @@ export function DocumentChat({
     } catch (actionError) {
       const reason = `${FAILURES[what]}: ${reasonForPerson(actionError)}`;
       // the person is already in another document
-      if (mounted.current) setFailure(reason);
+      if (mounted.current) setFailure({ reason, requestId });
       else notify.error(reason);
       setPending(null);
       actions.refresh();
@@ -567,7 +579,7 @@ export function DocumentChat({
     const key = JSON.stringify(request);
     if (requestAttempt.current?.key !== key) requestAttempt.current = { key, id: newContentId() };
     const { id: messageId } = requestAttempt.current;
-    const sent = await run("send", () => actions.send({ id: messageId, provider, ...request }));
+    const sent = await run("send", () => actions.send({ id: messageId, provider, ...request }), messageId);
     if (sent) requestAttempt.current = null;
     return sent;
   }
@@ -766,7 +778,7 @@ export function DocumentChat({
         ) : null}
         {failure ? (
           <p role="alert" className="mb-1.5 text-[13.5px] leading-snug [overflow-wrap:anywhere]">
-            {failure}
+            {failure.reason}
           </p>
         ) : null}
         <ChatModeLine
