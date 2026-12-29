@@ -1,5 +1,5 @@
 /** The name, the star and the notes of a version: what a person writes to find it again. The version never changes. */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Star } from "lucide-react";
 import type { DocumentHistory } from "../../comun/revisions.ts";
@@ -106,15 +106,20 @@ export function VersionNotes({
   // Untouched fields follow the query, even when it refreshes after opening.
   const [name, setName] = useState<string>();
   const [note, setNote] = useState<string>();
+  const pending = useRef<{ name?: string; note?: string }>({});
   async function save(field: "name" | "note", value: string | undefined) {
-    if (value === undefined) return;
+    // Tab after Enter can see the optimistic mark before the server confirms it.
+    if (value === undefined || pending.current[field] === value) return;
     if (value.trim() !== (mark?.[field] ?? "")) {
-      try {
-        await onChange({ [field]: value });
-      } catch {
-        // The mutation reports the error. Keep the draft for another attempt.
-        return;
-      }
+      pending.current[field] = value;
+      // The mutation reports failures. Leave the text available for a retry.
+      const saved = await onChange({ [field]: value }).then(
+        () => true,
+        () => false,
+      );
+      if (pending.current[field] !== value) return;
+      delete pending.current[field];
+      if (!saved) return;
     }
     const clear = field === "name" ? setName : setNote;
     clear((current) => (current === value ? undefined : current));
