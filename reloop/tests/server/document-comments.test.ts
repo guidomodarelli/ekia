@@ -248,6 +248,21 @@ describe("a batch of comments", () => {
     expect(byId(await commentsOf(id), first).resolved).toEqual(byHand);
   });
 
+  it("keeps it resolved when the version that comes back already had what it asked for", async () => {
+    const id = await newScript(["Borrá la que tiene menos filas.", ...BODY.slice(1)]);
+    await ok("POST", scriptPath(id), { partes: BODY });
+    const own = await comment(id, 1, "Volvé a la de antes");
+    const message = await ask(id, [own]);
+    const resolve = [{ comments: [own], text: "Borrá la que tiene menos filas." }];
+    const proposal = await proposalOf(id, await answer(id, message, { resolve }));
+    await apply(id, { candidate: proposal.id });
+    await ok("POST", scriptPath(id), { partes: ["Borrá la que tiene menos filas.", ...BODY.slice(2)] });
+    await apply(id, { revision: 1 });
+    expect(byId(await commentsOf(id), own).resolved).toBeDefined();
+    await apply(id, { revision: 2 });
+    expect(byId(await commentsOf(id), own).resolved).toBeUndefined();
+  });
+
   it("leaves alone the phrase that changed meanwhile and goes on with the others", async () => {
     const { id, first, third, message, resolve, leave } = await batch();
     await ok("POST", scriptPath(id), { partes: ["Abrí solo la nueva.", ...BODY.slice(1)] });
