@@ -77,16 +77,27 @@ class ReviewerContractTests(unittest.TestCase):
 
         item = {"id": "i1", "answers": "a1", "messages": [], "waiting": [], "tags": [], "title": "A", "body": "B",
                 "version": "1"}
-        for module in (ideas, preproduction):
+        preference_error = ("ERROR: falta la preferencia o se mostró antes de avisar la exposición. "
+                            "POR QUÉ: se pierde el pedido o se contamina la lectura. "
+                            "CÓMO: revisá la llamada a preferences_of desde tools/ideas.py y tools/preproduction.py.")
+
+        def response(method, path):
+            if method == "GET" and path == f"/api/preferences/{kind}/i1":
+                return {"owner": None, "preferences": [], "everywhere": ["Explicá el motivo."], "suggestions": [], "owners": []}
+            return {"ideas": [item], "scripts": [item], "protections": []}
+
+        for module, kind in ((ideas, "ideas"), (preproduction, "scripts")):
             with (self.subTest(module=module.__name__), redirect_stdout(io.StringIO()) as output,
                   patch.object(reloop, "ensure_running"), patch.object(ideas, "all_ideas", return_value=[]),
                   patch.object(ideas, "link", return_value="local"), patch.object(preproduction, "show"),
-                  patch.object(reloop, "request", return_value={"ideas": [item], "scripts": [item], "protections": []}),
+                  patch.object(reloop, "request", side_effect=response),
                   patch.object(document_chats, "print_conversation", side_effect=lambda *_: print("Opinión previa"))):
                 module.pending_chats()
                 shown = output.getvalue()
                 self.assertIn("lectura a ciegas", shown)
                 self.assertLess(shown.index("lectura a ciegas"), shown.index("Opinión previa"))
+                self.assertIn("Explicá el motivo. (todos los pedidos)", shown, preference_error)
+                self.assertLess(shown.index("lectura a ciegas"), shown.index("Explicá el motivo."), preference_error)
 
     def test_the_detached_watcher_can_load_its_queue_without_the_kit(self):
         import subprocess

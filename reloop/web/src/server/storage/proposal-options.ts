@@ -61,6 +61,22 @@ export async function combineCandidates(
     id,
     document: { kind, id: document.id },
     base: first.base,
+    ...(first.exploring ? { exploring: true } : {}),
+    origins: chosen.map(({ source, picks }) => ({
+      candidate: source.id,
+      number: source.number,
+      ...(source.option ? { approach: source.option.approach } : {}),
+      picks: picks.map((pick) => {
+        if ("field" in pick) return { field: pick.field };
+        if ("remove" in pick) return { list: pick.list, remove: pick.remove };
+        const { list, from, place } = pick;
+        return {
+          list,
+          from,
+          ...(place ? { place: "over" in place ? { over: place.over } : { before: place.before } } : {}),
+        };
+      }),
+    })),
     author,
     at: new Date().toISOString(),
     option: { set: setOf(first), order: 0, approach },

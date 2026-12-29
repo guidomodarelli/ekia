@@ -25,6 +25,7 @@ import { Skeleton } from "../../../ui/skeleton.tsx";
 import { SegmentedControl } from "../../../ui/tabs.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
+import type { ProposalRequest } from "../../history/creative-paths.tsx";
 import { DocumentHistoryDialog } from "../../history/document-history-dialog.tsx";
 import { historyLabel, pendingProposals } from "../../history/history-model.ts";
 import { historyKeys, historyQuery } from "../../history/history-queries.ts";
@@ -180,13 +181,14 @@ export function IdeasPage() {
   }
 
   /** «Pedir otra» from the versions of an idea: the conversation opens with what was asked. */
-  async function askFromVersions(idea: Idea, text: string, variantOf?: string): Promise<boolean> {
+  async function askFromVersions(idea: Idea, text: string, source?: ProposalRequest): Promise<boolean> {
     if (!response) {
       notify.error(CHAT_TEXTS.unknown);
       return false;
     }
     try {
-      const json = { id: newContentId(), text, provider: providerOf(response), ...(variantOf ? { variantOf } : {}) };
+      const mode = source ? ("explore" as const) : ("edit" as const);
+      const json = { id: newContentId(), text, mode, provider: providerOf(response), ...source };
       await talked(api.call(messagesRoute.$post({ param: { id: idea.id }, json })));
     } catch (sendError) {
       notify.error(`No se pudo mandar el mensaje: ${reasonForPerson(sendError)}`);
@@ -395,7 +397,7 @@ export function IdeasPage() {
               ? {}
               : {
                   onAsk: (request: string) => askFromVersions(versionsOf, request),
-                  onVariant: (request: string, candidate: string) => askFromVersions(versionsOf, request, candidate),
+                  onVariant: (request: string, source: ProposalRequest) => askFromVersions(versionsOf, request, source),
                 })}
           />
         ) : null}
@@ -412,6 +414,7 @@ export function IdeasPage() {
               pending: pendingProposals(chatVersions),
               onOpen: (proposal) => openVersions(chatIdea.id, proposal),
               onVersion: (revision) => openVersions(chatIdea.id, null, revision),
+              onVersions: () => openVersions(chatIdea.id),
             }}
             messages={chatIdea.messages}
             controlKey={!versionsOf}

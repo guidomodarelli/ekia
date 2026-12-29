@@ -95,7 +95,7 @@ export function ScriptActions({
         </Button>
       )}
       {showReader ? (
-        <Tooltip label="Leer mientras grabo" side="bottom">
+        <Tooltip label="Leé con desplazamiento automático o escuchá cada frase" side="bottom">
           <Button
             size="sm"
             variant="ghost"

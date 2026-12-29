@@ -69,8 +69,8 @@ import {
 } from "../storage/revisions.ts";
 import { changeScript, savedAt, scriptKey } from "../storage/script-documents.ts";
 import { addProtection, readProtections, refuseLocked, removeProtection, unlock } from "../storage/protections.ts";
+import { observationOf, readingsLost } from "../storage/script-verdicts.ts";
 import { changeScenes, MISSING_SCENES, readScenes } from "../storage/scenes.ts";
-import { readingsLost } from "../storage/script-verdicts.ts";
 import { episodeExists } from "../storage/series.ts";
 import { figuresOf } from "../storage/version-figures.ts";
 import { changeMark, checkedMark, readMarks } from "../storage/version-marks.ts";
@@ -88,7 +88,7 @@ const LOCKED = "Este cambio toca algo que protegiste. Desbloquealo para que entr
 const MISSING_REVISION = "Esa versión no está en el historial. Volvé a abrir la lista de versiones.";
 
 /** The live document of the path and when it was saved. @throws a 404 when it is not there. */
-async function liveDocument(c: Context<ReloopEnv>): Promise<LiveDocument> {
+export async function liveDocument(c: Context<ReloopEnv>): Promise<LiveDocument> {
   const kind = DOCUMENT_KINDS.find((known) => known === c.req.param("kind"));
   const id = c.req.param("id") ?? "";
   if (kind === "ideas") {
@@ -444,7 +444,12 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const { kind, document, at } = await liveDocument(c);
     const talked = { kind, id: document.id, content: contentOf(kind, document), stamp: versionStamp(kind, document) };
     const version = async () => (await confirmRevision(c.env, kind, document, at)).number;
-    await addComment(c.env, talked, objectOrEmpty(c.req.valid("json")), signatureOf(c.req).author, version);
+    const sent = objectOrEmpty(c.req.valid("json"));
+    const answered =
+      sent.observation === undefined
+        ? undefined
+        : await observationOf(c.env, "partes" in document ? document : null, sent.observation);
+    await addComment(c.env, talked, sent, signatureOf(c.req).author, answered, version);
     return sendJson(c, await notedOn(c.env, kind, document));
   })
   .post("/api/history/:kind/:id/comments/:comment/replies", jsonBody<{ id: string; text: string }>(), async (c) => {

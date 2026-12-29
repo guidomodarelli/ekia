@@ -46,6 +46,8 @@ export interface DocumentComment {
   /** The version it was written on. */
   revision: number;
   replies: CommentReply[];
+  /** What a reading said, when this answers it. It stays as it was: an answer never lifts an error. */
+  observation?: { id: string; reason: string };
   /** By hand, or by the change that went into a version. */
   resolved?: { at: string; revision?: number; change?: CommentChange };
 }
@@ -65,6 +67,8 @@ export interface CommentDraft {
   text: string;
   quote: string;
   place: Omit<ChatPlace, "name">;
+  /** The id of what a reading found, when it is an answer to it. */
+  observation?: string;
 }
 
 /** What `PUT /api/history/:kind/:id/comments/:comment` changes. */

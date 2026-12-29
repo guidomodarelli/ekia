@@ -219,6 +219,15 @@ Convenciones:
   - En Guiones, conversar no cambia el guion ni crea una versión (`routes/preproduction/script-chat.tsx`,
     `tools/preproduction.py reply`). La conversación sigue al guion a la papelera y vuelve con él.
   - Las reglas de qué espera respuesta están en `comun/document-chat.ts`.
+  - Sobre la caja se elige el modo (`comun/chat-modes.ts`, `document-chat/chat-mode-line.tsx`) y se lee qué va a hacer Faro
+    y sobre qué parte. Vale para el próximo mensaje. Sin elegir es Automático, que interpreta el pedido y, si no queda
+    claro, pregunta con `reply … --clarify` y no propone nada.
+  - Conversar, Criticar y Revisar no admiten propuestas, y Explorar solo admite alternativas. El servidor rechaza lo demás
+    (`checkModes` en `server/storage/proposal-answers.ts`). Los pedidos sobre un fragmento ya mandan el suyo.
+  - Criticar es una opinión informal. Revisar pide una lectura independiente de todo el documento, y el dictamen de un
+    guion se guarda aparte (ver «Lecturas de un guion»). Nada de lo que se conversa lo cambia.
+  - Quien contesta lee qué hacer en cada modo en `MODE_GUIDES` (`tools/document_chats.py`).
+- **Selección y preferencias**
   - Si lo elegido está dentro de un solo texto (`data-chat-field`), aparecen Mejorar, Acortar, Alternativas, Preguntar y
     «Más» (`selection-actions.tsx`). Salen de un toque y no tocan el borrador. Lo que cruza varios textos es solo una cita.
   - El fragmento viaja con las palabras de alrededor (`comun/document-selection.ts`). Reloop lo ubica al recibir el
@@ -233,6 +242,18 @@ Convenciones:
     un documento entero, ni quitar una protección. Quien escribe a mano no tiene límites.
   - Las protecciones son del documento y no de su texto: no crean versiones ni vuelven con una anterior. Si solo decir lo
     protegido ya pasa el tiempo elegido, el chat lo avisa y no recorta nada.
+  - «Preferencias» (`document-chat/document-preferences.tsx`, `comun/preferences.ts`, `server/storage/preferences.ts`)
+    guarda lo que Faro tiene que tener en cuenta, con su alcance: este documento, el proyecto o todo el perfil. Lo de un
+    proyecto no llega a otro. Una regla que ya vale acá no se guarda dos veces, tampoco si está en «Lo que Faro recuerda».
+  - Al guardar o deshacer una baja, `expectedOwner` identifica el perfil y proyecto que se veían al elegir el alcance.
+    Si cambiaron, el servidor rechaza el pedido (409). El panel actualiza los destinos y conserva lo escrito.
+  - Lo que la persona corrige tres veces se sugiere con sus ejemplos (`comun/corrections.ts`). Cuenta sin un modelo las
+    palabras que cambió a mano y lo que pidió en el chat o en comentarios. No aplica nada sola. Ignorar no agrega ninguna
+    regla. Si sumás un pedido fijo al menú de selección, decí en `RULE_OF_REQUEST` si corrige algo.
+  - De quién es cada documento es solo un nombre (`ana` o `ana/taller`). Lo manda el kit al guardar o lo dice la persona, y
+    lo que dice la persona queda. La ficha del perfil sigue en la carpeta de trabajo y nunca llega a Reloop.
+  - Guardar, ignorar y quitar es de la persona (Claude recibe 403). `preference-store.ts` no importa nada de los
+    documentos: el historial lo usa al borrar, y un ciclo entre esos módulos rompe el servidor.
   - Lo elegido también se comenta (`comun/document-comments.ts`, `server/storage/document-comments.ts`,
     `document-chat/document-comments.tsx`). El comentario guarda la versión y las palabras de alrededor. Si esas palabras
     cambian, queda en su versión y nunca pasa a otra frase. En Guiones, cada frase en revisión tiene además su botón.
@@ -240,6 +261,46 @@ Convenciones:
     `--leave <id> "<motivo>"`. Si contradice otro comentario, algo protegido o una frase que cambió, sigue con el resto.
   - Un comentario se resuelve cuando su cambio entra en una versión, o a mano. Los que quedan afuera siguen abiertos.
     Volver a una versión anterior a ese cambio lo reabre.
+  - Se dicta con un toque, o manteniendo apretado el micrófono o ⌃ Control (`components/dictate-button.tsx`). Mientras
+    tanto se ve el tiempo, a dónde va el audio y «Cancelar», que deja el texto como estaba (`dictation-line.tsx`). Reloop
+    no guarda el audio. Sin permiso o sin micrófono lo dice ahí mismo y se sigue escribiendo.
+  - Si el texto trae dos o más indicaciones, «Separar en N indicaciones» las pasa a una lista para corregirlas y elegir
+    cuáles mandar (`instruction-list.tsx`). Las separa `comun/spoken-instructions.ts` con reglas fijas, sin modelo. Lo
+    dudoso queda junto. «No toques el final» protege esas palabras antes de mandar el mensaje, y solo si la indicación
+    no dice nada más. En los otros casos se la lleva Faro. Lo que no se mandó vuelve con «Deshacer».
+- **Explorar otra dirección** en Ideas y Guiones. En «Versiones», elegí en «Hasta» la versión desde la que querés
+  partir. Podés pedir dos desarrollos, otra forma de contar lo que suena a tutorial o cinco enfoques. La conversación
+  recibe la recomendación y su motivo. Si solo querés una opinión usá «Preguntar» sobre el fragmento. Para cambiar
+  esa frase usá «Mejorar» o «Alternativas». Ningún pedido reemplaza lo escrito.
+  - El chat manda `exploreFrom` con el número de una revisión guardada. `pending-chats` muestra su texto y
+    `--alternative` recibe el desarrollo entero en `partes` del guion o `body` de la idea. Las variantes conservan esa
+    base. El servidor rechaza cambiar otros campos en esa exploración o mezclarla con un pedido sobre otra base.
+  - Para conservar una frase de una opción sin aceptar el resto, entrá a «Combinar opciones», elegí sus cambios
+    y abrí «Ver la combinación». Marcá la estrella de esa nueva propuesta. «Descartar propuesta» deja intacto el
+    original. Cada combinación guarda en `origins` los identificadores de las opciones, sus nombres y las partes elegidas.
+    Revisá «Origen de los cambios» antes de aceptar o «Origen de la propuesta» al consultar la versión guardada.
+    Si aceptaste solo una parte, la comparación de versiones muestra qué entró.
+  - «Ver cómo queda» contrasta el texto con la versión abierta y las protecciones. Una alerta señala contradicciones
+    explícitas de cantidad entre apertura y desarrollo, por ejemplo dos títulos frente a uno solo. Verificá la prueba
+    en la toma y las conexiones con el cierre. Guardar crea otra versión. La lectura del texto anterior queda con él.
+    «Deshacer» recupera el contenido como una versión nueva, con su historial.
+- **Escuchar un guion** (`listening/`): los primeros 3 segundos, el gancho, el guion entero o lo que la persona elige.
+  Escuchar nunca cambia el guion ni crea una versión.
+  - La voz es la del dispositivo y el texto no sale de ahí. `voice-engine.ts` es el único que habla con el navegador, y
+    descarta las voces que lo mandan a internet. Prefiere la argentina, y si no está lo dice (`listening-voice.ts`).
+  - El tiempo cuenta desde el primer sonido, y las pausas entre frases son parte de él. Una apertura más corta termina
+    cuando termina la voz. Si el dispositivo marca las palabras, la escucha se retoma en la palabra del corte.
+    Con voces que solo marcan oraciones o que no informan posiciones, al llegar a los 3 segundos se avisa que el
+    punto para seguir es aproximado. Se estima con la velocidad de la voz y el tiempo dentro de esa frase.
+    Una pausa manual sin posiciones vuelve al inicio de la frase (`listening-player.ts`).
+  - La velocidad sale del ritmo medido de la persona. Las pausas se eligen a mano: el kit no las mide aparte. Reloop
+    aprende cuán rápida es cada voz al escucharla y lo aplica la próxima vez que se abre la página, así dos aperturas
+    seguidas suenan igual.
+  - Se leen las palabras que están en la página (`data-chat-field`). Lo que va entre corchetes es para la cámara y no se
+    lee. Si cambia un texto que se está escuchando, la voz se detiene.
+  - «Comparar aperturas» y «Escuchar y comparar» en «Versiones» usan `listening-comparison.tsx`, con la misma voz para
+    las dos. Lo que se entiende con la voz y lo que suma la primera imagen se anotan por separado
+    (`server/storage/opening-notes.ts`) y valen para esas palabras exactas.
 - **Lecturas de un guion** (`comun/script-verdicts.ts`, `server/storage/script-verdicts.ts`): cada dictamen vale para
   una apertura con su desarrollo y su cierre, tal como se leyeron.
   - Si cambia el texto, para qué es, el público, las fuentes o el ritmo, la versión vuelve a borrador. La página dice qué
@@ -250,6 +311,16 @@ Convenciones:
     la de ahora. Tampoco reemplaza una lectura de una versión posterior, aunque llegue después.
   - Proteger algo no invalida la lectura. Las ideas protegidas después de leer (`readAt`, la fecha en que se escribió la
     revisión), o en una parte que cambió, figuran como no comprobadas (`unchecked`).
+  - El resumen muestra todos los errores comprobados y una sola objeción para empezar (`prioritized`). El resto queda en
+    un enlace por frase. Una estimación nunca es el consejo, porque nadie la midió.
+  - Cada observación tiene un id del dictamen (`FoundObservation`). Su enlace marca las palabras en la frase. Si la
+    lectura es de otra versión, abre «Versiones» en la frase que se leyó, con la nota al lado (`noteOn`).
+  - «Proponer el cambio» y «Alternativas» le mandan a Faro las palabras y el motivo, sin tocar lo que la persona estaba
+    escribiendo. El cambio llega como propuesta. «Descartar con motivo» o «Responder» deja un comentario atado a la
+    observación (`observation`): pasa a la siguiente objeción, y un error sigue frenando el guion. Si se borra ese
+    comentario, la objeción vuelve.
+  - Una crítica en el chat es una conversación. Solo `POST …/verdicts` guarda una lectura.
+  - `preferred` marca la apertura que elegiría quien leyó, cuando comparó más de una. Su motivo privado no se publica.
 - **Ideas** (`routes/ideas/`): un solo cuadro (`new-idea-box.tsx`) para escribir o dictar (⌃ Control en la compu, el
   micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Faro con
   `tools/ideas.py organize`. Mientras haya una sin ordenar, la lista se vuelve a pedir cada 3 s y la fila dice
@@ -302,7 +373,7 @@ Con poco ancho, «Detalles del guion» permite consultarlos sin achicar las fras
 
 En el historial, cada versión numerada muestra la lectura de esa revisión. Si se repite la locución con otro público, se espera su lectura antes de comparar. La estrella solo sirve para encontrarla.
 
-Bajo el nombre de cada gancho se lee el resultado de su lectura independiente. Al desplegarlo muestra la primera impresión y un enlace por frase con algo para revisar. La nota de la frase distingue un error comprobado, una objeción de quien leyó y una estimación sin medir. Si falta juzgar un criterio, dice cuál en lugar de mostrar una nota.
+Bajo el nombre de cada gancho se lee el resultado de su lectura independiente. Al desplegarlo muestra primero lo que frena el guion y una objeción para empezar, con su motivo y su cambio. Siguen un enlace por cada frase con algo más y la primera impresión. La nota de la frase distingue un error comprobado, una objeción de quien leyó y una estimación sin medir. Si falta juzgar un criterio, dice cuál en lugar de mostrar una nota.
 
 En la instalación local, **Hoy** abre en `/`. Los filtros `?carpeta=` y `?estado=` pertenecen a `/biblioteca`.
 Los accesos sin espacio de trabajo local entran a la biblioteca. Las vistas de producción se sirven desde
@@ -356,13 +427,21 @@ curl "http://127.0.0.1:8795/api/outcomes/$VID"
 
 La respuesta trae `history` de más reciente a más antigua y `comparable` con la última medición de hasta 20 videos de la biblioteca, primero los medidos hace menos. Si hay más, llega `truncated: true`. El orden no es un ranking: fijate cuánto llevaba publicado cada video al medirlo.
 
+### Interés por frase
+
+En Ideas, desplegá «Interés del guion» debajo del guion vinculado. En Guiones, «Interés por frase» muestra primero el motivo de la primera corrección y permite ir a la frase con Enter. En la tabla, «Original» abre el texto, la placa o la toma de esa versión y apertura. Otra pulsación lo cierra con el foco en el mismo lugar. Si editás el texto, la lectura anterior permanece en el historial y la nueva queda pendiente hasta que le corresponda un dictamen.
+
+La tabla separa la primera lectura independiente, la lectura informada, la predicción editorial y las devoluciones individuales autorizadas. Una pausa para comparar puede merecer una prueba en el celular. Una respuesta que permite decidir puede valer la pena conservarla. Ningún juicio individual se convierte en curva, puntaje ni permiso para grabar. El [contrato de envío](../../../tools/README.md) conserva en privado las respuestas sin resumir.
+
 ### Frase por frase
 
-Muestra en qué segundo del video se dice cada frase del guion, qué riesgo se había previsto y qué retención se midió. Sale de la última previsión, la transcripción del video y la medición elegida en el historial. Las reglas están en `comun/moments.ts` y `GET /api/forecasts/$VID/moments` da las frases sin los números.
+Cada cita del guion se ubica en su bloque. Si atraviesa un punto, la predicción y las devoluciones aparecen en todas las frases que abarca. Si las mismas palabras se repiten en el bloque, se toma la primera coincidencia completa, como en la revisión de Slate.
 
-- **Tiempo real.** Una frase prevista a los 8 segundos que quedó a los 5 aparece a los 5, con su estimación al lado. Con «≈», el segundo se calcula dentro de un tramo de la transcripción. Lo que se cortó dice «No está en el video» y lo que se improvisó, «No está en el guion».
+Muestra en qué segundo del video se dice cada frase del guion, qué riesgo se había previsto y qué retención se midió. Por defecto sale de la última previsión, la transcripción del video y la medición elegida en el historial. Las reglas están en `comun/moments.ts` y `GET /api/forecasts/$VID/moments` da las frases sin los números. Con más de una previsión podés elegir otra. Al pedir `?forecast=<id>`, un ID ausente en ese video devuelve 404. «Original» permite abrir la frase de la versión que se usó entonces aunque el guion haya cambiado.
+
+- **Tiempo real.** Una frase prevista a los 8 segundos que quedó a los 5 aparece a los 5, con su estimación al lado. Con «≈», el segundo se calcula dentro de un tramo de la transcripción. Sin transcripción no se deduce que falte una frase. Lo que se cortó dice «No está en el video» y lo que se improvisó, «No está en el guion».
 - **Dos bandas.** «Riesgo editorial previsto» es una opinión y «Retención observada» es lo que midió la red. Se puede ocultar cada una. La tabla de abajo dice lo mismo y se recorre con el teclado.
-- **Medición por intervalos.** Se muestran los segundos medidos antes y después de la frase, nunca uno intermedio. Si abarcan más que la frase, lo aclara.
+- **Medición por intervalos.** Se muestran los segundos medidos antes y después de la frase, nunca uno intermedio. Si varias frases comparten las mismas dos muestras, el cambio se muestra una sola vez. La caída por sí sola no indica cuál fue la causa.
 - **Números de otro corte.** Un video sin medir muestra solo la lectura editorial. Si el archivo cambió (`replaced`), o la medición se leyó antes de subir el archivo que está ahora (`cutSince`), la retención no se muestra.
 - **Detalle.** Al elegir una frase se ven su cuadro, lo que esperabas, lo medido y otras explicaciones posibles. «Probar otra apertura» abre el guion con los otros ganchos desplegados (`#/g/<id>/hooks`). La nueva se escribe aparte. El gancho publicado y su previsión no cambian.
 

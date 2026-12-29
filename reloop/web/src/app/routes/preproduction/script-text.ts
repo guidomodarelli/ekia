@@ -200,13 +200,14 @@ export interface ScriptForCopy {
 }
 
 /**
- * Splits a text into sentences after «.», «!», «?» or «…» when another sentence follows (a capital letter, «¿», «¡» or
+ * Where a text splits into sentences: after «.», «!», «?» or «…» when another sentence follows (a capital letter, «¿», «¡» or
  * quotes): «Ej. 3» stays whole.
  */
+export const SENTENCE_BREAK = /(?<=[.!?…])\s+(?=[¿¡«"A-ZÁÉÍÓÚÑ])/;
 const sentencesOf = (text: string): string[] =>
   text
     .replace(/\s+/g, " ")
-    .split(/(?<=[.!?…])\s+(?=[¿¡«"A-ZÁÉÍÓÚÑ])/)
+    .split(SENTENCE_BREAK)
     .map((sentence) => sentence.trim())
     .filter(Boolean);
 const oneSentencePerParagraph = (texts: readonly string[]): string => texts.flatMap(sentencesOf).join("\n\n");

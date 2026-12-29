@@ -7,7 +7,9 @@ import re
 import subprocess
 import sys
 
+import document_chats
 from console_ui import Console
+from script_interest import interest_notes
 from director.profile_data import local_path
 
 VERIFIER = "lint_script.py"
@@ -77,7 +79,7 @@ def reading_notes(reading):
             "missing": reading["pendingScores"]}
 
 
-def reading_verdict(report, review):
+def reading_verdict(report, review, review_path=None):
     """The outcome of a finished independent reading, without its evidence. None when nobody read it."""
     reading = report.get("reading")
     if not isinstance(reading, dict) or not reading.get("critique"):
@@ -88,7 +90,7 @@ def reading_verdict(report, review):
     evidence = hashlib.sha256(json.dumps(review, sort_keys=True).encode()).hexdigest()
     return {"fingerprint": report["fingerprint"], "evidence": evidence, "decision": reading["decision"],
             "score": None if score is None else float(score), "rubric": reading.get("rubric"), "best": int(best[1]) if best else None,
-            **reading_notes(reading)}
+            **reading_notes(reading), **interest_notes(report, critique, review_path)}
 
 
 def _hash(value):
@@ -121,7 +123,7 @@ def reading_basis(audience, review):
             "references": [_hash([shared, sources]) for sources in own]}
 
 
-def verify_script(work_folder, script, openings, pace, notices, review_path, check_only):
+def verify_script(work_folder, script, openings, pace, notices, review_path, check_only, *, document_id):
     """Check in memory, never reload the script from disk or append the review to the request body.
 
     A preview returns the report. A write returns the local review and the verdict to keep with the saved version.
@@ -131,9 +133,14 @@ def verify_script(work_folder, script, openings, pace, notices, review_path, che
         if verifier is None:
             return None if check_only else (None, None)
         review = json.loads(Path(review_path).read_text(encoding="utf-8")) if review_path is not None else None
-        report = _report(verifier, {"script": script, "openings": openings, "pace": pace,
-                                    "notices": notices, "review": review})
-    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        packet = {"script": script, "openings": openings, "pace": pace, "notices": notices, "review": review}
+        if isinstance(review, dict) and review.get("voice"):
+            packet["documentId"] = document_id
+            if document_id:
+                current = document_chats.preferences_of("scripts", document_id)
+                packet["preferences"] = {key: current[key] for key in ("owner", "preferences", "everywhere")}
+        report = _report(verifier, packet)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         raise ScriptReviewError(f"✗ No lo guardé. Revisá el guion con {VERIFIER}.\n{error}") from error
     if check_only:
         return report
@@ -141,7 +148,7 @@ def verify_script(work_folder, script, openings, pace, notices, review_path, che
         message = "\n".join(report["errors"])
         raise ScriptReviewError(f"✗ Guion sin guardar. Corregí la revisión local y repetí con --check y --review.\n{message}")
     try:
-        verdict = reading_verdict(report, review)
+        verdict = reading_verdict(report, review, review_path)
         if verdict:
             verdict["readAt"] = _written_at(review_path)
     except (AttributeError, KeyError, OSError, TypeError, ValueError) as error:
@@ -150,3 +157,20 @@ def verify_script(work_folder, script, openings, pace, notices, review_path, che
     for warning in report["warnings"]:
         console.status("warn", warning)
     return review, verdict
+
+
+def verify_caption(work_folder, document_id, caption):
+    """A recording edit has no review file. Personal exceptions require a full reviewed save."""
+    try:
+        verifier = _verifier(work_folder, False)
+        if verifier is None:
+            return
+        owner = document_chats.preferences_of("scripts", document_id)["owner"]
+        report = _report(verifier, {"caption": caption, "profile": owner, "documentId": document_id})
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+        raise ScriptReviewError(f"No pude revisar la descripción. {error}") from error
+    if report["errors"]:
+        raise ScriptReviewError("No guardé la descripción. Revisá el guion con save y --review.\n"
+                                + "\n".join(report["errors"]))
+    for warning in report["warnings"]:
+        Console().status("warn", warning)

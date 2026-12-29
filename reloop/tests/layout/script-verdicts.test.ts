@@ -17,7 +17,7 @@ const NOTES_ISSUE =
   "ERROR: una observación no se distingue o su enlace no llega a la frase. POR QUÉ: una estimación parece un error y " +
   "hay que buscar la frase a mano. CÓMO: revisá passage-notes.tsx, reading-notes.ts y version-verdict.tsx.";
 const UNREAD = "Borrador · nadie leyó esta versión";
-const REJECTED = "Borrador · tiene un problema que la frena · 10 de 10 · leída en la V1";
+const REJECTED = "Borrador · hay que corregir antes de grabar · 10 de 10 · leída en la V1";
 const APPROVED = "Versión aprobada · lista para grabar · 8,4 de 10 · leída en la V1";
 
 const readOver = (versions: readonly ScriptVersion[], observations: ReadingObservation[] = []) => ({
@@ -51,6 +51,115 @@ afterAll(async () => {
 const texts = (page: Page) => page.getByText(/^(Borrador|Versión aprobada) · /).allTextContents();
 
 describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
+  it("en Ideas y Guiones muestra el interés con teclado y conserva el original al reiniciar", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+      page.setDefaultTimeout(6500);
+      const id = name === "chromium" ? "20261229-121111" : "20261229-121112";
+      const headers = { "x-reloop-author": "claude" };
+      const idea = await (
+        await page.request.post(app.url + "/api/ideas", {
+          data: { title: "Comparar " + name, body: "Ver la condición." },
+          headers,
+        })
+      ).json();
+      const path = app.url + "/api/preproduction/scripts/" + id;
+      const quote = "Hasta el veinte por ciento.";
+      const data = {
+        titulo: "Dos ofertas " + name,
+        idea_id: idea.id,
+        ganchos: [{ dice: "¿Qué diferencia hay?" }],
+        partes: [{ texto: quote }],
+        cierre: "Compará el descuento.",
+      };
+      await page.request.put(path, { data, headers });
+      const read = async (): Promise<ScriptVerdicts> => (await page.request.get(path + "/verdicts")).json();
+      const point = { at: "B1", field: "text", quote };
+      const reading = {
+        fingerprint: id,
+        decision: "rewrite",
+        score: 6,
+        best: 1,
+        ...readOver((await read()).versions),
+        impressions: { 1: { understood: "Hay dos ofertas.", expects: "Ver qué cambia.", leave: "Si no se leen." } },
+        interest: [
+          {
+            ...point,
+            source: "prediction",
+            reason: "No se ve la condición.",
+            fix: "Mostrá las dos ofertas.",
+            effect: "Se distingue el límite.",
+          },
+          {
+            ...point,
+            source: "progress",
+            change: "reading",
+            reason: "La pausa para comparar.",
+            question: "¿Qué cambia?",
+          },
+          {
+            ...point,
+            source: "participant",
+            opening: 1,
+            mode: "free",
+            group: "target",
+            authorized: true,
+            synthetic: true,
+            reason: "Leí el límite sin problema.",
+          },
+        ],
+      };
+      const posted = await page.request.post(path + "/verdicts", { data: reading });
+      expect(posted.status(), `${NOTES_ISSUE}`).toBe(200);
+      const before = await read();
+      await page.goto(app.url + "/ideas");
+      const row = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: data.titulo }) });
+      await row.locator("summary").filter({ hasText: "Interés del guion" }).press("Enter");
+      await row.getByText(/Para revisar la idea/).waitFor();
+      const original = row.locator("summary").filter({ hasText: "Original · V1 · G1 · B1" }).first();
+      await original.press("Enter");
+      await row.getByRole("status").filter({ hasText: quote }).waitFor();
+      expect(await original.evaluate((el) => el === document.activeElement), `${NOTES_ISSUE}`).toBe(true);
+      await original.press("Enter");
+      await row.getByRole("link", { name: data.titulo }).press("Enter");
+      await page
+        .locator("summary")
+        .filter({ hasText: /Interés por frase/ })
+        .press("Enter");
+      const table = page.getByRole("table", { name: /Interés por frase/ });
+      await table.getByText(/Comprobar en móvil/).waitFor();
+      await table.getByText(/simulación · libre · público buscado.*Leí el límite/).waitFor();
+      expect(await table.innerText(), `${NOTES_ISSUE}`).not.toContain("%");
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+        `${NOTES_ISSUE}`,
+      ).toBeLessThanOrEqual(0);
+      if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/interes-" + name + ".png" });
+      await table.getByRole("button", { name: "Ir a B1" }).first().press("Enter");
+      await expect
+        .poll(() => page.evaluate(() => document.activeElement?.textContent), { message: NOTES_ISSUE })
+        .toContain("Interés");
+      await page.goto("about:blank");
+      await app.restart();
+      expect(await read(), `${NOTES_ISSUE}`).toEqual(before);
+      await page.request.put(path, { data: { ...data, partes: [{ texto: "Compará los dos títulos." }] }, headers });
+      await page.goto(app.url + "/preproduction#/g/" + id);
+      await page.getByText("Compará los dos títulos.").first().waitFor();
+      expect(await page.getByText(/No se ve la condición/).count(), `${NOTES_ISSUE}`).toBe(0);
+      expect((await read()).versions[0]?.verdict, `${NOTES_ISSUE}`).toBeNull();
+      await page.request.put(path, { data, headers });
+      await page.reload();
+      await page
+        .locator("summary")
+        .filter({ hasText: /Interés por frase/ })
+        .press("Enter");
+      expect((await read()).verdicts, `${NOTES_ISSUE}`).toEqual(before.verdicts);
+      expect(await table.count(), `${NOTES_ISSUE}`).toBe(1);
+    } finally {
+      await browser.close();
+    }
+  }, 60000);
   it.each([
     ["celular", { width: 375, height: 812 }],
     ["computadora", { width: 1280, height: 800 }],
@@ -192,14 +301,16 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
         await expect
           .poll(() => verdict.allTextContents(), { message: NOTES_ISSUE, timeout: 10_000 })
           .toEqual([
-            "Borrador · tiene un problema que la frena · sin nota: falta evaluar credibilidad e interacción · leída en la V1",
+            "Borrador · hay que corregir antes de grabar · sin nota: falta evaluar credibilidad e interacción · leída en la V1",
           ]);
         await verdict.focus();
         await page.keyboard.press("Enter");
-        const found = page.getByRole("list", { name: "Lo que encontró la lectura" }).getByRole("button");
+        // what stops it first, then one objection. The rest is a link for each phrase
+        const found = page.getByRole("list", { name: /la lectura$/ }).getByRole("button");
         expect(await found.allTextContents(), `${NOTES_ISSUE}`).toEqual([
-          "Gancho: 1 objeción",
-          "Línea 1: 1 error, 1 estimación",
+          "Línea 1",
+          "Gancho",
+          "Línea 1: 1 estimación",
           "Descripción: 1 objeción",
         ]);
         const impression = page.getByText(/^Primera impresión/).locator("..");
@@ -209,7 +320,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
         );
 
         const focused = () => page.evaluate(() => document.activeElement?.textContent);
-        await found.nth(1).focus();
+        await found.nth(0).focus();
         await page.keyboard.press("Enter");
         await expect.poll(focused, { message: NOTES_ISSUE, timeout: 5000 }).toBe("errorestimación");
         const error = page.getByText(/^Error comprobado en la placa · «Ayer»/);
@@ -221,7 +332,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
         await page.keyboard.press("Enter");
         await expect.poll(() => error.count(), { message: NOTES_ISSUE }).toBe(0);
 
-        await found.nth(2).focus();
+        await found.nth(3).focus();
         await page.keyboard.press("Enter");
         const description = page.getByText(/^Objeción de quien leyó · «misma fecha»/);
         await expect

@@ -108,6 +108,8 @@ class FakeReloop:
                     if owner.pace_failure:
                         return self.answer(owner.pace_failure, {"error": "No se pudo consultar el ritmo"})
                     return self.answer(200, {"ritmo": pace, "guiones": []})
+                if self.path == f"/api/preferences/scripts/{owner.script['id']}":
+                    return self.answer(200, owner.preferences)
                 if self.path == f"/api/preproduction/scripts/{owner.script['id']}":
                     if owner.read_failure == "cut":
                         self.connection.shutdown(socket.SHUT_RDWR)

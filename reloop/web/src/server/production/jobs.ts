@@ -11,6 +11,7 @@ import { nextUpdatedAt } from "../storage/document-text.ts";
 import { checkCaptures, isCaptureId } from "../storage/outcome-captures.ts";
 import { readRevision } from "../storage/comparison-data.ts";
 import { comparisonBrief } from "../storage/comparison-brief.ts";
+import { rulesFor } from "../storage/preference-store.ts";
 import { pieceKey, readPiece, updatePiece } from "../storage/studio.ts";
 import { readWatchState } from "../storage/watch-state.ts";
 import { JOB_CONFLICT, findJob, publicJob, readJob, writeJob, type JobRecord } from "./job-store.ts";
@@ -45,6 +46,14 @@ async function pinnedComparison(env: Bindings, resources: string[], revision: nu
   return comparisonBrief(review, target, review.history).manifest;
 }
 
+/** What the person confirmed for the only idea or script of the request. With several, one could take another's rules. */
+async function rulesOfText(env: Bindings, resources: string[]): Promise<string[]> {
+  const [text, ...others] = resources.filter((key) => key.startsWith("idea:") || key.startsWith("script:"));
+  if (!text || others.length) return [];
+  const id = text.slice(text.indexOf(":") + 1);
+  return await rulesFor(env, text.startsWith("idea:") ? "ideas" : "scripts", id);
+}
+
 async function contextOf(
   env: Bindings,
   { projectId, resources, comparisonRevision }: JobRequest,
@@ -57,7 +66,7 @@ async function contextOf(
     brief: { audience, goal, action },
     ...(comparisonRevision ? { comparison: await pinnedComparison(env, resources, comparisonRevision) } : {}),
     ...(recordings.length ? { recordings } : {}),
-    preferences: preferences.map((rule) => rule.text),
+    preferences: [...new Set([...preferences.map((rule) => rule.text), ...(await rulesOfText(env, resources))])],
   };
 }
 

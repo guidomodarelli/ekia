@@ -23,6 +23,10 @@ export const PREPRODUCTION_STORAGE_KEYS = {
   readingSounds: "reading_sounds",
   readingVoiceName: "reading_voice_name",
   readingTutorial: "reading_tutorial_seen",
+  /** «Escuchar»: how fast, with which pauses, and how fast each voice of this device turned out to be. */
+  listeningSpeed: "listening_speed",
+  listeningPause: "listening_pause",
+  listeningVoicePaces: "listening_voice_paces",
 } as const;
 
 /** The length bar: from 15 s to 90 s, 30 s until the person picks one; a tick every 15 s. */

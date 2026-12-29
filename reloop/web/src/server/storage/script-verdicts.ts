@@ -2,6 +2,8 @@
  * Where the verdicts of a script live (`comun/script-verdicts.ts` says what they are). Each one is an object written
  * once, `preproduction/verdicts/<script>/<instant>-<id>.json`: a later edit or a later reading never touches it.
  */
+import { checkedInterest } from "./script-interest.ts";
+import { forOpening } from "../../comun/script-interest.ts";
 import { canonical } from "../../comun/document-diff.ts";
 import {
   OBSERVATION_FIELDS,
@@ -10,6 +12,7 @@ import {
   VERDICT_DECISIONS,
   isApproved,
   type FirstImpression,
+  type FoundObservation,
   type ReadingNotes,
   type ReadingObservation,
   type ScriptVerdict,
@@ -23,7 +26,7 @@ import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
 import { openingsOf, readingBasisOf, type Hook, type Script } from "./preproduction.ts";
 import { readProtections } from "./protections.ts";
-import { listRevisions, readRevision, revisionOfDraft, withContent } from "./revisions.ts";
+import { contentOf, listRevisions, readRevision, revisionOfDraft, withContent } from "./revisions.ts";
 import { signalsOf } from "./script-signals.ts";
 import { measuredPace } from "./speaking-pace.ts";
 import { isShortText } from "./short-text.ts";
@@ -39,6 +42,7 @@ const MAX_CRITERIA = 20;
 const CRITERION = /^[a-z][a-z-]{0,39}$/i;
 const PLACE = /^(?:G|B[1-9]\d*|C|D)$/;
 const LOST_VERSION = "El texto que se leyó no quedó en el historial. Volvé a leer la versión de ahora.";
+const LOST_OBSERVATION = "Esa observación ya no está. Actualizá la página.";
 const ANOTHER_VERSION = "Ese dictamen es de otra versión. Volvé a leer la apertura con su desarrollo y su cierre.";
 
 /** A short name for a content: the same one gives the same name. */
@@ -116,7 +120,7 @@ export async function readText(
   env: Bindings,
   script: Script,
   body: unknown,
-): Promise<{ versions: ScriptVersion[]; revision: RevisionSummary | null }> {
+): Promise<{ versions: ScriptVersion[]; revision: RevisionSummary | null; text: Script }> {
   const live = await versionsOf(script);
   const named = isPlainObject(body) && Array.isArray(body.versions) ? body.versions.filter(isPlainObject) : [];
   const hasAll = (versions: readonly ScriptVersion[]) =>
@@ -126,14 +130,15 @@ export async function readText(
     !basis ||
     (known?.audience === basis.audience && JSON.stringify(known.references) === JSON.stringify(basis.references));
   const sameWords = hasAll(live);
-  if (sameWords && matches(script.readingBasis)) return { versions: live, revision: null };
+  if (sameWords && matches(script.readingBasis)) return { versions: live, revision: null, text: script };
   for (const summary of await listRevisions(env, "scripts", script.id)) {
     const revision = await readRevision(env, "scripts", script.id, summary.number);
     if (!revision) continue;
-    const versions = await versionsOf(withContent("scripts", script, revision.content));
-    if (hasAll(versions) && matches(revision.readingBasis)) return { versions, revision: summary };
+    const previous = withContent("scripts", script, revision.content);
+    const versions = await versionsOf(previous);
+    if (hasAll(versions) && matches(revision.readingBasis)) return { versions, revision: summary, text: previous };
   }
-  return { versions: live, revision: null };
+  return { versions: live, revision: null, text: script };
 }
 
 /** What is not the same as when that version was read. What one of the two sides does not know is not compared. */
@@ -175,6 +180,20 @@ function sourceOf(script: Script, opening: number): string | undefined {
   return basis.references[place];
 }
 
+/** What a verdict found in an opening it read, with what every version shares. */
+const foundIn = ({ id, observations }: ScriptVerdict, { opening }: ScriptVersion): FoundObservation[] =>
+  observations
+    .map((sent, index) => ({ ...sent, id: `${id}-${index}` }))
+    .filter((found) => (found.opening ?? opening) === opening);
+
+/** Only a current observation can receive a new answer. Opening numbers follow any reordering. */
+export async function observationOf(env: Bindings, script: Script | null, id: unknown): Promise<FoundObservation> {
+  if (!script) return fail(409, LOST_OBSERVATION);
+  const { versions } = await verdictsOf(env, script);
+  const found = versions.flatMap(({ verdict }) => verdict?.observations ?? []);
+  return found.find((one) => one.id === id) ?? fail(409, LOST_OBSERVATION);
+}
+
 const PART_OF_CHANGE: Partial<Record<ReadingChange, string>> = { opening: "hook", body: "body", closing: "closing" };
 
 /** What the page shows when a script is opened: which versions were read as they are now, and with what result. */
@@ -199,6 +218,7 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
           newest.find((verdict) => ancestorOf(verdict, version));
         if (!last) return { ...version, signals, verdict: null, stale: null, unchecked: [] };
         const read = ancestorOf(last, version)!;
+        const observations = foundIn(last, read);
         const changed = changesSince(last, read, version, script, pace);
         const unchecked = protections.filter(
           ({ mode, part, at }) =>
@@ -206,7 +226,7 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
         );
         if (changed.length) {
           const { at, revision, decision, score, missing, pace: paceThen } = last;
-          const stale: StaleReading = { at, revision, decision, score, missing, pace: paceThen, changed };
+          const stale: StaleReading = { at, revision, decision, score, missing, pace: paceThen, changed, observations };
           return { ...version, signals, verdict: null, stale, unchecked };
         }
         // the person can change the order of the openings after the reading
@@ -219,10 +239,12 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
           unchecked,
           verdict: {
             ...verdict,
+            ...(last.interest
+              ? { interest: forOpening(last.interest, opening, version.opening), originalOpening: opening }
+              : {}),
             impression: impressions[opening] ?? null,
-            observations: verdict.observations
-              .filter((sent) => (sent.opening ?? opening) === opening)
-              .map((sent) => (sent.opening ? { ...sent, opening: version.opening } : sent)),
+            preferred: last.versions.length > 1 && last.best === opening,
+            observations: observations.map((sent) => (sent.opening ? { ...sent, opening: version.opening } : sent)),
           },
         };
       }),
@@ -305,7 +327,7 @@ export function readAtOf(body: unknown): string | null {
 }
 
 /** The verdict as it was sent, over the versions of the text it read. @throws a 400 for a wrong field, a 409 for another version. */
-export function checkedVerdict(body: unknown, versions: readonly ScriptVersion[]): UnsavedVerdict {
+export function checkedVerdict(body: unknown, versions: readonly ScriptVersion[], text: Script): UnsavedVerdict {
   const sent = isPlainObject(body) ? body : {};
   const decision = VERDICT_DECISIONS.find((known) => known === sent.decision);
   const { fingerprint, score, best } = sent;
@@ -330,7 +352,9 @@ export function checkedVerdict(body: unknown, versions: readonly ScriptVersion[]
     return fail(400, "Indicá una vez cada apertura que se leyó.");
   if (best !== null && !read.some(({ opening }) => opening === best))
     return fail(400, "La mejor apertura tiene que ser una de las que se leyeron.");
-  const notes = checkedNotes(sent, read);
+  const notes = { ...checkedNotes(sent, read), ...checkedInterest(sent, read, contentOf("scripts", text)) };
+  if (notes.observations.some(({ at }) => at.startsWith("B") && Number(at.slice(1)) > text.partes.length))
+    return fail(400, "La línea de la observación no existe en la versión que se leyó.");
   if ((score === null) !== notes.missing.length > 0)
     return fail(400, "Hay nota solo cuando se juzgaron todos los criterios. Si falta alguno, la nota queda en null.");
   if (isApproved(decision) && (notes.missing.length || notes.observations.some(({ kind }) => kind === "error")))

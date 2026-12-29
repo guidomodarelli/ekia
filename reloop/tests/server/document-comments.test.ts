@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ChatMessage } from "../../web/src/comun/document-chat.ts";
 import type { LocatedComment } from "../../web/src/comun/document-comments.ts";
 import type { Candidate, DocumentHistory, Revision } from "../../web/src/comun/revisions.ts";
+import type { ScriptVerdicts } from "../../web/src/comun/script-verdicts.ts";
 import type { Idea } from "../../web/src/server/storage/ideas.ts";
 import type { Script } from "../../web/src/server/storage/preproduction.ts";
 import { startTestServer, type TestServer } from "./server-harness.ts";
@@ -197,6 +198,76 @@ const proposalOf = async (id: string, [status, { messages, error }]: [number, Re
   expect({ status, error }).toEqual({ status: 200, error: undefined });
   return ok<Candidate>("GET", `${pathOf(id)}/candidates/${messages.at(-1)!.proposal}`);
 };
+
+describe("an answer to a reading", () => {
+  const note = { field: "text", quote: BODY[1]!, kind: "error", reason: "La hora no alcanza.", fix: "Sumá la fecha." };
+  /** Reads the script and gives the id of what it found in the second line. */
+  async function readScript(id: string): Promise<string> {
+    const path = `${scriptPath(id)}/verdicts`;
+    const { versions } = await ok<ScriptVerdicts>("GET", path);
+    await ok("POST", path, {
+      fingerprint: "huella-1",
+      decision: "blocked",
+      score: 6,
+      best: 1,
+      observations: [{ ...note, at: "B2" }],
+      impressions: { 1: { understood: "Hay dos.", expects: "Saber cuál.", leave: "Si tarda." } },
+      blind: true,
+      missing: [],
+      versions: versions.map(({ opening, id: version }) => ({ opening, id: version })),
+    });
+    return (await ok<ScriptVerdicts>("GET", path)).versions[0]!.verdict!.observations[0]!.id;
+  }
+  const answered = async (id: string, observation: unknown) => ({
+    id: newId(),
+    text: "La fecha se ve en la toma.",
+    observation,
+    ...(await chosen(id, "body-2", BODY[1]!, BODY[1]!)),
+  });
+
+  it("stays with what was found, and neither lifts the error nor counts as a reading", async () => {
+    const id = await newScript();
+    const observation = await readScript(id);
+    const before = await ok<ScriptVerdicts>("GET", `${scriptPath(id)}/verdicts`);
+    await ok("POST", `${pathOf(id)}/comments`, await answered(id, observation));
+    expect(await commentsOf(id)).toMatchObject([{ observation: { id: observation, reason: note.reason } }]);
+    expect(await ok("GET", `${scriptPath(id)}/verdicts`)).toEqual(before);
+  });
+
+  it.each([
+    ["otro tramo", "hook-1", OPENING, "última"],
+    ["otras palabras del mismo tramo", "body-2", BODY[1]!, "la hora"],
+  ])("rechaza una respuesta sobre %s", async (_case, field, line, quote) => {
+    const id = await newScript();
+    const observation = await readScript(id);
+    const json = { ...(await answered(id, observation)), ...(await chosen(id, field, line, quote)) };
+    const [status] = await reloop.json("POST", `${pathOf(id)}/comments`, { json });
+    expect(status).toBe(409);
+    expect(await commentsOf(id)).toEqual([]);
+  });
+
+  it("rechaza una respuesta a una lectura que perdió vigencia aunque la frase siga igual", async () => {
+    const id = await newScript();
+    const observation = await readScript(id);
+    await ok("POST", scriptPath(id), { gancho: "¿Cuál abriste ayer?" });
+    const [status] = await reloop.json("POST", `${pathOf(id)}/comments`, { json: await answered(id, observation) });
+    expect(status).toBe(409);
+    expect(await commentsOf(id)).toEqual([]);
+  });
+
+  it("is refused when no reading of that script said it", async () => {
+    const id = await newScript();
+    const other = await newScript();
+    const observation = await readScript(other);
+    for (const wrong of [observation, `${observation}9`, "", 7, null]) {
+      const [status, { error }] = await reloop.json<{ error: string }>("POST", `${pathOf(id)}/comments`, {
+        json: await answered(id, wrong),
+      });
+      expect({ status, error }).toEqual({ status: 409, error: "Esa observación ya no está. Actualizá la página." });
+    }
+    expect(await commentsOf(id)).toEqual([]);
+  });
+});
 
 async function substitutionBatch(body: string[], changes: [line: number, quote: string, text: string][]) {
   const id = await newScript(body);

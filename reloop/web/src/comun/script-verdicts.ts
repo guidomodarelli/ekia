@@ -4,6 +4,8 @@
  * A **version** is one opening with the body and the closing that follow it: what a person records. Its id comes from
  * those words and shots, so another opening, body or closing is another version and nobody has read it yet.
  */
+import { closingReviewId } from "./script-review.ts";
+import type { InterestPoint } from "./script-interest.ts";
 import type { Protection } from "./protections.ts";
 import type { ScriptSignal } from "./script-signals.ts";
 
@@ -33,6 +35,15 @@ export interface ReadingObservation {
   fix: string;
 }
 
+/** The text of the script a passage is, or null for the description: its words are not marked. */
+export const fieldAt = ({ at, opening }: Pick<ReadingObservation, "at" | "opening">): string | null =>
+  at === "G" ? `hook-${opening ?? 1}` : at === "C" ? closingReviewId(1) : at === "D" ? null : `body-${at.slice(1)}`;
+
+/** An observation with its name inside its script: whoever answers it says which one. */
+export interface FoundObservation extends ReadingObservation {
+  id: string;
+}
+
 /** What an opening said to someone before they knew the rest. */
 export interface FirstImpression {
   understood: string;
@@ -42,6 +53,8 @@ export interface FirstImpression {
 
 /** What a reading leaves for the page. */
 export interface ReadingNotes {
+  interest?: InterestPoint[];
+  noRisk?: string;
   observations: ReadingObservation[];
   /** By the number of the opening. */
   impressions: Record<string, FirstImpression>;
@@ -96,6 +109,8 @@ export interface StaleReading extends Pick<
   "at" | "revision" | "decision" | "score" | "missing" | "pace"
 > {
   changed: ReadingChange[];
+  /** What it found, with the places of the version it read. */
+  observations: FoundObservation[];
 }
 
 export interface ScriptVerdict extends ReadingNotes {
@@ -126,7 +141,15 @@ export interface ScriptVerdict extends ReadingNotes {
 
 export interface ScriptVersionStatus extends ScriptVersion {
   /** The last verdict over this exact version, its audience, sources and pace, or null when nobody read it like that. */
-  verdict: (Omit<ScriptVerdict, "versions" | "impressions"> & { impression: FirstImpression | null }) | null;
+  verdict:
+    | (Omit<ScriptVerdict, "versions" | "impressions" | "observations"> & {
+        originalOpening?: number;
+        impression: FirstImpression | null;
+        observations: FoundObservation[];
+        /** The reader compared several openings and would keep this one. */
+        preferred: boolean;
+      })
+    | null;
   /** Without a verdict, the last reading of this opening and what changed since. */
   stale: StaleReading | null;
   /** Protected ideas the last reading did not have in front: written later, or over a part that changed. */

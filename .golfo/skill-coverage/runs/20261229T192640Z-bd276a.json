@@ -1,0 +1,86 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/interest-by-passage",
+    "commit": "eacb47802efad086c60b9fee7a38caf0294a3e35",
+    "fingerprint": "sha256:30b96812b444920f4e904388bc7a14bd9ddbd9cb2c7119828f9a81a3cb63c9a4",
+    "uncommittedFiles": [],
+    "fileCount": 218,
+    "inputCount": 228
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T19:26:40.655Z",
+      "source": "attested",
+      "summary": "Se integraron los controles de Faro y el dictado. Se comprobaron posición tras recarga, atajos, foco y escucha."
+    },
+    {
+      "command": "cd reloop && node node_modules/vitest/vitest.mjs run --maxWorkers=1 tests/app/dictation.test.ts",
+      "durationMs": 1831,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "2355b8c64cc7bae9a314fbe0618d98ee267e1b6b7d9edad527854a97601b7917",
+      "recordedAt": "2026-12-29T19:26:42.606Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T19:26:42.742Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 320 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T19:26:42.941Z",
+  "result": "verified",
+  "runId": "20261229T192640Z-bd276a",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "2 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/assistant-provider.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/toaster.tsx#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/comun/assistant-provider.ts (whole file)",
+      "reloop/web/src/ui/toaster.tsx (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Se integraron los controles de Faro y el dictado. Se comprobaron posición tras recarga, atajos, foco y escucha.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T19:26:40.554Z",
+  "unitId": "documents.versions"
+}

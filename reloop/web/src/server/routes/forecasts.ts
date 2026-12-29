@@ -23,7 +23,7 @@ export const forecastRoutes = new Hono<ReloopEnv>()
   .use(path, requireOwner, ofLibraryVideo)
   .use(momentsPath, requireOwner, ofLibraryVideo)
   .get(path, async (c) => sendJson(c, await readForecasts(c.env, videoIdParam(c))))
-  .get(momentsPath, async (c) => sendJson(c, await readMoments(c.env, videoIdParam(c))))
+  .get(momentsPath, async (c) => sendJson(c, await readMoments(c.env, videoIdParam(c), c.req.query("forecast"))))
   .post(path, jsonBody<ForecastRequest>(), async (c) => {
     const sent = objectOrNull(c.req.valid("json"));
     if (!sent) return fail(400, "Falta la previsión.");

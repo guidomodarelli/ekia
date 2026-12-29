@@ -116,6 +116,10 @@ export interface CombineRequest {
 
 /** A proposal over a revision. */
 export interface Candidate extends CandidateSummary {
+  /** Keep the opening and closing fixed when another take joins the set. */
+  exploring?: boolean;
+  /** Exact pieces in the immutable source options, even after they are discarded. */
+  origins?: (CombineRequest["parts"][number] & { number: number; approach?: string })[];
   document: { kind: DocumentKind; id: string };
   content: RevisionContent;
   /** How each protected meaning is still met, by the id of its protection, as whoever proposed it says. */

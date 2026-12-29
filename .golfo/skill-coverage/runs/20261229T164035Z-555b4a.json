@@ -1,0 +1,100 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/creative-paths",
+    "commit": "039e8aa521e840ebc2dc477736268debec20ac7e",
+    "fingerprint": "sha256:c14780767f4797ac4e2b8d77784736ed42d7255e2a50c851bc6355dccc4569b7",
+    "uncommittedFiles": [
+      "reloop/web/src/app/history/creative-paths.tsx",
+      "reloop/web/src/app/history/document-history-dialog.tsx",
+      "reloop/web/src/comun/document-chat.ts",
+      "reloop/web/src/comun/revisions.ts",
+      "reloop/web/src/server/storage/candidates.ts",
+      "reloop/web/src/server/storage/document-chat.ts",
+      "reloop/web/src/server/storage/proposal-answers.ts",
+      "reloop/web/src/server/storage/proposal-options.ts"
+    ],
+    "fileCount": 172,
+    "inputCount": 182
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T16:40:36.082Z",
+      "source": "attested",
+      "summary": "En #151, la consulta de origen espera a que se despliegue. El envío espera al servidor y conserva su ID al reintentar. Se usa la revisión seleccionada y guardar sigue pidiendo confirmación explícita."
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T16:40:36.312Z",
+      "source": "attested",
+      "summary": "Con Chromium y WebKit, teclado a 320 en Ideas y 1280 en Guiones, comparé dos desarrollos, confirmé la mezcla, deshice y comprobé el origen después de reiniciar el servidor de prueba.",
+      "tool": "Playwright"
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run --no-cache --maxWorkers=1 tests/app/creative-paths.test.tsx tests/app/document-chat.test.ts",
+      "durationMs": 8813,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "791719fa6f8b4cb8176e1a8fe748bc4971c1a711205afe3d184dd1dfe2393694",
+      "recordedAt": "2026-12-29T16:40:45.454Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "measurement",
+      "outcome": "measured",
+      "recordedAt": "2026-12-29T16:45:21.451Z",
+      "source": "attested",
+      "summary": "Sin cambios en la entrada habitual. Guiones hizo 14 y 11 solicitudes en escritorio y celular e Ideas 7 y 4, con 1 y 2 clics respectivamente y scroll 0.",
+      "tool": "Playwright",
+      "metric": "Solicitudes acumuladas para cuatro recorridos de Ideas y Guiones",
+      "before": "36",
+      "after": "36",
+      "conditions": "039e8aa y rama de exploración. Chromium en contexto nuevo a 1440x900 y 390x844 con datos sintéticos de main-screens, sin limitación artificial de CPU ni red."
+    }
+  ],
+  "limitations": [],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T16:45:21.577Z",
+  "result": "verified",
+  "runId": "20261229T164035Z-555b4a",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "measure the complete flow /ideas, /preproduction before and after, same build, data and throttling; median of 3 for noisy metrics"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "8009d7570e41afa2",
+      "references/bundle-lazy-loading.md": "687fd1107d865e9c",
+      "references/database-queries-n-plus-one.md": "ec9d1142b952aad1",
+      "references/images-fonts-scripts.md": "693a7bf147c99358",
+      "references/incremental-sweep-jobs.md": "c5c8e71bdba2e4a9",
+      "references/large-lists-dom.md": "8c39b8868ea4dc47",
+      "references/main-thread-long-tasks.md": "1b4d1e196e177f07",
+      "references/measurement-tools.md": "09a90a3ad362375e",
+      "references/memory-leaks.md": "c4b83fb18b23d59b",
+      "references/react-doctor-react-scan.md": "eac78118d89eb6b3",
+      "references/requests-caching.md": "e633dece788fb495",
+      "references/ssr-ttfb-streaming.md": "4af4c2c9b2ea71ef",
+      "references/unnecessary-renders.md": "286241722e646774"
+    },
+    "definitionHash": "sha256:5b37c6755ff2c070dfbea07faa90510925b8fd17a47da267f3961777c585ca28",
+    "name": "measured-performance-optimization",
+    "version": "1.8.0"
+  },
+  "summary": "Recorridos habituales de Ideas y Guiones sin carga adicional. El origen se consulta bajo demanda.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T16:40:35.813Z",
+  "unitId": "documents.versions"
+}

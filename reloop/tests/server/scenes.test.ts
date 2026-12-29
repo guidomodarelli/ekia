@@ -121,6 +121,13 @@ beforeEach(async () => {
 });
 
 describe("the scenes of a video", () => {
+  it("keeps a scene board outside the preferences of ideas and scripts", async () => {
+    await upload(sent("cut"));
+    const path = `/api/preferences/scenes/${vid}`;
+    expect((await reloop.json("GET", path))[0]).toBe(404);
+    expect((await reloop.json("PUT", `${path}/owner`, { json: { owner: "ana" }, headers: asClaude }))[0]).toBe(404);
+  });
+
   it("come with the draft, in the order they are heard, and the video says it has them", async () => {
     const { scenes } = direction();
     const board = await upload(sent("cut", { scenes: [scenes[2]!, scenes[0]!, scenes[1]!] }));

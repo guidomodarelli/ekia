@@ -227,6 +227,7 @@ describe("Dictámenes de un guion", () => {
     ["una aprobación con un criterio sin juzgar", { score: null, missing: ["credibility"] }],
     ["una aprobación con un error comprobado", { observations: [{ ...observation, kind: "error" }] }],
     ["una observación sin su motivo", { observations: [{ ...observation, reason: " " }] }],
+    ["una observación fuera del desarrollo", { observations: [{ ...observation, at: "B9" }] }],
     ["una observación de otro tipo", { observations: [{ ...observation, kind: "nota" }] }],
     ["una observación de una apertura que nadie leyó", { observations: [{ ...observation, at: "G", opening: 3 }] }],
     ["una apertura sin su primera impresión", { impressions: { 1: impression(1) } }],
@@ -245,7 +246,8 @@ describe("Dictámenes de un guion", () => {
     const mine = (opening: number) => ({ ...observation, at: "G", opening, quote: `Apertura ${opening}` });
     const sent = { ...observation, source: "Dato que no corresponde" };
     const request = { decision: "rewrite" as const, blind: false, observations: [mine(1), mine(2), mine(3), sent] };
-    expect((await send(id, await requestOver(id, request)))[0]).toBe(200);
+    const [status, saved] = await send(id, await requestOver(id, request));
+    expect(status).toBe(200);
     const notes = async () =>
       (await verdictsOf(id)).versions.map(({ verdict }) => [
         verdict?.impression?.understood,
@@ -255,14 +257,17 @@ describe("Dictámenes de un guion", () => {
     const [first, second, third] = [1, 2, 3].map((opening) => [
       `Entendí la apertura ${opening}.`,
       false,
-      [mine(opening), observation],
+      [
+        { ...mine(opening), id: `${saved.id}-${opening - 1}` },
+        { ...observation, id: `${saved.id}-3` },
+      ],
     ]);
     expect(await notes()).toEqual([first, second, third]);
     await edit(id, { variantes: extra.map((_, index) => extra[extra.length - 1 - index]!) });
     // each one keeps what was said about it, under its number of now
     const moved = (texts: typeof first, opening: number) => [
       ...texts!.slice(0, 2),
-      [{ ...(texts![2] as object[])[0], opening }, observation],
+      [{ ...(texts![2] as object[])[0], opening }, (texts![2] as object[])[1]],
     ];
     expect(await notes()).toEqual([first, moved(third, 2), moved(second, 3)]);
   });
@@ -300,6 +305,7 @@ describe("Dictámenes de un guion", () => {
 });
 
 const HASH = (letter: string) => letter.repeat(64);
+const preferred = (verdicts: ScriptVerdicts) => verdicts.versions.map(({ verdict }) => verdict?.preferred ?? null);
 const changed = (verdicts: ScriptVerdicts) => verdicts.versions.map(({ stale }) => stale?.changed ?? null);
 const setPace = async (valor: number) =>
   expect((await reloop.json("PUT", "/api/preproduction/pace", { json: { valor } }))[0]).toBe(200);
@@ -424,6 +430,16 @@ describe("Lo que pierde vigencia después de una lectura", () => {
     expect(changed(await verdictsOf(id))).toEqual([["closing"], ["closing"]]);
   });
 
+  it("valida la línea de una lectura tardía contra el desarrollo que leyó", async () => {
+    const id = "20261229-211301";
+    await save(id, { partes: [{ texto: "Abrí la planilla." }, ...script.partes] });
+    const late = await requestOver(id, { observations: [{ ...observation, at: "B2" }] });
+    await edit(id, { partes: ["Compará la hora."] });
+    const [status, kept] = await send(id, late);
+    expect({ status, kept }).toMatchObject({ status: 200, kept: { late: true, revision: 1 } });
+    expect(decisions(await verdictsOf(id))).toEqual([null, null]);
+  });
+
   it("un informe tardío queda con lo que leyó y no aprueba lo nuevo", async () => {
     const id = "20261229-211300";
     const { draft } = await save(id);
@@ -451,6 +467,46 @@ describe("Lo que pierde vigencia después de una lectura", () => {
     expect(decisions(await verdictsOf(id))[0]).toBe("rewrite");
     // a text that was never kept has no reading
     expect((await reloop.json("GET", `${pathOf(id)}/verdicts?draft=aaaaaaaaaaaa`))[0]).toBe(409);
+  });
+
+  it("la lectura vencida trae lo que encontró, con el lugar que tenía en la versión que se leyó", async () => {
+    const id = "20261229-211310";
+    const extra = ["Una dice ayer.", "Las dos dicen final."].map((dice) => ({ dice }));
+    await save(id, { variantes: extra });
+    const own = { ...observation, at: "G", opening: 3, quote: "Las dos dicen final." };
+    const sent = await requestOver(id, { decision: "rewrite", observations: [observation, own] });
+    const [, saved] = await send(id, sent);
+    const fresh = await verdictsOf(id);
+    expect(fresh.versions.map(({ verdict }) => verdict?.observations.map((one) => one.id))).toEqual([
+      [`${saved.id}-0`],
+      [`${saved.id}-0`],
+      [`${saved.id}-0`, `${saved.id}-1`],
+    ]);
+    // its opening moves and the body changes: the note still says where it was read
+    await edit(id, { variantes: [extra[1], extra[0]], partes: ["Compará el día."] });
+    const after = await verdictsOf(id);
+    expect(decisions(after)).toEqual([null, null, null]);
+    expect(after.versions.map(({ stale }) => stale?.observations)).toEqual([
+      [{ ...observation, id: `${saved.id}-0` }],
+      [
+        { ...observation, id: `${saved.id}-0` },
+        { ...own, id: `${saved.id}-1` },
+      ],
+      [{ ...observation, id: `${saved.id}-0` }],
+    ]);
+  });
+
+  it("dice qué apertura elegiría quien leyó, solo si comparó más de una y aunque cambie de lugar", async () => {
+    const id = "20261229-211320";
+    await save(id, { variantes: ["Una dice ayer.", "Las dos dicen final."].map((dice) => ({ dice })) });
+    const all = await requestOver(id, { best: 2 });
+    await send(id, all);
+    expect(preferred(await verdictsOf(id))).toEqual([false, true, false]);
+    await edit(id, { variantes: ["Las dos dicen final.", "Una dice ayer."].map((dice) => ({ dice })) });
+    expect(preferred(await verdictsOf(id))).toEqual([false, false, true]);
+    const { versions } = await requestOver(id);
+    await send(id, { ...all, fingerprint: "huella-2", best: 1, versions: versions.slice(0, 1) });
+    expect(preferred(await verdictsOf(id))[0]).toBe(false);
   });
 
   it("un informe tardío no pisa el rechazo de una versión posterior en la apertura que no cambió", async () => {
@@ -628,4 +684,34 @@ describe("Señales de un guion", () => {
     expect((await sendSignals(id, [], { versions: [] }))[0]).toBe(400);
     expect(quotes(await verdictsOf(id))).toEqual([[], []]);
   });
+});
+
+it("separa el mapa de la apertura y nunca acredita por una opinión", async () => {
+  const id = "20261229-092004";
+  await save(id);
+  const feedback = {
+    at: "B1",
+    field: "text",
+    opening: 2,
+    source: "participant",
+    authorized: true,
+    mode: "interrupted",
+    group: "target",
+    reason: "Preferí verificar la hora.",
+    quote: "Compará la hora.",
+    synthetic: true,
+  };
+  const base = await requestOver(id, { decision: "rewrite" });
+  const post = (point: object) => send(id, { ...base, interest: [point] });
+  expect((await post({ ...feedback, authorized: false }))[0]).toBe(400);
+  expect((await post({ ...feedback, opening: 3 }))[0]).toBe(400);
+  expect((await post({ ...feedback, at: "B3" }))[0]).toBe(400);
+  expect((await post({ ...feedback, quote: "Texto ajeno." }))[0]).toBe(400);
+  expect((await post({ ...feedback, code: "privado" }))[0]).toBe(200);
+  const result = await verdictsOf(id);
+  expect(JSON.stringify(result)).not.toContain("privado");
+  expect(result.versions.map(({ verdict }) => verdict?.interest)).toEqual([[], [feedback]]);
+  expect(decisions(result)).toEqual(["rewrite", "rewrite"]);
+  await edit(id, { partes: ["Otro texto."] });
+  expect(decisions(await verdictsOf(id))).toEqual([null, null]);
 });

@@ -2,6 +2,9 @@
  * What the person left half done in the conversation about each document, for as long as the tab lives: the text, the
  * words they had selected, whether the conversation was unfolded and where they were reading. Each document has its own.
  */
+import type { ChatMode } from "../../comun/chat-modes.ts";
+import { instructionsMessage } from "../../comun/spoken-instructions.ts";
+import { chosenOf, type DraftInstruction } from "./instruction-list.tsx";
 import type { Selected } from "./selection-place.ts";
 
 export interface ChatDocument {
@@ -11,17 +14,23 @@ export interface ChatDocument {
 
 export interface ChatDraft {
   text: string;
+  /** What they want back from the next message. Without it Faro works it out. */
+  mode?: ChatMode | undefined;
   quote: string;
   /** Where those words are, when they can be edited. */
   place?: Selected["place"];
   /** What they were writing about those words, while its box is open. */
   comment?: string | undefined;
+  /** What a reading found, while that comment is the answer to it. */
+  observation?: { id: string; reason: string } | undefined;
+  /** What they were writing, told apart to choose what to send. It takes the place of the box. */
+  instructions?: DraftInstruction[] | undefined;
   /** The conversation was unfolded. */
   unfolded: boolean;
   /** Hiding one answer must not hide the next one. */
   minimizedAnswer?: string | undefined;
   /** The last send, to repeat it as the same message when its answer was lost. */
-  attempt?: { id: string; text: string; quote: string } | undefined;
+  attempt?: { id: string; text: string; quote: string; mode?: ChatMode | undefined } | undefined;
 }
 
 const EMPTY_DRAFT: ChatDraft = { text: "", quote: "", unfolded: false };
@@ -62,12 +71,15 @@ export const saveDraft = (document: ChatDocument, draft: ChatDraft): void =>
 
 /** The draft once Reloop has its last send: what was written after it stays. */
 export function withoutSent(draft: ChatDraft): ChatDraft {
-  const { attempt } = draft;
+  const { attempt, instructions } = draft;
   if (!attempt) return draft;
+  const listed = instructions && instructionsMessage(chosenOf(instructions).map(({ text }) => text)) === attempt.text;
   return {
     ...draft,
     attempt: undefined,
-    text: draft.text === attempt.text ? "" : draft.text,
+    // the mode was for that message: the next one starts without a choice, as the person sees it
+    ...(draft.text === attempt.text ? { text: "", ...(draft.mode === attempt.mode ? { mode: undefined } : {}) } : {}),
+    ...(listed ? { instructions: undefined } : {}),
     ...(!draft.comment?.trim() && draft.quote === attempt.quote ? { quote: "", place: undefined } : {}),
   };
 }

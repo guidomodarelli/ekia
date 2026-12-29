@@ -4,6 +4,8 @@
  * The times come from the voice of the file, never from the script: a line that was meant for second 8 and is heard at
  * second 5 belongs to second 5. What was estimated stays next to it. A phrase nobody can find has no time at all.
  */
+import { readingOf, wordRanges } from "./document-selection.ts";
+import type { InterestPoint } from "./script-interest.ts";
 import { localDay } from "./local-day.ts";
 import type { Forecast } from "./forecasts.ts";
 import type { ObservationKind, ReadingObservation } from "./script-verdicts.ts";
@@ -22,6 +24,7 @@ export interface Span {
 
 /** Why somebody thought people could leave there, before looking at the numbers. `forecast` is who wrote the forecast. */
 export interface MomentRisk {
+  fix?: string;
   by: "forecast" | ObservationKind;
   reason: string;
 }
@@ -35,12 +38,19 @@ export interface Moment {
   /** Where it is heard. `whole` is false when some of its words are not there; `rough`, when it starts inside a stretch. */
   heard: (Span & { whole: boolean; rough: boolean }) | null;
   risks: MomentRisk[];
+  interest?: InterestPoint[];
 }
 
 /** What the server answers about the last forecast of a video. */
 export interface VideoMoments {
   /** The forecast they are measured against, or null when nobody wrote one. */
-  forecast: Pick<Forecast, "id" | "at" | "retrospective" | "hypothesis" | "script" | "opening"> | null;
+  forecast:
+    | (Pick<Forecast, "id" | "at" | "retrospective" | "hypothesis" | "script" | "opening" | "version" | "revision"> & {
+        blind?: boolean;
+        expects?: string;
+      })
+    | null;
+  choices?: Pick<Forecast, "id" | "revision" | "opening" | "at">[];
   moments: Moment[];
   /** Whether there is a voice to look the phrases up in. */
   transcript: "done" | "working" | "missing";
@@ -173,21 +183,26 @@ function phrasesOf({ hook, lines, closing }: Pick<Forecast, "hook" | "lines" | "
     ...lines.map((text, index) => ({ place: `B${index + 1}`, text })),
     { place: "C", text: closing },
   ];
-  return parts.flatMap(({ place, text }) =>
-    (plain(text).match(SENTENCES) ?? []).flatMap((sentence) => {
+  return parts.flatMap(({ place, text }) => {
+    const block = plain(text);
+    const reading = readingOf("plain", block.toLocaleLowerCase("es"));
+    // A quote belongs to its first occurrence within this block, even if several sentences overlap it.
+    const ranges = new Map<string, { from: number; to: number } | null>();
+    return [...block.matchAll(SENTENCES)].flatMap((match) => {
+      const sentence = match[0];
       const words = wordsOf(sentence);
       // «2,7» is one word to say and two to look for
       const spokenWords = sentence.split(/\s+/).filter((part) => wordsOf(part).length).length;
-      return words.length ? [{ place, text: sentence.trim(), words, spokenWords }] : [];
-    }),
-  );
-}
-
-/** Whether a quote and a phrase talk about the same words. A quote can cover more than one phrase, or part of one. */
-function touches(quote: string, words: readonly string[]): boolean {
-  const quoted = ` ${wordsOf(quote).join(" ")} `;
-  const phrase = ` ${words.join(" ")} `;
-  return quoted.trim() !== "" && (quoted.includes(phrase) || phrase.includes(quoted));
+      const touches = (quote: string) => {
+        if (!ranges.has(quote)) ranges.set(quote, wordRanges(reading, plain(quote).toLocaleLowerCase("es"))[0] ?? null);
+        const range = ranges.get(quote);
+        return (
+          !!range && reading.at[range.from]! < match.index + sentence.length && reading.at[range.to - 1]! >= match.index
+        );
+      };
+      return words.length ? [{ place, text: sentence.trim(), words, spokenWords, touches }] : [];
+    });
+  });
 }
 
 /**
@@ -198,6 +213,7 @@ export function momentsOf(
   forecast: Pick<Forecast, "hook" | "lines" | "closing" | "pace" | "risk">,
   observations: readonly ReadingObservation[],
   stretches: readonly Stretch[],
+  interest: readonly InterestPoint[] = [],
 ): Moment[] {
   const phrases = phrasesOf(forecast);
   const spoken = heardWords(stretches);
@@ -217,7 +233,7 @@ export function momentsOf(
   }
   let before = 0;
   let previous = 0;
-  const rows = phrases.map(({ place, text, words, spokenWords }, index): { at: number; moment: Moment } => {
+  const rows = phrases.map(({ place, text, touches, spokenWords }, index): { at: number; moment: Moment } => {
     const planned = {
       start: before / forecast.pace,
       end: (before + spokenWords) / forecast.pace,
@@ -226,9 +242,9 @@ export function momentsOf(
     const match = found.get(index);
     const { risk } = forecast;
     const risks: MomentRisk[] = [
-      ...(risk?.quote && touches(risk.quote, words) ? [{ by: "forecast" as const, reason: risk.reason }] : []),
-      ...observations.flatMap(({ at, field, quote, kind, reason }) =>
-        at === place && field === "text" && touches(quote, words) ? [{ by: kind, reason }] : [],
+      ...(risk?.quote && touches(risk.quote) ? [{ by: "forecast" as const, reason: risk.reason }] : []),
+      ...observations.flatMap(({ at, field, quote, kind, reason, fix }) =>
+        at === place && field === "text" && touches(quote) ? [{ by: kind, reason, fix }] : [],
       ),
     ];
     const heard = match && {
@@ -238,7 +254,13 @@ export function momentsOf(
       rough: !spoken[match.from]!.first,
     };
     if (heard) previous = heard.start;
-    return { at: previous, moment: { place, text, planned, heard: heard ?? null, risks } };
+    const notes = interest.filter(
+      (p) => p.at === place && (p.field === "text" ? touches(p.quote) : phrases[index - 1]?.place !== place),
+    );
+    return {
+      at: previous,
+      moment: { place, text, planned, heard: heard ?? null, risks, ...(notes.length ? { interest: notes } : {}) },
+    };
   });
   for (let from = 0; from < spoken.length; from++) {
     if (taken[from]) continue;

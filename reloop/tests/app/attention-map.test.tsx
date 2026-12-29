@@ -17,6 +17,8 @@ const path = `GET /api/forecasts/${VID}/moments`;
 const data: VideoMoments = {
   forecast: {
     id: "f1",
+    revision: 1,
+    version: "one",
     at: "2026-12-20T15:00:00.000Z",
     retrospective: false,
     hypothesis: "Siguen hasta la prueba.",
@@ -96,6 +98,8 @@ it("links a phrase to its real second and keeps the estimate and the two series 
     `ERROR: una medición por intervalos parece exacta. ${guide}`,
   ).toBeTruthy();
   const cut = await rowOf("¿Y vos?");
+  expect(screen.getAllByText(/Bajó 40 puntos/)).toHaveLength(1);
+  expect(screen.getByText(/Intervalo compartido/)).toBeTruthy();
   expect(cut.getByText("No está en el video"), `ERROR: una frase cortada tiene un momento. ${guide}`).toBeTruthy();
   expect((await rowOf("esto lo improvisé recién ahora")).getByText("No está en el guion")).toBeTruthy();
   expect(screen.getByText(/anotado antes de ver los números/)).toBeTruthy();
@@ -193,3 +197,36 @@ it("finds the phrases by itself when the transcript is done", async () => {
   ).toBeTruthy();
   expect(screen.queryByRole("status")).toBeNull();
 }, 12_000);
+
+it("sin transcripción no da por cortada una frase ni dibuja valores ausentes", async () => {
+  routes[path] = { status: 200, body: { ...data, transcript: "missing", moments: [data.moments[2]] } };
+  await open([null, null]);
+  const row = await rowOf("¿Y vos?");
+  expect(row.getByText("Sin transcripción")).toBeTruthy();
+  expect(screen.queryByText(/No está en el video/)).toBeNull();
+  expect(screen.queryByRole("checkbox", { name: /Retención observada/ })).toBeNull();
+});
+
+it("conserva el foco al elegir la previsión anterior y oculta los números de otro corte", async () => {
+  const current = data.forecast!;
+  const previous = { ...current, id: "anterior", opening: 2 };
+  const choices = [current, previous];
+  routes[path] = { status: 200, body: { ...data, choices } };
+  routes[path + "?forecast=anterior"] = {
+    status: 200,
+    body: {
+      ...data,
+      choices,
+      forecast: previous,
+      replaced: true,
+      moments: [{ ...data.moments[0], text: "Apertura anterior." }],
+    },
+  };
+  await open(curve);
+  const control = await screen.findByRole("combobox", { name: "Previsión de este corte" });
+  await userEvent.selectOptions(control, "anterior");
+  await screen.findByRole("button", { name: "Apertura anterior." });
+  expect(document.activeElement).toBe(control);
+  expect(screen.queryByText("Compará la hora.")).toBeNull();
+  expect(bands()).toEqual(["risk"]);
+});

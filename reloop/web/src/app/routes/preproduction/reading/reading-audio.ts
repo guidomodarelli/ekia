@@ -18,11 +18,14 @@ export function spanishVoices(): SpeechSynthesisVoice[] {
  * American one, or any Spanish one.
  *
  * @param chosenName the name the person chose ("" for none).
- * @returns the voice, or null when the computer has no Spanish one.
+ * @param voices the Spanish ones to choose from.
+ * @returns the voice, or null when there is none.
  */
-export function chosenVoice(chosenName: string): SpeechSynthesisVoice | null {
-  const voices = spanishVoices();
-  const preferences: ((voice: SpeechSynthesisVoice) => boolean)[] = [
+export function chosenVoice<Voice extends { name: string; lang: string }>(
+  chosenName: string,
+  voices: readonly Voice[],
+): Voice | null {
+  const preferences: ((voice: Voice) => boolean)[] = [
     (voice) => voice.name === chosenName,
     (voice) => /AR$/i.test(voice.lang),
     (voice) => /google/i.test(voice.name) && /(US|419)$/i.test(voice.lang),
@@ -46,7 +49,7 @@ export function chosenVoice(chosenName: string): SpeechSynthesisVoice | null {
  */
 export function utteranceFor(text: string, chosenName: string): SpeechSynthesisUtterance {
   const utterance = new SpeechSynthesisUtterance(text);
-  const voice = chosenVoice(chosenName);
+  const voice = chosenVoice(chosenName, spanishVoices());
   if (voice) {
     utterance.voice = voice;
     utterance.lang = voice.lang;

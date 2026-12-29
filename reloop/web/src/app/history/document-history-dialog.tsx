@@ -66,8 +66,10 @@ import { PlaceField } from "./place-field.tsx";
 import { optionPicks, placedPicks, waitingPhrase, type WaitingPhrase } from "./proposal-picks.ts";
 import { NOTHING_DECIDED, ProposalReview, type ProposalDecisions } from "./proposal-review.tsx";
 import { VersionFiguresTable } from "./version-figures.tsx";
+import { AcceptedOrigin, ExploreVersion, Origins, PromiseCheck, type ProposalRequest } from "./creative-paths.tsx";
+import { VersionListening } from "./version-listening.tsx";
 import { FavoriteToggle, useChangeMark, VersionNotes } from "./version-marks.tsx";
-import { VersionComparison, Words, type ComparisonLayout } from "./version-comparison.tsx";
+import { VersionComparison, Words, type ComparisonLayout, type PassageNote } from "./version-comparison.tsx";
 
 /** What the person asked to bring, before it is written. */
 interface Recovery {
@@ -106,11 +108,13 @@ export interface DocumentHistoryProps {
   /** Asks Faro about the document and answers whether it was sent. Absent where nobody can be asked. */
   onAsk?: ((request: string) => Promise<boolean>) | undefined;
   /** Asks Faro for another take on a proposal and answers whether it was sent. */
-  onVariant?: ((request: string, candidate: string) => Promise<boolean>) | undefined;
+  onVariant?: ((request: string, source: ProposalRequest) => Promise<boolean>) | undefined;
   /** Opens on this proposal instead of the last changes. */
   proposal?: string | null;
   /** Opens on what changed since this version. */
   revision?: number | null;
+  /** What was said about a phrase of that version. */
+  note?: PassageNote | null;
   /** The button that opens it. Saving a version draws the page again, and the focus has to go back there. */
   openerId: string;
 }
@@ -157,6 +161,7 @@ function HistoryBody({
   onVariant,
   proposal,
   revision: opened,
+  note,
 }: DocumentHistoryProps) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -217,7 +222,7 @@ function HistoryBody({
   const askVariant = useMutation({
     mutationKey: ["history", "variant"],
     mutationFn: ({ request, candidate }: { request: string; candidate: string }) =>
-      onVariant ? onVariant(request, candidate) : Promise.resolve(false),
+      onVariant ? onVariant(request, { variantOf: candidate }) : Promise.resolve(false),
     onSuccess: (sent) => {
       if (sent)
         setNotice(
@@ -309,6 +314,7 @@ function HistoryBody({
   }
 
   // an answer with several is named after the first one, which may already be decided
+  const selected = data.revisions.find(({ number }) => number === pair.to);
   const requested = view.name === "proposal" ? view.candidate : null;
   const option =
     data.candidates.find(({ id }) => id === requested) ??
@@ -379,10 +385,16 @@ function HistoryBody({
                 <VersionNotes
                   key={pair.to}
                   number={pair.to}
-                  mark={data.revisions.find(({ number }) => number === pair.to)?.mark}
+                  mark={selected?.mark}
                   onChange={(change) => changeMark.mutateAsync({ number: Number(pair.to), change })}
                 />
               )}
+              {selected?.source?.candidate ? (
+                <AcceptedOrigin key={selected.source.candidate} id={selected.source.candidate} target={target} />
+              ) : null}
+              {pair.to !== "now" && onVariant ? (
+                <ExploreVersion key={pair.to} number={pair.to} ask={onVariant} />
+              ) : null}
               {target.kind === "scenes" || pair.from === pair.to ? null : (
                 <VersionFiguresTable target={target} version={data.version} {...pair} />
               )}
@@ -392,6 +404,7 @@ function HistoryBody({
                 history={data}
                 {...pair}
                 layout={layout}
+                note={note && pair.from === opened ? note : undefined}
                 onLayoutChange={setLayout}
                 onRecover={(asked) => recover(asked, { name: "compare" })}
                 isLast={(version) => version === "now" || (!data.draft && version === last)}
@@ -687,6 +700,7 @@ function Comparison({
   onLayoutChange,
   onRecover,
   isLast,
+  note,
 }: {
   target: HistoryTarget;
   history: DocumentHistory;
@@ -696,6 +710,7 @@ function Comparison({
   onLayoutChange: (layout: ComparisonLayout) => void;
   onRecover: (asked: RecoveryAsk) => void;
   isLast: (version: VersionRef) => boolean;
+  note?: PassageNote | undefined;
 }) {
   const before = useVersionContent(target, history, from);
   const after = useVersionContent(target, history, to);
@@ -733,10 +748,21 @@ function Comparison({
           ))}
         </div>
       ) : null}
+      {from === to ? null : (
+        <VersionListening
+          target={target}
+          versions={[
+            { id: String(from), name: versionName(from), content: before.content },
+            { id: String(to), name: versionName(to), content: after.content },
+          ]}
+          first={[String(from), String(to)]}
+        />
+      )}
       <VersionComparison
         diff={comparePieces(first, second)}
         before={first}
         after={second}
+        note={note}
         layout={layout}
         onLayoutChange={onLayoutChange}
         actions={{
@@ -853,6 +879,13 @@ function Proposal({
       {title.endsWith(`V${candidate.data.base}`) ? null : (
         <p className="mt-1 mb-0 text-sm text-muted-foreground">Sale de V{candidate.data.base}</p>
       )}
+      <Origins origins={candidate.data.origins} />
+      <VersionListening
+        target={target}
+        versions={[{ id: "now", name: "Como está ahora", content: open.content }]}
+        options={optionsWith(history, candidateId)}
+        first={["now", candidateId]}
+      />
       <ProposalReview
         {...review}
         original={original}
@@ -982,6 +1015,7 @@ function RecoveryPreview({
             {history.draft ? ` Lo que tenés ahora queda como V${nextNumber(history) - 1}.` : null}
             {approved ? " Si cambian las palabras, el guion vuelve a «En revisión»." : null}
           </p>
+          <PromiseCheck result={result} />
           {recovery.split?.length ? (
             <Notice tone="warning" title="Sumás solo una parte de cambios que van juntos.">
               {recovery.split.map(({ names }) => names.join(" va con ")).join(". ")}. Leé cómo queda antes de guardar.

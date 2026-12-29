@@ -33,6 +33,7 @@ import { Skeleton } from "../../../ui/skeleton.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import { DocumentHistoryDialog } from "../../history/document-history-dialog.tsx";
+import type { PassageNote } from "../../history/version-comparison.tsx";
 import { versionStamp } from "../../../comun/document-selection.ts";
 import { historyLabel, pendingProposals } from "../../history/history-model.ts";
 import { historyKeys, historyQuery } from "../../history/history-queries.ts";
@@ -72,8 +73,12 @@ import {
   RECONNECT_MS,
   VISIBLE_REFRESH_DELAY_MS,
 } from "./preproduction-constants.ts";
+import { isShortText } from "../../../server/storage/short-text.ts";
 import { useReadingPosition } from "../../document-chat/use-reading-position.ts";
-import { ScriptChat, useAskScriptVariant } from "./script-chat.tsx";
+import { ScriptChat, useAskScriptChat } from "./script-chat.tsx";
+import { ScriptListeningParts } from "./script-listening.tsx";
+import { ListenMenu } from "../../listening/listen-menu.tsx";
+import { useScriptListening } from "../../listening/use-script-listening.ts";
 import { SCRIPT_VERSIONS_ID } from "./script-actions.tsx";
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
 import { isIntent, isShape, type ScriptIntent, type ScriptShape } from "./script-intent-model.ts";
@@ -83,6 +88,7 @@ import { ScriptBulkBar, ScriptList, useScriptSelection } from "./script-list.tsx
 import {
   DEFAULT_SPEECH_RATE,
   countWords,
+  extraHookRequest,
   plainTextOf,
   scriptRequest,
   timeLimitOf,
@@ -232,6 +238,15 @@ function ScriptWorkspace() {
   const [openProposal, setOpenProposal] = useState<string | null>(null);
   /** The version they open on, when it is not the last one. */
   const [openRevision, setOpenRevision] = useState<number | null>(null);
+  /** What a reading said about that version. */
+  const [openNote, setOpenNote] = useState<PassageNote | null>(null);
+  function openVersions(proposal: string | null = null, revision: number | null = null): void {
+    listening.close();
+    setOpenNote(null);
+    setOpenProposal(proposal);
+    setOpenRevision(revision);
+    setVersionsOpen(true);
+  }
   const scriptSettled = useRef<(() => Promise<unknown>) | null>(null);
   const projects = useQuery(scaleProjectsQuery(api));
 
@@ -351,7 +366,7 @@ function ScriptWorkspace() {
     },
   });
 
-  const askVariant = useAskScriptVariant(openId);
+  const askInChat = useAskScriptChat(openId);
 
   // Another script (or none) in the address: the one on screen goes away until the new one arrives.
   const onAddressChange = useEffectEvent((id: string | null) => {
@@ -586,6 +601,8 @@ function ScriptWorkspace() {
   const selecting = showsList && selection.ids.length > 0;
   const opened = shown?.script;
   useReadingPosition("scripts", opened?.id ?? null);
+  const listening = useScriptListening(SCRIPT_SECTION_ID, opened?.ritmo || wordsPerSecond);
+  const [comparingOpenings, setComparingOpenings] = useState(false);
 
   const offNotice = list.isError ? (
     <Notice tone="warning" title="Reloop está apagado." className="mb-6">
@@ -701,6 +718,20 @@ function ScriptWorkspace() {
         <main className="mx-auto flex min-h-[calc(100svh-61px)] max-w-[760px] flex-col px-4 pt-6 sm:px-6 sm:pt-8 xl:max-w-[70rem] [--summary-width:20rem] [--summary-gap:2.5rem] [&>*]:min-w-0">
           {offNotice}
           {aboutScript.status}
+          {opened ? (
+            <ScriptListeningParts
+              // the chat next to it already has the id of the script as its key
+              key={`listening-${opened.id}`}
+              script={script.data ?? opened}
+              listening={listening}
+              comparing={comparingOpenings}
+              onComparingChange={setComparingOpenings}
+              settledRef={scriptSettled}
+              ask={askInChat}
+              onAskOpening={() => void aboutScript.send(extraHookRequest(opened.titulo))}
+              onShowOpenings={() => setUnfolded((current) => ({ ...current, hooks: true }))}
+            />
+          ) : null}
           {opened && shown ? (
             <ScriptEditor
               key={shown.version}
@@ -718,9 +749,24 @@ function ScriptWorkspace() {
               }}
               onConflict={() => showCurrent(opened.id)}
               versionsLabel={historyLabel(versions.data)}
-              onVersions={() => {
+              listen={
+                <ListenMenu
+                  listening={listening}
+                  onCompare={
+                    (script.data ?? opened).variantes?.length
+                      ? () => {
+                          listening.close();
+                          setComparingOpenings(true);
+                        }
+                      : undefined
+                  }
+                />
+              }
+              onVersions={(asked) => {
+                listening.close();
                 setOpenProposal(null);
-                setOpenRevision(null);
+                setOpenRevision(asked?.revision ?? null);
+                setOpenNote(asked?.note ?? null);
                 setVersionsOpen(true);
               }}
               settledRef={scriptSettled}
@@ -735,6 +781,8 @@ function ScriptWorkspace() {
               onUseIdea={bringIdeaBack}
               onReadingChange={(open) => {
                 onScreen.current.reading = open;
+                // two voices at once are not understood
+                if (open) listening.close();
               }}
               onUnsavedChange={(unsaved) => {
                 onScreen.current.unsaved = unsaved;
@@ -766,18 +814,12 @@ function ScriptWorkspace() {
               content={{ ...(script.data ?? opened) }}
               limit={timeLimitOf(script.data ?? opened, wordsPerSecond)}
               settledRef={scriptSettled}
+              onListen={isShortText(opened.forma) ? undefined : listening.listenSelection}
               proposals={{
                 pending: pendingProposals(versions),
-                onOpen: (proposal) => {
-                  setOpenProposal(proposal);
-                  setOpenRevision(null);
-                  setVersionsOpen(true);
-                },
-                onVersion: (revision) => {
-                  setOpenProposal(null);
-                  setOpenRevision(revision);
-                  setVersionsOpen(true);
-                },
+                onOpen: (proposal) => openVersions(proposal),
+                onVersion: (revision) => openVersions(null, revision),
+                onVersions: () => openVersions(),
               }}
             />
           ) : null}
@@ -789,6 +831,7 @@ function ScriptWorkspace() {
           onOpenChange={setVersionsOpen}
           proposal={openProposal}
           revision={openRevision}
+          note={openNote}
           target={{ kind: "scripts", id: opened.id }}
           documentName={plainTextOf(opened.titulo)}
           approved={(script.data ?? opened).estado !== SCRIPT_STATE.review}
@@ -798,7 +841,7 @@ function ScriptWorkspace() {
             void queryClient.invalidateQueries({ queryKey: scriptKeys.list });
           }}
           onAsk={aboutScript.send}
-          onVariant={askVariant}
+          onVariant={askInChat}
         />
       ) : null}
       {selecting ? (

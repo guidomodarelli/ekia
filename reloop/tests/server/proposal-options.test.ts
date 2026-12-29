@@ -118,6 +118,9 @@ describe("the options of a request", () => {
       1,
       "person",
     ]);
+    expect(combined).toMatchObject({
+      origins: request.parts.map((part, index) => ({ ...part, number: index === 0 ? 2 : 4 })),
+    });
     // sent again after a lost answer, it is the same one
     expect(await ok<Candidate>("POST", `${path}/candidates/combine`, request)).toEqual(combined);
 
@@ -179,6 +182,21 @@ describe("the options of a request", () => {
       ],
     });
     expect(combined.breaks).toEqual([protections[0]!.id]);
+    const state = () => ok<DocumentHistory>("GET", path);
+    const before = await state();
+    const json = { request: newId(), expected: before.version, source: { candidate: combined.id } };
+    expect((await reloop.json("POST", path + "/apply", { json }))[0]).toBe(423);
+    expect(await state()).toEqual(before);
+    await ok("DELETE", path + "/candidates/" + combined.id);
+    const next = await ok<Candidate>("POST", path + "/candidates/combine", {
+      id: newId(),
+      parts: [{ candidate: candidates[1]!.id, picks: [{ list: "lines", from: 0, place: { over: 0 } }] }],
+    });
+    const apply = { ...json, request: newId(), source: { candidate: next.id } };
+    const result = await ok("POST", path + "/apply", apply);
+    expect(await ok("POST", path + "/apply", apply)).toMatchObject({ revision: { number: 2 } });
+    expect(result).toMatchObject({ revision: { number: 2, content: { partes: TAKES[1]!.partes } } });
+    expect((await state()).revisions).toHaveLength(2);
   });
 });
 
@@ -242,5 +260,43 @@ describe("an answer with options", () => {
       [1, 2],
       [2, 2],
     ]);
+  });
+});
+
+describe("explorar desde una versión", () => {
+  it("prueba el cuerpo de V1 aunque el comienzo actual ya cambió", async () => {
+    const { id, path } = await withOptions();
+    await ok("POST", `/api/preproduction/scripts/${id}`, { gancho: "¿Qué cambió ayer?" });
+    const before = await read(id);
+    const asked = await send(id, { exploreFrom: 1, mode: "explore" });
+    const [refused] = await reply(id, asked, { body: "Reemplazo directo" });
+    expect(refused).toBe(400);
+    const [status, answer] = await reply(id, asked, { alternatives: TAKES.slice(0, 2) });
+    expect({ status, answer }).toMatchObject({ status: 200 });
+    const first = await ok<Candidate>("GET", path + "/candidates/" + answer.messages.at(-1)!.proposal);
+    expect(first).toMatchObject({ base: 1, content: { ganchos: SCRIPT.ganchos, partes: TAKES[0]!.partes } });
+    expect(await read(id)).toEqual(before);
+    expect((await historyOf(id)).revisions).toHaveLength(1);
+  });
+
+  it.each([
+    [9, TAKES[0], 409],
+    [1, { ...TAKES[0], cierre: "Otro cierre." }, 400],
+    [1, { ...TAKES[0], ganchos: [{ dice: "Otra promesa." }] }, 400],
+  ] as const)("rechaza una base perdida o extremos ajenos a V%s (%j)", async (exploreFrom, take, expected) => {
+    const { id } = await withOptions();
+    const before = await historyOf(id);
+    const [status] = await reply(id, await send(id, { exploreFrom }), {
+      alternatives: [take],
+      version: versionStamp("scripts", await read(id)),
+    });
+    expect(status).toBe(expected);
+    expect(await historyOf(id)).toEqual(before);
+  });
+
+  it("rechaza dos bases para una misma pregunta", async () => {
+    const { id, candidates } = await withOptions();
+    const json = { id: newId(), text: "Otra", provider: "claude", variantOf: candidates[0]!.id, exploreFrom: 1 };
+    expect((await reloop.json("POST", `/api/preproduction/scripts/${id}/chat`, { json }))[0]).toBe(400);
   });
 });
