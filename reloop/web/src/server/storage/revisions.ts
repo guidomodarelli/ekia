@@ -41,6 +41,7 @@ const OUTSIDE_THE_TEXT: Record<DocumentKind, ReadonlySet<string>> = {
     "borrado",
     "draft",
   ]),
+  scenes: new Set(["id", "shown", "draftFile", "times", "previews", "film", "draft", "createdAt", "updatedAt"]),
 };
 
 /** A document that can have a history. */

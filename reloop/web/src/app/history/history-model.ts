@@ -9,6 +9,7 @@ import type {
   RevisionOrigin,
   RevisionSource,
 } from "../../comun/revisions.ts";
+import { CHANNEL_NAMES, COMPONENT_NAMES, directionFieldName } from "../../comun/scenes.ts";
 import { plainTextOf } from "../routes/preproduction/script-text.ts";
 
 /** A version to look at: a confirmed one or the open document, with what was not confirmed yet. */
@@ -30,7 +31,7 @@ function readableDeep(value: unknown): unknown {
 /** The document in pieces, with the words as they are read. The places are the same ones the server uses. */
 export function readablePieces(kind: DocumentKind, content: RevisionContent): DocumentPieces {
   const pieces = piecesOf(kind, content);
-  return kind === "ideas" ? pieces : (readableDeep(pieces) as DocumentPieces);
+  return kind !== "scripts" ? pieces : (readableDeep(pieces) as DocumentPieces);
 }
 
 export const LIST_NAMES: Record<PieceList, string> = {
@@ -68,9 +69,15 @@ const FIELD_NAMES: Record<string, string> = {
   pantalla: "Lo que se ve",
   dato: "Dato",
 };
-export const fieldName = (field: string) => FIELD_NAMES[field] ?? field;
+export const fieldName = (field: string) =>
+  FIELD_NAMES[field] ?? (field === "scenes" || field.includes(":") ? directionFieldName(field) : field);
 
-const VALUE_NAMES: Record<string, string> = { related: "Relacionada", variant: "Variante" };
+const VALUE_NAMES: Record<string, string> = {
+  related: "Relacionada",
+  variant: "Variante",
+  ...CHANNEL_NAMES,
+  ...COMPONENT_NAMES,
+};
 
 /** A value that is not a phrase, in one line. */
 export function valueText(value: unknown): string {

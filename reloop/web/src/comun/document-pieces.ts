@@ -4,6 +4,7 @@
  * part of a proposal work on this shape, so a phrase never loses the directions it had.
  */
 import type { DocumentKind, RevisionContent } from "./revisions.ts";
+import { contentAsDirection, directionFields, directionFrom } from "./scenes.ts";
 
 /** One passage: the words and what belongs to them. */
 export interface Piece {
@@ -60,6 +61,7 @@ const shotsOf = (shots: unknown): Record<string, unknown> => (filled(shots) ? { 
 
 /** The content of a document in pieces. */
 export function piecesOf(kind: DocumentKind, content: RevisionContent): DocumentPieces {
+  if (kind === "scenes") return { fields: directionFields(contentAsDirection(content)), lists: {} };
   if (kind === "ideas") {
     const { body, ...fields } = content;
     return { fields, lists: { body: proseOf(body) } };
@@ -102,6 +104,7 @@ export function piecesOf(kind: DocumentKind, content: RevisionContent): Document
 
 /** The pieces back as the content the document stores. */
 export function contentFrom(kind: DocumentKind, { fields, lists }: DocumentPieces): RevisionContent {
+  if (kind === "scenes") return { ...directionFrom(fields) };
   if (kind === "ideas") return { ...fields, body: joinProse(lists.body ?? []) };
   const [opening, ...alternatives] = (lists.openings ?? []).map(({ text, extra }) => ({ ...extra, dice: text }));
   const [closing, ...otherClosings] = lists.closings ?? [];

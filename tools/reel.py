@@ -83,7 +83,7 @@ def _sdr_filter(source):
     return SDR_CONVERSION.format(peak=NOMINAL_PEAK_NITS[transfer]) if transfer in NOMINAL_PEAK_NITS else ""
 
 
-def _clip_filters(source, size):
+def clip_filters(source, size):
     """An insert clip fits whole in its box, over the background of the inserts."""
     width, height = size
     return ",".join(filter(None, [
@@ -111,7 +111,7 @@ def reel_renderer(cfg, report, words, audio_path, source, frame_count, *, proof=
         frames = plan_frames(attempt, words, cfg, source.size, visual_only=bool(proof),
                              keep_hook=proof == AUTONOMY and cfg.get("keep_review_hook") is True)
         plans = list(islice(frames, frame_count))
-        placed = b_roll.placements(cfg, attempt, words, _clip_filters)
+        placed = b_roll.placements(cfg, attempt, words, clip_filters)
 
         def job(first, stop):
             near = [item for item in placed if item.first < stop + LOOK_AHEAD and first < item.stop]
