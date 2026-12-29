@@ -78,7 +78,7 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
     editado: script.editado,
     versions: await Promise.all(
       versions.map(async (version) => {
-        const signals = await signalsOf(env, script.id, version.id);
+        const signals = await signalsOf(env, script.id, version.id, versions);
         const found = verdicts.find((verdict) => verdict.versions.some((read) => read.id === version.id));
         if (!found) return { ...version, signals, verdict: null };
         const { versions: _versions, ...verdict } = found;

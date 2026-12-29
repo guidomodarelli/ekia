@@ -12,6 +12,8 @@ export interface ScriptSignal {
   /** What it costs in this version, with times estimated from the pace. */
   effect: string;
   alternative: string;
+  /** The version this one was compared with. When that one changes too, the comparison says nothing. */
+  against?: string;
 }
 
 /** What the kit sends after a save: the signals of each opening with its body and closing, also when there are none. */

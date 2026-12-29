@@ -79,7 +79,7 @@ El informe puede sumar `reading`, con `decision` (`pending`, `blocked`, `replan`
 
 #### Qué se podría recortar
 
-Al guardar, el kit señala tramos que quizás no aportan. Cada señal cita la frase y dice por qué, cuánto demora la respuesta en cada apertura y qué probar en su lugar. Aparece en el comando, en `signals` del informe con `--check` y debajo de la frase en Guiones. Si la frase cambia, la señal desaparece. Si se deshace el cambio, vuelve.
+Al guardar, el kit señala tramos que quizás no aportan. Cada señal cita la frase y dice por qué, cuánto demora la respuesta en cada apertura y qué probar en su lugar. Aparece en el comando, en `signals` del informe con `--check` y en Guiones, como una marca bajo la frase que abre el detalle al tocarla. Si la frase cambia, la señal desaparece. La comparación entre dos aperturas se va si cambia cualquiera de las dos. Si se deshace el cambio, vuelve.
 
 | Señal | Cuándo aparece |
 | --- | --- |

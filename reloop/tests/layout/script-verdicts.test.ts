@@ -244,7 +244,12 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
       expect(answer.status(), `${hint}`).toBe(200);
       await page.goto(`${app.url}/preproduction#/g/${id}`);
       const shown = page.locator("p", { hasText: "Se podría recortar" });
-      await shown.waitFor({ timeout: 30_000 });
+      const mark = page.locator('summary[aria-label="Sugerencia opcional para recortar"]');
+      await mark.waitFor({ timeout: 30_000 });
+      // only the mark until the person asks, also with the keyboard
+      expect(await shown.isVisible(), `${hint}`).toBe(false);
+      await mark.press("Enter");
+      await shown.waitFor();
       // the shared line is told once, with what it costs in each opening
       expect(await shown.allTextContents(), `${hint}`).toEqual([
         `Se podría recortar «Antes de seguir con […] a lo que viene.» No suma. Con G1: Demora 1 s. Con G2: Demora 2 s. Sacala. Tiempos estimados con tu ritmo.`,

@@ -251,6 +251,29 @@ describe("Señales de un guion", () => {
     expect(quotes(await verdictsOf(id))).toEqual([[], []]);
   });
 
+  it("la comparación entre dos aperturas se va si cambia cualquiera de las dos", async () => {
+    const id = "20261229-130200";
+    await save(id);
+    const { versions } = await verdictsOf(id);
+    const twin = { ...signal, at: "G", quote: "Una frase parecida.", against: versions[0]!.id };
+    const only = (signals: unknown[]) => ({
+      versions: versions.map(({ opening, id: version }) => ({
+        opening,
+        id: version,
+        signals: opening === 2 ? signals : [],
+      })),
+    });
+    expect((await sendSignals(id, [], only([signal, twin])))[0]).toBe(200);
+    expect(quotes(await verdictsOf(id))).toEqual([[], [signal.quote, twin.quote]]);
+    await edit(id, { gancho: "¿Cuál abrirías vos?" });
+    expect(quotes(await verdictsOf(id))).toEqual([[], [signal.quote]]);
+    await edit(id, { gancho: script.ganchos[0]!.dice });
+    expect(quotes(await verdictsOf(id))).toEqual([[], [signal.quote, twin.quote]]);
+    // compared with itself or with something that is not there
+    for (const against of [versions[1]!.id, "0".repeat(64), 1])
+      expect((await sendSignals(id, [], only([{ ...twin, against }])))[0]).toBe(409);
+  });
+
   it("rechaza otra versión y una señal incompleta sin guardar nada", async () => {
     const id = "20261229-130100";
     await save(id);

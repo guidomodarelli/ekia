@@ -85,6 +85,8 @@ def test_a_take_with_a_changed_word_still_matches_and_a_skipped_proposal_has_no_
     assert changed["value"]["at"] == 0.5, SHOWN
     skipped = first(value="en un cuaderno", take=spoken(LONG.replace(" y en un cuaderno", "")))
     assert skipped["value"] == {"quote": "en un cuaderno", "at": None}, MIXED
+    started = first(value="en un cuaderno", take=spoken(LONG.replace("en un cuaderno", "en el auto")))
+    assert started["value"] == {"quote": "en un cuaderno", "at": None}, MIXED
 
 
 @pytest.mark.parametrize("take", [[], spoken("Hoy la lluvia no paró en todo el día y salimos igual.")])

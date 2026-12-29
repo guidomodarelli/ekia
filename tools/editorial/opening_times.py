@@ -107,7 +107,9 @@ def opening_times(script, opening, pace, value=None, take=None):
                 "heard": " ".join(word for word, end in heard if round(end, 2) <= moment),
                 **[picture for start, picture in pictures if start <= moment][-1]}
                for moment in CHECKPOINTS_SECONDS]
-    place = places.get(index)
+    # the first word alone is not the proposal
+    said = value and all(position in places for position in range(index, index + len(_spoken(value))))
+    place = places[index] if said else None
     return {"source": ESTIMATED if take is None else MEASURED, "words": len(words), "seconds": round(seconds, 2),
             "value": {"quote": visible_text(value), "at": None if place is None else round(place[0], 2)} if value else None,
             "moments": moments}

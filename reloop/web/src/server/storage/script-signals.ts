@@ -33,7 +33,7 @@ export function checkedSignals(body: unknown, script: Script, versions: readonly
     return {
       id: version.id,
       signals: signals.map((signal: unknown): ScriptSignal => {
-        const { at, quote, reason, effect, alternative } = isPlainObject(signal) ? signal : {};
+        const { at, quote, reason, effect, alternative, against } = isPlainObject(signal) ? signal : {};
         if (
           !isText(at) ||
           !PLACE.test(at) ||
@@ -43,7 +43,10 @@ export function checkedSignals(body: unknown, script: Script, versions: readonly
           !isText(alternative)
         )
           return fail(400, "Cada señal necesita lugar, frase, motivo, efecto y alternativa.");
-        return { at, quote, reason, effect, alternative };
+        if (against === undefined) return { at, quote, reason, effect, alternative };
+        const compared = versions.find((known) => known.id === against && known !== version);
+        if (!compared) return fail(409, OLDER_VERSION);
+        return { at, quote, reason, effect, alternative, against: compared.id };
       }),
     };
   });
@@ -56,10 +59,16 @@ export async function saveSignals(env: Bindings, script: string, checked: { id: 
     });
 }
 
-/** The signals of one version, or none when nobody checked those exact words. */
-export async function signalsOf(env: Bindings, script: string, version: string): Promise<ScriptSignal[]> {
+/** The signals of one version, or none when nobody checked those exact words. @param live the versions of now. */
+export async function signalsOf(
+  env: Bindings,
+  script: string,
+  version: string,
+  live: readonly ScriptVersion[],
+): Promise<ScriptSignal[]> {
   const stored = await env.VIDEOS.get(keyOf(script, version));
-  return stored ? await stored.json<ScriptSignal[]>() : [];
+  const signals = stored ? await stored.json<ScriptSignal[]>() : [];
+  return signals.filter(({ against }) => !against || live.some(({ id }) => id === against));
 }
 
 /** With the script gone for good, its signals too. */

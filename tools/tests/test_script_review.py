@@ -413,6 +413,22 @@ def test_signals_of_words_that_changed_right_after_the_save_are_not_sent(tmp_pat
         boundary.stop()
 
 
+def test_two_openings_alike_name_the_version_they_were_compared_with(tmp_path, service):
+    install_verifier(tmp_path, READ_CHECK)
+    document = json.loads((tmp_path / "script.json").read_text(encoding="utf-8"))
+    document["gancho"] = "¿Qué horario muestra esta foto del estacionamiento?"
+    document["ganchos_extra"] = [{"dice": "¿Qué horario muestra la foto del estacionamiento?"}]
+    (tmp_path / "script.json").write_text(json.dumps(document), encoding="utf-8")
+    boundary = ReadingReloop(dict(service.script), 13)
+    try:
+        saved = run_tool(tmp_path, boundary, *COMMANDS[1])
+        assert saved.returncode == 0 and "filler.variant" in saved.stdout, SIGNALS + saved.stdout + saved.stderr
+        _, path, body = writes(boundary)[-1]
+        assert path.endswith("/signals") and body["versions"][1]["signals"][0]["against"] == "v-uno", SIGNALS
+    finally:
+        boundary.stop()
+
+
 def test_a_passage_explained_later_is_cleared_from_the_page(tmp_path, service):
     install_verifier(tmp_path, READ_CHECK)
     document = json.loads((tmp_path / "script.json").read_text(encoding="utf-8"))

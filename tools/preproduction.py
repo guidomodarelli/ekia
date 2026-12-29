@@ -1134,7 +1134,8 @@ def remember_signals(gid, saved, signals, review):
         reloop.request("POST", f"/api/preproduction/scripts/{gid}/signals", {
             "editado_base": saved["editado"],
             "versions": [{"opening": version["opening"], "id": ids[version["opening"]],
-                          "signals": [{"at": re.sub(r"^G\d+$", "G", signal["at"]), **{key: signal[key] for key in fields}}
+                          "signals": [{"at": re.sub(r"^G\d+$", "G", signal["at"]), **{key: signal[key] for key in fields},
+                                           **({"against": ids[signal["against"]]} if "against" in signal else {})}
                                       for signal in version["signals"]]} for version in signals]})
     except (SystemExit, KeyError, TypeError, ValueError) as error:
         if not found:

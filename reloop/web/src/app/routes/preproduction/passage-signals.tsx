@@ -1,8 +1,9 @@
 /**
- * What the kit suggests cutting from a phrase, right under it. It belongs to the saved words: while someone types it is
- * out of the way, and undoing brings it back.
+ * What the kit suggests cutting from a phrase: a mark under it that opens the detail. It belongs to the saved words:
+ * while someone types it is out of the way, and undoing brings it back.
  */
 import { useQuery } from "@tanstack/react-query";
+import { ChevronDown, Scissors } from "lucide-react";
 import { useApi } from "../../api/api-context.tsx";
 import { scriptVerdictsQuery, type Script } from "../../api/queries/scripts.ts";
 
@@ -34,13 +35,27 @@ export function PassageSignals({ script, at, opening, unsaved }: PassageSignalsP
       passages.set(quote, passage);
     }
   }
-  return [...passages].map(([quote, { reason, alternative, costs }]) => (
-    <p key={quote} className="m-0 mt-1 text-xs leading-5 text-muted-foreground">
-      <span className="text-warning-foreground">Se podría recortar</span> «{endsOf(quote)}» {reason}{" "}
+  if (!passages.size) return null;
+  const details = [...passages].map(([quote, { reason, alternative, costs }]) => (
+    <p key={quote} className="m-0 mb-1 text-xs leading-5 text-muted-foreground">
+      Se podría recortar «{endsOf(quote)}» {reason}{" "}
       {[...costs]
         .map(([effect, openings]) => (costs.size === 1 ? effect : `Con G${openings.join(" y G")}: ${effect}`))
         .join(" ")}{" "}
       {alternative} Tiempos estimados con tu ritmo.
     </p>
   ));
+  return (
+    <details className="group/cut">
+      <summary
+        aria-label="Sugerencia opcional para recortar"
+        title="Sugerencia opcional para recortar"
+        className="-ml-1.5 flex w-fit cursor-pointer list-none items-center gap-0.5 rounded-md p-1.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden"
+      >
+        <Scissors aria-hidden className="size-3.5" />
+        <ChevronDown aria-hidden className="size-3 group-open/cut:rotate-180" />
+      </summary>
+      {details}
+    </details>
+  );
 }

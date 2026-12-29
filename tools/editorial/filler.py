@@ -172,7 +172,7 @@ def filler_signals(script, openings, pace, review=None):
             signals.append({"code": VARIANT, "at": f"G{number}", "quote": visible_text(opening["dice"]),
                             "reason": f"Dice casi lo mismo que el gancho {twin}.",
                             "effect": "Compararlos no va a mostrar qué motivo atrae más.",
-                            "alternative": "Cambiá el motivo para mirar, no solo las palabras."})
+                            "alternative": "Cambiá el motivo para mirar, no solo las palabras.", "against": twin})
         versions.append({"opening": number, "signals": signals})
     return versions
 
