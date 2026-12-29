@@ -61,8 +61,9 @@ AMOUNT = re.compile(
 SINGLE = re.compile(r"(?:un|una|uno)\b")
 COUNTED = {"cliente", "venta", "reserva", "turno", "pedido"}
 LASTS = re.compile(r"(?:\ben|\bde|\bhace|\bdurante|\bmenos|\b(?:ahorr|gan|tard|dur|llev|perd|recuper)\w*)\s+$")
-# «Recupera una venta por día» measures a result. «Una venta se cae» tells what happens.
-RESULT = re.compile(r"\b(?:recuper|gan|ahorr|sum|consegu|consig)\w*\s+$")
+# «Recupera una venta» measures a result. «Una venta se cae» tells what happens and «conseguí un turno» is an errand.
+RESULT = re.compile(r"\b(?:recuper|gan|ahorr|sum|consegu|consig|perd|pierd)\w*\s+$")
+RESULTS = {"cliente", "venta", "reserva"}
 AT_HOUR = re.compile(r"\blas?\s+$")
 BARE = re.compile(rf"{_NOT_INSIDE}{DIGITS}")
 BARE_WORD = re.compile(rf"\b{SPELLED}")
@@ -133,7 +134,9 @@ def _is_figure(match, folded, value):
     """Whether a number without a unit is a figure and not a year, a name, an address or a turn of phrase."""
     text, before = match["large"], folded[:match.start()]
     # nobody writes the number of an invoice as «30 mil»
-    if value is None or value < LARGE or PRAISE.search(before) or text[-1].isdigit() and NAMED.search(before):
+    if value is None or value < LARGE or PRAISE.search(before):
+        return False
+    if text[-1].isdigit() and NAMED.search(before) and not MEASURED_AFTER.match(folded, match.end()):
         return False
     in_words = not text[0].isdigit()
     if in_words and IDIOM.match(folded, match.end()):
@@ -154,7 +157,7 @@ def amounts(text):
         before = folded[:match.start()]
         if unit and SINGLE.fullmatch(match["low"]) and not match["high"] and (
                 unit == "día" and not LASTS.search(before)
-                or unit in COUNTED and not (RESULT.search(before) or MEASURED_AFTER.match(folded, match.end()))):
+                or unit in COUNTED and not (unit in RESULTS and RESULT.search(before) or MEASURED_AFTER.match(folded, match.end()))):
             continue
         if unit == "hora" and AT_HOUR.search(before):
             continue
@@ -200,7 +203,9 @@ def _moment(match, name):
     value = int(value_of(hour)) * 60 + int(minutes or 0)
     more, part = match[f"{name}_more"], match[f"{name}_part"]
     value += 30 if more and "media" in more else 15 if more else 0
-    if part and re.search("tarde|noche", part) and value < 12 * 60:
+    if part and re.search("noche|madrugada", part) and 12 * 60 <= value < 13 * 60:
+        value -= 12 * 60
+    elif part and re.search("tarde|noche", part) and value < 12 * 60:
         value += 12 * 60
     return value, bool(part) or ":" in text
 
@@ -209,9 +214,11 @@ def hours_between(text):
     """The spans of the day a text states, in minutes. «De nueve a cinco» ends in the afternoon and «de 22 a 6» the next day."""
     spans = []
     for match in HOURS_BETWEEN.finditer(_fold(text)):
-        (first, _), (last, exact) = _moment(match, "first"), _moment(match, "last")
+        (first, named), (last, exact) = _moment(match, "first"), _moment(match, "last")
         if last <= first:
-            last += 12 * 60 if last < 12 * 60 and not exact and last + 12 * 60 > first else MINUTES_A_DAY
+            # after «de 18», «a 8» is read in the same 24 hours
+            afternoon = last < 12 * 60 and not exact and last + 12 * 60 > first and (named or first < 13 * 60)
+            last += 12 * 60 if afternoon else MINUTES_A_DAY
         spans.append((first, last))
     return spans
 
