@@ -2,12 +2,12 @@
   "latest": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/comparable-references",
-      "commit": "57167b433a53885e07f7c25ce5356bab7437ba6e",
+      "branch": "feature/outcome-origins",
+      "commit": "d6c9a0bebab4573e96afdf358814e48a768d0356",
       "files": {
         "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "1a4433165241ce3c",
         "reloop/web/src/ui/dialog.tsx": "48ac5dbdf879d1de",
-        "reloop/web/src/comun/outcomes.ts": "702c435a46296913",
+        "reloop/web/src/comun/outcomes.ts": "b856a5da0cdaa37d",
         "reloop/web/src/app/lib/local-day.ts": "47e8c0f3a4ed9060",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/confirm-dialog.tsx": "ce278ecdef9e40a6",
@@ -20,9 +20,9 @@
         "reloop/web/src/app/routes/production/job-panel.tsx": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx": "f3cfedf4944d55fb",
         "reloop/web/src/app/components/outcomes/forecast-section.tsx": "a7d46f5e85304904",
-        "reloop/web/src/app/components/outcomes/outcome-form.tsx": "5e3aeab5820f722d",
-        "reloop/web/src/app/components/outcomes/outcome-view.tsx": "1a1e4e89ff021944",
-        "reloop/web/src/app/components/outcomes/reference-section.tsx": "0d78bf5dee867acd",
+        "reloop/web/src/app/components/outcomes/outcome-form.tsx": "e018ce5e9e2c6356",
+        "reloop/web/src/app/components/outcomes/outcome-view.tsx": "59d058e910c171b4",
+        "reloop/web/src/app/components/outcomes/reference-section.tsx": "fad082e0f46699bf",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
         "reloop/web/src/ui/reui/dialog.tsx": "bdfaca997185d511",
         "reloop/web/src/ui/reui/sheet.tsx": "97bd68048ba82605",
@@ -50,7 +50,7 @@
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx": "6ea65eaf9d2751e7",
         "reloop/web/src/app/components/outcomes/outcome-number.ts": "71b286257b5cb49b",
         "reloop/web/src/app/components/outcomes/retention-curve.tsx": "3d628fc6daf2d0ce",
-        "reloop/web/src/comun/references.ts": "84b553e82e403683",
+        "reloop/web/src/comun/references.ts": "183030538e12cc61",
         "reloop/web/src/app/routes/preproduction/script-intent-model.ts": "0bd6da31cc3c0d38",
         "reloop/web/src/ui/reui/tooltip.tsx": "7a416adccffab621",
         "reloop/web/src/ui/reui/use-mobile.ts": "89b24e277848f222",
@@ -186,7 +186,7 @@
         "reloop/web/src/attentive-dock/view.ts": "87fd29f3c89d8990",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:685d5e6cb55997df6aa6d2e886c99a24a4791b599d58cce56d11a7d3175ae2fd",
+      "fingerprint": "sha256:763d01bac91612cfa7975896fc5ee0f0abc14fbe5195070887447b5307e5287c",
       "inputs": {
         "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "1a4433165241ce3c",
         "pkg:lucide-react": "c9f8c585b62b74c0",
@@ -194,7 +194,7 @@
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "reloop/web/src/ui/dialog.tsx#*": "48ac5dbdf879d1de",
         "pkg:cn": "e575d68641da9c15",
-        "reloop/web/src/comun/outcomes.ts#*": "702c435a46296913",
+        "reloop/web/src/comun/outcomes.ts#*": "b856a5da0cdaa37d",
         "reloop/web/src/app/lib/local-day.ts#*": "47e8c0f3a4ed9060",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/confirm-dialog.tsx#*": "ce278ecdef9e40a6",
@@ -209,9 +209,9 @@
         "reloop/web/src/app/routes/production/job-panel.tsx#*": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx#*": "f3cfedf4944d55fb",
         "reloop/web/src/app/components/outcomes/forecast-section.tsx#*": "a7d46f5e85304904",
-        "reloop/web/src/app/components/outcomes/outcome-form.tsx#*": "5e3aeab5820f722d",
-        "reloop/web/src/app/components/outcomes/outcome-view.tsx#*": "1a1e4e89ff021944",
-        "reloop/web/src/app/components/outcomes/reference-section.tsx#*": "0d78bf5dee867acd",
+        "reloop/web/src/app/components/outcomes/outcome-form.tsx#*": "e018ce5e9e2c6356",
+        "reloop/web/src/app/components/outcomes/outcome-view.tsx#*": "59d058e910c171b4",
+        "reloop/web/src/app/components/outcomes/reference-section.tsx#*": "fad082e0f46699bf",
         "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
         "reloop/web/src/ui/reui/dialog.tsx#*": "bdfaca997185d511",
         "pkg:radix-ui": "899de3bc74ad445f",
@@ -242,7 +242,7 @@
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*": "6ea65eaf9d2751e7",
         "reloop/web/src/app/components/outcomes/outcome-number.ts#*": "71b286257b5cb49b",
         "reloop/web/src/app/components/outcomes/retention-curve.tsx#*": "3d628fc6daf2d0ce",
-        "reloop/web/src/comun/references.ts#*": "84b553e82e403683",
+        "reloop/web/src/comun/references.ts#*": "183030538e12cc61",
         "reloop/web/src/app/routes/preproduction/script-intent-model.ts#*": "0bd6da31cc3c0d38",
         "reloop/web/src/ui/reui/tooltip.tsx#*": "7a416adccffab621",
         "reloop/web/src/ui/reui/use-mobile.ts#*": "89b24e277848f222",
@@ -386,25 +386,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T12:39:55.982Z",
+        "recordedAt": "2026-12-29T13:13:29.588Z",
         "source": "attested",
-        "summary": "La comparación con otros videos se ve solo con la última medición elegida."
+        "summary": "Elegir «No lo sé» quita el origen y esconde sus dos datos"
       },
       {
-        "command": "cd reloop && node_modules/.bin/vitest run tests/app/outcome-capture.test.tsx tests/app/reference-section.test.tsx tests/layout/outcomes.test.ts",
-        "durationMs": 15947,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/app/outcome-capture.test.tsx",
+        "durationMs": 8420,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "b523b6f05a6512e765c5cec698ca23bd901f7797d8cc559eb2c2e0a2c43f95de",
-        "recordedAt": "2026-12-29T12:40:12.026Z",
+        "outputSha256": "64466b088cd851172e16d9ab463060551051305289058b4d7b0bc98d6c72a01d",
+        "recordedAt": "2026-12-29T13:13:38.069Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T12:40:12.157Z",
+        "recordedAt": "2026-12-29T13:13:38.129Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -415,9 +415,9 @@
     "pendingChecks": [
       "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
     ],
-    "recordedAt": "2026-12-29T12:40:12.434Z",
+    "recordedAt": "2026-12-29T13:13:38.236Z",
     "result": "partial",
-    "runId": "20261229T123955Z-ba502b",
+    "runId": "20261229T131329Z-da5edc",
     "scope": {
       "decision": "full",
       "reasons": [
@@ -426,12 +426,7 @@
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
-          "reason": "code modified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/outcome-view.tsx#*",
+          "key": "reloop/web/src/app/components/outcomes/outcome-form.tsx#*",
           "reason": "code modified"
         }
       ],
@@ -455,8 +450,8 @@
       "name": "ui-simplification",
       "version": "2.0.0"
     },
-    "summary": "La comparación con otros videos se ve solo con la última medición elegida.",
-    "report": "runs/20261229T123955Z-ba502b.json"
+    "summary": "Elegir «No lo sé» quita el origen y esconde sus dos datos",
+    "report": "runs/20261229T131329Z-da5edc.json"
   },
   "schemaVersion": 1,
   "skill": "ui-simplification",

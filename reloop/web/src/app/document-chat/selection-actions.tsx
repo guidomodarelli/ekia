@@ -4,9 +4,10 @@
  */
 import { useRef } from "react";
 import { Ellipsis, MessageCircleQuestion, Scissors, Shuffle, WandSparkles } from "lucide-react";
+import type { ProtectionMode } from "../../comun/protections.ts";
 import type { DocumentKind } from "../../comun/revisions.ts";
 import { Button } from "../../ui/button.tsx";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "../../ui/popover.tsx";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ui/popover.tsx";
 
 export const SELECTION_REQUESTS = {
   improve: "Mejorá este fragmento.",
@@ -28,12 +29,14 @@ export function SelectionActions({
   disabled,
   onAsk,
   onWrite,
+  onProtect,
 }: {
   kind: DocumentKind;
   disabled: boolean;
   onAsk: (request: string) => void;
   /** Leaves the person writing about the selection. */
   onWrite: () => void;
+  onProtect: (mode: ProtectionMode) => void;
 }) {
   const customizing = useRef(false);
   const ask = (request: string) => () => onAsk(request);
@@ -57,14 +60,14 @@ export function SelectionActions({
       </Button>
       <Menu>
         <MenuTrigger asChild>
-          <Button variant="outline" size="sm" disabled={disabled}>
+          <Button variant="outline" size="sm">
             <Ellipsis aria-hidden />
             Más
           </Button>
         </MenuTrigger>
         <MenuContent
           align="end"
-          className="w-44"
+          className="w-52"
           onCloseAutoFocus={(event) => {
             if (!customizing.current) return;
             customizing.current = false;
@@ -74,7 +77,7 @@ export function SelectionActions({
           }}
         >
           {MORE.filter(({ only }) => !only || only === kind).map(({ label, request }) => (
-            <MenuItem key={label} onSelect={ask(request)}>
+            <MenuItem key={label} disabled={disabled} onSelect={ask(request)}>
               {label}
             </MenuItem>
           ))}
@@ -85,6 +88,9 @@ export function SelectionActions({
           >
             Personalizar
           </MenuItem>
+          <MenuSeparator />
+          <MenuItem onSelect={() => onProtect("words")}>Proteger estas palabras</MenuItem>
+          <MenuItem onSelect={() => onProtect("meaning")}>Proteger la idea</MenuItem>
         </MenuContent>
       </Menu>
     </div>

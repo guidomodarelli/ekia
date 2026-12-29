@@ -22,6 +22,21 @@ STUDIO_TASK = ("Armá {piece} en el Estudio con studio.py new y mirá cada placa
                "capturas de referencia de otro creador, bajalas con studio.py download y tomá la estructura y el ritmo, nunca sus textos. "
                "Si en resources hay una pieza, rehacé esa, no una nueva: avisá con studio.py start, leé los comentarios y las marcas con "
                "studio.py show, subila con studio.py version y entregala. No inventes experiencias, datos ni resultados suyos.")
+# This module is also copied next to the standalone watcher. Keep it independent of kit imports.
+CHAT_CONTEXT = "Vas a ver el historial. Esta revisión es informada y no cuenta como primera lectura a ciegas."
+REVIEW_GUIDE = (
+    "Al revisar o integrar, fijá tu dictamen antes de leer a otra IA. Hacé una contraprueba sobre la pieza. "
+    "Ni votos ni seguridad prueban nada. Rectificá con evidencia, sin inventar fallas. "
+    "Citá el pasaje y su efecto. Si ya viste opiniones, declaralo. Si falta evidencia, dejá ese punto pendiente."
+)
+SCRIPT_CHECK = (
+    "Probá cada paso como destinatario. ¿Lo harías y qué ganás frente a resolverlo directamente? "
+    "Separá la preparación de lo que se dice. Incluso si falla la idea, revisá cada instrucción y referencia, "
+    "y ubicá la respuesta a la apertura. En cada diálogo recreado compará cómo nombra las cosas cada persona con lo que diría el profesional. "
+    "Mostrá original y alternativa oral o justificá conservarlo. Respetá las citas reales. "
+    "Si falla la premisa, replanteala. El autor no se autoaprueba."
+)
+
 REEL_AUDIENCE = (
     "Antes de proponer ideas o guiones, usá la ficha de la marca y skill-rules/preproduccion.md si existen. "
     "Con marca identificada consultá preproduction.py learnings --profile <id> y guardá profile en el guion local. "
@@ -86,13 +101,13 @@ TASKS = {
     "results": ("Bajá cada captura de context.captures desde RELOOP_URL a una carpeta temporal y mirala con Read. Copiá en metrics solo los "
                 "números que se leen, sin estimar ni completar. Pasá «1,2 mil» a 1200 y los minutos a segundos. Claves: views reproducciones, "
                 "likes me gusta, comments comentarios, saves guardados, shares compartidos, reach cuentas alcanzadas, follows seguidores "
-                "nuevos, averageSeconds tiempo medio en segundos, initialRetention retención a los 3 s en porcentaje, completion "
-                "finalización en porcentaje, inquiries consultas, ctr y conversion en porcentaje, costPerCustomer costo por cliente con "
+                "nuevos, profileVisits visitas al perfil, averageSeconds tiempo medio en segundos, initialRetention retención a los 3 s en porcentaje, completion "
+                "finalización en porcentaje, inquiries consultas, conversions conversiones (cantidad), ctr y conversion en porcentaje, costPerCustomer costo por cliente con "
                 "currency (ARS, USD). retentionBySecond es una lista de porcentajes desde el segundo 1 y va solo si la captura muestra "
                 "los valores escritos: no los saques de la forma del gráfico. Un cero escrito va como 0 y lo que no aparece "
                 "se omite. Si la red dice que no lo muestra, ponelo en unavailable, por ejemplo {\"reach\":\"noAccess\"}: noAccess sin "
                 "permiso, notApplicable no corresponde, smallSample muy pocos datos. En bases decí sobre qué se calcula ctr o conversion, "
-                "solo si se lee: views, reach, impressions, clicks o inquiries. Si se leen, sumá platform (instagram, tiktok, youtube, "
+                "solo si se lee: views, reach, impressions, clicks o inquiries. No digas de dónde vinieron las consultas ni las conversiones: lo anota la persona. Si se leen, sumá platform (instagram, tiktok, youtube, "
                 "facebook u other), account, publication con el enlace o identificador, publishedAt, y from y to si los números son de un "
                 "período, con fechas AAAA-MM-DD. Si la imagen muestra el día en que se sacó o el archivo dice cuándo se exportó, ponelo en "
                 "capturedAt; si no, omitilo. distribution va solo si se lee: organic, paid si los números son de un anuncio, o mixed si los suma. source es capture para una imagen y export para un CSV. No guardes el resultado: lo confirma la persona. Si no se lee "
@@ -123,6 +138,8 @@ def editorial_prompt(job):
     return "\n".join([
         "Sos el editor de Reloop. La persona pidió esta tarea de producción local.",
         TASKS[job["kind"]],
+        REVIEW_GUIDE,
+        *([SCRIPT_CHECK] if job["kind"] in ("suggest", "series", "script", "freeform") else []),
         *([REEL_AUDIENCE] if job["kind"] in ("suggest", "series", "script", "freeform") else []),
         *([REEL_DEFAULTS] if job["kind"] in ("freeform", "script", "edit", "variants") else []),
         "Seguí las reglas de la carpeta de trabajo y las herramientas del kit. Usá el Reloop local de RELOOP_URL.",

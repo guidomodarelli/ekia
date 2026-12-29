@@ -2,13 +2,14 @@
  * A proposal, change by change. When the document changed since it was written, each phrase that no longer matches says
  * what it says now and starts unchosen: nothing the person wrote is replaced unless they choose it.
  */
-import { Sparkles } from "lucide-react";
+import { Link2, Sparkles } from "lucide-react";
 import { comparePieces, type FieldChange } from "../../comun/document-diff.ts";
 import type { DocumentPieces, Pick, PieceList, PiecePlace } from "../../comun/document-pieces.ts";
 import { Button } from "../../ui/button.tsx";
 import { Checkbox } from "../../ui/fields.tsx";
 import { Notice } from "../../ui/notice.tsx";
 import { excerpt, fieldName, passageKey, valueText } from "./history-model.ts";
+import { linkedChanges, nameOf, splitChanges, type LinkedChanges } from "./linked-changes.ts";
 import { PlaceField } from "./place-field.tsx";
 import { chosenPicks, incomingChanges } from "./proposal-picks.ts";
 import { VersionComparison, type ComparisonLayout } from "./version-comparison.tsx";
@@ -24,7 +25,8 @@ export const NOTHING_DECIDED: ProposalDecisions = { choices: {}, places: {} };
  * The review.
  *
  * @param props the three texts, whether the document changed since the proposal was written, and what to do with it.
- *   `onPreview` gets no picks when the whole proposal goes in as it is.
+ *   `onPreview` gets no picks when the whole proposal goes in as it is, and which changes go in without the one they
+ *   were written with.
  */
 export function ProposalReview({
   original,
@@ -46,7 +48,7 @@ export function ProposalReview({
   late: boolean;
   layout: ComparisonLayout;
   onLayoutChange: (layout: ComparisonLayout) => void;
-  onPreview: (picks: Pick[] | undefined) => void;
+  onPreview: (picks: Pick[] | undefined, split: LinkedChanges[]) => void;
   onDiscard: () => void;
   /** Asks for that phrase again, over what it says now. Absent where nobody can be asked. */
   onAskAgain?: ((request: string) => void) | undefined;
@@ -65,9 +67,30 @@ export function ProposalReview({
   const whole = !late && chosenKeys.length === incoming.size;
   const picks = chosenPicks(changes, chosen, places);
   const missingPlace = !whole && picks === null;
+  const split = splitChanges(linkedChanges(diff), chosen);
+  // the chosen opening or closing only leaves when another one takes its place
+  const needed = new Map(
+    changes.flatMap(({ key, needs }) => (needs && chosen(key) && !chosen(needs) ? [[key, needs] as const] : [])),
+  );
+  const nameOfKey = (key: string) =>
+    diff.lists
+      .flatMap(({ list, passages }) => passages.map((change) => ({ key: passageKey(list, change), change })))
+      .filter((one) => one.key === key)
+      .map(({ change }) => nameOf(change))[0] ?? "";
+  /** The changes this one goes with and that stay out. */
+  function missingPartners(key: string): { key: string; name: string }[] {
+    const needs = needed.get(key);
+    if (needs) return [{ key: needs, name: nameOfKey(needs) }];
+    if (!chosen(key)) return [];
+    return split.flatMap(({ keys, names }) => {
+      const own = keys.indexOf(key);
+      return own < 0 ? [] : [{ key: keys[1 - own]!, name: names[1 - own]! }];
+    });
+  }
 
   const choice = (key: string, name: string, proposed: string, list?: PieceList) => {
     const now = incoming.get(key)?.now ?? null;
+    const partners = missingPartners(key);
     return (
       <div className="grid w-full gap-2">
         {now === null ? null : (
@@ -99,6 +122,29 @@ export function ProposalReview({
             </Button>
           ) : null}
         </div>
+        {partners.length ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-l-2 border-warning pl-3 text-sm [overflow-wrap:anywhere]">
+            <p className="m-0">
+              <span className="font-medium">Va junto con</span> {partners.map((partner) => partner.name).join(" y ")}.{" "}
+              {needed.has(key)
+                ? "Sin ese cambio, este no puede entrar."
+                : "Si entra uno solo, algo puede repetirse o faltar."}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                onDecide({
+                  places,
+                  choices: { ...choices, ...Object.fromEntries(partners.map((partner) => [partner.key, true])) },
+                })
+              }
+            >
+              <Link2 aria-hidden="true" />
+              {partners.length > 1 ? "Sumar todos" : "Sumar los dos"}
+            </Button>
+          </div>
+        ) : null}
         {list && !whole && incoming.get(key)?.picks === null && chosen(key) ? (
           <PlaceField
             list={list}
@@ -139,8 +185,8 @@ export function ProposalReview({
       />
       <div className="sticky bottom-0 mt-6 flex flex-wrap items-center gap-2 border-t border-border bg-background py-3">
         <Button
-          disabled={!chosenKeys.length || missingPlace || (!whole && !picks?.length)}
-          onClick={() => onPreview(whole ? undefined : (picks ?? []))}
+          disabled={!chosenKeys.length || missingPlace || needed.size > 0 || (!whole && !picks?.length)}
+          onClick={() => onPreview(whole ? undefined : (picks ?? []), split)}
         >
           Ver cómo queda
         </Button>
@@ -150,7 +196,9 @@ export function ProposalReview({
         <p role="status" className="m-0 text-sm text-muted-foreground">
           {missingPlace
             ? "Falta elegir dónde va una frase."
-            : `${chosenKeys.length} de ${incoming.size} cambios elegidos`}
+            : needed.size
+              ? "Un cambio no puede entrar sin el que va con él."
+              : `${chosenKeys.length} de ${incoming.size} cambios elegidos`}
         </p>
       </div>
     </>

@@ -155,11 +155,17 @@ describe.each(Object.entries(BROWSERS))("Los pedidos sobre un fragmento en %s", 
         "Más concreto",
         "Criticar",
         "Personalizar",
+        "Proteger estas palabras",
+        "Proteger la idea",
       ]);
       const focused = () => page.evaluate(() => document.activeElement?.textContent);
       // the menu takes the focus when it opens, and only then hears the keys
       await expect.poll(focused, { message: issue }).toBe("Más atrapante");
       await page.keyboard.press("End");
+      await expect.poll(focused, { message: issue }).toBe("Proteger la idea");
+      await page.keyboard.press("ArrowUp");
+      await expect.poll(focused, { message: issue }).toBe("Proteger estas palabras");
+      await page.keyboard.press("ArrowUp");
       await expect.poll(focused, { message: issue }).toBe("Personalizar");
       await page.keyboard.press("Enter");
       await expect
@@ -194,6 +200,14 @@ describe.each(Object.entries(BROWSERS))("Los pedidos sobre un fragmento en %s", 
 
       await chatOf(page).getByRole("button", { name: "Quitar el fragmento elegido" }).click();
       await requests(page).waitFor({ state: "detached" });
+      const inBox = () => boxOf(page).evaluate((box) => box === document.activeElement);
+      await expect.poll(inBox, { message: issue }).toBe(true);
+
+      await select(page.getByRole("textbox", { name: "Línea 1" }), "la hora");
+      await ask(page, "Mejorar").focus();
+      await page.keyboard.press("Enter");
+      await requests(page).waitFor({ state: "detached" });
+      await expect.poll(inBox, { message: issue }).toBe(true);
     } finally {
       await browser.close();
     }
