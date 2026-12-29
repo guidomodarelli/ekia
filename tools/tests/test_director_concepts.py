@@ -18,6 +18,7 @@ SCENE = {"phrase": "la marca, el modelo y el año", "case": "auto",
          "shows": {"marca": "marca", "modelo": "modelo", "año": "año"}, "component": "comentario",
          "purpose": "Identificar el vehículo", "action": "Destacar cada dato", "result": "Los datos son del mismo auto"}
 CATALOG = {"comentario": {"id": "comentario", "kind": "image", "description": "Comentario por un Audi A3 2020"},
+           "corto": {"id": "corto", "kind": "video", "description": "Un Audi A3 2020", "duration": 2.0},
            "valija": {"id": "valija", "kind": "template", "description": "Valija abierta"}}
 
 
@@ -54,6 +55,7 @@ def test_a_repeated_phrase_is_chosen_by_its_number_and_stays_inside_the_video():
 @pytest.mark.parametrize("case, reason", [
     ({"values": {"marca": "Audi", "modelo": "A3", "año": None}}, "Falta año"),
     ({"values": {"marca": "Audi", "modelo": " ", "año": None}}, "Falta modelo, año"),
+    ({"values": {"marca": "Audi", "modelo": "¿?", "año": "Pendiente"}}, "Falta modelo, año"),
     ({"values": {}}, "values"), ({"values": ["Audi"]}, "values"), ({"concept": ""}, "concept"), ({"color": "rojo"}, "concept"),
     ({"origin": "real"}, "origin"), ({"origin": "ejemplo"}, "example o documented"), ({"identified": ""}, "identified"),
     ({"origin": "documented"}, "source"),
@@ -79,6 +81,7 @@ def test_only_the_value_that_was_completed_is_an_example():
     ({"shows": {"marca": "Después"}}, "no se dice"), ({"case": "moto"}, "case"), ({"shows": ["marca"]}, "case"),
     ({"component": "../foto.png"}, "catalog.json"), ({"component": "valija"}, "sin texto"),
     ({"hold": -1}, "hold"), ({"hold": float("nan")}, "hold"), ({"hold": True}, "hold"),
+    ({"hold": 10 ** 400}, "hold"), ({"case": ["auto"]}, "case"), ({"component": "corto"}, r"scenes\[0\] dura 3.4 s.*dura 2.0 s"),
     ({"purpose": ""}, "purpose"), ({"path": "/tmp/foto.png"}, "purpose"),
 ])
 def test_a_scene_that_cannot_be_shown_says_what_is_missing(scene, reason):
@@ -104,6 +107,11 @@ def test_scenes_join_the_pictures_in_order_and_two_never_share_an_instant():
             with_scenes(clash, scenes)
     with pytest.raises(ValueError, match="se pisan"):
         with_scenes([], [scenes[0], {**scenes[0], "component": "valija"}])
+
+
+def test_a_picture_without_a_time_is_left_for_the_draft_to_report():
+    unfinished = [{"id": "valija"}, "valija"]
+    assert with_scenes(unfinished, plan())[:2] == unfinished, diagnostic("Se perdió el plano incompleto.", "Nadie avisaría.", FIX)
 
 
 def test_a_picture_whose_description_misses_a_value_asks_to_check_it():
@@ -143,9 +151,10 @@ def test_checking_a_draft_reports_it_without_a_model_or_a_render(tmp_path, spoke
         "La comprobación dejó archivos.", "Comprobar no es exportar.", FIX)
 
 
-def test_the_picture_of_a_scene_reaches_the_engine_with_its_time(tmp_path, spoken_draft, monkeypatch):
+@pytest.fixture
+def pictured_draft(tmp_path, spoken_draft, monkeypatch):
+    """The same draft with a comment for its phrase, in the library that was approved."""
     from director import drafts
-    from director.delivery import prepare_job
     project, draft = spoken_draft
     picture = tmp_path / "comentario.png"
     subprocess.run([drafts.ff.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "color=navy:size=64x64", "-frames:v", "1",
@@ -153,12 +162,37 @@ def test_the_picture_of_a_scene_reaches_the_engine_with_its_time(tmp_path, spoke
     restore = drafts._restore_context
     monkeypatch.setattr(drafts, "_restore_context", lambda *sent: drafts._prioritize(
         restore(*sent), [{**CATALOG["comentario"], "family": "comentario"}], {"comentario": str(picture)}))
-    draft.update(cases={"auto": CASE}, scenes=[{**SCENE, "phrase": "la marca y el año",
+    draft.update(cases={"auto": {**CASE}}, scenes=[{**SCENE, "phrase": "la marca y el año",
                                                 "shows": {"marca": "marca", "año": "año"}}])
     project.draft.write_text(json.dumps(draft), encoding="utf-8")
+    return project, draft, picture
+
+
+def test_the_picture_of_a_scene_reaches_the_engine_with_its_time(tmp_path, pictured_draft):
+    from director.delivery import prepare_job
+    project, draft, picture = pictured_draft
     ready = read_draft(tmp_path, project.draft)
     job = prepare_job(ready, project.work, {"path": None, "reason": "Prueba"})
     shot, = job["b_roll"]
     assert (shot["path"], shot["start"], round(shot["end"], 2)) == (str(picture), 0, 0.5), diagnostic(
         "El plano no llegó al motor.", "La frase seguiría sin imagen.", FIX)
     assert [word["word"] for word in ready.words] == draft["captions"], diagnostic("Cambió la voz.", "Se cita, no se edita.", FIX)
+
+
+@pytest.mark.parametrize("exporting", [False, True])
+def test_a_value_nobody_described_is_warned_about_before_exporting(tmp_path, pictured_draft, monkeypatch, capsys, exporting):
+    from contextlib import nullcontext
+    from director import pipeline
+    project, draft, _ = pictured_draft
+    draft["cases"]["auto"]["values"] = {**CASE["values"], "marca": "Fiat"}
+    project.draft.write_text(json.dumps(draft), encoding="utf-8")
+    # the model, the engine of the workspace and the render stay out: what is checked is what the person reads before them
+    monkeypatch.setattr(pipeline, "bind_workspace", lambda *_: None)
+    monkeypatch.setattr(pipeline, "local_model", lambda **_: nullcontext())
+    monkeypatch.setattr(pipeline, "deliver", lambda *_: {})
+    arguments = ["finish", str(project.draft), "--workspace", str(tmp_path), *([] if exporting else ["--check"])]
+    assert auto_edit.main(arguments) == 0
+    told = capsys.readouterr().err
+    assert "Comprobá que «comentario» muestre Fiat" in told, diagnostic("No se avisó.", "Se vería otro auto.", FIX)
+    if not exporting:
+        assert CASE["identified"] in told, diagnostic("No se dice cómo se reconoce el ejemplo.", "Pasaría por real.", FIX)

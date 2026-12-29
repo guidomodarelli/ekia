@@ -3,8 +3,6 @@
 The voice can list categories while the picture shows a case. The transcript is never touched: a scene only quotes it to
 find its time. Each value is written once, in its case, so the comment, the form and the closing cannot disagree.
 """
-import math
-
 from editorial.audience import normalized
 
 CASES = "cases"
@@ -15,6 +13,9 @@ SCENE_FIELDS = {"phrase", "occurrence", "case", "shows", "component", "purpose",
 REQUIRED = ("phrase", "component", "purpose", "action", "result")
 # These draw an object with no letters: a value would be asked for and never seen.
 WITHOUT_DATA = {"template"}
+# What people write when they still have to find out. «?» has no words at all.
+PLACEHOLDERS = {"", "pendiente", "a definir", "falta", "sin dato"}
+LONGEST_HOLD = 60
 
 
 def _text(value):
@@ -27,7 +28,7 @@ def _check_case(name, case):
     values, illustrative = case.get("values"), case.get("illustrative", [])
     if not isinstance(values, dict) or not values or not all(map(_text, values)):
         raise ValueError(f"El caso «{name}» necesita en values cada dato con su valor.")
-    missing = [field for field, value in values.items() if not _text(value)]
+    missing = [field for field, value in values.items() if not _text(value) or normalized(value).strip() in PLACEHOLDERS]
     if missing:
         raise ValueError(f"Falta {', '.join(missing)} en el caso «{name}». Pedí el dato o elegí un valor de ejemplo y "
                          "anotalo en illustrative.")
@@ -78,16 +79,21 @@ def _scene(index, scene, cases, tokens, duration, catalog):
     if scene["component"] not in catalog:
         raise ValueError(f"{name} pide «{scene['component']}», que no está en catalog.json. Sumalo con --assets o elegí otro.")
     shows, hold = scene.get("shows", {}), scene.get("hold", 0)
-    if type(hold) not in (int, float) or not math.isfinite(hold) or hold < 0:
-        raise ValueError(f"{name} necesita en hold los segundos que sigue después de la frase.")
-    if not isinstance(shows, dict) or ("case" in scene or shows) and scene.get("case") not in cases:
+    if type(hold) not in (int, float) or not 0 <= hold <= LONGEST_HOLD:
+        raise ValueError(f"{name} necesita en hold los segundos que sigue después de la frase, hasta {LONGEST_HOLD}.")
+    used = scene.get("case")
+    if not isinstance(shows, dict) or ("case" in scene or shows) and (not isinstance(used, str) or used not in cases):
         raise ValueError(f"{name} necesita en case uno de los casos del borrador.")
     if shows and catalog[scene["component"]]["kind"] in WITHOUT_DATA:
         raise ValueError(f"{name} pide datos a «{scene['component']}», que es un objeto sin texto. Usá una imagen o un video "
                          "que los muestre.")
-    case = cases.get(scene.get("case"))
-    return {**scene, "start": tokens[span[0]][1]["start"], "end": min(duration, tokens[span[1] - 1][1]["end"] + hold),
-            "shows": _values({**scene, "shows": shows}, name, case, tokens, span)}
+    start, end = tokens[span[0]][1]["start"], min(duration, tokens[span[1] - 1][1]["end"] + hold)
+    lasts = catalog[scene["component"]].get("duration")
+    if lasts is not None and end - start > lasts:
+        raise ValueError(f"{name} dura {end - start:.1f} s y el video de «{scene['component']}» dura {lasts:.1f} s. Citá una "
+                         "frase más corta, bajá hold o elegí otro.")
+    return {**scene, "start": start, "end": end,
+            "shows": _values({**scene, "shows": shows}, name, cases.get(used), tokens, span)}
 
 
 def resolve(cases, scenes, words, duration, catalog):
@@ -112,7 +118,11 @@ def with_scenes(inserts, scenes):
                     and other["start"] < scene["end"] and scene["start"] < other["end"]:
                 raise ValueError(f"A los {max(scene['start'], other['start']):.1f} s se pisan «{scene['id']}» y "
                                  f"«{other.get('id')}». Sacá uno de inserts o acortá hold.")
-    return sorted([*inserts, *planned], key=lambda item: item["start"]) if planned else inserts
+    joined = [*inserts, *planned]
+    # one without a time is reported by whoever checks the pictures of the draft
+    if not planned or not all(isinstance(item, dict) and type(item.get("start")) in (int, float) for item in joined):
+        return joined
+    return sorted(joined, key=lambda item: item["start"])
 
 
 def scene_notices(scenes, catalog):
