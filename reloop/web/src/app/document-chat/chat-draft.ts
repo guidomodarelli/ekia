@@ -66,7 +66,7 @@ export function withoutSent(draft: ChatDraft): ChatDraft {
     ...draft,
     attempt: undefined,
     text: draft.text === attempt.text ? "" : draft.text,
-    ...(draft.quote === attempt.quote ? { quote: "", place: undefined } : {}),
+    ...(!draft.comment?.trim() && draft.quote === attempt.quote ? { quote: "", place: undefined } : {}),
   };
 }
 

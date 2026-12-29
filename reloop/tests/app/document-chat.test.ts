@@ -81,5 +81,10 @@ describe("what stays with each document", () => {
     const draft = { text: "uno", quote: "cita", unfolded: true, attempt };
     expect(withoutSent(draft)).toMatchObject({ text: "", quote: "", unfolded: true, attempt: undefined });
     expect(withoutSent({ ...draft, text: "uno y dos" })).toMatchObject({ text: "uno y dos", quote: "" });
+    expect(withoutSent({ ...draft, comment: "Falta el tamaño" })).toMatchObject({
+      comment: "Falta el tamaño",
+      quote: "cita",
+      attempt: undefined,
+    });
   });
 });
