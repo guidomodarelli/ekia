@@ -78,7 +78,7 @@ export function withoutSent(draft: ChatDraft): ChatDraft {
     // the mode was for that message: the next one starts without a choice, as the person sees it
     ...(draft.text === attempt.text ? { text: "", ...(draft.mode === attempt.mode ? { mode: undefined } : {}) } : {}),
     ...(listed ? { instructions: undefined } : {}),
-    ...(draft.quote === attempt.quote ? { quote: "", place: undefined } : {}),
+    ...(!draft.comment?.trim() && draft.quote === attempt.quote ? { quote: "", place: undefined } : {}),
   };
 }
 
