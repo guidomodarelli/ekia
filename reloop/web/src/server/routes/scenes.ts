@@ -6,6 +6,7 @@
  */
 import { Hono } from "hono";
 import type { Context } from "hono";
+import { decode } from "jpeg-js";
 import { wordsLost } from "../../comun/protections.ts";
 import type { BoardView, Direction, SceneBoard, SceneTimes, ShownVideo } from "../../comun/scenes.ts";
 import type { ReloopEnv } from "../env.ts";
@@ -36,6 +37,26 @@ import { editMeta, getMeta } from "../storage/video-meta.ts";
 const VID = ":vid";
 const KEY = ":key{[a-f0-9]{32}}";
 const MAX_PREVIEW_BYTES = 4 * 1048576;
+// El kit reduce a la mitad cada dimensión. Una toma 4K produce una vista de unos dos megapíxeles.
+const PREVIEW_LIMITS = {
+  useTArray: true,
+  formatAsRGBA: false,
+  tolerantDecoding: false,
+  maxResolutionInMP: 4,
+  maxMemoryUsageInMB: 64,
+} as const;
+
+/** Una subida interrumpida debe mantener pendiente la vista y conservar el archivo anterior. */
+function readablePreview(bytes: Uint8Array): boolean {
+  if (bytes.length > MAX_PREVIEW_BYTES || bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) return false;
+  try {
+    const { width, height } = decode(bytes, PREVIEW_LIMITS);
+    return width > 0 && height > 0;
+  } catch {
+    return false;
+  }
+}
+
 const FROM_THE_COMPUTER = "Las escenas se suben desde la compu, con reloop.py.";
 const OTHER_DIRECTION =
   "Las escenas del borrador no son las de Reloop. Traé las de Reloop con «reloop.py scenes pull» o proponé las tuyas con «reloop.py scenes propose».";
@@ -128,8 +149,8 @@ export const scenesRoutes = new Hono<ReloopEnv>()
     const vid = fromTheComputer(c);
     const { key } = c.req.param();
     const bytes = new Uint8Array(await c.req.arrayBuffer());
-    if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes.length > MAX_PREVIEW_BYTES)
-      fail(400, "La vista previa tiene que ser un JPEG de hasta 4 MB.");
+    if (!readablePreview(bytes))
+      fail(400, "Volvé a subir la vista previa como JPEG completo de hasta 4 MB y 4 megapíxeles.");
     const checked = async (board: SceneBoard | null) =>
       await withPreview(board ?? fail(404, MISSING_SCENES), c.req.query("link") ?? "", key);
     // the picture is there before the scene names it

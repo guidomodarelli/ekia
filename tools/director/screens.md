@@ -2,6 +2,8 @@
 
 Un comentario, un mensaje, un formulario o un calendario se escriben en `draft.json` y EKIA los dibuja con los datos del [caso](concepts.md#el-caso). Para probar otro canal, otro nombre u otro precio cambiás el texto. No hace falta preparar una imagen.
 
+Para separar renglones dentro de `text`, escribí `\n` en el JSON. Un renglón vacío también ocupa espacio. Poné el salto antes o después de la cifra completa, incluida la moneda o la unidad. Si el mensaje completo no entra, repartilo en dos pantallas.
+
 ```json
 {
   "phrase": "le pedís la marca, el modelo y el año",
@@ -20,6 +22,8 @@ Un comentario, un mensaje, un formulario o un calendario se escriben en `draft.j
 ```
 
 `{marca}` toma el valor de `cases`. Los datos de `shows` se resaltan cuando la voz los nombra, y tienen que estar escritos en la pantalla.
+
+Para dirigir la mirada solo al año, dejá los tres datos en `screen.text` y usá `"shows": {"año": "año"}`. Se conserva el comentario completo y se anima el año cuando se lo nombra. Para destacar los tres en orden, usá el ejemplo de arriba. El estilo fija la entrada y la intensidad del resaltado.
 
 ## Qué podés mostrar
 

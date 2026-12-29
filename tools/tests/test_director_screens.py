@@ -74,6 +74,7 @@ def test_a_long_name_and_text_never_cover_each_other_or_leave_the_screen(compone
 
 
 @pytest.mark.parametrize("figure, together", [
+    ("[{hora}] después", "[16 h]"), ("“{hora}” antes", "“16 h”"), ("¿1 250?", "¿1 250?"),
     ("{precio} de contado", "$ 1.250.000"), ("{hora}, ¿dale?", "16 h"), ("US$ 45.000 final", "US$ 45.000"), ("20 % menos", "20 %"),
     ("U$S 45.000 final", "U$S 45.000"), ("-$ 500 menos", "-$ 500"), ("$ 45 mil, ¿sí?", "$ 45 mil"), ("$ 2 millones", "$ 2 millones"),
     ("$ 1 250 000 final", "$ 1 250 000"), ("16 horas antes", "16 horas"), ("30 € más", "30 €"), ("u$s 45.000 final", "u$s 45.000")])
@@ -164,6 +165,20 @@ def test_each_value_lights_up_when_the_voice_names_it():
         "Dos datos quedan resaltados con la misma fuerza.", "La mirada no sabría cuál se nombra.", FIX)
 
 
+def test_the_same_message_can_focus_only_on_the_year():
+    full, = resolved_scene()
+    year, = resolved_scene(shows={"año": "año"})
+    assert year["screen"] == full["screen"] and year["shows"] == [
+        value for value in full["shows"] if value["field"] == "año"
+    ], diagnostic("Cambió el comentario o el instante del año.", "Se perdería la referencia al auto.", FIX)
+    moment = next(value["at"] for value in full["shows"] if value["field"] == "marca")
+    index = round((moment + HIGHLIGHT) * FPS)
+    def picture(scene):
+        return next(frames(scene["screen"], scene["shows"], {}, scene["start"], index, 1, FPS)).tobytes()
+    assert picture(full) != picture(year), diagnostic(
+        "La marca sigue destacada.", "La animación ignora qué dato se eligió.", FIX)
+
+
 def test_the_screen_enters_whole():
     scene, = resolved_scene()
     still = np.asarray(draw(scene["screen"], {}))
@@ -235,3 +250,53 @@ def test_an_accent_written_apart_is_drawn_as_one_letter():
     apart = "Soy I\u0301n\u0303igo Nu\u0301n\u0303ez, ¿cua\u0301nto sale?"
     assert "Soy Íñigo Núñez, ¿cuánto sale?" in written(compose(screen(text=apart))), diagnostic(
         "Una tilde quedó separada de su letra.", "Se vería una letra rota.", FIX)
+
+
+@pytest.mark.parametrize("separator", ["\n", "\r\n", "\r"])
+def test_an_explicit_line_break_keeps_the_data_on_the_requested_line(separator):
+    sheet = compose(screen(text=f"Hola.{separator}¿Cuánto sale?{separator}{{marca}} {{modelo}} {{año}}"))
+    rows = {}
+    for text, _, y, *_ in sheet.letters:
+        rows[y] = rows.get(y, "") + text
+    assert list(rows.values())[-3:] == ["Hola.", "¿Cuánto sale?", "Audi A3 2020"], diagnostic(
+        f"Se alteraron los renglones de la consulta {rows}.", "Se mezclarían la pregunta y los datos.", FIX)
+    assert {name for name, _ in sheet.marks} >= {"marca", "modelo", "año"}, diagnostic(
+        "Faltan datos destacados.", "El salto perdió la referencia al vehículo.", FIX)
+
+
+def test_an_instagram_story_reply_keeps_the_story_and_the_answer_apart():
+    sheet = compose(screen("message", quoted={"name": "Historia de ejemplo", "text": "¿Buscás seguro?"},
+                           text="Hola! cuánto me saldría asegurar un {marca} {modelo} {año}?"))
+    text = written(sheet)
+    assert "Historia de ejemplo" in text and "¿Buscás seguro?" in text and (
+        "Hola! cuánto me saldría asegurar un Audi A3 2020?" in text), diagnostic(
+        f"La respuesta se lee «{text}».", "Se perdería el origen de la consulta.", FIX)
+
+
+def test_blank_rows_take_space_and_a_long_number_still_blocks_the_screen():
+    normal = compose(screen(text="Hola\n{año}"))
+    spaced = compose(screen(text="Hola\n\n{año}"))
+    assert spaced.height > normal.height, diagnostic(
+        "Se perdió el renglón vacío.", "La separación pedida no se vería.", FIX)
+    with pytest.raises(ValueError, match="Acortalo"):
+        screen(text="Hola\n00012345678900012345678900012345678900")
+    with pytest.raises(ValueError, match="Acortalo"):
+        screen(text="Hola" + "\n" * 40 + "{año}")
+
+
+@pytest.mark.parametrize("broken", ["$\n45.000", "16\nh", "45\nmil", "1\n250\n000", "¿16\nh?", "¡45\nmil!", "(20\n%)", "¿1\n250?", "ARS\n100",
+                                     "“16\nh”", "[1\n250]", "«45\nmil»", '"16\nh"'])
+def test_a_requested_break_cannot_split_a_figure(broken):
+    with pytest.raises(ValueError, match="Mové el salto"):
+        screen(text=broken)
+    case = {"values": {"importe": broken}}
+    with pytest.raises(ValueError, match="Mové el salto"):
+        resolve_screen("scenes[0]", "comment", {**SCREEN, "text": "{importe}"}, case, (), PICTURES)
+
+
+@pytest.mark.parametrize("label, value", [("HOY", "16 h"), ("IVA", "21 %"), ("DNI", "12345678")])
+def test_a_capitalized_label_is_not_a_currency(label, value):
+    sheet = compose(screen(text=f"{label}\n{value}"))
+    rows = {y for text, _, y, *_ in sheet.letters if text in (label, value)}
+    assert len(rows) == 2, diagnostic(
+        "El rótulo quedó unido al valor.", "Se interpretó una sigla como moneda.", FIX)
