@@ -106,6 +106,9 @@ export function ProposalReview({
           <label className="flex min-h-8 items-center gap-2 text-sm">
             <Checkbox
               checked={chosen(key)}
+              onFocus={({ currentTarget }) => {
+                if (currentTarget.matches(":focus-visible")) currentTarget.scrollIntoView({ block: "center" });
+              }}
               onCheckedChange={(checked) => onDecide({ places, choices: { ...choices, [key]: checked === true } })}
               aria-label={`Sumar el cambio de ${name}`}
             />
