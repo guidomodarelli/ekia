@@ -364,6 +364,49 @@ it("a capture sent again completes its own measurement, not a later one", async 
   ]);
 });
 
+it("what is being written about a test is still there after looking at an earlier measurement", async () => {
+  const later = { ...measured({ capturedAt: "2026-12-10", views: 1500 }), revision: 2 };
+  routes["GET " + path] = ok({ history: [later, measured({})], comparable: [] });
+  routes[`GET /api/evaluations/${VID}`] = ok({
+    evaluation: {
+      revision: 2,
+      source: {},
+      comparable: 5,
+      otherCuts: [],
+      findings: [
+        {
+          topic: "opening",
+          result: "unfavorable",
+          observation: "A los 3 s quedaba el 40 %.",
+          conclusion: "El inicio perdió más gente.",
+          explanations: ["la primera imagen"],
+          experiment: { variable: "Solo la apertura.", control: "El resto.", signal: "Retención a los 3 s." },
+          before: null,
+        },
+      ],
+    },
+    experiments: [],
+  });
+  const dialog = await openResults();
+  await userEvent.click(await dialog.findByRole("button", { name: "Anotar esta prueba" }));
+  const box = dialog.getByDisplayValue("Solo la apertura.");
+  await userEvent.type(box, " Y nada más.");
+  await userEvent.selectOptions(dialog.getByLabelText("Historial"), "1");
+  await userEvent.selectOptions(dialog.getByLabelText("Historial"), "2");
+  expect(dialog.queryByDisplayValue("Solo la apertura. Y nada más."), `ERROR: se perdió. ${guide}`).toBeTruthy();
+});
+
+it("the comparison goes away with an earlier measurement in sight: it has the numbers of the last one", async () => {
+  const later = { ...measured({ capturedAt: "2026-12-10", views: 1500 }), revision: 2 };
+  routes["GET " + path] = ok({ history: [later, measured({})], comparable: [] });
+  const dialog = await openResults();
+  await dialog.findByRole("heading", { name: "Contra tus propios videos" });
+  await userEvent.selectOptions(dialog.getByLabelText("Historial"), "1");
+  expect(dialog.queryByRole("heading", { name: "Contra tus propios videos" }), `ERROR: ${guide}`).toBeNull();
+  await userEvent.selectOptions(dialog.getByLabelText("Historial"), "2");
+  expect(await dialog.findByRole("heading", { name: "Contra tus propios videos" })).toBeTruthy();
+});
+
 it("tells a corrected measurement and a percentage without its base", async () => {
   const later = { ...measured({ capturedAt: "2026-12-03", ctr: 2 }), revision: 2, corrects: 1 };
   routes["GET " + path] = ok({ history: [later, measured({})], comparable: [] });
