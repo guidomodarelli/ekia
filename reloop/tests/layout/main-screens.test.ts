@@ -246,11 +246,20 @@ it.for(VIEWPORTS)(
     await sheet.getByRole("button", { name: /^Gancho 1/ }).click();
     await sheet.getByRole("button", { name: /^Cierre 1/ }).click();
     const generate = page.getByRole("button", { name: "Generar con Faro", exact: true });
-    const action = await inViewWithoutScrolling(generate);
-    assert.isTrue(
-      action.inView && !action.coveredBy && action.bottom <= action.viewportHeight,
-      "ERROR: no se puede tocar Generar con Faro sin desplazar la ficha. POR QUÉ: Generar todos tapa la acción de la variante. CÓMO: revisá el orden de builder.tsx y el alcance del botón de lote en source-block.tsx.",
-    );
+    // the row under it gets its summary a moment after the click and moves the button
+    await expect
+      .poll(
+        async () => {
+          const { bottom, viewportHeight, ...action } = await inViewWithoutScrolling(generate);
+          return { ...action, spare: Math.min(0, viewportHeight - bottom) };
+        },
+        {
+          message:
+            "ERROR: no se puede tocar Generar con Faro sin desplazar la ficha. POR QUÉ: Generar todos tapa la acción de la variante. CÓMO: revisá el orden de builder.tsx y el alcance del botón de lote en source-block.tsx.",
+          timeout: 10_000,
+        },
+      )
+      .toMatchObject({ inView: true, coveredBy: null, spare: 0 });
     assert.deepEqual(
       await mainActionsInView(page),
       ["Generar con Faro"],

@@ -7,9 +7,10 @@
  * left raw are handed when it is turned on, `watchPendingJobs`), and Claude organizes it with `ideas.py organize`
  * (`POST /api/ideas/:id/organize`, 409 when it was already organized).
  *
- * «Editar con Claude»: the person talks with Claude about an organized idea (`POST /api/ideas/:id/messages`, 409 for a
- * raw one). Each message goes to Claude atento as an «Editar ideas» change, and Claude answers with `ideas.py reply`
- * (`POST /api/ideas/:id/reply`: the idea's new fields and its message in one step, 409 when nothing waits).
+ * «Editar con Faro»: the person talks with Claude about an organized idea (`POST /api/ideas/:id/messages`, 409 for a
+ * raw one), takes it back (`…/messages/cancel`) or asks again (`…/messages/retry`). Each message goes to Claude atento as
+ * an «Editar ideas» change, and Claude answers with `ideas.py reply` (`POST /api/ideas/:id/reply`: the idea's new fields
+ * and its message in one step, 409 when nothing waits).
  *
  * Relations (`storage/idea-links.ts`): `links` on `POST /api/ideas` and on organize (404 for an idea that is not there),
  * `DELETE /api/ideas/:id/links/:other` removes one by hand, and `POST /api/ideas/:id/merge` merges a raw idea (`from`)
@@ -22,8 +23,6 @@ import { fail, isPlainObject, jsonBody, sendJson, type ReceivedJson } from "../h
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
 import {
   MISSING_IDEA,
-  NOT_A_MESSAGE,
-  awaitsClaude,
   editedIdea,
   mergeSource,
   mergedIdea,
@@ -39,14 +38,16 @@ import {
   type IdeaChanges,
   type IdeaDraft,
   type IdeaOrganization,
-  type PersonMessageDraft,
   type RawIdeaDraft,
   withClaudeReply,
-  withPersonMessage,
+  withConversation,
 } from "../storage/ideas.ts";
 import { signatureOf, confirmRevision, deleteHistory, versionOf } from "../storage/revisions.ts";
 import { NOT_LINKED, linksTo, withoutLinksTo, type IdeaMergeDraft } from "../storage/idea-links.ts";
-import { notifyWatch } from "../storage/watch-state.ts";
+import type { AssistantProvider } from "../../comun/assistant-provider.ts";
+import { waitingFor, type ChatMessage, type ChatMessageDraft } from "../../comun/document-chat.ts";
+import { NOT_A_MESSAGE, askedAgain, chatFor, withPersonMessage, withoutWaiting } from "../storage/document-chat.ts";
+import { currentProvider, notifyWatch } from "../storage/watch-state.ts";
 
 const NOT_JSON = 'Mandá la idea como un objeto JSON: {"title": "…"}.';
 
@@ -107,6 +108,17 @@ async function replaceIdea(
     signatureOf(c.req),
   );
   return savedIdea(c, saved, id);
+}
+
+/** Changes the conversation about the idea and hands it to Faro while something waits for the chosen assistant. */
+async function converse(c: Context<ReloopEnv>, change: (messages: ChatMessage[], at: string) => ChatMessage[]) {
+  const at = now();
+  const idea = await replaceIdea(c, (current) => withConversation(current, (messages) => change(messages, at), at));
+  // with the switch off nothing is recorded: turning it on hands the conversations still waiting
+  const provider = await currentProvider(c.env);
+  if (waitingFor(idea.messages, provider).length)
+    await notifyWatch(c.env, null, { kind: "chat", n: 1, title: idea.title });
+  return sendJson(c, idea);
 }
 
 /** The idea as it was stored. What Claude writes is a whole version, so it is confirmed. */
@@ -172,13 +184,25 @@ export const ideasRoutes = new Hono<ReloopEnv>()
       ),
     ),
   )
-  .post("/api/ideas/:id/messages", jsonBody<PersonMessageDraft>(), async (c) => {
-    const idea = await replaceIdea(c, (current) =>
-      withPersonMessage(current, receivedBody(c.req.valid("json"), NOT_A_MESSAGE), now()),
-    );
-    // with the switch off nothing is recorded: turning it on hands the conversations still waiting
-    if (awaitsClaude(idea)) await notifyWatch(c.env, null, { kind: "chat", n: 1, title: idea.title });
-    return sendJson(c, idea);
+  // the conversations that wait for the chosen assistant, for `ideas.py pending-chats`
+  .get("/api/ideas/pending-chats", async (c) => {
+    const provider = await currentProvider(c.env);
+    const ideas = await readIdeas(c.env);
+    return sendJson(c, {
+      ideas: ideas.flatMap((idea) => {
+        const chat = chatFor(idea.messages, provider);
+        return chat ? [{ ...idea, ...chat }] : [];
+      }),
+    });
+  })
+  .post("/api/ideas/:id/messages", jsonBody<ChatMessageDraft>(), (c) => {
+    const sent = receivedBody(c.req.valid("json"), NOT_A_MESSAGE);
+    return converse(c, (messages, at) => withPersonMessage(messages, sent, at));
+  })
+  .post("/api/ideas/:id/messages/cancel", (c) => converse(c, withoutWaiting))
+  .post("/api/ideas/:id/messages/retry", jsonBody<{ provider: AssistantProvider }>(), (c) => {
+    const sent = receivedBody(c.req.valid("json"));
+    return converse(c, (messages) => askedAgain(messages, sent));
   })
   .post("/api/ideas/:id/reply", jsonBody<ClaudeReply>(), async (c) =>
     sendJson(c, await replaceIdea(c, (idea) => withClaudeReply(idea, receivedBody(c.req.valid("json")), now()))),

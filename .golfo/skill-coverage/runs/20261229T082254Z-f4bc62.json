@@ -1,0 +1,121 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/document-chat",
+    "commit": "a8b9a3885d61bf8c7a2bd6ad83d0f2c71611388d",
+    "fingerprint": "sha256:d9adabb36cf241cfc6d46ad0ec2c147c77d3f9506334fb4720dccc87200297c6",
+    "uncommittedFiles": [],
+    "fileCount": 254,
+    "inputCount": 269
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T08:22:54.599Z",
+      "source": "attested",
+      "summary": "Mensajes pendientes por asistente, respuesta tardía rechazada, posición de Ideas y renglón visible con teclado."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/document-chat.test.ts tests/server/script-chat.test.ts tests/layout/document-chat.test.ts",
+      "durationMs": 25022,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "2e278de98cee6beedd166ff8d9dd9c47caacd681b732f56823ec1a8e13a7e866",
+      "recordedAt": "2026-12-29T08:23:19.687Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T08:23:19.748Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T08:23:19.862Z",
+  "result": "verified",
+  "runId": "20261229T082254Z-f4bc62",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "8 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/chat-draft.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/use-chat-dock.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-chat.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/ideas.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/script-chat.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/document-chat.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/watch-state.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/document-chat/chat-draft.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/document-chat/document-chat.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/document-chat/use-chat-dock.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/document-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/ideas.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/script-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/document-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/watch-state.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Mensajes pendientes por asistente, respuesta tardía rechazada, posición de Ideas y renglón visible con teclado.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T08:22:54.535Z",
+  "unitId": "documents.chat"
+}

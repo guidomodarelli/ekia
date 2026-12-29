@@ -284,9 +284,11 @@ describe("Historial de una idea", () => {
     const { version } = await historyOf(`ideas/${raw.id}`);
     await reloop.json("PATCH", `/api/ideas/${raw.id}`, { json: { body: "Con la hora a la vista.", version } });
     await reloop.json("PATCH", `/api/ideas/${raw.id}`, { json: { status: "doing" } });
-    await reloop.json("POST", `/api/ideas/${raw.id}/messages`, { json: { text: "Acortala" } });
+    await reloop.json("POST", `/api/ideas/${raw.id}/messages`, {
+      json: { id: "a1b2c3d4e5f6", text: "Acortala", provider: "claude" },
+    });
     await reloop.json("POST", `/api/ideas/${raw.id}/reply`, {
-      json: { message: "Listo", body: "Hora a la vista." },
+      json: { answers: "a1b2c3d4e5f6", message: "Listo", body: "Hora a la vista." },
       ...asClaude,
     });
     const history = await historyOf(`ideas/${raw.id}`);

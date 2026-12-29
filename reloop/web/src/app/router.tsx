@@ -72,7 +72,8 @@ export function createAppRouter({ history }: AppRouterOptions) {
     parseSearch,
     stringifySearch,
     defaultPreload: "intent",
-    scrollRestoration: true,
+    // Ideas goes back to where the person was reading, unless the address names one of them
+    scrollRestoration: ({ location }) => location.pathname !== "/ideas" || !!location.hash,
     // A page that fails while rendering shows what failed inside the layout (with «Claude atento» still there).
     defaultErrorComponent: PageError,
   });

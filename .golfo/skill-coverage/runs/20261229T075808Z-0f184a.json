@@ -1,0 +1,75 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/document-chat",
+    "commit": "72d4c0583d64fb3fb98b3911f85f8d77d90bb825",
+    "fingerprint": "sha256:113d201a9046ca3f1296881e4908541ba3d963a7237faef9b791817a33cf3c3f",
+    "uncommittedFiles": [],
+    "fileCount": 254,
+    "inputCount": 269
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T07:58:08.681Z",
+      "source": "attested",
+      "summary": "Sin conversación, trayéndola, error con reintento, esperando, cancelado, otro asistente, apagado, sin conexión, fallo al mandar que conserva lo escrito y última respuesta."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/server/script-chat.test.ts tests/app/document-chat.test.ts",
+      "durationMs": 2800,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "f24783274203c61c6150489ad76acf3ee8c8e7f4968339bdfd62813057dbd89c",
+      "recordedAt": "2026-12-29T07:58:11.541Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T07:58:11.600Z",
+      "source": "attested",
+      "summary": "Celular, 320 px y computadora con teclado, sin red, recarga y reinicio, en Chromium y WebKit.",
+      "tool": "playwright"
+    }
+  ],
+  "limitations": [
+    "Sin lector de pantalla ni iPhone físico."
+  ],
+  "mode": "full",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T07:58:11.718Z",
+  "result": "verified",
+  "runId": "20261229T075808Z-0f184a",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "no previous coverage: the whole unit is analyzed"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "whole unit documents.chat: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Sin conversación, trayéndola, error con reintento, esperando, cancelado, otro asistente, apagado, sin conexión, fallo al mandar que conserva lo escrito y última respuesta.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T07:58:08.621Z",
+  "unitId": "documents.chat"
+}

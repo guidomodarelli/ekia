@@ -6,7 +6,7 @@ cierra solo si Reloop se apaga; con un Reloop online, en la Mac lo deja launchd.
 SIN usar Claude, así que mientras espera no gasta nada del plan. Cuando la persona aprieta Hacer de nuevo, Renderizar o Aprobado,
 o arma un proyecto con el switch «atento» prendido, abre Claude Code sin ventana en la carpeta de trabajo para que lo haga.
 30-11: también cuando guarda una idea en la página Ideas (escrita o dictada): Claude la ordena con ideas.py organize; y
-cuando le escribe a Claude sobre una idea («Editar con Claude»): Claude la edita y le contesta con ideas.py reply.
+cuando le escribe a Claude sobre una idea («Editar con Faro»): Claude la edita y le contesta con ideas.py reply.
 Mientras pregunta, Reloop muestra «Atento» en verde; mientras Claude trabaja, «Trabajando en …».
 03-12 (1.7): las marcas de pausas del Reloop del kit llegan solas a su <crudo>.pause_marks.json, sin abrir a Claude: apenas
 se marca una (la línea del escucha trae «pauses:<ms>») y, de respaldo, cada PAUSE_SYNC_SECONDS (PauseMarksSync).
@@ -397,9 +397,9 @@ def split_changes(body):
 
 
 def task_title(lines):
-    ideas = [m for m in (RX_IDEA_JOBS.match(l) for l in lines) if m]
+    ideas = [m for m in (RX_TEXT_JOBS.match(l) for l in lines) if m]
     if ideas and len(ideas) == len(lines):   # what the card says, never the person's words as the task
-        return " · ".join(ideas_text(m.group(1), int(m.group(2))) for m in ideas)
+        return " · ".join(text_job_name(m.group(1), int(m.group(2))) for m in ideas)
     if len(lines) == 1:
         m = re.search(r'"([^"]+)"', lines[0])
         return (m.group(1) if m else lines[0][2:])[:110]
@@ -413,14 +413,18 @@ RX_RENDER = re.compile(r"^- Renderizar: (\d+) video.*?tablero ([\w-]+)")
 RX_PROJECT = re.compile(r'^- Proyecto nuevo para armar: "(.*?)" · tablero ([\w-]+)')
 RX_VIDEO = re.compile(r'^- (Hacer de nuevo|Aprobado): "(.*?)" \((?:video_id|video) ([\w-]+)\)')
 # 30-11 · the Ideas page's jobs: the raw ideas (tools/ideas.py organize) and the conversations about an idea (ideas.py reply)
-RX_IDEA_JOBS = re.compile(r"^- (Ordenar|Editar) ideas: (\d+) idea")
-IDEA_JOB_BATCHES = {"Ordenar": ("i", "ideas"), "Editar": ("c", "chats")}   # verb → (batch key, tipo)
+# and about a script (preproduction.py reply)
+RX_TEXT_JOBS = re.compile(r"^- (Ordenar ideas|Editar ideas|Conversar guiones): (\d+) ")
+TEXT_JOBS = {"Ordenar ideas": ("i", "ideas"), "Editar ideas": ("c", "chats"), "Conversar guiones": ("g", "script-chats")}   # label → (batch key, tipo)
+TEXT_JOB_KINDS = {kind for _, kind in TEXT_JOBS.values()}
 BATCHES = {}      # Reloop → {key: what was collected}
 _PROJECT_NAMES = {}    # Reloop → (when, {board: project name})
 
 
-def ideas_text(verb, n):
-    return f"{verb} {n} idea{'s' if n != 1 else ''}"
+def text_job_name(label, n):
+    if label == "Conversar guiones":
+        return f"Conversar sobre {n} {'guiones' if n != 1 else 'guion'}"
+    return f"{label.split()[0]} {n} idea{'s' if n != 1 else ''}"
 
 
 def batch_keys(lines):
@@ -428,9 +432,9 @@ def batch_keys(lines):
     the raw ideas under «i» and the conversations about an idea under «c»."""
     out = {}
     for l in lines:
-        m = RX_IDEA_JOBS.match(l)
+        m = RX_TEXT_JOBS.match(l)
         if m:
-            key, kind = IDEA_JOB_BATCHES[m.group(1)]
+            key, kind = TEXT_JOBS[m.group(1)]
             c = out.setdefault(key, {"tipo": kind, "n": 0, "titulos": [], "videos": []})
             c["n"] += int(m.group(2))
             continue
@@ -463,9 +467,9 @@ def readable(l, f=None):
     m = RX_VIDEO.match(l)
     if m:
         return f'{m.group(1)}: "{m.group(2)}"'
-    m = RX_IDEA_JOBS.match(l)
+    m = RX_TEXT_JOBS.match(l)
     if m:
-        return ideas_text(m.group(1), int(m.group(2))) + " de la página Ideas"
+        return text_job_name(m.group(1), int(m.group(2))) + (" de la página Ideas" if m.group(1).endswith("ideas") else "")
     return re.sub(r"^-\s*", "", l)
 
 
@@ -488,8 +492,8 @@ def link_for(f, t):
     base, saas = f["url"].rstrip("/"), f.get("tipo") == "saas"
     if t.get("tablero"):
         return f"{base}{'/app/escala' if saas else '/scale'}?p={t['tablero']}"   # the online Reloop still serves /app/escala
-    if t.get("tipo") in ("ideas", "chats"):
-        return base + "/ideas"
+    if t.get("tipo") in TEXT_JOB_KINDS:
+        return base + ("/preproduction" if t["tipo"] == "script-chats" else "/ideas")
     if saas and len(t.get("videos") or []) == 1:
         return f"{base}/v/{t['videos'][0]}"
     return base + ("/app" if saas else "/")
@@ -526,9 +530,10 @@ def notify_batch(f, t):
     n, failures = t["listos"], t["fallas"]
     if not n and not failures:
         return   # nothing left to review (for example, an Aprobado that requested nothing)
-    if t["tipo"] in ("ideas", "chats"):   # 30-11 · organized ideas and answers show on the page by themselves: only a failure is told
+    if t["tipo"] in TEXT_JOB_KINDS:   # 30-11 · organized ideas and answers show on the page by themselves: only a failure is told
         if failures:
-            what = "ordenar tus ideas" if t["tipo"] == "ideas" else "responderte sobre tus ideas"
+            what = {"ideas": "ordenar tus ideas", "chats": "responderte sobre tus ideas",
+                    "script-chats": "responderte sobre tus guiones"}[t["tipo"]]
             send_notification(f, "Claude atento", f"No pudo {what}", shorten(failures[-1], 140), link_for(f, t), False)
         return
     titles = t["titulos"]

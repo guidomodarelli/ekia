@@ -1,0 +1,385 @@
+/**
+ * The conversation with Faro about the open document, the same under an idea and under a script. It is always at the
+ * bottom of the screen, over the on-screen keyboard: who answers and about what, Faro's last answer and the box. The
+ * rest of the conversation unfolds upwards.
+ *
+ * A message goes only to the assistant named above the box and nothing is sent again without the person asking. What
+ * they were writing, the words they had selected and the unfolded conversation stay with each document.
+ */
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, Sparkles, X } from "lucide-react";
+import { cn } from "cn";
+import { SEAT_ATTRIBUTE } from "../../attentive-dock/install.ts";
+import { ASSISTANT_PROVIDERS, providerOf, type AssistantProvider } from "../../comun/assistant-provider.ts";
+import { describeNextAssistant, type AttentiveResponse } from "../../comun/attentive-status.ts";
+import { newContentId } from "../../comun/content-id.ts";
+import {
+  MAX_QUOTE_LENGTH,
+  cancelledMessages,
+  waitingMessages,
+  type ChatMessage,
+  type ChatMessageDraft,
+} from "../../comun/document-chat.ts";
+import { Button, IconButton } from "../../ui/button.tsx";
+import { notify } from "../../ui/toaster.tsx";
+import { reasonForPerson } from "../components/api-error-notice.tsx";
+import { useAttentiveResponse } from "../components/claude-attentive-dock.tsx";
+import { DictatedBox, type DictatedBoxTexts } from "../components/dictated-box.tsx";
+import { IS_PHONE } from "../lib/device.ts";
+import { formatScriptDate } from "../routes/preproduction/script-text.ts";
+import { readDraft, saveDraft, withoutSent, type ChatDocument, type ChatDraft } from "./chat-draft.ts";
+import { useChatDock } from "./use-chat-dock.ts";
+
+/** Who wrote each message, as the person reads it. */
+const AUTHOR_LABELS = { person: "Vos", claude: "Faro" } as const;
+
+const MESSAGE_TEXTS: DictatedBoxTexts = {
+  form: "Mensaje para Faro",
+  box: "Tu mensaje para Faro",
+  placeholder: "Preguntale a Faro…",
+  dictate: "Dictar el mensaje",
+  send: "Mandar",
+  enter: "manda",
+  sending: "Mandando…",
+  notices: {
+    listening: "Te escucho…",
+    holding: "Decile a Faro qué necesitás. Soltá ⌃ Control cuando termines.",
+    transcribing: "Pasando a texto…",
+    review: "Revisá el mensaje y mandalo.",
+  },
+};
+
+export const CHAT_TEXTS = {
+  answering: "Faro está contestando…",
+  off: "Faro está apagado. Prendelo para que te responda.",
+  unknown: "Buscando a Faro… Podés ir escribiendo.",
+  cancelled: "Cancelaste este mensaje.",
+} as const;
+
+/** What the person reads while a message waits. A session that expired says how to recover it. */
+export function chatWaitText(response: AttentiveResponse | null): string {
+  const { estado, detalle } = describeNextAssistant(response);
+  if (estado === "off") return CHAT_TEXTS.off;
+  if (estado === "arranca" && response?.provider === "codex") return detalle;
+  return estado === "vivo" || estado === "trab" || estado === "arranca" ? CHAT_TEXTS.answering : detalle;
+}
+
+/** What the page does with the conversation. Each one answers the conversation as Reloop has it now. */
+export interface ChatActions {
+  send: (message: ChatMessageDraft) => Promise<unknown>;
+  cancel: () => Promise<unknown>;
+  askAgain: (provider: AssistantProvider) => Promise<unknown>;
+  /** Asks Reloop for the conversation again. */
+  refresh: () => void;
+}
+
+type Pending = "send" | "cancel" | "again" | null;
+
+const FAILURES: Record<Exclude<Pending, null>, string> = {
+  send: "No se pudo mandar el mensaje",
+  cancel: "No se pudo cancelar",
+  again: "No se pudo volver a pedir",
+};
+
+const formatMessageDate = (at: string) => formatScriptDate(Date.parse(at) / 1000);
+
+function Message({ message, short = false }: { message: ChatMessage; short?: boolean }) {
+  const byFaro = message.author === "claude";
+  return (
+    <div className={cn(byFaro && "border-l-2 border-primary pl-3")}>
+      <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+        {byFaro ? <Sparkles aria-hidden className="size-3.5 text-primary" /> : null}
+        <span className={cn("font-medium", byFaro ? "text-primary" : "text-foreground")}>
+          {AUTHOR_LABELS[message.author]}
+        </span>
+        <time dateTime={message.at}>{formatMessageDate(message.at)}</time>
+        {message.provider ? <span>· {ASSISTANT_PROVIDERS[message.provider]}</span> : null}
+        {message.cancelled ? <span>· cancelado</span> : null}
+      </p>
+      {message.quote ? (
+        <p className="mt-1 text-[13.5px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
+          Sobre «{message.quote}»
+        </p>
+      ) : null}
+      <p
+        className={cn(
+          "mt-1 text-[14.5px] leading-[1.5] whitespace-pre-wrap [overflow-wrap:anywhere]",
+          short && "line-clamp-3",
+          message.cancelled && "text-muted-foreground",
+        )}
+      >
+        {message.text}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The chat. Give it `key={kind + id}`: each document starts from what it had.
+ *
+ * @param props the document (`title` and `version` say it to the person, `regionId` is the element with its text), its
+ *   conversation (undefined until it arrives), what to do, `autoFocus` when the person has just asked to write,
+ *   `controlKey` when ⌃ Control dictates here, and `onClose` where the document can stay without a conversation.
+ */
+export function DocumentChat({
+  document: target,
+  title,
+  version,
+  regionId,
+  messages,
+  loadError,
+  actions,
+  controlKey,
+  autoFocus = false,
+  boxId,
+  onClose,
+  className,
+}: {
+  document: ChatDocument;
+  title: string;
+  version: string;
+  regionId: string;
+  messages: ChatMessage[] | undefined;
+  loadError?: unknown;
+  actions: ChatActions;
+  controlKey: boolean;
+  autoFocus?: boolean;
+  boxId: string;
+  onClose?: () => void;
+  className?: string;
+}) {
+  const { kind, id } = target;
+  const [draft, setDraft] = useState(() => readDraft(target));
+  const [pending, setPending] = useState<Pending>(null);
+  const [failure, setFailure] = useState("");
+  const response = useAttentiveResponse();
+  const provider = response ? providerOf(response) : null;
+  const chat = useRef<HTMLElement | null>(null);
+  const scroller = useRef<HTMLOListElement | null>(null);
+  const mounted = useRef(false);
+  useChatDock(chat);
+
+  function change(next: (draft: ChatDraft) => ChatDraft): void {
+    setDraft((current) => {
+      const changed = next(current);
+      if (changed !== current) saveDraft({ kind, id }, changed);
+      return changed;
+    });
+  }
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  // the words selected in the document stay while the person writes about them
+  const onSelection = useEffectEvent(() => {
+    const selection = window.getSelection();
+    const region = window.document.getElementById(regionId);
+    if (!region?.contains(selection?.anchorNode ?? null) || !region.contains(selection?.focusNode ?? null)) return;
+    const quote = String(selection).replace(/\s+/g, " ").trim().slice(0, MAX_QUOTE_LENGTH);
+    change((current) => (current.quote === quote ? current : { ...current, quote }));
+  });
+  useEffect(() => {
+    const listen = () => onSelection();
+    window.document.addEventListener("selectionchange", listen);
+    return () => window.document.removeEventListener("selectionchange", listen);
+  }, []);
+
+  // the answer to a send was lost, but Reloop has the message
+  const attemptId = draft.attempt?.id;
+  const arrived = !!attemptId && !!messages?.some((message) => message.id === attemptId);
+  const onArrived = useEffectEvent(() => {
+    change(withoutSent);
+    setFailure("");
+  });
+  useEffect(() => {
+    if (arrived) onArrived();
+  }, [arrived]);
+
+  const count = messages?.length ?? 0;
+  useEffect(() => {
+    const element = scroller.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [count, draft.unfolded]);
+
+  async function run(what: Exclude<Pending, null>, action: () => Promise<unknown>): Promise<boolean> {
+    setPending(what);
+    setFailure("");
+    try {
+      await action();
+      setPending(null);
+      return true;
+    } catch (actionError) {
+      const reason = `${FAILURES[what]}: ${reasonForPerson(actionError)}`;
+      // the person is already in another document
+      if (mounted.current) setFailure(reason);
+      else notify.error(reason);
+      setPending(null);
+      actions.refresh();
+      return false;
+    }
+  }
+
+  async function send(): Promise<void> {
+    if (!provider || pending) return;
+    const { text, quote, attempt } = draft;
+    const same = attempt?.text === text && attempt.quote === quote;
+    const sending = { id: same ? attempt.id : newContentId(), text, quote };
+    change((current) => ({ ...current, attempt: sending }));
+    if (await run("send", () => actions.send({ id: sending.id, text, provider, ...(quote ? { quote } : {}) }))) {
+      // also when the person changed of document meanwhile
+      saveDraft({ kind, id }, withoutSent(readDraft({ kind, id })));
+      change(withoutSent);
+    }
+  }
+
+  const waiting = messages && provider ? waitingMessages(messages) : [];
+  // a message stays with the assistant it was sent to until the person asks the new one
+  const elsewhere = waiting.filter((message) => (message.provider ?? provider) !== provider).at(-1)?.provider;
+  const here = waiting.some((message) => (message.provider ?? provider) === provider);
+  const cancelled = messages ? cancelledMessages(messages).length > 0 : false;
+  const lastAnswer = messages?.filter(({ author }) => author === "claude").at(-1);
+  const moved =
+    elsewhere && provider
+      ? `${here ? "Un mensaje anterior espera a" : "Se lo mandaste a"} ${ASSISTANT_PROVIDERS[elsewhere]} y ahora Faro usa ${ASSISTANT_PROVIDERS[provider]}.`
+      : "";
+  const status = [here ? chatWaitText(response) : "", moved, cancelled ? CHAT_TEXTS.cancelled : ""]
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    <>
+      {/* pushes the chat to the bottom of a short page, and leaves air under the last line of a long one */}
+      <div aria-hidden className="min-h-6 flex-1 [overflow-anchor:none]" />
+      <section
+        ref={chat}
+        aria-label="Chat con Faro"
+        className={cn(
+          "sticky bottom-0 z-(--layer-page-raised) border-t border-border bg-background pt-2.5",
+          "pb-[calc(var(--keyboard-height,0px)+max(0.75rem,env(safe-area-inset-bottom)))]",
+          className,
+        )}
+      >
+        <div className="flex min-h-11 items-center gap-2 text-xs text-muted-foreground">
+          <p className="flex min-w-0 flex-1 gap-x-1">
+            <span className="min-w-0 truncate text-foreground">{title}</span>
+            <span className="shrink-0">
+              · {version} · {provider ? ASSISTANT_PROVIDERS[provider] : "sin conexión"}
+            </span>
+          </p>
+          {count > 0 ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="shrink-0 text-xs"
+              aria-expanded={draft.unfolded}
+              onClick={() => change((current) => ({ ...current, unfolded: !current.unfolded }))}
+            >
+              {draft.unfolded ? (
+                "Plegar"
+              ) : (
+                <span>
+                  <span className="max-[420px]:sr-only">Conversación</span> ({count})
+                </span>
+              )}
+              {draft.unfolded ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden />}
+            </Button>
+          ) : null}
+          <span aria-hidden className="shrink-0" {...{ [SEAT_ATTRIBUTE]: "" }} />
+          {onClose ? (
+            <IconButton label="Cerrar el chat" size="icon-sm" icon={<X className="size-4" />} onClick={onClose} />
+          ) : null}
+        </div>
+
+        {draft.unfolded && count ? (
+          <ol
+            ref={scroller}
+            aria-label="Conversación con Faro"
+            tabIndex={0}
+            className="mt-1 mb-2.5 flex max-h-[calc(var(--visible-height,100svh)*0.4)] flex-col gap-4 overflow-y-auto overscroll-contain"
+          >
+            {messages?.map((message) => (
+              <li key={message.id}>
+                <Message message={message} />
+              </li>
+            ))}
+          </ol>
+        ) : lastAnswer ? (
+          <div aria-label="Última respuesta de Faro" role="group" className="mt-1 mb-2.5">
+            <Message message={lastAnswer} short />
+          </div>
+        ) : null}
+
+        <div role="status" className="text-[13.5px] leading-snug text-muted-foreground">
+          {status ? <p className="mb-1.5">{status}</p> : null}
+          {!provider ? <p className="mb-1.5">{CHAT_TEXTS.unknown}</p> : null}
+          {messages === undefined && !loadError ? <p className="mb-1.5">Trayendo la conversación…</p> : null}
+        </div>
+        {messages === undefined && loadError ? (
+          <div role="alert" className="mb-1.5 flex flex-wrap items-center gap-x-2 text-[13.5px]">
+            <p>No se pudo traer la conversación: {reasonForPerson(loadError)}</p>
+            <Button variant="link" size="sm" className="px-0" onClick={actions.refresh}>
+              Volver a intentar
+            </Button>
+          </div>
+        ) : null}
+        {waiting.length || cancelled ? (
+          <div className="mb-2 flex flex-wrap gap-2">
+            {waiting.length ? (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pending !== null}
+                onClick={() => void run("cancel", actions.cancel)}
+              >
+                {pending === "cancel" ? "Cancelando…" : "Cancelar"}
+              </Button>
+            ) : null}
+            {provider && (elsewhere || cancelled) ? (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pending !== null}
+                onClick={() => void run("again", () => actions.askAgain(provider))}
+              >
+                {pending === "again" ? "Pidiendo…" : `Pedírselo a ${ASSISTANT_PROVIDERS[provider]}`}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {failure ? (
+          <p role="alert" className="mb-1.5 text-[13.5px] leading-snug [overflow-wrap:anywhere]">
+            {failure}
+          </p>
+        ) : null}
+        {draft.quote ? (
+          <p className="mb-1.5 flex items-center gap-1 text-[13px] text-muted-foreground">
+            <span className="min-w-0 truncate">Sobre «{draft.quote}»</span>
+            <IconButton
+              label="Quitar el fragmento elegido"
+              size="icon-xs"
+              icon={<X className="size-3" />}
+              onClick={() => change((current) => ({ ...current, quote: "" }))}
+            />
+          </p>
+        ) : null}
+        <DictatedBox
+          value={draft.text}
+          onChange={(text) => change((current) => ({ ...current, text }))}
+          sending={pending === "send"}
+          blocked={!provider || pending !== null}
+          onSend={() => void send()}
+          texts={MESSAGE_TEXTS}
+          controlKey={controlKey}
+          boxId={boxId}
+          autoFocus={autoFocus && !IS_PHONE}
+          compact
+          boxClassName="max-h-[calc(var(--visible-height,100svh)*0.25)] min-h-9"
+        />
+      </section>
+    </>
+  );
+}

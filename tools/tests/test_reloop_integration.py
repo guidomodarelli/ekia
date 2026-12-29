@@ -137,10 +137,14 @@ def run_stories(test, *arguments):
 
 
 def run_ideas(test, *arguments):
-    """Runs `tools/ideas.py` against the test's Reloop (`test.server`), with a kit of its own (as `run_preproduction`)."""
+    return run_kit_tool(test, "ideas.py", *arguments)
+
+
+def run_kit_tool(test, tool, *arguments):
+    """Runs a command of `tools/` against the test's Reloop (`test.server`), with a kit of its own (as `run_preproduction`)."""
     kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
     test.addCleanup(shutil.rmtree, kit, ignore_errors=True)
-    return subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "ideas.py"), *arguments], capture_output=True,
+    return subprocess.run([sys.executable, os.path.join(TOOLS_DIR, tool), *arguments], capture_output=True,
                           text=True, encoding="utf-8", errors="replace", timeout=120,
                           env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
                                "RELOOP_URL": f"http://127.0.0.1:{test.server.port}"})
@@ -2065,7 +2069,7 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.assertIn("no existe", again.stdout + again.stderr)
 
     def test_a_message_about_an_idea_reaches_claude_atento_and_ideas_py_replies(self):
-        """«Editar con Claude» (30/11/2026): the person writes about an organized idea on the page, Claude atento gets an
+        """«Editar con Faro» (30/11/2026): the person writes about an organized idea on the page, Claude atento gets an
         «Editar ideas» job, `ideas.py pending-chats` shows it with the idea and the guide, and `ideas.py reply` changes the
         idea and answers in one step. The page reads the edited idea with the answer and nothing waits any more; a second
         reply fails with its message, never overwriting."""
@@ -2077,7 +2081,8 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         try:
             said = "que el vago esté comiendo papas fritas"
-            status, waiting = self.server.request("POST", f"/api/ideas/{idea['id']}/messages", {"text": said})   # the page
+            status, waiting = self.server.request("POST", f"/api/ideas/{idea['id']}/messages",
+                                                  {"id": "a1b2c3d4e5f6", "text": said, "provider": "claude"})   # the page
             self.assertEqual((status, [m["author"] for m in waiting["messages"]]), (200, ["person"]), waiting)
 
             until, lines, instructions = self.listen(0)
@@ -2087,7 +2092,7 @@ class ReloopRawIdeasTests(unittest.TestCase):
                              "llama a notifyWatch (kind chat) y changeLine la escribe (reloop/web/src/server/routes/watch.ts).")
             self.assertIn("python ideas.py pending-chats", instructions)
             self.assertEqual(watcher.task_title(lines), "Editar 1 idea", "ERROR: la tarjeta de Claude atento no dice qué "
-                             "hace con la conversación. CÓMO: watcher.task_title con RX_IDEA_JOBS.")
+                             "hace con la conversación. CÓMO: watcher.task_title con RX_TEXT_JOBS.")
             self.assertEqual(list(watcher.batch_keys(lines)), ["c"])
 
             pending = run_ideas(self, "pending-chats")
@@ -2098,7 +2103,7 @@ class ReloopRawIdeasTests(unittest.TestCase):
                               "está o la guía. POR QUÉ: Claude responde a partir de eso. CÓMO: pending_chats y REPLY_GUIDE "
                               "en tools/ideas.py.")
 
-            replied = run_ideas(self, "reply", idea["id"], "--message", "Listo: el vago come papas fritas en el sillón.",
+            replied = run_ideas(self, "reply", idea["id"], "--answers", "a1b2c3d4e5f6", "--message", "Listo: el vago come papas fritas en el sillón.",
                                 "--body", "## 💡 La idea\n- El vago **come papas fritas**", "--tag", "humor")
             self.assertEqual(replied.returncode, 0, replied.stdout + replied.stderr)
             after = idea_from_api(self, idea["id"])
@@ -2109,9 +2114,9 @@ class ReloopRawIdeasTests(unittest.TestCase):
             self.assertEqual([(m["author"], m["text"]) for m in after["messages"]],
                              [("person", said), ("claude", "Listo: el vago come papas fritas en el sillón.")])
             self.assertNotIn(idea["id"], run_ideas(self, "pending-chats").stdout,
-                             "ERROR: una conversación respondida sigue pendiente. CÓMO: awaitsClaude en storage/ideas.ts.")
+                             "ERROR: una conversación respondida sigue pendiente. CÓMO: waitingMessages en comun/document-chat.ts.")
 
-            again = run_ideas(self, "reply", idea["id"], "--message", "Otra vuelta", "--title", "Pisado")
+            again = run_ideas(self, "reply", idea["id"], "--answers", "a1b2c3d4e5f6", "--message", "Otra vuelta", "--title", "Pisado")
             self.assertNotEqual(again.returncode, 0, again.stdout)
             self.assertIn("ya está respondida", again.stdout + again.stderr, "ERROR: un segundo reply pisó la idea en "
                           "silencio. POR QUÉ: otra corrida de Claude borraría lo que cambió la primera.")
@@ -2122,6 +2127,42 @@ class ReloopRawIdeasTests(unittest.TestCase):
             self.server.request("PUT", "/api/watch", {"enabled": True})
             self.assertEqual(self.listen(until)[1], [], "ERROR: una conversación respondida sigue pendiente para Claude "
                              "atento. CÓMO: watchPendingJobs con pendingIdeaJobs (storage/watch-state.ts).")
+        finally:
+            self.server.request("PUT", "/api/watch", {"enabled": False})
+
+    def test_a_question_about_a_script_is_answered_without_changing_it(self):
+        """The chat of a script: Claude atento gets «Conversar guiones», `preproduction.py pending-chats` shows the script,
+        what was said and the phrase chosen, and `reply` answers. The script and its versions stay the same."""
+        import watcher
+        script_id, message = "20261229-120000", "a1b2c3d4e5f7"
+        path = f"/api/preproduction/scripts/{script_id}"
+        status, saved = self.server.request("PUT", path, {"titulo": "La hora de la foto", "ganchos": [{"dice": "Mirá la hora."}],
+                                                          "partes": [{"texto": "Compará con tu comprobante."}]})
+        self.assertEqual(status, 200, saved)
+        self.server.request("PUT", "/api/watch", {"enabled": True})
+        try:
+            before = self.server.request("GET", path)
+            self.server.request("POST", f"{path}/chat", {"id": message, "text": "¿Se entiende?", "quote": "Mirá la hora.",
+                                                         "provider": "claude"})
+            _, lines, instructions = self.listen(0)
+            self.assertTrue(any(line.startswith("- Conversar guiones: 1 guion") for line in lines),
+                            f"ERROR: el mensaje no le llegó a Claude atento: {lines}. CÓMO: notifyWatch en routes/script-chat.ts.")
+            self.assertIn("python preproduction.py pending-chats", instructions)
+            self.assertEqual(watcher.task_title(lines), "Conversar sobre 1 guion", "ERROR: la tarjeta no dice qué hace. CÓMO: "
+                             "watcher.task_title con RX_TEXT_JOBS.")
+            shown = run_kit_tool(self, "preproduction.py", "pending-chats")
+            for expected in ("La hora de la foto", "¿Se entiende?", "«Mirá la hora.»", f"--answers {message}", "La respuesta no cambia"):
+                self.assertIn(expected, shown.stdout, f"ERROR: `pending-chats` no muestra «{expected}». POR QUÉ: Claude "
+                              f"contesta con eso. CÓMO: pending_chats en tools/preproduction.py. {shown.stderr}")
+            replied = run_kit_tool(self, "preproduction.py", "reply", script_id, "--answers", message, "--message", "Sí, se entiende.")
+            self.assertEqual(replied.returncode, 0, replied.stdout + replied.stderr)
+            self.assertEqual(self.server.request("GET", path), before, "ERROR: conversar cambió el guion. CÓMO: "
+                             "routes/script-chat.ts solo escribe la conversación.")
+            _, chat = self.server.request("GET", f"{path}/chat")
+            self.assertEqual([entry["text"] for entry in chat["messages"]], ["¿Se entiende?", "Sí, se entiende."])
+            again = run_kit_tool(self, "preproduction.py", "reply", script_id, "--answers", message, "--message", "Otra vez")
+            self.assertNotEqual(again.returncode, 0, again.stdout)
+            self.assertIn("ya está respondida", again.stdout + again.stderr)
         finally:
             self.server.request("PUT", "/api/watch", {"enabled": False})
 

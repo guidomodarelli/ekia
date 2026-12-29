@@ -1,0 +1,122 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/document-chat",
+    "commit": "a8b9a3885d61bf8c7a2bd6ad83d0f2c71611388d",
+    "fingerprint": "sha256:d9adabb36cf241cfc6d46ad0ec2c147c77d3f9506334fb4720dccc87200297c6",
+    "uncommittedFiles": [],
+    "fileCount": 254,
+    "inputCount": 269
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T08:23:20.037Z",
+      "source": "attested",
+      "summary": "Mensajes pendientes por asistente, respuesta tardía rechazada, posición de Ideas y renglón visible con teclado."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/document-chat.test.ts tests/server/script-chat.test.ts tests/layout/document-chat.test.ts",
+      "durationMs": 25103,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "1224fbe63709884e8f6433d494cc08802303d3ab1f2cfa9216c7163ce5005e1b",
+      "recordedAt": "2026-12-29T08:23:45.199Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T08:23:45.259Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T08:23:45.374Z",
+  "result": "verified",
+  "runId": "20261229T082319Z-9411c1",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "8 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/chat-draft.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/use-chat-dock.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/ideas.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/script-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/document-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/watch-state.ts#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/document-chat/chat-draft.ts (whole file)",
+      "reloop/web/src/app/document-chat/document-chat.tsx (whole file)",
+      "reloop/web/src/app/document-chat/use-chat-dock.ts (whole file)",
+      "reloop/web/src/comun/document-chat.ts (whole file)",
+      "reloop/web/src/server/routes/ideas.ts (whole file)",
+      "reloop/web/src/server/routes/script-chat.ts (whole file)",
+      "reloop/web/src/server/storage/document-chat.ts (whole file)",
+      "reloop/web/src/server/storage/watch-state.ts (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Mensajes pendientes por asistente, respuesta tardía rechazada, posición de Ideas y renglón visible con teclado.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T08:23:19.975Z",
+  "unitId": "documents.chat"
+}

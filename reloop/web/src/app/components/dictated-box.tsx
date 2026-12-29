@@ -1,6 +1,5 @@
 /**
- * A box to write or dictate a text and send it, the one the Ideas page uses twice: the new idea («Nueva idea») and the
- * message for Claude about an idea («Editar con Claude»). It is typed, or dictated with the microphone button (the
+ * A box to write or dictate a text and send it: a new idea, a request or a message about an open document. It is typed, or dictated with the microphone button (the
  * phone) or, on the computer, with ⌃ Control (a tap opens and closes the microphone; holding it dictates while it is
  * held), from anywhere on the page while `controlKey` is on. On the computer Enter sends (Shift+Enter adds a line); on
  * the phone Enter adds a line and the button sends.
@@ -8,13 +7,13 @@
 import { useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { cn } from "cn";
-import { Button, IconButton } from "../../../ui/button.tsx";
-import { Kbd } from "../../../ui/feedback.tsx";
-import { AutoGrowTextarea } from "../../../ui/fields.tsx";
-import { notify } from "../../../ui/toaster.tsx";
-import { useApi } from "../../api/api-context.tsx";
-import { IS_PHONE } from "../../lib/device.ts";
-import { useDictation, useDictationNotice, type DictationNotices } from "../../lib/use-dictation.ts";
+import { Button, IconButton } from "../../ui/button.tsx";
+import { Kbd } from "../../ui/feedback.tsx";
+import { AutoGrowTextarea } from "../../ui/fields.tsx";
+import { notify } from "../../ui/toaster.tsx";
+import { useApi } from "../api/api-context.tsx";
+import { IS_PHONE } from "../lib/device.ts";
+import { useDictation, useDictationNotice, type DictationNotices } from "../lib/use-dictation.ts";
 
 /** How long a dictation notice (no microphone, not understood) stays. */
 const DICTATION_TOAST_MS = 6000;
@@ -50,6 +49,7 @@ export function DictatedBox({
   boxId,
   autoFocus = false,
   blocked = false,
+  compact = false,
   className,
   boxClassName,
 }: {
@@ -62,6 +62,8 @@ export function DictatedBox({
   boxId?: string;
   autoFocus?: boolean;
   blocked?: boolean;
+  /** The buttons next to the text and no key hints, for a box that is always on screen. */
+  compact?: boolean;
   className?: string;
   boxClassName?: string;
 }) {
@@ -100,49 +102,52 @@ export function DictatedBox({
           {notice}
         </p>
       ) : null}
-      <AutoGrowTextarea
-        ref={box}
-        id={boxId}
-        aria-label={texts.box}
-        placeholder={texts.placeholder}
-        value={value}
-        disabled={sending}
-        autoFocus={autoFocus}
-        onChange={(event) => {
-          onChange(event.currentTarget.value);
-          setNotice("");
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter" || event.shiftKey || IS_PHONE || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          if (canSend) onSend();
-        }}
-        className={cn("w-full", boxClassName)}
-      />
-      <div className="mt-2.5 flex items-center justify-between gap-3">
-        <p className="min-w-0 text-xs leading-snug text-muted-foreground">
-          {IS_PHONE ? null : (
-            <>
-              {controlKey ? (
-                <>
-                  <Kbd>⌃ Control</Kbd> dicta ·{" "}
-                </>
-              ) : null}
-              <Kbd>Enter</Kbd> {texts.enter}
-            </>
-          )}
-        </p>
-        <div className="flex shrink-0 items-center gap-2">
-          <IconButton
-            label={dictation.recording ? "Terminar de dictar" : texts.dictate}
-            variant={dictation.recording ? "destructive" : "outline"}
-            disabled={sending || dictation.hint === "transcribing"}
-            icon={dictation.recording ? <Square className="size-4" /> : <Mic className="size-4" />}
-            onClick={() => void dictation.toggle()}
-          />
-          <Button type="submit" disabled={!canSend}>
-            {sending ? texts.sending : texts.send}
-          </Button>
+      <div className={cn(compact && "flex items-end gap-2")}>
+        <AutoGrowTextarea
+          ref={box}
+          id={boxId}
+          aria-label={texts.box}
+          placeholder={texts.placeholder}
+          value={value}
+          // not disabled: the keyboard would lose its place while the text is on its way
+          readOnly={sending}
+          autoFocus={autoFocus}
+          onChange={(event) => {
+            onChange(event.currentTarget.value);
+            setNotice("");
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.shiftKey || IS_PHONE || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            if (canSend) onSend();
+          }}
+          className={cn("w-full", compact && "min-w-0 flex-1", boxClassName)}
+        />
+        <div className={cn("flex items-center justify-between gap-3", !compact && "mt-2.5")}>
+          <p className="min-w-0 text-xs leading-snug text-muted-foreground">
+            {IS_PHONE || compact ? null : (
+              <>
+                {controlKey ? (
+                  <>
+                    <Kbd>⌃ Control</Kbd> dicta ·{" "}
+                  </>
+                ) : null}
+                <Kbd>Enter</Kbd> {texts.enter}
+              </>
+            )}
+          </p>
+          <div className="flex shrink-0 items-center gap-2">
+            <IconButton
+              label={dictation.recording ? "Terminar de dictar" : texts.dictate}
+              variant={dictation.recording ? "destructive" : "outline"}
+              disabled={sending || dictation.hint === "transcribing"}
+              icon={dictation.recording ? <Square className="size-4" /> : <Mic className="size-4" />}
+              onClick={() => void dictation.toggle()}
+            />
+            <Button type="submit" variant={compact ? "outline" : "default"} disabled={!canSend}>
+              {sending ? texts.sending : texts.send}
+            </Button>
+          </div>
         </div>
       </div>
     </form>
