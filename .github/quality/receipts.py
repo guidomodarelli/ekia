@@ -51,7 +51,7 @@ def comments(read, endpoint, issue):
     return items
 
 
-def record(items, marker, trusted, cutoff, reopened):
+def record(items, marker, trusted, cutoff, reopened, *, delivery=False):
     """A newer broken attestation supersedes an older positive one. Never use an edited approval."""
     candidates = [item for item in items if item['body'].startswith(marker) and item['user']['id'] in trusted]
     if not candidates:
@@ -69,11 +69,35 @@ def record(items, marker, trusted, cutoff, reopened):
     value = decode_document(body[len(prefix):-4])
     if not isinstance(value, dict):
         return None
-    if marker == DELIVERY:
+    if marker == DELIVERY or delivery:
         document = unpack(value)
         # A damaged inventory cannot authorize closure, but its links still belong to this attempt.
         return Receipt(latest_item['id'], document if document is not None else value, date, document is None)
     return Receipt(latest_item['id'], value, date)
+
+
+ACCEPTED = '<!-- quality:accepted -->'
+
+
+def reassessment(items, trusted, event, closed, cutoff):
+    """The new evidence is distinct from the historical receipt, even for the same commit."""
+    marker = f'<!-- quality:reassessment:{event} -->'
+    return record(items, marker, trusted, cutoff, closed, delivery=True)
+
+
+def acceptance(items, trusted, event, closed, cutoff):
+    """Only the latest unchanged pair can attest a new review of this exact close."""
+    receipt = reassessment(items, trusted, event, closed, cutoff)
+    decision = record(items, ACCEPTED, trusted, cutoff, closed)
+    if not receipt or receipt.invalid_files or not decision:
+        return None
+    data = decision.data
+    if (type(data.get('event')) is not int or type(data.get('receipt')) is not int
+            or data != {'event': event, 'receipt': receipt.identifier, 'document': snapshot(receipt.data)}
+            or receipt.identifier >= decision.identifier
+            or datetime.fromisoformat(receipt.date) >= datetime.fromisoformat(decision.date)):
+        return None
+    return receipt, decision.date
 
 
 def cancellation(items, trusted, cutoff, reopened):
@@ -156,15 +180,25 @@ def assigned(item, current, trusted):
             and item['user']['id'] in trusted)
 
 
-def review_exists(request, items, cutoff, repository, head, trusted, reopened, read):
+def review_exists(request, items, cutoff, repository, head, trusted, reopened, read, *, renewed=False):
     """Resolve validated GitHub anchors against the API, never as caller-supplied URLs."""
     audit, current = request['audit'], request['current']
+    def fresh(item, date):
+        if not renewed:
+            return True
+        # A new reservation is allowed, but its final text must follow all observations.
+        return (datetime.fromisoformat(item.get('created_at', date)) > reopened
+                and all(datetime.fromisoformat(run['date']) <= datetime.fromisoformat(date)
+                        for group in (current['runs'], audit['replays'], audit['controls'])
+                        for run in group.values()))
+
     link = audit['link']
     marker = f"<!-- quality:review:approved:{audit['snapshot']} -->"
     if link.lower().startswith(f'https://github.com/{repository}/issues/'):
         item = linked_comment(link, items, cutoff)
         return (assigned(item, current, trusted) and marked_text(item, marker)
-                and (not reopened or datetime.fromisoformat(item['updated_at']) > reopened))
+                and (not reopened or datetime.fromisoformat(item['updated_at']) > reopened)
+                and fresh(item, item['updated_at']))
     base, fragment = link.split('#')
     if current['kind'] != 'commit' or base.lower() != latest(current['events'], REVIEW)['change'].lower():
         return False
@@ -195,6 +229,8 @@ def review_exists(request, items, cutoff, repository, head, trusted, reopened, r
     if (not assigned(item, current, trusted) or datetime.fromisoformat(date) > cutoff
             or (reopened and datetime.fromisoformat(date) <= reopened)):
         return False
+    if not fresh(item, date):
+        return False
     if review:
         return item['state'] == 'APPROVED' and item['commit_id'] == head
     return marked_text(item, marker)
@@ -222,7 +258,7 @@ def preparation_exists(current, items, trusted):
             and marked_text(item, marker))
 
 
-def verify_single(subject, issue, items, receipt, trusted, reopened, branch, read):
+def verify_single(subject, issue, items, receipt, trusted, reopened, branch, read, *, renewed=False):
     """Combine the latest immutable report with the current checklist and destination."""
     if not receipt or receipt.invalid_files:
         return [finding('D02', 'Falta evidencia vigente del cierre.',
@@ -266,7 +302,7 @@ def verify_single(subject, issue, items, receipt, trusted, reopened, branch, rea
     if not integrated:
         return [finding('D04', 'La entrega no coincide con el destino real.',
                         'Comprobá la versión y repetí la prueba después de integrar el commit o publicar la pieza.')]
-    if not review_exists(request, items, datetime.fromisoformat(receipt.date), repository, head, trusted, reopened, read):
+    if not review_exists(request, items, datetime.fromisoformat(receipt.date), repository, head, trusted, reopened, read, renewed=renewed):
         return [finding('V04', 'No se encontró el dictamen independiente vigente.',
                         'Verificá la huella del comentario o la aprobación del último cambio antes del cierre.')]
     return []
@@ -311,9 +347,9 @@ def prior_deliveries(items, subject, receipt, trusted, branch, read):
     return history
 
 
-def verify_record(subject, issue, items, receipt, trusted, reopened, branch, read):
+def verify_record(subject, issue, items, receipt, trusted, reopened, branch, read, *, renewed=False):
     """Use the live task for the current submission and authenticated comments for prior approvals."""
-    errors = verify_single(subject, issue, items, receipt, trusted, reopened, branch, read)
+    errors = verify_single(subject, issue, items, receipt, trusted, reopened, branch, read, renewed=renewed)
     if errors:
         return errors
     history = prior_deliveries(items, subject, receipt, trusted, branch, read)
