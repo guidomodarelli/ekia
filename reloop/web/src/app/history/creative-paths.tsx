@@ -51,8 +51,10 @@ export function ExploreVersion({
     },
   });
   return (
-    <details className="my-3 text-sm">
-      <summary className="cursor-pointer text-primary">Explorar otra dirección</summary>
+    <details className="my-3 text-sm [overflow-wrap:anywhere]">
+      <summary className="cursor-pointer text-[13px] font-medium text-muted-foreground hover:text-foreground">
+        Explorar otra dirección
+      </summary>
       <p className="my-2 text-muted-foreground">
         Faro parte de V{number}. El original se conserva hasta que aceptes un cambio.
       </p>
@@ -94,7 +96,9 @@ export function Origins({ origins }: { origins: Candidate["origins"] }) {
   if (!origins) return null;
   return (
     <details className="my-2 text-sm [overflow-wrap:anywhere]">
-      <summary className="cursor-pointer text-primary">Origen de los cambios</summary>
+      <summary className="cursor-pointer text-[13px] font-medium text-muted-foreground hover:text-foreground">
+        Origen de los cambios
+      </summary>
       <OriginList origins={origins} />
     </details>
   );
@@ -107,7 +111,9 @@ export function AcceptedOrigin({ target, id }: { target: HistoryTarget; id: stri
   const proposal = useQuery({ ...candidateQuery(api, target, id), enabled: open });
   return (
     <details className="my-2 text-sm [overflow-wrap:anywhere]" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer text-primary">Origen de la propuesta</summary>
+      <summary className="cursor-pointer text-[13px] font-medium text-muted-foreground hover:text-foreground">
+        Origen de la propuesta
+      </summary>
       {proposal.data ? (
         <>
           <p>

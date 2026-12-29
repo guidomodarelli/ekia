@@ -97,10 +97,10 @@ export function VersionFiguresTable({
       />
     );
   if (!first.data || !second.data) return null;
-  const cell = "py-1 pr-4 align-top";
+  const cell = "py-1.5 pr-2 last:pr-0 align-top [overflow-wrap:anywhere]";
   return (
     <>
-      <table className="mt-4 text-left text-sm">
+      <table className="mt-3 w-full text-left text-[13px]">
         <caption className="sr-only">Las dos versiones en números</caption>
         <thead className="text-xs text-muted-foreground">
           <tr>

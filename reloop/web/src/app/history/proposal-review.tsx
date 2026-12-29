@@ -104,6 +104,7 @@ export function ProposalReview({
     proposed: string,
     list?: PieceList,
     index?: number | null,
+    action = "Usar esta versión",
   ) => {
     const now = incoming.get(key)?.now ?? null;
     const partners = missingPartners(key);
@@ -129,9 +130,9 @@ export function ProposalReview({
                 if (currentTarget.matches(":focus-visible")) currentTarget.scrollIntoView({ block: "center" });
               }}
               onCheckedChange={(checked) => onDecide({ places, choices: { ...choices, [key]: checked === true } })}
-              aria-label={`Sumar el cambio de ${name}`}
+              aria-label={action === "Usar esta versión" ? `Sumar el cambio de ${name}` : `${action} ${name}`}
             />
-            Sumar este cambio
+            {action}
           </label>
           {now !== null && onAskAgain ? (
             <Button
@@ -208,7 +209,21 @@ export function ProposalReview({
             const [before, after] = [side("added"), side("removed")];
             // a phrase that only leaves is called by its own words
             const text = change.kind === "removed" ? before : after;
-            return choice(passageKey(list, change), `«${excerpt(text)}»`, before, text, list, change.to);
+            return choice(
+              passageKey(list, change),
+              `«${excerpt(text)}»`,
+              before,
+              text,
+              list,
+              change.to,
+              change.kind === "removed"
+                ? "Quitar esta frase"
+                : change.kind === "added"
+                  ? "Incluir esta frase"
+                  : change.kind === "moved"
+                    ? "Mover esta frase"
+                    : undefined,
+            );
           },
           field: (change: FieldChange) =>
             choice(
@@ -219,7 +234,7 @@ export function ProposalReview({
             ),
         }}
       />
-      <div className="sticky bottom-0 mt-6 flex flex-wrap items-center gap-2 border-t border-border bg-background py-3">
+      <div className="sticky bottom-0 mt-6 flex flex-wrap items-center gap-2 border-t border-border bg-popover py-3">
         {combination ?? (
           <>
             <Button

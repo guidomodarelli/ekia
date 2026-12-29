@@ -69,6 +69,7 @@ import { VersionFiguresTable } from "./version-figures.tsx";
 import { AcceptedOrigin, ExploreVersion, Origins, PromiseCheck, type ProposalRequest } from "./creative-paths.tsx";
 import { VersionListening } from "./version-listening.tsx";
 import { FavoriteToggle, useChangeMark, VersionNotes } from "./version-marks.tsx";
+import { ScriptPreview } from "./script-preview.tsx";
 import { VersionComparison, Words, type ComparisonLayout, type PassageNote } from "./version-comparison.tsx";
 
 /** What the person asked to bring, before it is written. */
@@ -144,7 +145,7 @@ export function DocumentHistoryDialog({
         event.preventDefault();
         if (document.activeElement === document.body) document.getElementById(props.openerId)?.focus();
       }}
-      size="full"
+      size="large"
       title="Versiones"
       description={props.documentName}
     >
@@ -171,7 +172,7 @@ function HistoryBody({
     opened ? { from: opened, to: "now" } : null,
   );
   const [view, setView] = useState<View>(proposal ? { name: "proposal", candidate: proposal } : { name: "compare" });
-  const [layout, setLayout] = useState<ComparisonLayout>("inline");
+  const [layout, setLayout] = useState<ComparisonLayout>("parallel");
   const [notice, setNotice] = useState<ReactNode>(null);
   // what was decided about each proposal, over the document it was decided on
   const [decisions, setDecisions] = useState<Record<string, ProposalDecisions>>({});
@@ -324,15 +325,15 @@ function HistoryBody({
   const candidateId = option?.id ?? requested ?? "";
 
   const options = [
-    ...(data.draft ? [{ value: "now", label: "Ahora, sin guardar como versión" }] : []),
+    ...(data.draft ? [{ value: "now", label: compact ? "Ahora" : "Ahora, sin guardar como versión" }] : []),
     ...data.revisions.map(({ number, at, mark }) => ({
       value: String(number),
-      label: `${namedVersion(number, mark)} · ${when(at)}`,
+      label: compact ? versionName(number) : `${namedVersion(number, mark)} · ${when(at)}`,
     })),
   ];
 
   return (
-    <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-x-10 md:grid-cols-[15rem_minmax(0,1fr)] md:grid-rows-1">
+    <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-x-6 md:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)] md:grid-rows-1">
       <VersionList
         history={data}
         folded={compact}
@@ -348,8 +349,8 @@ function HistoryBody({
           setView({ name: "proposal", candidate });
         }}
       />
-      <section ref={scroller} aria-label="Comparación" className="min-h-0 overflow-y-auto overscroll-contain pr-1">
-        <div className="max-w-[52rem] pb-6">
+      <section ref={scroller} aria-label="Comparación" className="min-h-0 overflow-y-auto overscroll-contain px-1">
+        <div className={cn("pb-6", view.name !== "compare" && "max-w-[56rem]")}>
           {notice}
           {option && view.name === "proposal" ? (
             <OptionBar
@@ -375,40 +376,52 @@ function HistoryBody({
           ) : null}
           {view.name === "compare" ? (
             <>
-              <PairPicker
-                options={options}
-                from={String(pair.from)}
-                to={String(pair.to)}
-                onChange={(from, to) => compare(parseVersion(from), parseVersion(to))}
-              />
-              {pair.to === "now" ? null : (
-                <VersionNotes
-                  key={pair.to}
-                  number={pair.to}
-                  mark={selected?.mark}
-                  onChange={(change) => changeMark.mutateAsync({ number: Number(pair.to), change })}
-                />
-              )}
-              {selected?.source?.candidate ? (
-                <AcceptedOrigin key={selected.source.candidate} id={selected.source.candidate} target={target} />
-              ) : null}
-              {pair.to !== "now" && onVariant ? (
-                <ExploreVersion key={pair.to} number={pair.to} ask={onVariant} />
-              ) : null}
-              {target.kind === "scenes" || pair.from === pair.to ? null : (
-                <VersionFiguresTable target={target} version={data.version} {...pair} />
-              )}
-              <Comparison
-                key={`${pair.from}-${pair.to}`}
-                target={target}
-                history={data}
-                {...pair}
-                layout={layout}
-                note={note && pair.from === opened ? note : undefined}
-                onLayoutChange={setLayout}
-                onRecover={(asked) => recover(asked, { name: "compare" })}
-                isLast={(version) => version === "now" || (!data.draft && version === last)}
-              />
+              <div className="grid min-w-0 items-start gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+                <div className="min-w-0">
+                  <PairPicker
+                    options={options}
+                    from={String(pair.from)}
+                    to={String(pair.to)}
+                    onChange={(from, to) => compare(parseVersion(from), parseVersion(to))}
+                  />
+                  <Comparison
+                    key={`${pair.from}-${pair.to}`}
+                    target={target}
+                    history={data}
+                    {...pair}
+                    layout={layout}
+                    note={note && pair.from === opened ? note : undefined}
+                    onLayoutChange={setLayout}
+                    onRecover={(asked) => recover(asked, { name: "compare" })}
+                    isLast={(version) => version === "now" || (!data.draft && version === last)}
+                  />
+                </div>
+                <aside
+                  aria-label="Detalles de las versiones"
+                  className="min-w-0 border-t border-border pt-4 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-5"
+                >
+                  <h3 className="m-0 text-sm font-semibold">Detalles de las versiones</h3>
+                  {target.kind === "scenes" || pair.from === pair.to ? null : (
+                    <VersionFiguresTable target={target} version={data.version} {...pair} />
+                  )}
+                  <div className="mt-4 border-t border-border pt-2">
+                    {pair.to === "now" ? null : (
+                      <VersionNotes
+                        key={pair.to}
+                        number={pair.to}
+                        mark={selected?.mark}
+                        onChange={(change) => changeMark.mutateAsync({ number: Number(pair.to), change })}
+                      />
+                    )}
+                    {selected?.source?.candidate ? (
+                      <AcceptedOrigin key={selected.source.candidate} id={selected.source.candidate} target={target} />
+                    ) : null}
+                    {pair.to !== "now" && onVariant ? (
+                      <ExploreVersion key={pair.to} number={pair.to} ask={onVariant} />
+                    ) : null}
+                  </div>
+                </aside>
+              </div>
             </>
           ) : view.name === "proposal" ? (
             <Proposal
@@ -638,12 +651,13 @@ function PairPicker({
 }) {
   const id = useId();
   return (
-    <div className="flex flex-wrap items-end gap-2">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
       <div className="grid min-w-0 gap-1">
         <Label htmlFor={`${id}-from`}>Desde</Label>
         <SelectField
           id={`${id}-from`}
           compact
+          className="min-w-0 w-full"
           options={options}
           value={from}
           onValueChange={(next) => onChange(next, to)}
@@ -661,6 +675,7 @@ function PairPicker({
         <SelectField
           id={`${id}-to`}
           compact
+          className="min-w-0 w-full"
           options={options}
           value={to}
           onValueChange={(next) => onChange(from, next)}
@@ -676,7 +691,13 @@ function useVersionContent(target: HistoryTarget, history: DocumentHistory, vers
   const number = version === "now" ? 0 : version;
   const revision = useQuery({ ...revisionQuery(api, target, number), enabled: version !== "now" });
   const content = version === "now" ? history.draft?.content : revision.data?.content;
-  return { content, error: revision.error, retry: () => void revision.refetch() };
+  return {
+    content,
+    error: revision.error,
+    retry: () => {
+      if (version !== "now") void revision.refetch();
+    },
+  };
 }
 
 /** What waits for the texts of a comparison, or says why they did not come. */
@@ -733,31 +754,33 @@ function Comparison({
 
   return (
     <>
-      {old.length ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {old.map((version) => (
-            <Button
-              key={version}
-              variant="outline"
-              size="sm"
-              onClick={() => onRecover({ title: `Recuperar V${version} entera`, source: { revision: version } })}
-            >
-              <History aria-hidden="true" />
-              Recuperar V{version} entera
-            </Button>
-          ))}
-        </div>
-      ) : null}
-      {from === to ? null : (
-        <VersionListening
-          target={target}
-          versions={[
-            { id: String(from), name: versionName(from), content: before.content },
-            { id: String(to), name: versionName(to), content: after.content },
-          ]}
-          first={[String(from), String(to)]}
-        />
-      )}
+      <div className="my-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border pb-3 [&>div]:mt-0">
+        {old.length ? (
+          <div className="flex flex-wrap gap-2">
+            {old.map((version) => (
+              <Button
+                key={version}
+                variant="outline"
+                size="sm"
+                onClick={() => onRecover({ title: `Recuperar V${version} entera`, source: { revision: version } })}
+              >
+                <History aria-hidden="true" />
+                Recuperar V{version} entera
+              </Button>
+            ))}
+          </div>
+        ) : null}
+        {from === to ? null : (
+          <VersionListening
+            target={target}
+            versions={[
+              { id: String(from), name: versionName(from), content: before.content },
+              { id: String(to), name: versionName(to), content: after.content },
+            ]}
+            first={[String(from), String(to)]}
+          />
+        )}
+      </div>
       <VersionComparison
         diff={comparePieces(first, second)}
         before={first}
@@ -780,6 +803,7 @@ function Comparison({
                   key={version}
                   variant="ghost"
                   size="xs"
+                  className="-ml-2"
                   onClick={() => {
                     const picks = picksFor(list, source, now, position, change.kind === "moved");
                     onRecover({
@@ -796,7 +820,7 @@ function Comparison({
                     });
                   }}
                 >
-                  Recuperar de V{version}
+                  <History aria-hidden="true" /> Recuperar de V{version}
                 </Button>
               );
             }),
@@ -817,7 +841,7 @@ function Comparison({
                         })
                       }
                     >
-                      Recuperar de V{version}
+                      <History aria-hidden="true" /> Recuperar de V{version}
                     </Button>
                   ),
                 ),
@@ -1035,13 +1059,15 @@ function RecoveryPreview({
               Queda afuera: {shown.lost.join(". ")}.
             </Notice>
           ) : null}
-          <VersionComparison
-            diff={diff}
-            before={current}
-            after={result}
-            layout={layout}
-            onLayoutChange={onLayoutChange}
-          />
+          <ScriptPreview result={result} diff={diff} enabled={target.kind === "scripts"}>
+            <VersionComparison
+              diff={diff}
+              before={current}
+              after={result}
+              layout={layout}
+              onLayoutChange={onLayoutChange}
+            />
+          </ScriptPreview>
         </>
       )}
       {apply.isError && !isConflict(apply.error) && !isLocked(apply.error) ? (
@@ -1049,7 +1075,7 @@ function RecoveryPreview({
           {reasonForPerson(apply.error)} Probá de nuevo: si ya estaba guardada, no se repite.
         </Notice>
       ) : null}
-      <div className="sticky bottom-0 mt-6 flex flex-wrap gap-2 border-t border-border bg-background py-3">
+      <div className="sticky bottom-0 mt-6 flex flex-wrap gap-2 border-t border-border bg-popover py-3">
         {!outdated && (written || (diff && !diff.equal)) ? (
           <Button
             disabled={apply.isPending || (!written && unlock.length < broken.length)}
