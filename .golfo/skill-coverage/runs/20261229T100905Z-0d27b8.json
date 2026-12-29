@@ -1,0 +1,104 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/partial-acceptance",
+    "commit": "dcab360da6d9f29f7d407338de60c63da7523caa",
+    "fingerprint": "sha256:62d8549680d4e572f77e42dec96de3c9e6c9a0b97e631fd26a34fbc942b82d17",
+    "uncommittedFiles": [],
+    "fileCount": 260,
+    "inputCount": 275
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T10:09:05.976Z",
+      "source": "attested",
+      "summary": "Aceptación parcial de una propuesta, cambios que van juntos y texto de una idea que espera aceptación"
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/linked-changes.test.ts tests/app/proposal-picks.test.ts tests/server/history-apply.test.ts tests/layout/document-history.test.ts",
+      "durationMs": 22473,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "14cd320c12e55ed378ab17d3afffbda6cb64a7132f7e3a136d126166f9aa1ce5",
+      "recordedAt": "2026-12-29T10:09:28.507Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T10:09:28.565Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T10:09:28.678Z",
+  "result": "verified",
+  "runId": "20261229T100905Z-0d27b8",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "5 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/history.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/ideas.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/watch.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/ideas.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/proposals.ts#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/server/routes/history.ts (whole file)",
+      "reloop/web/src/server/routes/ideas.ts (whole file)",
+      "reloop/web/src/server/routes/watch.ts (whole file)",
+      "reloop/web/src/server/storage/ideas.ts (whole file)",
+      "reloop/web/src/server/storage/proposals.ts (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Aceptación parcial de una propuesta, cambios que van juntos y texto de una idea que espera aceptación",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T10:09:05.914Z",
+  "unitId": "documents.chat"
+}
