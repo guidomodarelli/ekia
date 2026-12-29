@@ -4,11 +4,12 @@ The voice can list categories while the picture shows a case. The transcript is 
 find its time. Each value is written once, in its case, so the comment, the form and the closing cannot disagree.
 """
 from editorial.audience import normalized
+from editorial.timing import CHANGED, KEPT, MIN_SCREEN_MS, REFERENCE_MS, UNRESOLVED, pause_ms
 
 CASES = "cases"
 SCENES = "scenes"
 EXAMPLE, DOCUMENTED = "example", "documented"
-CASE_FIELDS = {"concept", "values", "origin", "source", "identified", "illustrative"}
+CASE_FIELDS = {"concept", "values", "origin", "source", "identified", "illustrative", "entity", "changes"}
 SCENE_FIELDS = {"phrase", "occurrence", "case", "shows", "component", "purpose", "action", "result", "hold"}
 REQUIRED = ("phrase", "component", "purpose", "action", "result")
 # These draw an object with no letters: a value would be asked for and never seen.
@@ -28,6 +29,10 @@ def _check_case(name, case):
     values, illustrative = case.get("values"), case.get("illustrative", [])
     if not isinstance(values, dict) or not values or not all(map(_text, values)):
         raise ValueError(f"El caso «{name}» necesita en values cada dato con su valor.")
+    named = {}
+    for field in values:
+        if named.setdefault(normalized(field), field) != field:
+            raise ValueError(f"En el caso «{name}», {named[normalized(field)]} y {field} son el mismo dato. Dejá uno.")
     missing = [field for field, value in values.items() if not _text(value) or normalized(value).strip() in PLACEHOLDERS]
     if missing:
         raise ValueError(f"Falta {', '.join(missing)} en el caso «{name}». Pedí el dato o elegí un valor de ejemplo y "
@@ -36,6 +41,10 @@ def _check_case(name, case):
         raise ValueError(f"Indicá en origin si el caso «{name}» es {EXAMPLE} o {DOCUMENTED}.")
     if not isinstance(illustrative, list) or not all(_text(field) and field in values for field in illustrative):
         raise ValueError(f"En illustrative del caso «{name}» van nombres de sus datos.")
+    changes = case.get("changes", [])
+    if "entity" in case and not _text(case["entity"]) or not isinstance(changes, list) or not all(
+            _text(field) and field in values for field in changes):
+        raise ValueError(f"En el caso «{name}», entity dice de quién son los datos y changes nombra los que cambian.")
     if case["origin"] == DOCUMENTED and not _text(case.get("source")):
         raise ValueError(f"El caso «{name}» es documentado. Anotá en source de dónde salen los datos.")
     if (case["origin"] == EXAMPLE or illustrative) and not _text(case.get("identified")):
@@ -96,6 +105,57 @@ def _scene(index, scene, cases, tokens, duration, catalog):
             "shows": _values({**scene, "shows": shows}, name, cases.get(used), tokens, span)}
 
 
+def _entity(case):
+    return normalized(case["entity"]) if "entity" in case else None
+
+
+def _quoted(scene):
+    return f"«{scene['phrase']}» ({scene['start']:.1f} s)"
+
+
+def _check_same_values(scenes, cases):
+    """The car of the question is the car of the form. Two different cars are welcome when the draft says so."""
+    latest = {}  # what was last said of each subject: a declared change replaces what came before it
+    for scene in scenes:
+        if "case" not in scene:
+            continue
+        name = scene["case"]
+        case = cases[name]
+        subject = _entity(case)
+        for known, fields in latest.items():
+            declared = subject and known[0]
+            if declared and subject != known[0]:
+                continue
+            changes = {normalized(field) for field in case.get("changes", [])}
+            for field, value in case["values"].items():
+                before, earlier = fields.get(normalized(field), (value, None))
+                if normalized(before) == normalized(value) or declared and normalized(field) in changes:
+                    continue
+                raise ValueError(
+                    f"{field} es {before} en {_quoted(earlier)} y {value} en {_quoted(scene)}. Si es lo mismo, corregilo. "
+                    "Si son dos distintos, poné un entity diferente en cada caso. Si el dato cambia en la historia, "
+                    "usá el mismo entity y sumalo a changes.")
+        latest.setdefault((subject, None if subject else name), {}).update(
+            {normalized(field): (value, scene) for field, value in case["values"].items()})
+
+
+def _follow(scenes, cases, catalog):
+    """Say whether each scene keeps the subject of the one before. A breath in between is not a change of subject."""
+    for previous, scene in zip([None, *scenes], scenes):
+        entity = _entity(cases[scene["case"]]) or scene["case"] if "case" in scene else None
+        scene["entity"] = entity
+        if previous is None:
+            continue
+        same = entity is not None and entity == previous["entity"]
+        pause = pause_ms(previous["end"], scene["start"])
+        unknown = entity is None or previous["entity"] is None
+        scene["continuity"] = {"decision": UNRESOLVED if unknown else KEPT if same else CHANGED, "pause_ms": pause}
+        component = catalog[previous["component"]]
+        fits = component["kind"] != "video" or pause_ms(previous["start"], scene["start"]) <= pause_ms(0, component["duration"])
+        if 0 < pause < (REFERENCE_MS if same else MIN_SCREEN_MS) and fits:
+            previous["end"] = scene["start"]
+
+
 def resolve(cases, scenes, words, duration, catalog):
     """The scenes in order with their times and values. @raises ValueError with what is missing and how to fix it."""
     if not isinstance(cases, dict) or not isinstance(scenes, list):
@@ -105,7 +165,10 @@ def resolve(cases, scenes, words, duration, catalog):
     # one written word can hold two spoken ones, or none
     tokens = [(token, word) for word in words for token in normalized(word["word"]).split()]
     resolved = [_scene(index, scene, cases, tokens, duration, catalog) for index, scene in enumerate(scenes)]
-    return sorted(resolved, key=lambda scene: scene["start"])
+    resolved.sort(key=lambda scene: scene["start"])
+    _check_same_values(resolved, cases)
+    _follow(resolved, cases, catalog)
+    return resolved
 
 
 def with_scenes(inserts, scenes):
