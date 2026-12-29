@@ -18,8 +18,10 @@ INK, SOFT = "#111820", "#4B5563"
 
 PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
 # «$ 45.000», «1 250 000», «45 mil» or «16 horas» are read as one thing: a line never ends in the middle.
-SYMBOL = re.compile(r"[+\-−]?(?:[$€£]|U\$[SD]|[A-Z]{2,3}\$?)")
-NUMBER, THOUSANDS = re.compile(r"[+\-−]?[\d.,:/]*\d[\d.,:/]*"), re.compile(r"\d{3}[.,;:!?)»]*")
+SYMBOL = re.compile(r"[+\-−]?(?:[$€£]|[Uu]\$[SsDd]|[A-Z]{2,3}\$?)")
+NUMBER = re.compile(r"[+\-−]?[\d.,:/]*\d")
+LEADING_GROUP, NEXT_GROUP = re.compile(r"[+\-−$]?[1-9]\d{0,2}"), re.compile(r"\d{3}(?P<end>[.,;:!?)»]*)")
+MOST_GROUPS = 4   # «1 250 000 000». A longer run is a list or an account, not a figure
 UNIT = re.compile(r"(?:[%€°ºx]|hs?|km|m|cm|kg|g|min|s|mil|mill(?:ón|ones)|pesos|dólares|euros|horas?|minutos?|segundos?|días?"
                   r"|meses|mes|años?)[.,;:!?)»]*", re.I)
 
@@ -63,6 +65,22 @@ def measure(text, weight, size):
     return font(weight, size).getlength(text) / SHARPNESS
 
 
+def _thousands(texts):
+    """Which words go on with the figure before them, as «250» and «000» in «1 250 000»."""
+    follows, index = set(), 0
+    while index < len(texts):
+        end = index + 1
+        if LEADING_GROUP.fullmatch(texts[index]):
+            while end < len(texts) and (group := NEXT_GROUP.fullmatch(texts[end])):
+                end += 1
+                if group["end"]:
+                    break
+            if end - index <= MOST_GROUPS:
+                follows.update(range(index + 1, end))
+        index = end
+    return follows
+
+
 def _words(pieces):
     """Split by spaces keeping which letters belong to each value, and join a number with its symbol or unit."""
     words, current = [], []
@@ -76,11 +94,11 @@ def _words(pieces):
                 current.append((part, name))
     if current:
         words.append(current)
-    joined = []
-    for word in words:
+    joined, thousands = [], _thousands([plain(word) for word in words])
+    for index, word in enumerate(words):
         text, before = plain(word), plain(joined[-1]).split(" ")[-1] if joined else ""
         if (SYMBOL.fullmatch(before.lstrip("¿¡(«")) and NUMBER.match(text)) or (
-                NUMBER.fullmatch(before) and (UNIT.fullmatch(text) or THOUSANDS.fullmatch(text))):
+                NUMBER.fullmatch(before) and UNIT.fullmatch(text)) or index in thousands:
             space = joined[-1][-1][1] if joined[-1][-1][1] == word[0][1] else None
             joined[-1] = [*joined[-1], (" ", space), *word]
         else:
