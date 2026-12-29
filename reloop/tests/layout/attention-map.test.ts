@@ -117,6 +117,15 @@ describe.each(Object.entries(BROWSERS))("Frase por frase en %s", (_name, engine)
         expect(boxes.starts, `${issue}`).toBeCloseTo(0.5, 1);
         expect(boxes.aligned, `${issue}`).toBeLessThan(1);
         expect(boxes.overflow, `${issue}`).toBeLessThanOrEqual(0);
+        await dialog.getByRole("button", { name: /^Inicio · / }).waitFor();
+        await dialog.getByRole("button", { name: "Anotar esta prueba" }).first().press("Enter");
+        await dialog.getByRole("textbox", { name: "Qué cambiar" }).fill("Solo la primera frase.");
+        const spare = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
+        expect(spare, `${issue}`).toBeLessThanOrEqual(0);
+        if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${viewport.width}.png` });
+        await dialog.getByRole("button", { name: "Guardar prueba" }).press("Enter");
+        await dialog.getByRole("button", { name: "Pruebas anotadas (1)" }).waitFor();
+        await dialog.getByText("Solo la primera frase.").waitFor();
         await row.getByRole("link", { name: "Probar otra apertura" }).click();
         await page.waitForURL(/\/preproduction#\/g\/20261229-150000$/);
       } finally {

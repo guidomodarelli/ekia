@@ -1,0 +1,140 @@
+/** From what a video measured to the next test: what is proposed can be changed, and what was written is not lost. */
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ApiProvider } from "../../web/src/app/api/api-context.tsx";
+import { createApiClient } from "../../web/src/app/api/api-client.ts";
+import { EvaluationSection } from "../../web/src/app/components/outcomes/evaluation-section.tsx";
+import type { Evaluations, Finding } from "../../web/src/comun/evaluations.ts";
+import { startFakeReloop, type FakeReloop, type FakeRoutes } from "./fake-reloop.ts";
+
+const guide =
+  "POR QUÉ: la conclusión, la duda y la prueba se leen por separado. CÓMO: revisá components/outcomes/evaluation-section.tsx.";
+const VID = "a1a1a1a1a1";
+const path = "/api/evaluations/" + VID;
+const finding = (extra: Partial<Finding>): Finding => ({
+  topic: "opening",
+  result: "unfavorable",
+  observation: "Al segundo 3 quedaba 45 %.",
+  conclusion: "El inicio perdió más gente.",
+  explanations: ["la primera imagen", "el sonido"],
+  experiment: { variable: "Solo la apertura.", control: "El resto.", signal: "Retención a los 3 s." },
+  before: "wrong",
+  ...extra,
+});
+const answer: Evaluations = {
+  evaluation: {
+    revision: 2,
+    source: {},
+    comparable: 5,
+    findings: [
+      finding({}),
+      finding({ topic: "reach", result: "unknown", observation: "Tuvo 9.", conclusion: "Sin comparar.", before: null }),
+    ],
+    otherCuts: [{ vid: "b1b1b1b1b1", title: "Otro corte", changed: ["la apertura", "la duración"] }],
+  },
+  experiments: [],
+};
+
+let server: FakeReloop;
+let routes: FakeRoutes;
+let dirty: boolean[];
+beforeEach(async () => {
+  dirty = [];
+  routes = { ["GET " + path]: { status: 200, body: answer } };
+  server = await startFakeReloop(routes);
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ApiProvider client={createApiClient({ baseUrl: server.baseUrl })}>
+        <EvaluationSection vid={VID} revision={2} onDirty={(value) => dirty.push(value)} />
+      </ApiProvider>
+    </QueryClientProvider>,
+  );
+});
+afterEach(async () => {
+  cleanup();
+  await server.stop();
+});
+const sent = () => server.requests.filter(({ method }) => method === "POST");
+
+it("shows the first finding with what else it could be, and folds the rest", async () => {
+  const first = await screen.findByRole("button", { name: "Inicio · para mejorar" });
+  expect(first.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByText("Al segundo 3 quedaba 45 %.")).toBeTruthy();
+  expect(screen.getAllByText("También puede ser la primera imagen o el sonido.")[0]).toBeTruthy();
+  expect(screen.getByText("El inicio perdió más gente.")).toBeTruthy();
+  expect(screen.getByText(/antes de publicarlo no acertó/)).toBeTruthy();
+  expect(screen.getByText(/no para cambiar tus reglas/), `ERROR: un caso parece una regla. ${guide}`).toBeTruthy();
+  expect(
+    screen.getByText(/Cambió la apertura y la duración\. Con más de un cambio no se sabe cuál influyó/),
+  ).toBeTruthy();
+  const second = screen.getByRole("button", { name: "Contra tus videos · sin comprobar" });
+  expect(second.getAttribute("aria-expanded")).toBe("false");
+  second.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(second.getAttribute("aria-expanded"), `ERROR: el teclado no abre la conclusión. ${guide}`).toBe("true");
+});
+
+it("keeps the proposed test after changing it, once, with what it came from", async () => {
+  await userEvent.click((await screen.findAllByRole("button", { name: "Anotar esta prueba" }))[0]!);
+  const variable = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Qué cambiar" });
+  expect(variable.value, `ERROR: hay que escribir la prueba de cero. ${guide}`).toBe("Solo la apertura.");
+  await userEvent.clear(variable);
+  await userEvent.click(screen.getByRole("button", { name: "Guardar prueba" }));
+  expect(screen.getByRole("alert").textContent).toBe("Completá «Qué cambiar».");
+  expect(sent()).toEqual([]);
+  await userEvent.type(variable, "Otra primera frase.");
+  expect(dirty.at(-1), `ERROR: se puede perder lo escrito sin aviso. ${guide}`).toBe(true);
+
+  routes["POST " + path] = { status: 500, body: { error: "Falló" } };
+  await userEvent.click(screen.getByRole("button", { name: "Guardar prueba" }));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).not.toBe(""));
+  expect(variable.value, `ERROR: un error borró lo escrito. ${guide}`).toBe("Otra primera frase.");
+
+  const { observation, conclusion, explanations, topic, result, experiment } = answer.evaluation!.findings[0]!;
+  const saved = {
+    observation,
+    conclusion,
+    explanations,
+    topic,
+    result,
+    ...experiment,
+    variable: "Otra primera frase.",
+  };
+  routes["POST " + path] = {
+    status: 200,
+    body: { ...saved, id: "e1", at: "2026-12-29T12:00:00.000Z", revision: 2, forecast: null },
+  };
+  await userEvent.click(screen.getByRole("button", { name: "Guardar prueba" }));
+  const list = await screen.findByRole("button", { name: "Pruebas anotadas (1)" });
+  expect(list.getAttribute("aria-expanded")).toBe("true");
+  const item = within(screen.getByText(/^Salió de esto: Al segundo 3/).closest("li")!);
+  expect(item.getByText("Otra primera frase.")).toBeTruthy();
+  expect(JSON.parse(sent().at(-1)!.body as string)).toMatchObject({
+    revision: 2,
+    topic: "opening",
+    variable: "Otra primera frase.",
+  });
+  expect(dirty.at(-1)).toBe(false);
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+it("a failed reading can be asked again", async () => {
+  cleanup();
+  routes["GET " + path] = { status: 500, body: { error: "Falló" } };
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ApiProvider client={createApiClient({ baseUrl: server.baseUrl })}>
+        <EvaluationSection vid={VID} revision={2} onDirty={() => {}} />
+      </ApiProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByText("No pude evaluar este video.");
+  routes["GET " + path] = { status: 200, body: answer };
+  await userEvent.click(screen.getByRole("button", { name: "Probar de nuevo" }));
+  expect(
+    await screen.findByRole("button", { name: "Inicio · para mejorar" }),
+    `ERROR: no se puede volver a pedir. ${guide}`,
+  ).toBeTruthy();
+});

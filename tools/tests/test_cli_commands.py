@@ -12,7 +12,7 @@ TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # script → (subcommands its help lists, an old command line that must fail)
 COMMANDS = {
-    "reloop.py": (["open", "start", "build", "stop", "upload", "forecast", "list", "feedback", "reply", "resolve", "wait", "skills", "phone",
+    "reloop.py": (["open", "start", "build", "stop", "upload", "forecast", "evaluate", "list", "feedback", "reply", "resolve", "wait", "skills", "phone",
                   "trash", "restore", "backup", "sandbox", "pauses"], ["abrir"]),
     "scale.py": (["upload", "assemble", "delete", "sheet", "helper", "show", "request", "render", "queue", "job", "cut", "make",
                   "claim", "join", "projects", "trimmed", "download"], ["hacer", "tablero", "1"]),

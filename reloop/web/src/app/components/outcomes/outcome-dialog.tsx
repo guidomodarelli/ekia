@@ -21,6 +21,7 @@ import { canResume, type Job } from "../../../comun/production/jobs.ts";
 import { hasLocalWorkspace } from "../../lib/device.ts";
 import { JobPanel } from "../../routes/production/job-panel.tsx";
 import { CaptureDrop, CapturePreview, useCaptureReading } from "./outcome-capture.tsx";
+import { EvaluationSection } from "./evaluation-section.tsx";
 import { ForecastSection } from "./forecast-section.tsx";
 import { AttentionMap } from "./attention-map.tsx";
 import { OutcomeForm } from "./outcome-form.tsx";
@@ -78,6 +79,7 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
   const [edit, setEdit] = useState<Draft | null>(null);
   const [dirty, setDirty] = useState(false);
   const [forecastDirty, setForecastDirty] = useState(false);
+  const [testDirty, setTestDirty] = useState(false);
   const [issue, setIssue] = useState("");
   const [dismissed, setDismissed] = useState("");
   const current = query.data?.history[0];
@@ -135,11 +137,14 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
       if (error instanceof ApiError && error.status === 409) void query.refetch();
     },
   });
-  useLeaveGuard({ settled: () => Promise.resolve(), hasUnsavedWork: () => dirty || forecastDirty || save.isPending });
+  useLeaveGuard({
+    settled: () => Promise.resolve(),
+    hasUnsavedWork: () => dirty || forecastDirty || testDirty || save.isPending,
+  });
   async function leave(cancel = false) {
     if (save.isPending) return;
     if (
-      (dirty || (forecastDirty && !cancel)) &&
+      (dirty || ((forecastDirty || testDirty) && !cancel)) &&
       !(await confirm({
         title: "¿Descartar los cambios?",
         description: "Los datos que editaste todavía no se guardaron.",
@@ -253,6 +258,7 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
           <>
             <OutcomeView vid={vid} results={query.data} current={current} />
             <ReferenceSection vid={vid} revision={current.revision} values={current.values} />
+            <EvaluationSection vid={vid} revision={current.revision} onDirty={setTestDirty} />
             {gathering}
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={startMeasuring}>
