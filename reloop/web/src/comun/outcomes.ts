@@ -1,4 +1,8 @@
-/** What the person knows about a published video. Every field is optional, with at least one measurement. */
+/**
+ * What the person knows about a published video: one observation of one publication, over one stretch of time. Every
+ * field is optional, with at least one measurement or the reason why a network does not give it. A number keeps what it
+ * means: where and when it was read, over which days, and what a percentage is a part of.
+ */
 import { tooLong } from "./length-limits.ts";
 export const metrics = {
   views: "Reproducciones",
@@ -16,17 +20,67 @@ export const metrics = {
   conversion: "Conversión (%)",
   costPerCustomer: "Costo por cliente",
 } as const;
-export const contextFields = { campaign: "Campaña", audience: "Audiencia", from: "Desde", to: "Hasta" } as const;
+/** Which publication was measured. It stays the same from one measurement to the next. */
+export const publicationFields = {
+  platform: "Red",
+  account: "Cuenta",
+  publication: "Enlace o identificador",
+  publishedAt: "Publicado el",
+} as const;
+export type PublicationField = keyof typeof publicationFields;
+export const publicationNames = Object.keys(publicationFields) as PublicationField[];
+/** Without `from` and `to`, the numbers go from the day it was published to the day they were read. */
+export const contextFields = {
+  ...publicationFields,
+  capturedAt: "Números leídos el",
+  source: "De dónde salen",
+  from: "Desde",
+  to: "Hasta",
+  campaign: "Campaña",
+  audience: "Audiencia",
+} as const;
 export type ContextField = keyof typeof contextFields;
 export const contextNames = Object.keys(contextFields) as ContextField[];
+export const dayNames = ["publishedAt", "capturedAt", "from", "to"] as const satisfies readonly ContextField[];
+export const platforms = {
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  youtube: "YouTube",
+  facebook: "Facebook",
+  other: "Otra red",
+} as const;
+export const sources = { typed: "Anotado a mano", capture: "Captura", export: "Archivo exportado" } as const;
+/** Why a number is missing. A field left empty is one nobody looked at; zero is a number. */
+export const missingReasons = {
+  noAccess: "Sin permiso para verlo",
+  notApplicable: "No corresponde",
+  smallSample: "Muy pocos datos",
+} as const;
+export type MissingReason = keyof typeof missingReasons;
+/** What a percentage is a part of, when each network or person counts it over something else. */
+export const bases = {
+  views: "reproducciones",
+  reach: "cuentas alcanzadas",
+  impressions: "impresiones",
+  clicks: "clics",
+  inquiries: "consultas",
+} as const;
+export type Base = keyof typeof bases;
 export type Metric = keyof typeof metrics;
 export const metricNames = Object.keys(metrics) as Metric[];
 /** The ones every network shows first: an empty form asks for these, the rest stay folded. */
 export const mainMetrics: readonly Metric[] = ["views", "likes", "comments", "saves", "shares"];
 const decimals: readonly Metric[] = ["averageSeconds", "costPerCustomer"];
 const percentages: readonly Metric[] = ["initialRetention", "completion", "ctr", "conversion"];
-export type Outcome = Partial<Record<ContextField, string>> &
+/** The percentages whose base has to be told. Retention and completion are always over the views. */
+export const basedMetrics = ["ctr", "conversion"] as const satisfies readonly Metric[];
+export type BasedMetric = (typeof basedMetrics)[number];
+export type Outcome = Partial<Record<Exclude<ContextField, "platform" | "source">, string>> &
   Partial<Record<Metric, number>> & {
+    platform?: keyof typeof platforms;
+    source?: keyof typeof sources;
+    bases?: Partial<Record<BasedMetric, Base>>;
+    unavailable?: Partial<Record<Metric, MissingReason>>;
     currency?: string;
     retentionBySecond?: (number | null)[];
   };
@@ -44,22 +98,72 @@ const validDay = (value: string) =>
   Number.isFinite(Date.parse(value)) &&
   new Date(value).toISOString().slice(0, 10) === value;
 
+const isIn = (options: object, value: unknown) => typeof value === "string" && Object.hasOwn(options, value);
+
+/** The base of a percentage in this observation, or undefined when nobody told it. */
+export function baseOf(data: Outcome, metric: Metric): Base | undefined {
+  if (metric === "initialRetention" || metric === "completion") return "views";
+  return metric === "ctr" || metric === "conversion" ? data.bases?.[metric] : undefined;
+}
+
+function problemOfBases(data: Outcome): string | null {
+  if (data.bases !== undefined) {
+    if (!data.bases || typeof data.bases !== "object") return "Revisá sobre qué se calcula cada porcentaje.";
+    for (const [key, base] of Object.entries(data.bases))
+      if (!basedMetrics.some((name) => name === key && data[name] !== undefined) || !isIn(bases, base))
+        return "Revisá sobre qué se calcula cada porcentaje.";
+  }
+  for (const key of percentages) {
+    const base = baseOf(data, key);
+    if (data[key] === undefined || !base || base === "impressions" || base === "clicks") continue;
+    if (data[base] === 0)
+      return metrics[key] + " no puede calcularse sobre cero " + bases[base] + ". Dejalo vacío o marcá por qué falta.";
+  }
+  return null;
+}
+
+function problemOfMissing(data: Outcome): string | null {
+  if (data.unavailable === undefined) return null;
+  if (!data.unavailable || typeof data.unavailable !== "object") return "Revisá los números que faltan.";
+  for (const [key, reason] of Object.entries(data.unavailable)) {
+    if (!isIn(metrics, key) || !isIn(missingReasons, reason)) return "Revisá los números que faltan.";
+    if (data[key as Metric] !== undefined)
+      return metrics[key as Metric] + " tiene un número y también un motivo para no tenerlo. Dejá uno de los dos.";
+  }
+  return null;
+}
+
 /** Use the same limits before sending a form and before committing an API write. */
 export function validateOutcome(value: unknown): string | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return "Revisá los datos de la medición.";
   const data = value as Outcome;
-  const allowed = new Set<string>([...contextNames, ...metricNames, "currency", "retentionBySecond"]);
+  const allowed = new Set<string>([
+    ...contextNames,
+    ...metricNames,
+    "currency",
+    "retentionBySecond",
+    "bases",
+    "unavailable",
+  ]);
   if (Object.keys(data).some((key) => !allowed.has(key))) return "Hay campos de medición desconocidos.";
   for (const key of contextNames) {
     const text = data[key];
     if (text === undefined) continue;
     if (typeof text !== "string" || !text.trim()) return "Revisá " + contextFields[key] + ".";
-    const problem = tooLong(text, 100, contextFields[key]);
+    const problem = tooLong(text, key === "publication" ? 300 : 100, contextFields[key]);
     if (problem) return problem;
   }
-  const { from, to } = data;
-  if ((from && !validDay(from)) || (to && !validDay(to)) || (from && to && to < from))
-    return "Revisá el inicio y el fin del período.";
+  if (
+    (data.platform !== undefined && !isIn(platforms, data.platform)) ||
+    (data.source !== undefined && !isIn(sources, data.source))
+  )
+    return "Elegí la red y de dónde salen los números entre las opciones.";
+  for (const key of dayNames)
+    if (data[key] && !validDay(data[key])) return "Revisá la fecha de «" + contextFields[key] + "».";
+  const { from, to, publishedAt, capturedAt } = data;
+  if (from && to && to < from) return "Revisá el inicio y el fin del período.";
+  if (capturedAt && [publishedAt, from, to].some((day) => day && day > capturedAt))
+    return "Los números se leyeron antes de la publicación o del período que cubren. Revisá las fechas.";
   for (const key of metricNames) {
     const number = data[key];
     if (number === undefined) continue;
@@ -84,6 +188,62 @@ export function validateOutcome(value: unknown): string | null {
       curve.some((point) => point !== null && !percent(point)))
   )
     return "Revisá la retención. Usá hasta 3600 porcentajes entre 0 y 100 o un guion para un segundo sin dato.";
+  const problem = problemOfBases(data) ?? problemOfMissing(data);
+  if (problem) return problem;
+  if (data.unavailable && Object.keys(data.unavailable).length) return null;
   if (!curve && !metricNames.some((key) => data[key] !== undefined)) return "Ingresá al menos un número.";
   return null;
+}
+
+const windowNames = ["platform", "account", "publication", "publishedAt", "from", "to", "capturedAt"] as const;
+
+/** True when both read the same publication over the same days: one can only repeat or correct the other. */
+export const sameWindow = (first: Outcome, second: Outcome) => windowNames.every((key) => first[key] === second[key]);
+
+/** The same text for the same content, whatever the order it was written in. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(canonical).join() + "]";
+  if (!value || typeof value !== "object") return JSON.stringify(value);
+  const entries = Object.entries(value).filter(([, item]) => item !== undefined);
+  const written = new Map(entries.map(([key, item]) => [key, JSON.stringify(key) + ":" + canonical(item)]));
+  const keys = [...written.keys()];
+  // oxlint-disable-next-line unicorn/no-array-sort -- a copy of its own; ES2022 has no toSorted
+  keys.sort();
+  return "{" + keys.map((key) => written.get(key)).join() + "}";
+}
+export const sameOutcome = (first: Outcome, second: Outcome) => canonical(first) === canonical(second);
+
+const DAY = 24 * 60 * 60 * 1000;
+/** Days since it was published until the numbers were read, or undefined when a date is missing. */
+export function daysLive({ publishedAt, capturedAt }: Outcome) {
+  return publishedAt && capturedAt ? Math.round((Date.parse(capturedAt) - Date.parse(publishedAt)) / DAY) : undefined;
+}
+
+/** What goes from one measurement to the next: the publication, never its numbers nor its dates of reading. */
+export function publicationOf(values: Outcome | undefined): Outcome {
+  const kept = [...publicationNames, "campaign", "audience"] as const;
+  return Object.fromEntries(kept.flatMap((key) => (values?.[key] === undefined ? [] : [[key, values[key]]])));
+}
+
+/**
+ * What a new reading leaves in the form. On the same publication and days it completes what was known: what it does not
+ * show stays, and a number replaces the reason why it was missing (and the other way round). Over other days only the
+ * publication stays, so no number passes for one read today.
+ */
+export function withReading(known: Outcome | undefined, read: Outcome): Outcome {
+  const started: Outcome = { ...publicationOf(known), ...read };
+  if (!known || !sameWindow(known, started)) return started;
+  const joined: Outcome = { ...known, ...read };
+  const unavailable = { ...known.unavailable, ...read.unavailable };
+  for (const key of metricNames) {
+    if (read[key] !== undefined) delete unavailable[key];
+    else if (read.unavailable?.[key]) delete joined[key];
+  }
+  const told = { ...known.bases, ...read.bases };
+  for (const key of basedMetrics) if (joined[key] === undefined) delete told[key];
+  delete joined.unavailable;
+  delete joined.bases;
+  if (Object.keys(unavailable).length) joined.unavailable = unavailable;
+  if (Object.keys(told).length) joined.bases = told;
+  return joined;
 }

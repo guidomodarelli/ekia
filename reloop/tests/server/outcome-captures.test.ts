@@ -42,6 +42,26 @@ it("keeps an image of the video, answers it back and refuses anything else", asy
   expect((await server.json("GET", `/api/outcomes/${vid}/captures/${"0".repeat(32)}`))[0]).toBe(404);
 });
 
+it("keeps the table a network exports, and never a page or bytes that are not text", async () => {
+  const vid = await addVideo(server);
+  const table = "Fecha;Reproducciones\n2026-12-04;900\n";
+  const wide = new Uint8Array([
+    0xff,
+    0xfe,
+    ...new Uint8Array(new Uint16Array([...table].map((c) => c.charCodeAt(0))).buffer),
+  ]);
+  for (const bytes of [new TextEncoder().encode(table), wide]) {
+    const [status, { id }] = await upload(vid, bytes);
+    expect(status, `ERROR: no se pudo subir el archivo exportado. ${guide}`).toBe(200);
+    const response = await server.request("GET", `/api/outcomes/${vid}/captures/${id}`);
+    expect(response.headers.get("content-type")).toBe("text/csv");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+  }
+  for (const text of ["<html>,\n<script>alert(1)</script>", "una sola línea, sin filas", "a\0,b\n1,2"])
+    expect((await upload(vid, new TextEncoder().encode(text)))[0], `ERROR: aceptó ${text}. ${guide}`).toBe(400);
+  expect((await upload(vid, new Uint8Array([0xff, 0xfd, 0x2c, 0x0a, 0x31])))[0]).toBe(400);
+});
+
 it("goes away with its video when the trash is emptied", async () => {
   const vid = await addVideo(server);
   await upload(vid);

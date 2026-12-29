@@ -1,17 +1,26 @@
 import { outcomeDecimal } from "./outcome-number.ts";
 import { Save, X } from "lucide-react";
 import { useState } from "react";
-import { AutoGrowTextarea, TextInput } from "../../../ui/fields.tsx";
+import { AutoGrowTextarea, SelectField, TextInput } from "../../../ui/fields.tsx";
 import { Button } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import {
+  basedMetrics,
+  bases,
   contextFields,
   contextNames,
+  dayNames,
   mainMetrics,
   metrics,
   metricNames,
+  missingReasons,
+  platforms,
+  sources,
   validateOutcome,
+  type Base,
+  type ContextField,
   type Metric,
+  type MissingReason,
   type Outcome,
 } from "../../../comun/outcomes.ts";
 
@@ -19,13 +28,27 @@ function numberFrom(text: string) {
   return /^\d+(?:[.,]\d+)?$/.test(text) ? Number(text.replace(",", ".")) : NaN;
 }
 
+type Missing = Partial<Record<Metric, MissingReason>>;
+const optionsOf = (names: Record<string, string>, empty: string) => [
+  { value: "", label: empty },
+  ...Object.entries(names).map(([value, label]) => ({ value, label })),
+];
+const baseOptions = Object.entries(bases).map(([value, label]) => ({ value, label: "Sobre " + label }));
+const lists: Partial<Record<ContextField, Record<string, string>>> = { platform: platforms, source: sources };
+/** Where and when the numbers come from. The rest of the context stays folded. */
+const mainContext: ContextField[] = ["platform", "account", "publishedAt", "capturedAt"];
+const foldedContext = contextNames.filter((key) => !mainContext.includes(key));
+
 /** Blank fields stay absent. Dashes preserve the positions of missing seconds. */
-function readForm(form: HTMLFormElement) {
+function readForm(form: HTMLFormElement, unavailable: Missing) {
   const data = new FormData(form);
   const read = (key: string) => String(data.get(key) ?? "").trim();
   const values: Outcome = {};
-  for (const key of contextNames) if (read(key)) values[key] = read(key);
+  for (const key of contextNames) if (read(key)) Object.assign(values, { [key]: read(key) });
   for (const key of metricNames) if (read(key)) values[key] = numberFrom(read(key));
+  for (const key of basedMetrics)
+    if (read(key) && read("base." + key)) values.bases = { ...values.bases, [key]: read("base." + key) as Base };
+  if (Object.keys(unavailable).length) values.unavailable = unavailable;
   if (read("currency")) values.currency = read("currency").toUpperCase();
   const curve = read("retentionBySecond");
   if (curve)
@@ -35,17 +58,85 @@ function readForm(form: HTMLFormElement) {
   return values;
 }
 
-function MetricFields({ names, initial }: { names: Metric[]; initial: Outcome | undefined }) {
+function MetricFields({
+  names,
+  initial,
+  missing,
+  onMissing,
+}: {
+  names: Metric[];
+  initial: Outcome | undefined;
+  missing: Missing;
+  onMissing: (metric: Metric, reason: MissingReason | undefined) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 items-end gap-3">
+      {names.map((key) =>
+        missing[key] ? (
+          <label key={key} className="grid min-w-0 gap-1.5">
+            {metrics[key]}
+            <SelectField
+              className="w-full"
+              value={missing[key]}
+              options={optionsOf(missingReasons, "Tengo el número")}
+              onValueChange={(reason) => onMissing(key, (reason || undefined) as MissingReason | undefined)}
+            />
+          </label>
+        ) : (
+          <MetricInput key={key} name={key} initial={initial} />
+        ),
+      )}
+    </div>
+  );
+}
+
+/** A number and, in the percentages that need it, what it is a part of. */
+function MetricInput({ name, initial }: { name: Metric; initial: Outcome | undefined }) {
+  const based = basedMetrics.find((key) => key === name);
+  return (
+    <div className="grid min-w-0 gap-1.5">
+      <label className="grid min-w-0 gap-1.5">
+        {metrics[name]}
+        <TextInput
+          name={name}
+          inputMode="decimal"
+          defaultValue={initial?.[name] === undefined ? undefined : outcomeDecimal(initial[name])}
+        />
+      </label>
+      {based ? (
+        <SelectField
+          className="w-full"
+          name={"base." + based}
+          aria-label={"Sobre qué se calcula " + metrics[based]}
+          defaultValue={initial?.bases?.[based] ?? ""}
+          options={[{ value: "", label: "¿Sobre qué?" }, ...baseOptions]}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function ContextInputs({ names, initial }: { names: ContextField[]; initial: Outcome | undefined }) {
   return (
     <div className="grid grid-cols-2 items-end gap-3">
       {names.map((key) => (
         <label key={key} className="grid min-w-0 gap-1.5">
-          {metrics[key]}
-          <TextInput
-            name={key}
-            inputMode="decimal"
-            defaultValue={initial?.[key] === undefined ? undefined : outcomeDecimal(initial[key])}
-          />
+          {contextFields[key]}
+          {lists[key] ? (
+            <SelectField
+              className="w-full"
+              name={key}
+              defaultValue={initial?.[key] ?? ""}
+              options={optionsOf(lists[key], "Sin indicar")}
+            />
+          ) : (
+            <TextInput
+              name={key}
+              type={dayNames.some((day) => day === key) ? "date" : "text"}
+              defaultValue={initial?.[key]}
+              className="min-w-0 w-full"
+            />
+          )}
         </label>
       ))}
     </div>
@@ -56,23 +147,11 @@ function MetricFields({ names, initial }: { names: Metric[]; initial: Outcome | 
 function ExtraFields({ initial }: { initial: Outcome | undefined }) {
   return (
     <>
-      <div className="grid grid-cols-2 items-end gap-3">
-        <label className="grid min-w-0 gap-1.5">
-          Moneda del costo
-          <TextInput name="currency" placeholder="ARS" defaultValue={initial?.currency} />
-        </label>
-        {contextNames.map((key) => (
-          <label key={key} className="grid min-w-0 gap-1.5">
-            {contextFields[key]}
-            <TextInput
-              name={key}
-              type={key === "from" || key === "to" ? "date" : "text"}
-              defaultValue={initial?.[key]}
-              className="min-w-0 w-full"
-            />
-          </label>
-        ))}
-      </div>
+      <label className="grid min-w-0 gap-1.5">
+        Moneda del costo
+        <TextInput name="currency" placeholder="ARS" defaultValue={initial?.currency} />
+      </label>
+      <ContextInputs names={foldedContext} initial={initial} />
       <div>
         <label className="grid gap-1.5">
           Retención por segundo (%)
@@ -115,10 +194,21 @@ export function OutcomeForm({
 }) {
   const [error, setError] = useState("");
   const [more, setMore] = useState(false);
+  const [missing, setMissing] = useState<Missing>(initial?.unavailable ?? {});
+  function changeMissing(metric: Metric, reason: MissingReason | undefined) {
+    const next = { ...missing };
+    if (reason) next[metric] = reason;
+    else delete next[metric];
+    setMissing(next);
+    setError("");
+    onEdit();
+  }
   // What is already known goes in sight; an empty form asks only for what every network shows first. Fixed while the
   // form is open: another person's save changes `initial`, and moving a field to the other group would empty it.
   const [shown] = useState(() => {
-    const known = metricNames.filter((key) => initial?.[key] !== undefined);
+    const known = metricNames.filter(
+      (key) => initial?.[key] !== undefined || initial?.unavailable?.[key] !== undefined,
+    );
     return known.length ? known : [...mainMetrics];
   });
   const folded = metricNames.filter((key) => !shown.includes(key));
@@ -131,7 +221,7 @@ export function OutcomeForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (pending) return;
-        const values = readForm(event.currentTarget);
+        const values = readForm(event.currentTarget, missing);
         const issue = validateOutcome(values);
         if (issue) {
           setError(issue);
@@ -140,10 +230,23 @@ export function OutcomeForm({
       }}
     >
       <fieldset disabled={pending} className="grid min-w-0 gap-4 text-sm">
-        <MetricFields names={shown} initial={initial} />
+        <ContextInputs names={mainContext} initial={initial} />
+        <MetricFields names={shown} initial={initial} missing={missing} onMissing={changeMissing} />
         <Collapsible label="Más campos" open={more} onOpenChange={setMore} keepMounted>
           <div className="grid gap-4 pt-3">
-            <MetricFields names={folded} initial={initial} />
+            <MetricFields names={folded} initial={initial} missing={missing} onMissing={changeMissing} />
+            <label className="grid min-w-0 gap-1.5">
+              ¿La red no te muestra alguno?
+              <SelectField
+                className="w-full"
+                value=""
+                onValueChange={(key) => changeMissing(key as Metric, "noAccess")}
+                options={[
+                  { value: "", label: "Elegí cuál y después el motivo" },
+                  ...metricNames.filter((key) => !missing[key]).map((key) => ({ value: key, label: metrics[key] })),
+                ]}
+              />
+            </label>
             <ExtraFields initial={initial} />
           </div>
         </Collapsible>

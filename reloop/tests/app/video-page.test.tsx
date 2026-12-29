@@ -1015,7 +1015,7 @@ it("opens saved outcomes on demand and compares matching variants", async () => 
   expect(dialog.getByText(/Del segundo 3 al 4 bajó 7,5 puntos porcentuales/)).toBeTruthy();
   expect(dialog.getByText(/Del segundo 1 al 2 bajó 20 puntos porcentuales/)).toBeTruthy();
   expect(
-    dialog.getByRole("button", { name: "Editar última medición" }).querySelector('svg[aria-hidden="true"]'),
+    dialog.getByRole("button", { name: "Corregir la última" }).querySelector('svg[aria-hidden="true"]'),
     "ERROR: acción sin ícono. POR QUÉ: editar debe reconocerse de un vistazo. CÓMO: revisá outcome-dialog.tsx.",
   ).toBeTruthy();
   expect(dialog.getByText("14")).toBeTruthy();

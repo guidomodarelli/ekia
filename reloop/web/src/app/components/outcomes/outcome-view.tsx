@@ -3,39 +3,103 @@ import { RetentionCurve } from "./retention-curve.tsx";
 import { useState } from "react";
 import { SelectField } from "../../../ui/fields.tsx";
 import {
+  basedMetrics,
+  bases,
+  daysLive,
   metrics,
   metricNames,
+  missingReasons,
+  platforms,
+  sameWindow,
+  sources,
   type Metric,
   type Outcome,
   type Results,
   type Revision,
 } from "../../../comun/outcomes.ts";
 
-const show = (value: number | null | undefined) => (value == null ? "—" : outcomeDecimal(value, "display"));
+const show = (value: number | null | undefined, empty = "—") =>
+  value == null ? empty : outcomeDecimal(value, "display");
 
 const savedAt = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short" });
 
 const dateLabel = (day: string) => day.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
 
 function measurement(values: Outcome, key: Metric) {
-  const text = show(values[key]);
+  const reason = values.unavailable?.[key];
+  if (reason) return missingReasons[reason];
+  const text = show(values[key], "Sin dato");
+  const based = values[key] === undefined ? undefined : basedMetrics.find((name) => name === key);
+  if (based) {
+    const base = values.bases?.[based];
+    return text + (base ? " sobre " + bases[base] : " sin base indicada");
+  }
   return key === "costPerCustomer" && values.currency ? text + " " + values.currency : text;
 }
 
-/** The campaign, the audience and the dates, only the ones that were filled in. */
-function contextOf({ campaign, audience, from, to }: Outcome) {
-  const dates = [from && "desde el " + dateLabel(from), to && "hasta el " + dateLabel(to)].filter(Boolean).join(" ");
-  return [campaign, audience, dates].filter(Boolean).join(" · ");
+/** Which days the numbers cover: the ones written down, or since it was published. */
+function windowOf(values: Outcome) {
+  const { from, to, capturedAt } = values;
+  if (from || to)
+    return [from && "desde el " + dateLabel(from), to && "hasta el " + dateLabel(to)].filter(Boolean).join(" ");
+  const days = daysLive(values);
+  if (days === 0) return "el día que se publicó";
+  if (days !== undefined) return days === 1 ? "1 día publicado" : days + " días publicado";
+  return capturedAt ? "al " + dateLabel(capturedAt) : "";
 }
+
+/** Where the numbers come from and what they cover, only what was filled in. */
+function contextOf(values: Outcome) {
+  const { platform, account, campaign, audience } = values;
+  return [platform && platforms[platform], account, campaign, audience, windowOf(values)].filter(Boolean).join(" · ");
+}
+
+/** Who gave the numbers and when, and the publication itself when it is a link. */
+function Origin({ values }: { values: Outcome }) {
+  const { source, capturedAt, publication } = values;
+  const text = [source && sources[source], capturedAt && "leído el " + dateLabel(capturedAt)]
+    .filter(Boolean)
+    .join(", ");
+  if (!text && !publication) return null;
+  return (
+    <p className="text-xs text-muted-foreground wrap-anywhere">
+      {text}
+      {text && publication ? " · " : null}
+      {publication && /^https:\/\/\S+$/.test(publication) ? (
+        <a href={publication} target="_blank" rel="noreferrer" className="underline">
+          Ver la publicación
+        </a>
+      ) : (
+        publication
+      )}
+    </p>
+  );
+}
+
+/** A measurement in the list. One that was saved again over the same days is an earlier version of it. */
+function entryLabel(item: Revision, history: Revision[]) {
+  const corrected = history.some((other) => other.revision > item.revision && sameWindow(other.values, item.values));
+  const covers = windowOf(item.values) || "sin fechas";
+  return [
+    covers[0]!.toUpperCase() + covers.slice(1),
+    "guardada el " + savedAt.format(new Date(item.savedAt)),
+    ...(corrected ? ["corregida después"] : []),
+  ].join(" · ");
+}
+
+/** A number, or the reason why it is not there. */
+const told = (data: Outcome | undefined, key: Metric) =>
+  data?.[key] !== undefined || data?.unavailable?.[key] !== undefined;
 
 /** Only the numbers somebody measured, in this video or in the one next to it. */
 function Measurements({ values, peer }: { values: Outcome; peer: Results["comparable"][number] | undefined }) {
-  const measured = metricNames.filter((key) => values[key] !== undefined || peer?.values[key] !== undefined);
+  const measured = metricNames.filter((key) => told(values, key) || told(peer?.values, key));
   const length = Math.max(values.retentionBySecond?.length ?? 0, peer?.values.retentionBySecond?.length ?? 0);
   const context = contextOf(values);
   return (
     <>
       {context ? <p className="text-sm text-muted-foreground wrap-anywhere">{context}</p> : null}
+      <Origin values={values} />
       <table className="mt-4 w-full table-fixed text-right text-sm tabular-nums">
         <thead>
           <tr className="text-muted-foreground">
@@ -122,7 +186,7 @@ export function OutcomeView({ results, current }: { results: Results; current: R
           onValueChange={setRevision}
           options={results.history.map((item) => ({
             value: String(item.revision),
-            label: "Revisión " + item.revision + " · " + savedAt.format(new Date(item.savedAt)),
+            label: entryLabel(item, results.history),
           }))}
         />
       </label>
@@ -142,7 +206,7 @@ export function OutcomeView({ results, current }: { results: Results; current: R
         <p className="text-sm text-muted-foreground">
           {latest
             ? "Cuando cargues los números de otro video, los vas a poder comparar."
-            : "Esta revisión es anterior. Solo se compara la última."}
+            : "Esta medición es anterior. Solo se compara la última."}
         </p>
       )}
       {latest && results.truncated ? (

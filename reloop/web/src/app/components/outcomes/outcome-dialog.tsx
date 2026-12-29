@@ -1,7 +1,8 @@
-import { CheckCheck, Pencil } from "lucide-react";
+import { CheckCheck, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Outcome, Results, Revision } from "../../../comun/outcomes.ts";
+import { publicationOf, withReading, type Outcome, type Results, type Revision } from "../../../comun/outcomes.ts";
+import { localDay } from "../../lib/local-day.ts";
 import { Button } from "../../../ui/button.tsx";
 import { ResponsivePanel } from "../../../ui/dialog.tsx";
 import { useConfirm } from "../../../ui/confirm-dialog.tsx";
@@ -18,6 +19,13 @@ import { OutcomeView } from "./outcome-view.tsx";
 
 /** What is being edited. `base` is the revision it starts from; `job`, the reading the person is confirming. */
 type Draft = { base: Revision | undefined; initial: Outcome | undefined; job?: string };
+
+/** An empty form for numbers read today, of the publication that is already known. */
+const freshReading = (known: Outcome | undefined): Outcome => ({
+  ...publicationOf(known),
+  capturedAt: localDay(),
+  source: "typed",
+});
 
 /** Mount on demand. Editing pins a revision so a refresh cannot silently overwrite another save. */
 export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }) {
@@ -41,15 +49,24 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
   const reading = useCaptureReading(vid);
   const settled = query.data?.history.some((entry) => entry.job === reading.job?.id) || dismissed === reading.job?.id;
   const job = settled ? undefined : reading.job;
-  // What Claude read opens as a form to confirm. The numbers the screenshot does not show stay as they were.
+  // What Claude read opens as a form to confirm. On the same days, the numbers the
+  // screenshot does not show stay as they were; read another day, they are another measurement.
   const proposal: Draft | null =
     query.data && !edit && job?.state === "completed" && job.metrics
-      ? { base: current, initial: { ...current?.values, ...job.metrics }, job: job.id }
+      ? {
+          base: current,
+          initial: withReading(
+            current && { ...current.values, capturedAt: current.values.capturedAt ?? localDay(current.savedAt) },
+            { source: "capture", capturedAt: localDay(job.createdAt), ...job.metrics },
+          ),
+          job: job.id,
+        }
       : null;
   // Pin it on sight: accepting the numbers untouched must also notice a measurement saved meanwhile.
   if (proposal) setEdit(proposal);
   const draft = edit ?? proposal;
-  const startEditing = () => setEdit({ base: current, initial: current?.values });
+  const startCorrecting = () => setEdit({ base: current, initial: current?.values });
+  const startMeasuring = () => setEdit({ base: current, initial: freshReading(current?.values) });
   const save = useMutation({
     mutationFn: (values: Outcome) =>
       api.call(
@@ -60,7 +77,10 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
       ),
     onSuccess: (entry) => {
       cache.setQueryData<Results>(queryKey, (previous) => ({
-        history: [entry, ...(previous?.history ?? [])],
+        // a repeated reading answers the measurement that was already there
+        history: previous?.history.some((item) => item.revision === entry.revision)
+          ? previous.history.map((item) => (item.revision === entry.revision ? entry : item))
+          : [entry, ...(previous?.history ?? [])],
         comparable: [],
       }));
       if (draft?.job) setDismissed(draft.job);
@@ -139,12 +159,12 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
             {current || draft?.job ? null : gathering}
             <OutcomeForm
               key={draft?.job ?? "manual"}
-              initial={draft?.initial}
+              initial={draft?.initial ?? freshReading(undefined)}
               pending={save.isPending}
               conflict={Boolean(conflict)}
               onEdit={() => {
                 // from here on the numbers are the person's: a reading that ends meanwhile does not replace them
-                if (!edit) startEditing();
+                if (!edit) startMeasuring();
                 setDirty(true);
                 setIssue("");
               }}
@@ -185,9 +205,14 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
           <>
             <OutcomeView results={query.data} current={current} />
             {gathering}
-            <Button variant="outline" onClick={startEditing}>
-              <Pencil aria-hidden="true" /> Editar última medición
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={startMeasuring}>
+                <Plus aria-hidden="true" /> Cargar otra medición
+              </Button>
+              <Button variant="ghost" onClick={startCorrecting}>
+                <Pencil aria-hidden="true" /> Corregir la última
+              </Button>
+            </div>
           </>
         )
       ) : null}
