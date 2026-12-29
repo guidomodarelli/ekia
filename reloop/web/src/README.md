@@ -275,6 +275,8 @@ Convenciones:
 En Guiones, el resumen del guion abierto reúne estado, tiempos por gancho, intención, formato e idea a la derecha.
 Con poco ancho, «Detalles del guion» permite consultarlos sin achicar las frases.
 
+En el historial, cada versión numerada muestra la lectura de esa revisión. Si se repite la locución con otro público, se espera su lectura antes de comparar. La estrella solo sirve para encontrarla.
+
 Bajo el nombre de cada gancho se lee el resultado de su lectura independiente. Al desplegarlo muestra la primera impresión y un enlace por frase con algo para revisar. La nota de la frase distingue un error comprobado, una objeción de quien leyó y una estimación sin medir. Si falta juzgar un criterio, dice cuál en lugar de mostrar una nota.
 
 En la instalación local, **Hoy** abre en `/`. Los filtros `?carpeta=` y `?estado=` pertenecen a `/biblioteca`.

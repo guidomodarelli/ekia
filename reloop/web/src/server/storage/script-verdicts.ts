@@ -131,7 +131,7 @@ export async function readText(
 }
 
 /** What is not the same as when that version was read. What one of the two sides does not know is not compared. */
-function changesSince(
+export function changesSince(
   verdict: ScriptVerdict,
   read: ScriptVersion,
   version: ScriptVersion,
