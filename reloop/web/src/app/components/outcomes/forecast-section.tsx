@@ -19,6 +19,8 @@ import { ApiErrorNotice, reasonForPerson } from "../api-error-notice.tsx";
 
 const day = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short" });
 const HEARD = "";
+/** The opening that was picked is not in the script any more. */
+const MOVED = "moved";
 
 /** Which version this cut is, and whether somebody had read it. */
 function versionLine({ opening, revision, reading }: Forecast): string {
@@ -81,7 +83,8 @@ function ForecastForm({ vid, asksIfSeen, last, onDirty, onClose, onSaved }: Fore
   const errorId = useId();
   const scripts = useQuery(scriptListQuery(api));
   const [picked, setPicked] = useState<string | null>(null);
-  const [opening, setOpening] = useState(HEARD);
+  // the option as it was read: its number alone would point at another opening once the script changes
+  const [opening, setOpening] = useState<{ value: string; label: string } | null>(null);
   const [hypothesis, setHypothesis] = useState("");
   const [reason, setReason] = useState("");
   const [quote, setQuote] = useState("");
@@ -97,15 +100,19 @@ function ForecastForm({ vid, asksIfSeen, last, onDirty, onClose, onSaved }: Fore
     // the script changed meanwhile: its openings come again and what was written stays
     onError: () => void script.refetch(),
   });
+  const openings = openingsOf(script.data);
+  const moved = opening !== null && !openings.some(({ label }) => label === opening.label);
   const missing = !scriptId
     ? "Elegí el guion de este video."
-    : !hypothesis.trim()
-      ? "Contá qué esperás que pase."
-      : asksIfSeen && !seen
-        ? "Indicá si ya viste los números."
-        : quote.trim() && !reason.trim()
-          ? "Contá por qué puede perder gente en esa frase."
-          : "";
+    : script.data && moved
+      ? "El guion cambió. Elegí de nuevo la apertura de este video."
+      : !hypothesis.trim()
+        ? "Contá qué esperás que pase."
+        : asksIfSeen && !seen
+          ? "Indicá si ya viste los números."
+          : quote.trim() && !reason.trim()
+            ? "Contá por qué puede perder gente en esa frase."
+            : "";
   const [tried, setTried] = useState(false);
   const problem = tried && missing ? missing : save.isError ? reasonForPerson(save.error) : "";
   if (scripts.isError)
@@ -125,7 +132,7 @@ function ForecastForm({ vid, asksIfSeen, last, onDirty, onClose, onSaved }: Fore
         save.mutate({
           script: scriptId,
           editado_base: script.data.editado,
-          ...(opening === HEARD ? {} : { opening: Number(opening) }),
+          ...(opening ? { opening: Number(opening.value) } : {}),
           hypothesis,
           ...(reason.trim() ? { risk: { reason, ...(quote.trim() ? { quote } : {}) } } : {}),
           ...(asksIfSeen ? { seen: seen === "yes" } : {}),
@@ -152,7 +159,7 @@ function ForecastForm({ vid, asksIfSeen, last, onDirty, onClose, onSaved }: Fore
               disabled={scripts.isPending}
               onValueChange={(id) => {
                 setPicked(id);
-                setOpening(HEARD);
+                setOpening(null);
               }}
               options={[
                 { value: "", label: scripts.isPending ? "Buscando guiones…" : "Elegí el guion", disabled: true },
@@ -164,10 +171,14 @@ function ForecastForm({ vid, asksIfSeen, last, onDirty, onClose, onSaved }: Fore
             Apertura
             <SelectField
               className="w-full"
-              value={opening}
+              value={moved ? MOVED : (opening?.value ?? HEARD)}
               disabled={!script.data}
-              onValueChange={setOpening}
-              options={[{ value: HEARD, label: "La que se escucha en el video" }, ...openingsOf(script.data)]}
+              onValueChange={(value) => setOpening(openings.find((option) => option.value === value) ?? null)}
+              options={[
+                ...(moved ? [{ value: MOVED, label: "Elegí de nuevo la apertura", disabled: true }] : []),
+                { value: HEARD, label: "La que se escucha en el video" },
+                ...openings,
+              ]}
             />
           </label>
         </div>

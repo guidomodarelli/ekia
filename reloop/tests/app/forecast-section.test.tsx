@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -123,6 +124,40 @@ it("keeps what was written when it could not be saved", async () => {
   expect(box, `ERROR: se perdió lo escrito. ${guide}`).toHaveProperty("value", "Siguen.");
 });
 
+it("asks for the opening again when the script moved it, and keeps the one that is still there", async () => {
+  routes["POST " + path] = { status: 409, body: { error: "El guion cambió." } };
+  const user = userEvent.setup();
+  const dialog = await openResults();
+  await user.click(await dialog.findByRole("button", { name: "Anotar qué esperás" }));
+  await user.type(dialog.getByLabelText(/¿Qué esperás que pase/), "Siguen.");
+  await dialog.findByRole("option", { name: "Gancho 2 · Hay dos iguales." });
+  const opening = dialog.getByLabelText<HTMLSelectElement>("Apertura");
+  await user.selectOptions(opening, "2");
+  const save = dialog.getByRole("button", { name: "Guardar previsión" });
+  // another part of the script changed: the opening is the same one
+  routes["GET /api/preproduction/scripts/" + SCRIPT] = ok({ ...script, cierre: "Contame.", editado: 6 });
+  await user.click(save);
+  await dialog.findByText("El guion cambió.");
+  await waitFor(() => expect(server.requests.filter(({ path: asked }) => asked.endsWith(SCRIPT)).length).toBe(2));
+  expect(opening.value).toBe("2");
+  // now another one took its place
+  const moved = [{ dice: "Una nueva.", placa: "", angulo: "" }, ...script.variantes];
+  routes["GET /api/preproduction/scripts/" + SCRIPT] = ok({ ...script, variantes: moved, editado: 7 });
+  await user.click(save);
+  expect(
+    await dialog.findByText("El guion cambió. Elegí de nuevo la apertura de este video."),
+    `ERROR: la previsión quedaría con otra apertura. ${guide}`,
+  ).toBeTruthy();
+  const before = sent().length;
+  await user.click(save);
+  expect(sent().length, `ERROR: se envió una apertura que nadie eligió. ${guide}`).toBe(before);
+  routes["POST " + path] = ok({ ...forecast, opening: 3 });
+  await user.selectOptions(opening, "3");
+  await user.click(save);
+  await dialog.findByText(/^Previsión · anotada el/);
+  expect(sent().at(-1)!.json).toMatchObject({ opening: 3, editado_base: 7, hypothesis: "Siguen." });
+});
+
 it("asks whether the numbers were seen once it is out", async () => {
   routes["GET " + path] = answer([], { published: true });
   routes["POST " + path] = ok({ ...forecast, retrospective: true });
@@ -163,8 +198,24 @@ it("the script lists its videos and which one was published", async () => {
     { ...cut, published: true },
     { ...cut, vid: "b1b1b1b1b1", title: "Corte 1", opening: 1, heard: 3, current: false, published: false },
   ]);
-  show(() => <ScriptCuts scriptId={SCRIPT} />);
+  function EditedScript() {
+    const [editado, setEditado] = useState(5);
+    return (
+      <>
+        <button onClick={() => setEditado(6)}>Guardar otro texto</button>
+        <ScriptCuts scriptId={SCRIPT} editado={editado} />
+      </>
+    );
+  }
+  show(() => <EditedScript />);
   expect((await screen.findByRole("link", { name: "Corte 2" })).getAttribute("href")).toBe("/v/" + VID);
   expect(screen.getByText("Gancho 2 · publicado")).toBeTruthy();
   expect(screen.getByText("Gancho 1 · sin publicar · se escucha el gancho 3 · el guion cambió después")).toBeTruthy();
+  // what the video says is compared with the text that was just saved, without leaving the script
+  routes[`GET /api/preproduction/scripts/${SCRIPT}/cuts`] = ok([{ ...cut, current: false, published: true }]);
+  await userEvent.click(screen.getByRole("button", { name: "Guardar otro texto" }));
+  expect(
+    await screen.findByText("Gancho 2 · publicado · el guion cambió después"),
+    `ERROR: el corte se compara con el texto anterior. ${guide}`,
+  ).toBeTruthy();
 });

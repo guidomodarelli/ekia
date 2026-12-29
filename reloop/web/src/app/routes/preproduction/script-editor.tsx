@@ -1004,7 +1004,7 @@ export function ScriptEditor({
           </div>
           <div className="mt-4 border-t border-border pt-4 text-foreground">
             <ScriptDecisions decisions={decisions} online={online} onChange={changeDecisions} />
-            <ScriptCuts scriptId={script.id} />
+            <ScriptCuts scriptId={script.id} editado={reviewed.editado} />
             {script.idea ? (
               <div className="mt-4">
                 <h3 className="m-0 text-sm font-medium">Tu idea</h3>
