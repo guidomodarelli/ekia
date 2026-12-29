@@ -6,6 +6,7 @@ import {
   readWords,
   readingOf,
   replacedText,
+  syntaxOf,
   textFields,
   withFieldText,
   type SelectedPlace,
@@ -17,12 +18,14 @@ const LATER = "v2";
 
 /** The place of some words as the page marks it. `nth` chooses among repeated ones. */
 function select(kind: DocumentKind, content: RevisionContent, field: string, quote: string, nth = 0): SelectedPlace {
-  const { text } = readingOf(kind, textFields(kind, content).find(({ id }) => id === field)!.text);
+  const { text } = readingOf(syntaxOf(kind, field), textFields(kind, content).find(({ id }) => id === field)!.text);
   const words = readWords(quote);
   let from = text.indexOf(words);
   for (let skipped = 0; skipped < nth; skipped++) from = text.indexOf(words, from + 1);
   const around = aroundOf(text, from, words.length);
-  const equal = textFields(kind, content).flatMap((known) => placesIn(readingOf(kind, known.text).text, words, around));
+  const equal = textFields(kind, content).flatMap((known) =>
+    placesIn(readingOf(syntaxOf(kind, known.id), known.text).text, words, around),
+  );
   return { field, ...around, version: NOW, alone: equal.length === 1 };
 }
 /** The document with the selected words replaced, or null when they cannot be placed. */
@@ -75,6 +78,17 @@ describe("the place of the selected words", () => {
       "## Gancho\n\n- El **perezoso** come [papas](https://x.test) fritas\n1. Otra",
     );
     expect(body("Otra", "Una más")).toContain("\n1. Una más");
+  });
+
+  it.each([
+    ["title", "1. Una idea", "Una", "Otra", "1. Otra idea"],
+    ["title", "1. Una idea", "1. Una", "2. Una", "2. Una idea"],
+    ["title", "Usá **dos** y &amp; ~tres~", "dos** y", "una y", "Usá **una y &amp; ~tres~"],
+    ["body", "Una &amp; otra idea", "Una & otra", "Esa", "Esa idea"],
+    ["body", "Una idea &amp; otra", "idea &", "nota y", "Una nota y otra"],
+  ])("reads the %s as the page shows it: %s", (field, text, quote, words, expected) => {
+    const idea = { title: "Idea", body: "", [field]: text };
+    expect(replace("ideas", idea, quote, select("ideas", idea, field, quote), words)![field]).toBe(expected);
   });
 
   it("follows them when their line moved or something else changed", () => {
