@@ -7,7 +7,7 @@
  * they were writing, the words they had selected and the unfolded conversation stay with each document.
  */
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, GitCompare, Sparkles, X } from "lucide-react";
+import { ChevronDown, ChevronUp, GitCompare, Sparkles, Volume2, X } from "lucide-react";
 import { cn } from "cn";
 import { SEAT_ATTRIBUTE } from "../../attentive-dock/install.ts";
 import { ASSISTANT_PROVIDERS, providerOf, type AssistantProvider } from "../../comun/assistant-provider.ts";
@@ -37,7 +37,7 @@ import {
   type TimeLimit,
 } from "./protected-texts.tsx";
 import { SelectionActions } from "./selection-actions.tsx";
-import { selectedIn, selectedName, type OpenText } from "./selection-place.ts";
+import { selectedIn, selectedName, type OpenText, type Selected } from "./selection-place.ts";
 import { useChatDock } from "./use-chat-dock.ts";
 
 /** Who wrote each message, as the person reads it. */
@@ -172,6 +172,7 @@ export function DocumentChat({
   actions,
   controlKey,
   autoFocus = false,
+  onListen,
   boxId,
   onClose,
   className,
@@ -192,6 +193,8 @@ export function DocumentChat({
   actions: ChatActions;
   controlKey: boolean;
   autoFocus?: boolean;
+  /** Reads aloud what is selected. Absent where nothing is said. */
+  onListen?: ((selected: Selected) => void) | undefined;
   boxId: string;
   onClose?: () => void;
   className?: string;
@@ -441,6 +444,14 @@ export function DocumentChat({
           <p className="mb-1.5 flex items-center gap-1 text-[13px] text-muted-foreground">
             <span className="shrink-0 text-foreground">{selectedName(kind, draft)}</span>
             <span className="min-w-0 truncate">«{draft.quote}»</span>
+            {onListen ? (
+              <IconButton
+                label="Escuchar el fragmento elegido"
+                size="icon-xs"
+                icon={<Volume2 className="size-3" />}
+                onClick={() => onListen(draft)}
+              />
+            ) : null}
             <IconButton
               label="Quitar el fragmento elegido"
               size="icon-xs"

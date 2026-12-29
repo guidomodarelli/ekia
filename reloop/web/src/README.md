@@ -216,6 +216,20 @@ Convenciones:
   - En Guiones, conversar no cambia el guion ni crea una versión (`routes/preproduction/script-chat.tsx`,
     `tools/preproduction.py reply`). La conversación sigue al guion a la papelera y vuelve con él.
   - Las reglas de qué espera respuesta están en `comun/document-chat.ts`.
+- **Escuchar un guion** (`listening/`): los primeros 3 segundos, el gancho, el guion entero o lo que la persona elige.
+  Escuchar nunca cambia el guion ni crea una versión.
+  - La voz es la del dispositivo y el texto no sale de ahí. `voice-engine.ts` es el único que habla con el navegador, y
+    descarta las voces que lo mandan a internet. Prefiere la argentina, y si no está lo dice (`listening-voice.ts`).
+  - El tiempo cuenta desde el primer sonido, y las pausas entre frases son parte de él. Una apertura más corta termina
+    cuando termina la voz. Pausar corta la voz y seguir retoma en la misma palabra (`listening-player.ts`).
+  - La velocidad sale del ritmo medido de la persona. Las pausas se eligen a mano: el kit no las mide aparte. Reloop
+    aprende cuán rápida es cada voz al escucharla y lo aplica la próxima vez que se abre la página, así dos aperturas
+    seguidas suenan igual.
+  - Se leen las palabras que están en la página (`data-chat-field`). Lo que va entre corchetes es para la cámara y no se
+    lee. Si cambia un texto que se está escuchando, la voz se detiene.
+  - «Comparar aperturas» y «Escuchar y comparar» en «Versiones» usan `listening-comparison.tsx`, con la misma voz para
+    las dos. Lo que se entiende con la voz y lo que suma la primera imagen se anotan por separado
+    (`server/storage/opening-notes.ts`) y valen para esas palabras exactas.
 - **Lecturas de un guion** (`comun/script-verdicts.ts`, `server/storage/script-verdicts.ts`): cada dictamen vale para
   una apertura con su desarrollo y su cierre, tal como se leyeron.
   - Si cambia el texto, para qué es, el público, las fuentes o el ritmo, la versión vuelve a borrador. La página dice qué

@@ -212,7 +212,7 @@ export function ReadingMode({
 
   const { tutorialStep, reading, finished, current, status, doneCount } = view;
   const progressPercent = finished ? 100 : reading ? (100 * current) / sentences.length : 0;
-  const shownVoice = chosenVoice(view.voiceName);
+  const shownVoice = chosenVoice(view.voiceName, voices);
   const voiceOptions = voices.length
     ? voices.map((voice) => ({ value: voice.name, label: `${voice.name.replace(/^Google /, "")} · ${voice.lang}` }))
     : [{ value: "", label: "La de tu compu" }];

@@ -446,3 +446,16 @@
     }
   }
 }
+
+/* «Escuchar»: the phrase the voice is saying (`listening/use-spoken-highlight.ts`), clear of the bars that stay on screen. */
+::highlight(listening) {
+  background-color: color-mix(in oklab, var(--primary) 24%, transparent);
+}
+[data-listening] {
+  scroll-margin-block: 12rem;
+}
+@supports not selector(::highlight(listening)) {
+  [data-listening] {
+    box-shadow: inset 2px 0 0 var(--primary);
+  }
+}

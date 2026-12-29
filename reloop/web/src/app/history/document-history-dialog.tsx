@@ -64,6 +64,7 @@ import { PlaceField } from "./place-field.tsx";
 import { optionPicks, placedPicks, waitingPhrase, type WaitingPhrase } from "./proposal-picks.ts";
 import { NOTHING_DECIDED, ProposalReview, type ProposalDecisions } from "./proposal-review.tsx";
 import { VersionFiguresTable } from "./version-figures.tsx";
+import { VersionListening } from "./version-listening.tsx";
 import { FavoriteToggle, useChangeMark, VersionNotes } from "./version-marks.tsx";
 import { VersionComparison, Words, type ComparisonLayout } from "./version-comparison.tsx";
 
@@ -690,6 +691,16 @@ function Comparison({
           ))}
         </div>
       ) : null}
+      {from === to ? null : (
+        <VersionListening
+          target={target}
+          versions={[
+            { id: String(from), name: versionName(from), content: before.content },
+            { id: String(to), name: versionName(to), content: after.content },
+          ]}
+          first={[String(from), String(to)]}
+        />
+      )}
       <VersionComparison
         diff={comparePieces(first, second)}
         before={first}
@@ -810,6 +821,12 @@ function Proposal({
       {title.endsWith(`V${candidate.data.base}`) ? null : (
         <p className="mt-1 mb-0 text-sm text-muted-foreground">Sale de V{candidate.data.base}</p>
       )}
+      <VersionListening
+        target={target}
+        versions={[{ id: "now", name: "Como está ahora", content: open.content }]}
+        options={optionsWith(history, candidateId)}
+        first={["now", candidateId]}
+      />
       <ProposalReview
         {...review}
         original={original}
