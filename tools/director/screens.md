@@ -30,7 +30,6 @@ Un comentario, un mensaje, un formulario o un calendario se escriben en `draft.j
 | `message` | Un mensaje directo. Los que mandás van a la derecha | Ajeno: `received`, `unread`. Propio: `pending`, `sent`, `delivered`, `read` |
 | `notice` | Un aviso | `unread`, `read` |
 | `post` | Una publicación, con una foto opcional en `image` | `published`, `draft` |
-
 | `form` | Un formulario, con cada dato en su casillero | `draft`, `sent` |
 | `document` | Un documento con su texto y, si querés, sus datos | `ready`, `draft` |
 | `quote` | Una cotización con sus líneas y el total | `draft`, `sent` |
