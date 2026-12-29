@@ -3,6 +3,7 @@
  * page and sticks to the bottom, so its height is already reserved; the keyboard covers the page without resizing it.
  */
 import { useLayoutEffect, type RefObject } from "react";
+import { DOCK_ROOT_ID } from "../../attentive-dock/styles.ts";
 
 /** Air between the line with the caret and what covers the page. */
 const CARET_AIR = 8;
@@ -54,6 +55,8 @@ function fieldLine(field: HTMLTextAreaElement): Line {
 function focusedLine(chat: HTMLElement, dock: DOMRect): Line | null {
   const focused = document.activeElement;
   if (!(focused instanceof HTMLElement) || focused === document.body || chat.contains(focused)) return null;
+  // Faro is visually inside the chat, but its fixed controls live outside the React tree.
+  if (document.getElementById(DOCK_ROOT_ID)?.contains(focused)) return null;
   const bounds = focused.getBoundingClientRect();
   // The desktop summary scrolls beside the chat, independently of the script.
   if (bounds.left >= dock.right || bounds.right <= dock.left) return null;
