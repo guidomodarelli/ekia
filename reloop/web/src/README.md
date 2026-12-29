@@ -247,6 +247,16 @@ Convenciones:
     la de ahora. Tampoco reemplaza una lectura de una versión posterior, aunque llegue después.
   - Proteger algo no invalida la lectura. Las ideas protegidas después de leer (`readAt`, la fecha en que se escribió la
     revisión), o en una parte que cambió, figuran como no comprobadas (`unchecked`).
+  - El resumen muestra todos los errores comprobados y una sola objeción para empezar (`prioritized`). El resto queda en
+    un enlace por frase. Una estimación nunca es el consejo, porque nadie la midió.
+  - Cada observación tiene un id del dictamen (`FoundObservation`). Su enlace marca las palabras en la frase. Si la
+    lectura es de otra versión, abre «Versiones» en la frase que se leyó, con la nota al lado (`noteOn`).
+  - «Proponer el cambio» y «Alternativas» le mandan a Faro las palabras y el motivo, sin tocar lo que la persona estaba
+    escribiendo. El cambio llega como propuesta. «Descartar con motivo» o «Responder» deja un comentario atado a la
+    observación (`observation`): pasa a la siguiente objeción, y un error sigue frenando el guion. Si se borra ese
+    comentario, la objeción vuelve.
+  - Una crítica en el chat es una conversación. Solo `POST …/verdicts` guarda una lectura.
+  - `preferred` marca la apertura que elegiría quien leyó, cuando comparó más de una. Su motivo privado no se publica.
 - **Ideas** (`routes/ideas/`): un solo cuadro (`new-idea-box.tsx`) para escribir o dictar (⌃ Control en la compu, el
   micrófono en el celu); se guarda crudo (`raw`, sin título, `organizedAt` null) y lo ordena Faro con
   `tools/ideas.py organize`. Mientras haya una sin ordenar, la lista se vuelve a pedir cada 3 s y la fila dice
@@ -281,7 +291,7 @@ Convenciones:
 En Guiones, el resumen del guion abierto reúne estado, tiempos por gancho, intención, formato e idea a la derecha.
 Con poco ancho, «Detalles del guion» permite consultarlos sin achicar las frases.
 
-Bajo el nombre de cada gancho se lee el resultado de su lectura independiente. Al desplegarlo muestra la primera impresión y un enlace por frase con algo para revisar. La nota de la frase distingue un error comprobado, una objeción de quien leyó y una estimación sin medir. Si falta juzgar un criterio, dice cuál en lugar de mostrar una nota.
+Bajo el nombre de cada gancho se lee el resultado de su lectura independiente. Al desplegarlo muestra primero lo que frena el guion y una objeción para empezar, con su motivo y su cambio. Siguen un enlace por cada frase con algo más y la primera impresión. La nota de la frase distingue un error comprobado, una objeción de quien leyó y una estimación sin medir. Si falta juzgar un criterio, dice cuál en lugar de mostrar una nota.
 
 En la instalación local, **Hoy** abre en `/`. Los filtros `?carpeta=` y `?estado=` pertenecen a `/biblioteca`.
 Los accesos sin espacio de trabajo local entran a la biblioteca. Las vistas de producción se sirven desde

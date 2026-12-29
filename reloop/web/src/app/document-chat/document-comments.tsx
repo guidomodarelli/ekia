@@ -171,13 +171,16 @@ export function DocumentComments({
   actions: CommentActions;
 }) {
   const [shown, setShown] = useState(false);
+  /** The ones that are not as they came: out of the request, or in it for the answers to a reading. */
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [writing, setWriting] = useState<{ id: string; what: "reply" | "edit" | "remove"; text: string } | null>(null);
   if (!comments.length) return null;
   const open = openComments(comments);
   const resolved = comments.filter((comment) => comment.resolved);
   const canAsk = ({ id, field }: LocatedComment) => field !== null && !asked.has(id);
-  const chosen = open.filter((comment) => canAsk(comment) && !left.has(comment.id)).slice(0, MAX_COMMENTS_PER_REQUEST);
+  // an answer to a reading asks for nothing until the person says so
+  const isChosen = (comment: LocatedComment) => canAsk(comment) && left.has(comment.id) === !!comment.observation;
+  const chosen = open.filter(isChosen).slice(0, MAX_COMMENTS_PER_REQUEST);
   const saving = reply.isPending || edit.isPending || remove.isPending;
   const done = { onSuccess: () => setWriting(null) };
 
@@ -259,11 +262,11 @@ export function DocumentComments({
                   className="mt-0.5"
                   aria-label={`Elegir el comentario «${comment.text}»`}
                   disabled={!canAsk(comment)}
-                  checked={canAsk(comment) && !left.has(comment.id)}
+                  checked={isChosen(comment)}
                   onCheckedChange={(checked) =>
                     setLeft((current) => {
                       const next = new Set(current);
-                      if (checked === true) next.delete(comment.id);
+                      if ((checked === true) === !comment.observation) next.delete(comment.id);
                       else next.add(comment.id);
                       return next;
                     })
@@ -388,12 +391,19 @@ export function DocumentComments({
 }
 
 /** The words, what was said about them and the answers. */
-function CommentText({ comment: { author, place, quote, text, revision, replies } }: { comment: LocatedComment }) {
+function CommentText({
+  comment: { author, place, quote, text, revision, replies, observation },
+}: {
+  comment: LocatedComment;
+}) {
   return (
     <div className="grid gap-1 text-sm [overflow-wrap:anywhere]">
       <p className="m-0 line-clamp-2 text-xs text-muted-foreground">
         {place.name} · V{revision} · «{quote}»
       </p>
+      {observation ? (
+        <p className="m-0 text-xs text-muted-foreground">Le respondés a la lectura: «{observation.reason}»</p>
+      ) : null}
       <p className="m-0 whitespace-pre-wrap">
         <span className="font-medium">{AUTHOR_LABELS[author]}:</span> {text}
       </p>

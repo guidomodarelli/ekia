@@ -196,10 +196,12 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
           ]);
         await verdict.focus();
         await page.keyboard.press("Enter");
-        const found = page.getByRole("list", { name: "Lo que encontró la lectura" }).getByRole("button");
+        // what stops it first, then one objection. The rest is a link for each phrase
+        const found = page.getByRole("list", { name: /la lectura$/ }).getByRole("button");
         expect(await found.allTextContents(), `${NOTES_ISSUE}`).toEqual([
-          "Gancho: 1 objeción",
-          "Línea 1: 1 error, 1 estimación",
+          "Línea 1",
+          "Gancho",
+          "Línea 1: 1 estimación",
           "Descripción: 1 objeción",
         ]);
         const impression = page.getByText(/^Primera impresión/).locator("..");
@@ -209,7 +211,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
         );
 
         const focused = () => page.evaluate(() => document.activeElement?.textContent);
-        await found.nth(1).focus();
+        await found.nth(0).focus();
         await page.keyboard.press("Enter");
         await expect.poll(focused, { message: NOTES_ISSUE, timeout: 5000 }).toBe("errorestimación");
         const error = page.getByText(/^Error comprobado en la placa · «Ayer»/);
@@ -221,7 +223,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
         await page.keyboard.press("Enter");
         await expect.poll(() => error.count(), { message: NOTES_ISSUE }).toBe(0);
 
-        await found.nth(2).focus();
+        await found.nth(3).focus();
         await page.keyboard.press("Enter");
         const description = page.getByText(/^Objeción de quien leyó · «misma fecha»/);
         await expect

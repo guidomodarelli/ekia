@@ -33,6 +33,7 @@ import { Skeleton } from "../../../ui/skeleton.tsx";
 import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import { DocumentHistoryDialog } from "../../history/document-history-dialog.tsx";
+import type { PassageNote } from "../../history/version-comparison.tsx";
 import { versionStamp } from "../../../comun/document-selection.ts";
 import { historyLabel, pendingProposals } from "../../history/history-model.ts";
 import { historyKeys, historyQuery } from "../../history/history-queries.ts";
@@ -231,6 +232,8 @@ function ScriptWorkspace() {
   const [openProposal, setOpenProposal] = useState<string | null>(null);
   /** The version they open on, when it is not the last one. */
   const [openRevision, setOpenRevision] = useState<number | null>(null);
+  /** What a reading said about that version. */
+  const [openNote, setOpenNote] = useState<PassageNote | null>(null);
   const scriptSettled = useRef<(() => Promise<unknown>) | null>(null);
   const projects = useQuery(scaleProjectsQuery(api));
 
@@ -717,9 +720,10 @@ function ScriptWorkspace() {
               }}
               onConflict={() => showCurrent(opened.id)}
               versionsLabel={historyLabel(versions.data)}
-              onVersions={() => {
+              onVersions={(asked) => {
                 setOpenProposal(null);
-                setOpenRevision(null);
+                setOpenRevision(asked?.revision ?? null);
+                setOpenNote(asked?.note ?? null);
                 setVersionsOpen(true);
               }}
               settledRef={scriptSettled}
@@ -770,11 +774,13 @@ function ScriptWorkspace() {
                 onOpen: (proposal) => {
                   setOpenProposal(proposal);
                   setOpenRevision(null);
+                  setOpenNote(null);
                   setVersionsOpen(true);
                 },
                 onVersion: (revision) => {
                   setOpenProposal(null);
                   setOpenRevision(revision);
+                  setOpenNote(null);
                   setVersionsOpen(true);
                 },
               }}
@@ -788,6 +794,7 @@ function ScriptWorkspace() {
           onOpenChange={setVersionsOpen}
           proposal={openProposal}
           revision={openRevision}
+          note={openNote}
           target={{ kind: "scripts", id: opened.id }}
           documentName={plainTextOf(opened.titulo)}
           approved={(script.data ?? opened).estado !== SCRIPT_STATE.review}

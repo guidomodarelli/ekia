@@ -67,7 +67,7 @@ import { optionPicks, placedPicks, waitingPhrase, type WaitingPhrase } from "./p
 import { NOTHING_DECIDED, ProposalReview, type ProposalDecisions } from "./proposal-review.tsx";
 import { VersionFiguresTable } from "./version-figures.tsx";
 import { FavoriteToggle, useChangeMark, VersionNotes } from "./version-marks.tsx";
-import { VersionComparison, Words, type ComparisonLayout } from "./version-comparison.tsx";
+import { VersionComparison, Words, type ComparisonLayout, type PassageNote } from "./version-comparison.tsx";
 
 /** What the person asked to bring, before it is written. */
 interface Recovery {
@@ -111,6 +111,8 @@ export interface DocumentHistoryProps {
   proposal?: string | null;
   /** Opens on what changed since this version. */
   revision?: number | null;
+  /** What was said about a phrase of that version. */
+  note?: PassageNote | null;
   /** The button that opens it. Saving a version draws the page again, and the focus has to go back there. */
   openerId: string;
 }
@@ -151,6 +153,7 @@ function HistoryBody({
   onVariant,
   proposal,
   revision: opened,
+  note,
 }: DocumentHistoryProps) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -385,6 +388,7 @@ function HistoryBody({
                 history={data}
                 {...pair}
                 layout={layout}
+                note={note && pair.from === opened ? note : undefined}
                 onLayoutChange={setLayout}
                 onRecover={(asked) => recover(asked, { name: "compare" })}
                 isLast={(version) => version === "now" || (!data.draft && version === last)}
@@ -680,6 +684,7 @@ function Comparison({
   onLayoutChange,
   onRecover,
   isLast,
+  note,
 }: {
   target: HistoryTarget;
   history: DocumentHistory;
@@ -689,6 +694,7 @@ function Comparison({
   onLayoutChange: (layout: ComparisonLayout) => void;
   onRecover: (asked: RecoveryAsk) => void;
   isLast: (version: VersionRef) => boolean;
+  note?: PassageNote | undefined;
 }) {
   const before = useVersionContent(target, history, from);
   const after = useVersionContent(target, history, to);
@@ -730,6 +736,7 @@ function Comparison({
         diff={comparePieces(first, second)}
         before={first}
         after={second}
+        note={note}
         layout={layout}
         onLayoutChange={onLayoutChange}
         actions={{

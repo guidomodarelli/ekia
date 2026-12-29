@@ -2,11 +2,12 @@
  * What changed between two versions, as rows: the sign, the words that changed inside each phrase and, folded, what
  * stayed the same. Signs, names and strikethrough say it besides the color.
  */
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import type { DocumentDiff, FieldChange, PassageChange, PassageKind, WordRun } from "../../comun/document-diff.ts";
 import type { DocumentPieces, PieceList } from "../../comun/document-pieces.ts";
+import { readWords } from "../../comun/document-selection.ts";
 import { Button, IconButton } from "../../ui/button.tsx";
 import { SegmentedControl } from "../../ui/tabs.tsx";
 import { passageKey, EMPHASIS, LIST_NAMES, fieldName, valueText } from "./history-model.ts";
@@ -84,21 +85,40 @@ export interface ComparisonActions {
   field: (change: FieldChange) => ReactNode;
 }
 
+/** What someone said about a phrase of the older version. The comparison opens on it. */
+export interface PassageNote {
+  list: PieceList;
+  /** Its place in the older version, or null to look for the words. */
+  index: number | null;
+  quote: string;
+  text: string;
+}
+
 function Row({
   kind,
   children,
   action,
+  note,
   onFocusChange,
 }: {
   kind: PassageKind;
+  note?: string | undefined;
   children: ReactNode;
   action: ReactNode;
   onFocusChange?: () => void;
 }) {
   const mark = MARKS[kind];
   const nameId = useId();
+  const row = useRef<HTMLLIElement | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    row.current?.focus({ preventScroll: true });
+    row.current?.scrollIntoView?.({ block: "center" });
+  }, [note]);
   return (
     <li
+      ref={row}
+      {...(note ? { tabIndex: -1 } : {})}
       {...(kind === "same" ? {} : { "data-change": "", tabIndex: -1, "aria-describedby": nameId })}
       onFocus={onFocusChange}
       className="grid scroll-mt-4 grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 py-2.5 outline-offset-4"
@@ -113,6 +133,7 @@ function Row({
           </p>
         )}
         {children}
+        {note ? <p className="m-0 mt-1.5 text-sm text-muted-foreground [overflow-wrap:anywhere]">{note}</p> : null}
         {action ? <div className="mt-1.5 flex flex-wrap items-center gap-2">{action}</div> : null}
       </div>
     </li>
@@ -149,8 +170,8 @@ function Extras({
 /** Rows that stayed the same show from the first when they are this few: folding them would not save anything. */
 const FOLD_FROM = 2;
 
-function SameRows({ count, children }: { count: number; children: ReactNode }) {
-  const [open, setOpen] = useState(count < FOLD_FROM);
+function SameRows({ count, shown, children }: { count: number; shown: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(shown || count < FOLD_FROM);
   if (open) return children;
   return (
     <li className="py-1 pl-7">
@@ -185,6 +206,7 @@ export function VersionComparison({
   layout,
   onLayoutChange,
   actions,
+  note,
 }: {
   diff: DocumentDiff;
   before: DocumentPieces;
@@ -192,6 +214,7 @@ export function VersionComparison({
   layout: ComparisonLayout;
   onLayoutChange: (layout: ComparisonLayout) => void;
   actions?: ComparisonActions | undefined;
+  note?: PassageNote | undefined;
 }) {
   const root = useRef<HTMLDivElement | null>(null);
   const [position, setPosition] = useState(0);
@@ -206,6 +229,11 @@ export function VersionComparison({
     all[next - 1]?.scrollIntoView?.({ block: "center" });
     setPosition(next);
   }
+  const noted = note
+    ? (note.index ?? before.lists[note.list]?.findIndex(({ text }) => readWords(text).includes(readWords(note.quote))))
+    : undefined;
+  const noteOf = (list: PieceList, change: PassageChange) =>
+    note && list === note.list && change.from === noted ? note.text : undefined;
   const follow = () => setPosition(rows().findIndex((row) => row.contains(document.activeElement)) + 1);
 
   return (
@@ -269,6 +297,7 @@ export function VersionComparison({
                   <Row
                     key={passageKey(list, change)}
                     kind={change.kind}
+                    note={noteOf(list, change)}
                     action={actions?.passage(list, change)}
                     onFocusChange={follow}
                   >
@@ -277,7 +306,11 @@ export function VersionComparison({
                   </Row>
                 ));
                 return group[0]!.kind === "same" ? (
-                  <SameRows key={`same-${passageKey(list, group[0]!)}`} count={group.length}>
+                  <SameRows
+                    key={`same-${passageKey(list, group[0]!)}`}
+                    count={group.length}
+                    shown={group.some((change) => noteOf(list, change))}
+                  >
                     {shown}
                   </SameRows>
                 ) : (

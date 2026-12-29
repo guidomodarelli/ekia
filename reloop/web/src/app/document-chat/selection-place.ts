@@ -10,6 +10,7 @@ import {
   type SelectedPlace,
 } from "../../comun/document-selection.ts";
 import type { DocumentKind } from "../../comun/revisions.ts";
+import type { FoundObservation } from "../../comun/script-verdicts.ts";
 
 /** Marks the element that shows a text of the document, with its id (`textFields`). */
 export const CHAT_FIELD_ATTRIBUTE = "data-chat-field";
@@ -110,6 +111,33 @@ function lettersRange(element: HTMLElement, from: number, length: number): Range
     }
   }
   return null;
+}
+
+/** What the person wants to do with something a reading found. Its field is null when the text cannot be marked. */
+export interface ObservationRequest {
+  what: "change" | "alternatives" | "answer";
+  field: string | null;
+  observation: FoundObservation;
+}
+export const OBSERVATION_EVENT = "reloop:observation";
+export const askAboutObservation = (request: ObservationRequest): void => {
+  window.dispatchEvent(new CustomEvent(OBSERVATION_EVENT, { detail: request }));
+};
+
+/** Those words of a text of the document, or the whole text when they are not there exactly once. */
+export function wordsIn(regionId: string, field: string, quote: string, open: OpenText): Selected | null {
+  const region = document.getElementById(regionId);
+  const element = fieldElement(regionId, field);
+  if (!region || !element) return null;
+  const words = readWords(quote);
+  const text = readWords(element.textContent ?? "");
+  const from = words ? text.indexOf(words) : -1;
+  const once = from >= 0 && text.indexOf(words, from + 1) < 0;
+  const range = (once && lettersRange(element, from, words.length)) || document.createRange();
+  if (range.collapsed) range.selectNodeContents(element);
+  const chosen = String(range).replace(/\s+/g, " ").trim();
+  if (!chosen || chosen.length > MAX_QUOTE_LENGTH) return null;
+  return { quote: chosen, place: placeOf(region, range, chosen, open) };
 }
 
 /** The name of the mark in `ui/theme.css`. */

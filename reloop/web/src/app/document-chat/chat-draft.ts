@@ -16,6 +16,8 @@ export interface ChatDraft {
   place?: Selected["place"];
   /** What they were writing about those words, while its box is open. */
   comment?: string | undefined;
+  /** What a reading found, while that comment is the answer to it. */
+  observation?: { id: string; reason: string } | undefined;
   /** The conversation was unfolded. */
   unfolded: boolean;
   /** The last send, to repeat it as the same message when its answer was lost. */
