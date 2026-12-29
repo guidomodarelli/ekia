@@ -365,6 +365,20 @@ Debajo de la última medición aparece la **mediana** de los videos que se puede
 - De las consultas y las conversiones se comparan solo las que tienen origen. En un video para vender, `sales` dice si trajo alguna (`met`), si no se sabe de dónde vinieron (`unattributed`), si no trajo (`none`) o si falta anotarlo (`unmeasured`). No depende de las reproducciones.
 - Con menos no hay mediana. La respuesta dice qué le falta a este video (`missing`), cuántos quedaron afuera y por qué (`leftOut`) y en qué se diferencian los comparados (`differences`). La diferencia con la mediana no explica la causa ni pone una nota.
 
+### Qué probar ahora
+
+Cada conclusión separa **lo que se midió**, **hasta dónde alcanza**, **qué otra cosa puede explicarlo** y **una prueba** con lo que cambia, lo que queda igual y el número a mirar. `GET /api/evaluations/$VID` y `reloop.py evaluate <id>` dan el mismo informe, con la publicación (`source`), lo previsto antes de los números (`prediction`) y su alcance (`scope`). Las reglas están en `comun/evaluations.ts`:
+
+- **Inicio.** Hace falta la retención a los 3 segundos. El tiempo medio o un segundo posterior no prueban una caída al inicio.
+- **Desarrollo.** Compara la finalización y ubica la mayor caída entre dos segundos medidos después del 3. Solo califica el acierto de una caída prevista en una frase si esa frase cubre todo el intervalo y es la única que se oye ahí.
+- **Contra tus videos.** Muestra la mediana y el rango de los videos comparables. En alcance, retención inicial y finalización, un valor entre el mínimo y el máximo, incluidos los extremos, es habitual. Solo se valora a favor o para mejorar cuando sale del rango. Sin comparables se describe lo medido, sin calificar la curva ni extrapolarla al resto del video.
+- **Archivo reemplazado.** Si los números pueden ser de un archivo anterior, las cuatro conclusiones quedan sin comprobar. Corregir una medición conserva su fecha original. Para el nuevo corte hace falta otra medición. Si quedó una previsión del archivo anterior, registrá otra para el corte actual. Si ya viste los números, esa lectura es retrospectiva.
+- **Ventas.** Solo en guiones para vender. Una consulta sin origen queda como desconocida.
+- **Previsión.** «Acertó» o «no acertó» sale de la última previsión de ese archivo escrita antes de los números. Un análisis retrospectivo no cuenta. Un resultado habitual o sin comprobar deja la previsión sin calificar.
+- **Otros cortes del guion.** Nombra todo lo que cambió. Con más de un cambio no se sabe cuál influyó. Un corte sin medir no aparece.
+
+Es un solo video, así que nunca cambia una regla, un perfil ni un guion. «Anotar esta prueba» la guarda con lo que se sabía ese día (`POST` con `topic`, `revision`, `variable`, `control` y `signal`). No se modifica después. Si los números cambiaron, llega 409. La página conserva lo que escribiste y actualiza la conclusión para que la revises antes de volver a guardar. Enviarla dos veces deja una sola. Se borra con el video al vaciar la papelera.
+
 Para registrar una medición, enviá `PUT` a la misma URL con la revisión leída de `history[0].revision`, o 0 para el primer registro. Los campos y sus límites están en `comun/outcomes.ts`; todos son opcionales, pero tiene que haber al menos un número o el motivo por el que falta. `retentionBySecond` arranca en el segundo 1, con `null` donde falte un dato, y `costPerCustomer` va con `currency`.
 
 ```json

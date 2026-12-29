@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { ApiProvider } from "../../web/src/app/api/api-context.tsx";
 import { ClaudeAttentiveProvider } from "../../web/src/app/components/claude-attentive-dock.tsx";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
+import { keys } from "../../web/src/app/routes/production/data.ts";
 import { OutcomeDialog } from "../../web/src/app/components/outcomes/outcome-dialog.tsx";
 import { ConfirmProvider } from "../../web/src/ui/confirm-dialog.tsx";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
@@ -344,6 +345,107 @@ it("a capture already confirmed keeps its day when it is sent again", async () =
     corrects: 1,
     values: { capturedAt: "2026-12-04", views: 900 },
   });
+});
+
+it("a capture sent again completes its own measurement, not a later one", async () => {
+  reading("completed", { metrics: { views: 900 } });
+  const later = { ...measured({ capturedAt: "2026-12-20", likes: 77 }), revision: 2 };
+  const own = measured({ saves: 5 }, { captures: [CAPTURE] });
+  routes["GET " + path] = ok({ history: [later, own], comparable: [] });
+  routes["PUT " + path] = (request) => ok({ ...measured({}), ...(request.json as object), revision: 3 });
+  const dialog = await openResults();
+  await dialog.findByText(/Ya habías cargado esta captura/);
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await dialog.findByText(/Resultados guardados/);
+  const { values } = sentResult();
+  expect([values.capturedAt, values.saves, values.likes], `ERROR: mezcló dos mediciones. ${guide}`).toEqual([
+    "2026-12-04",
+    5,
+    undefined,
+  ]);
+});
+
+async function editExperiment() {
+  const later = { ...measured({ capturedAt: "2026-12-10", views: 1500 }), revision: 2 };
+  routes["GET " + path] = ok({ history: [later, measured({})], comparable: [] });
+  routes[`GET /api/evaluations/${VID}`] = ok({
+    evaluation: {
+      revision: 2,
+      source: {},
+      comparable: 5,
+      otherCuts: [],
+      findings: [
+        {
+          topic: "opening",
+          result: "unfavorable",
+          observation: "A los 3 s quedaba el 40 %.",
+          conclusion: "El inicio perdió más gente.",
+          explanations: ["la primera imagen"],
+          experiment: { variable: "Solo la apertura.", control: "El resto.", signal: "Retención a los 3 s." },
+          before: null,
+        },
+      ],
+    },
+    experiments: [],
+  });
+  const dialog = await openResults();
+  await userEvent.click(await dialog.findByRole("button", { name: "Anotar esta prueba" }));
+  const box = dialog.getByDisplayValue("Solo la apertura.");
+  await userEvent.type(box, " Y nada más.");
+  return dialog;
+}
+
+const lostExperiment =
+  "ERROR: se perdió el borrador de la prueba. POR QUÉ: cambiar de medición no descarta lo escrito. " +
+  "CÓMO: revisá el montaje de EvaluationSection en outcome-dialog.tsx.";
+
+it.each(["Cargar otra medición", "Corregir la última", "Confirmar captura"])(
+  "conserva el borrador al cancelar «%s»",
+  async (action) => {
+    const dialog = await editExperiment();
+    if (action === "Confirmar captura") {
+      reading("completed", { metrics: { views: 1800 } });
+      await cache.invalidateQueries({ queryKey: keys.jobs });
+      await dialog.findByText(/Esto leyó Claude/);
+    } else {
+      await userEvent.click(dialog.getByRole("button", { name: action }));
+    }
+    expect(dialog.queryByRole("button", { name: "Guardar prueba" }), `${lostExperiment}`).toBeNull();
+    await userEvent.click(await dialog.findByRole("button", { name: "Cancelar" }));
+    await dialog.findByRole("button", { name: "Cargar otra medición" });
+    expect(dialog.queryByDisplayValue("Solo la apertura. Y nada más."), `${lostExperiment}`).toBeTruthy();
+    expect(
+      server.requests.filter(({ method }) => method !== "GET"),
+      `${lostExperiment}`,
+    ).toEqual([]);
+  },
+);
+
+it("guarda una medición sin perder ni enviar el borrador de la prueba", async () => {
+  const dialog = await editExperiment();
+  const next = measured({ views: 1700 }, { revision: 3 });
+  routes["PUT " + path] = () => {
+    routes["GET " + path] = ok({ history: [next, measured({})], comparable: [] });
+    return ok(next);
+  };
+  await userEvent.click(dialog.getByRole("button", { name: "Corregir la última" }));
+  const views = dialog.getByLabelText("Reproducciones");
+  await userEvent.clear(views);
+  await userEvent.type(views, "1700");
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await dialog.findByText(/Resultados guardados/);
+  expect(dialog.queryByDisplayValue("Solo la apertura. Y nada más."), `${lostExperiment}`).toBeTruthy();
+  expect(
+    server.requests.filter(({ method }) => method === "POST"),
+    `${lostExperiment}`,
+  ).toEqual([]);
+});
+
+it("what is being written about a test is still there after looking at an earlier measurement", async () => {
+  const dialog = await editExperiment();
+  await userEvent.selectOptions(dialog.getByLabelText("Historial"), "1");
+  await userEvent.selectOptions(dialog.getByLabelText("Historial"), "2");
+  expect(dialog.queryByDisplayValue("Solo la apertura. Y nada más."), `ERROR: se perdió. ${guide}`).toBeTruthy();
 });
 
 it("the comparison goes away with an earlier measurement in sight: it has the numbers of the last one", async () => {

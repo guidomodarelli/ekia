@@ -12,7 +12,7 @@ import urllib.parse
 
 from director.drafts import Draft, read_draft, save_json
 from director.profile_data import read_record
-from director.project import REPORT_SUFFIX
+from director.project import REPORT_SUFFIX, WORDS_SUFFIX
 from director.scene_previews import draw_previews, link_of, times_of, undrawn_reason
 from update import sha256_of
 
@@ -44,6 +44,9 @@ def _shown_video(video, draft):
     exported = read_record(output.with_suffix(REPORT_SUFFIX))["direction"]
     if exported["scenes"] != json.loads(json.dumps(draft.direction["scenes"])):
         raise SceneBoardError("Las escenas del borrador cambiaron después de exportar ese video. Prepará otra versión.")
+    words = json.loads(output.with_suffix(WORDS_SUFFIX).read_text(encoding="utf-8-sig"))
+    if words != draft.words:
+        raise SceneBoardError("La locución del borrador cambió después de exportar ese video. Prepará otra versión.")
     return RENDER
 
 
@@ -109,7 +112,7 @@ def pull(request, workspace, vid, draft_file):
     try:
         if _written(path) != direction:
             copy = _replace_direction(path, direction)
-        draft = read_draft(workspace, path)
+        draft = read_draft(workspace, path, exported=True)
     except (OSError, KeyError, ValueError) as error:
         if copy:
             os.replace(copy, path)
@@ -123,7 +126,7 @@ def propose(request, workspace, vid, draft_file):
     """The scenes of the draft as a proposal over the ones in Reloop. The person decides there."""
     path = Path(draft_file).expanduser().resolve()
     try:
-        read_draft(workspace, path)
+        read_draft(workspace, path, exported=True)
     except (OSError, ValueError) as error:
         raise SceneBoardError(f"No propuse nada. {error}") from error
     return request("POST", f"/api/history/scenes/{vid}/candidates", _written(path))

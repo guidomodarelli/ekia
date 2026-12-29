@@ -53,6 +53,7 @@ def _look_of(draft, scene, spoken):
     around = {
         "engine": draft.context["engine"], "format": draft.orientation, "render": draft.context["render"],
         "hook": draft.direction["hook"], "emotion": draft.direction["emotion"],
+        "editorial": {key: value for key, value in draft.editorial().items() if key not in ("cues", "emotion")},
         "captions": [draft.words[index]["word"] for index in spoken],
         "cues": [{**cue, "word_index": spoken.index(cue["word_index"])} for cue in draft.direction["cues"]
                  if cue["word_index"] in spoken],

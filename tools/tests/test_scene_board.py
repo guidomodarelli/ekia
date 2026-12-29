@@ -13,7 +13,7 @@ import pytest
 
 from diagnostics import diagnostic
 from director.drafts import read_draft, save_json
-from director.project import REPORT_SUFFIX
+from director.project import REPORT_SUFFIX, WORDS_SUFFIX
 from director.scene_previews import draw_previews, times_of
 import scene_board
 from test_auto_edit_draft import planned  # noqa: F401 (the same draft, prepared by the real planner)
@@ -115,9 +115,20 @@ def test_the_upload_says_whether_the_video_is_the_cut_or_the_final(piece):  # no
     project.output.write_bytes(b"the exported video")
     direction = json.loads(json.dumps(cut.draft.direction))
     save_json(project.output.with_suffix(REPORT_SUFFIX), {"direction": direction})
+    save_json(project.output.with_suffix(WORDS_SUFFIX), cut.draft.words)
     copy = folder / "descargado.mp4"
     shutil.copyfile(project.output, copy)
     assert scene_board.build_upload(folder, copy, path).body["shown"] == "render", diagnostic("No reconoce el final.", None, FIX)
+
+    shifted = spoken()
+    shifted[0]["end"], shifted[1]["start"] = 0.25, 0.26
+    write(scene(), words=shifted)
+    with pytest.raises(scene_board.SceneBoardError, match="locución"):
+        scene_board.build_upload(folder, copy, path)
+
+    write(scene())
+    restored = scene_board.build_upload(folder, copy, path)
+    assert restored.body["times"] == cut.body["times"], diagnostic("No recuperó los tiempos.", restored.body, FIX)
 
     write(scene("Otro {marca} {modelo} {año}"))
     with pytest.raises(scene_board.SceneBoardError, match="después de exportar"):
@@ -181,3 +192,28 @@ def test_a_proposal_carries_the_written_scenes(piece):  # noqa: F811
     scene_board.propose(reloop, folder, "abc", write(scene()))
     assert reloop.sent == [("POST", "/api/history/scenes/abc/candidates", {"cases": {"auto": CASE}, "scenes": [scene()]})], diagnostic(
         "La propuesta no lleva el borrador.", reloop.sent, FIX)
+
+
+@pytest.mark.parametrize("operation", [scene_board.pull, scene_board.propose])
+def test_exported_drafts_still_sync_without_replacing_the_video(piece, operation):
+    folder, project, write = piece
+    path = write(scene())
+    shutil.copyfile(project.work / "picture.mp4", project.output)
+    before = project.output.read_bytes()
+    board = Board(scene("Cotizá mi {marca} {modelo} {año}."))
+    operation(board, folder, "abc", path)
+    assert board.sent and project.output.read_bytes() == before, diagnostic(
+        "Cambió la exportación o no se sincronizó.", "Se perdería el video anterior.", FIX)
+    with pytest.raises(ValueError, match="ya tiene archivos"):
+        read_draft(folder, path)
+
+
+@pytest.mark.parametrize("setting", ["zoom", "gap", "strength"])
+def test_effective_editorial_settings_expire_the_preview(piece, setting):
+    folder, _, write = piece
+    draft = read_draft(folder, write(scene()))
+    draft.context["preferences"][setting] = 1
+    before = times_of(draft)
+    draft.context["preferences"][setting] = .25
+    assert times_of(draft)[0]["look"] != before[0]["look"], diagnostic(
+        "No cambió la huella de la edición.", "La miniatura seguiría mostrando el encuadre anterior.", FIX)

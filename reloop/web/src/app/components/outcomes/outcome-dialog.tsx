@@ -21,6 +21,7 @@ import { canResume, type Job } from "../../../comun/production/jobs.ts";
 import { hasLocalWorkspace } from "../../lib/device.ts";
 import { JobPanel } from "../../routes/production/job-panel.tsx";
 import { CaptureDrop, CapturePreview, useCaptureReading } from "./outcome-capture.tsx";
+import { EvaluationSection } from "./evaluation-section.tsx";
 import { ForecastSection } from "./forecast-section.tsx";
 import { AttentionMap } from "./attention-map.tsx";
 import { OutcomeForm } from "./outcome-form.tsx";
@@ -78,6 +79,7 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
   const [edit, setEdit] = useState<Draft | null>(null);
   const [dirty, setDirty] = useState(false);
   const [forecastDirty, setForecastDirty] = useState(false);
+  const [testDirty, setTestDirty] = useState(false);
   const [issue, setIssue] = useState("");
   const [dismissed, setDismissed] = useState("");
   const current = query.data?.history[0];
@@ -137,11 +139,14 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
       if (error instanceof ApiError && error.status === 409) void query.refetch();
     },
   });
-  useLeaveGuard({ settled: () => Promise.resolve(), hasUnsavedWork: () => dirty || forecastDirty || save.isPending });
+  useLeaveGuard({
+    settled: () => Promise.resolve(),
+    hasUnsavedWork: () => dirty || forecastDirty || testDirty || save.isPending,
+  });
   async function leave(cancel = false) {
     if (save.isPending) return;
     if (
-      (dirty || (forecastDirty && !cancel)) &&
+      (dirty || ((forecastDirty || testDirty) && !cancel)) &&
       !(await confirm({
         title: "¿Descartar los cambios?",
         description: "Los datos que editaste todavía no se guardaron.",
@@ -186,6 +191,7 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
       {hasLocalWorkspace() && (!following || canResume(job.state)) ? <CaptureDrop vid={vid} /> : null}
     </>
   );
+  const showingResults = current && !draft && !reading.loading;
   const content = (
     <>
       <ForecastSection vid={vid} onDirty={setForecastDirty} />
@@ -197,76 +203,81 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
           onRetry={() => void query.refetch()}
         />
       ) : null}
-      {query.data && !reading.loading ? (
-        draft || !current ? (
-          <div className="grid gap-4">
-            {current ? null : <AttentionMap vid={vid} />}
-            {current || draft?.job ? null : gathering}
-            <OutcomeForm
-              key={draft?.job ?? "manual"}
-              initial={draft?.initial ?? freshReading(undefined)}
-              inherited={draft?.inherited}
-              pending={save.isPending}
-              conflict={Boolean(conflict)}
-              onEdit={() => {
-                // from here on the numbers are the person's: a reading that ends meanwhile does not replace them
-                if (!edit) startMeasuring();
-                setDirty(true);
-                setIssue("");
-              }}
-              onCancel={current || draft?.job ? () => void leave(true) : undefined}
-              onSave={(values) => {
-                if (!conflict) save.mutate(values);
-              }}
-            >
-              {job?.captures && draft?.job === job.id ? (
-                <>
-                  <p className="text-sm">
-                    {draft.corrects
-                      ? "Ya habías cargado esta captura: al guardar corregís esa medición, no sumás otra."
-                      : "Esto leyó Claude. Comparalo con la captura y revisá qué día la sacaste antes de guardar."}
-                  </p>
-                  <CapturePreview vid={vid} captures={job.captures} />
-                </>
-              ) : null}
-              {issue ? (
-                <p role="alert" className="text-destructive">
-                  {issue}
+      {query.data && !reading.loading && (draft || !current) ? (
+        <div className="grid gap-4">
+          {current ? null : <AttentionMap vid={vid} />}
+          {current || draft?.job ? null : gathering}
+          <OutcomeForm
+            key={draft?.job ?? "manual"}
+            initial={draft?.initial ?? freshReading(undefined)}
+            inherited={draft?.inherited}
+            pending={save.isPending}
+            conflict={Boolean(conflict)}
+            onEdit={() => {
+              // from here on the numbers are the person's: a reading that ends meanwhile does not replace them
+              if (!edit) startMeasuring();
+              setDirty(true);
+              setIssue("");
+            }}
+            onCancel={current || draft?.job ? () => void leave(true) : undefined}
+            onSave={(values) => {
+              if (!conflict) save.mutate(values);
+            }}
+          >
+            {job?.captures && draft?.job === job.id ? (
+              <>
+                <p className="text-sm">
+                  {draft.corrects
+                    ? "Ya habías cargado esta captura: al guardar corregís esa medición, no sumás otra."
+                    : "Esto leyó Claude. Comparalo con la captura y revisá qué día la sacaste antes de guardar."}
                 </p>
-              ) : null}
-              {draft && conflict ? (
-                <div className="space-y-2">
-                  <p>Otra persona guardó estos resultados. Tus cambios siguen en el formulario.</p>
-                  <OutcomeView vid={vid} results={query.data} current={current} />
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setEdit({ ...draft, base: current });
-                      setIssue("");
-                    }}
-                  >
-                    <CheckCheck aria-hidden="true" /> Usar mi versión
-                  </Button>
-                </div>
-              ) : null}
-            </OutcomeForm>
+                <CapturePreview vid={vid} captures={job.captures} />
+              </>
+            ) : null}
+            {issue ? (
+              <p role="alert" className="text-destructive">
+                {issue}
+              </p>
+            ) : null}
+            {draft && conflict ? (
+              <div className="space-y-2">
+                <p>Otra persona guardó estos resultados. Tus cambios siguen en el formulario.</p>
+                <OutcomeView vid={vid} results={query.data} current={current} />
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setEdit({ ...draft, base: current });
+                    setIssue("");
+                  }}
+                >
+                  <CheckCheck aria-hidden="true" /> Usar mi versión
+                </Button>
+              </div>
+            ) : null}
+          </OutcomeForm>
+        </div>
+      ) : null}
+      {/* A capture can open the measurement form while someone is writing an experiment. */}
+      {query.data && current && (showingResults || testDirty) ? (
+        <div hidden={!showingResults}>
+          <OutcomeView vid={vid} results={query.data} current={current}>
+            <ReferenceSection vid={vid} revision={current.revision} values={current.values} />
+            <EvaluationSection key={vid} vid={vid} revision={current.revision} onDirty={setTestDirty} />
+          </OutcomeView>
+        </div>
+      ) : null}
+      {showingResults ? (
+        <>
+          {gathering}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={startMeasuring}>
+              <Plus aria-hidden="true" /> Cargar otra medición
+            </Button>
+            <Button variant="ghost" onClick={startCorrecting}>
+              <Pencil aria-hidden="true" /> Corregir la última
+            </Button>
           </div>
-        ) : (
-          <>
-            <OutcomeView vid={vid} results={query.data} current={current}>
-              <ReferenceSection vid={vid} revision={current.revision} values={current.values} />
-            </OutcomeView>
-            {gathering}
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={startMeasuring}>
-                <Plus aria-hidden="true" /> Cargar otra medición
-              </Button>
-              <Button variant="ghost" onClick={startCorrecting}>
-                <Pencil aria-hidden="true" /> Corregir la última
-              </Button>
-            </div>
-          </>
-        )
+        </>
       ) : null}
     </>
   );
