@@ -63,9 +63,10 @@ guion.json (lo escribe Claude). Usá el formato de la página Guiones con una ap
   "cierres_extra": ["otra opción del mismo pedido para elegir en la página", "…"],   (opcional, hasta 2)
   "descripcion": "una introducción al Reel con párrafos breves, emojis y hashtags si aportan (hasta 2200 caracteres)"
 }
-«En revisión» permite votar y comentar cada frase en Reloop. Conservá el
-estado al corregir el mismo guion. Si omitís «estado», el reemplazo mantiene
-el anterior y un guion nuevo queda «en revisión».
+«En revisión» permite votar y comentar cada frase en Reloop. Solo la persona
+puede pasar el guion a «Por grabar» en Reloop. Un guion nuevo queda en revisión.
+Si cambiás las palabras para grabar, vuelve a revisión. Si omitís «estado»
+y mantenés las palabras, se conserva el estado anterior.
 Los textos llevan solo <em> para la palabra clave.
 Ningún texto se corta: uno que pasa su límite frena el guardado y dice cuál es, cuánto tiene y cuánto se admite (hasta 80
 caracteres el título, 4000 la idea, 30 «palabra» y 200 «que»; el ángulo de un gancho extra, hasta 40).

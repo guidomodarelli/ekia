@@ -284,3 +284,46 @@ describe("saving a script that another save crosses", () => {
     expect(await reloop.bucket.get(scriptKey(id))).toBeNull();
   });
 });
+
+describe("La decisión de pasar a grabación", () => {
+  const headers = { "x-reloop-author": "claude" };
+  const issue =
+    "ERROR: el asistente habilitó la grabación. POR QUÉ: solo la persona puede aprobar el guion. CÓMO: comprobá el autor y el estado en cada intento de guardado.";
+
+  it.each(["POST", "PUT"] as const)("rechaza la aprobación por %s sin modificar el guion", async (method) => {
+    const id = method === "POST" ? "20261229-150001" : "20261229-150002";
+    const path = "/api/preproduction/scripts/" + id;
+    const original = await saveAsClaude(id);
+    const [blocked] = await reloop.json(method, path, {
+      headers,
+      json: { ...(method === "PUT" ? claudeScript : {}), estado: "por grabar" },
+    });
+    expect(blocked, `${issue}`).toBe(409);
+    expect((await reloop.json("GET", path))[1], `${issue}`).toEqual(original);
+    const [ok, approved] = await reloop.json<Script>("POST", path, {
+      json: { estado: "por grabar", editado_base: original.editado },
+    });
+    expect([ok, approved.estado], `${issue}`).toEqual([200, "por grabar"]);
+    const [, updated] = await reloop.json<Script>("PUT", path, {
+      headers,
+      json: { ...claudeScript, cierre: "Cambiá la última línea." },
+    });
+    expect(updated.estado, `${issue}`).toBe("en revisión");
+  });
+
+  it("un guion ya grabado tampoco vuelve a Por grabar por orden del asistente", async () => {
+    const id = "20261229-150005";
+    const path = "/api/preproduction/scripts/" + id;
+    const original = await saveAsClaude(id, { estado: "grabado" });
+    const [status] = await reloop.json("POST", path, { headers, json: { estado: "por grabar" } });
+    expect(status, `${issue}`).toBe(409);
+    expect((await reloop.json("GET", path))[1], `${issue}`).toEqual(original);
+  });
+
+  it.each(["por grabar", "grabado"])("un alta del asistente no puede empezar en %s", async (estado) => {
+    const path = "/api/preproduction/scripts/" + (estado === "grabado" ? "20261229-150003" : "20261229-150004");
+    const [status] = await reloop.json("PUT", path, { headers, json: { ...claudeScript, estado } });
+    expect(status, `${issue}`).toBe(409);
+    expect((await reloop.json("GET", path))[0], `${issue}`).toBe(404);
+  });
+});

@@ -27,6 +27,7 @@ import {
   PRE_SCRIPTS,
   PRE_STYLES,
   PRE_TRASH,
+  checkAssistantSave,
   cleanPace,
   editScript,
   isScriptId,
@@ -276,7 +277,12 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     // a style is plain; a script is written only if no other save crossed it (see `changeScript`)
     const checkedStyle = kind === "styles" ? newStyle(body, id, existing as Style | null) : null;
     // a body that is wrong, or that lists a file that is not uploaded, answers 400 before any effect (the idea's)
-    if (kind === "scripts") await settleScriptFiles(c.env, newScript(body, id, existing as Script | null));
+    const signature = signatureOf(c.req);
+    if (kind === "scripts") {
+      const candidate = newScript(body, id, existing);
+      if (signature.author === "claude") checkAssistantSave(existing, candidate);
+      await settleScriptFiles(c.env, candidate);
+    }
     // «Crear guion» on Series: the episode it says it comes from must be there (one kept from an earlier save is not
     // checked again: its series may have been deleted since). Before the idea's effect: a script that is refused
     // leaves everything as it was
@@ -297,7 +303,6 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
       await writeDocument(c.env, key, checkedStyle);
       return sendJson(c, checkedStyle);
     }
-    const signature = signatureOf(c.req);
     const saved = await changeScript(c.env, id, (current) => newScript(body, id, current), signature);
     // what Claude sends is a whole version; what the page saves by itself is still the person's draft
     if (signature.author === "claude") await confirmRevision(c.env, "scripts", saved, savedAt(saved));

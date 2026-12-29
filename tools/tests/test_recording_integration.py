@@ -24,7 +24,7 @@ class RecordingIntegrationTests(unittest.TestCase):
     def test_local_vocabulary_signals_and_progress_survive_the_round_trip(self):
         script_id = "20261221-090000"
         script = {
-            "estado": "por grabar",
+            "estado": "en revisión",
             "titulo": "Clientes", "gancho": "¿Qué hacés con esa consulta?",
             "ganchos_extra": ["Usá una agenda de clientes."],
             "lineas": ["Abrí el <em>fichero</em> y guardá el nombre."],
@@ -52,6 +52,11 @@ class RecordingIntegrationTests(unittest.TestCase):
         self.assertNotIn("secret", json.dumps(document), privacy)
         self.assertNotIn("inédito", json.dumps(document, ensure_ascii=False), privacy)
         self.assertFalse({"audience", "profile"}.intersection(document), privacy)
+        self.assertEqual(document["estado"], "en revisión")
+        status, approved = self.server.request("POST", f"/api/preproduction/scripts/{script_id}", {
+            "estado": "por grabar", "editado_base": document["editado"],
+        })
+        self.assertEqual((status, approved.get("estado")), (200, "por grabar"), approved)
         path = f"/api/recording/{script_id}"
         status, current = self.server.request("GET", path)
         self.assertEqual(status, 200, f"ERROR: no abre la sesión. POR QUÉ: el guion quedó guardado. "

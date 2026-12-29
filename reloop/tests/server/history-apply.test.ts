@@ -207,7 +207,8 @@ describe("Restaurar una versión", () => {
   it("conserva el estado si las palabras no cambian", async () => {
     const id = nextId();
     await save(id);
-    await save(id, { titulo: "Otro título", estado: "por grabar" });
+    await save(id, { titulo: "Otro título" });
+    await edit(id, { estado: "por grabar" });
     const { document } = await applied(`scripts/${id}`, { revision: 1 }, [{ field: "titulo" }]);
     expect([document.titulo, document.estado]).toEqual(["Dos planillas", "por grabar"]);
   });

@@ -663,6 +663,24 @@ function finishScriptEdit(previous: Script, script: Script, moved?: ReadonlyMap<
   return carryPhraseReviews(previous, carryRecording(previous, script, moved), moved);
 }
 
+const wordsOf = (document: Script) =>
+  JSON.stringify([recordingBlocks(document).map(({ id, text }) => [id, text]), document.cierres_extra]);
+
+const changedWords = (previous: Script, script: Script) => wordsOf(previous) !== wordsOf(script);
+
+/** Valida el estado antes de modificar la idea y en cada reintento sobre el último guion guardado. */
+export function checkAssistantSave(previous: Script | null, script: Script): void {
+  if (script.estado === SCRIPT_STATE.review) return;
+  if (
+    !previous ||
+    previous.estado === SCRIPT_STATE.review ||
+    (script.estado === SCRIPT_STATE.ready && previous.estado !== SCRIPT_STATE.ready)
+  ) {
+    return fail(409, "Solo la persona puede pasar el guion a Por grabar. Guardalo en revisión.");
+  }
+  if (changedWords(previous, script)) script.estado = SCRIPT_STATE.review;
+}
+
 /**
  * The script with the text of an older revision or of a proposal. Its recording and the review of each phrase follow the
  * words that stayed. Nobody approved the new ones, so a script that was ready or recorded goes back to review.
@@ -681,9 +699,7 @@ export function replaceScriptContent(previous: Script, content: RevisionContent)
       400,
       `Quedan demasiadas opciones. Dejá hasta ${MAX_HOOK_NUMBER} ganchos y ${MAX_EXTRA_CLOSINGS + 1} cierres.`,
     );
-  const wordsOf = (document: Script) =>
-    JSON.stringify([recordingBlocks(document).map(({ id, text }) => [id, text]), document.cierres_extra]);
-  if (wordsOf(previous) !== wordsOf(script)) script.estado = SCRIPT_STATE.review;
+  if (changedWords(previous, script)) script.estado = SCRIPT_STATE.review;
   return finishScriptEdit(previous, script);
 }
 
