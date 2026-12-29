@@ -32,6 +32,7 @@ import { IS_PHONE } from "../lib/device.ts";
 import { formatScriptDate } from "../routes/preproduction/script-text.ts";
 import { readDraft, saveDraft, withoutSent, type ChatDocument, type ChatDraft } from "./chat-draft.ts";
 import { CommentForm, DocumentComments, useComments } from "./document-comments.tsx";
+import { DocumentPreferencesPanel } from "./document-preferences.tsx";
 import {
   MeaningForm,
   ProtectedTexts,
@@ -441,6 +442,7 @@ export function DocumentChat({
             }}
           />
           <ProtectedTexts kind={kind} protections={protections} content={content} />
+          <DocumentPreferencesPanel target={target} seen={count} />
           {count > 0 ? (
             <Button
               variant="ghost"

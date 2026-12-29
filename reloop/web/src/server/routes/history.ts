@@ -79,7 +79,7 @@ const LOCKED = "Este cambio toca algo que protegiste. Desbloquealo para que entr
 const MISSING_REVISION = "Esa versión no está en el historial. Volvé a abrir la lista de versiones.";
 
 /** The live document of the path and when it was saved. @throws a 404 when it is not there. */
-async function liveDocument(c: Context<ReloopEnv>): Promise<LiveDocument> {
+export async function liveDocument(c: Context<ReloopEnv>): Promise<LiveDocument> {
   const kind = DOCUMENT_KINDS.find((known) => known === c.req.param("kind"));
   const id = c.req.param("id") ?? "";
   if (kind === "ideas") {

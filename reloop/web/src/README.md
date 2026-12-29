@@ -230,6 +230,16 @@ Convenciones:
     un documento entero, ni quitar una protección. Quien escribe a mano no tiene límites.
   - Las protecciones son del documento y no de su texto: no crean versiones ni vuelven con una anterior. Si solo decir lo
     protegido ya pasa el tiempo elegido, el chat lo avisa y no recorta nada.
+  - «Preferencias» (`document-chat/document-preferences.tsx`, `comun/preferences.ts`, `server/storage/preferences.ts`)
+    guarda lo que Faro tiene que tener en cuenta, con su alcance: este documento, el proyecto o todo el perfil. Lo de un
+    proyecto no llega a otro. Una regla que ya vale acá no se guarda dos veces, tampoco si está en «Lo que Faro recuerda».
+  - Lo que la persona corrige tres veces se sugiere con sus ejemplos (`comun/corrections.ts`). Cuenta sin un modelo las
+    palabras que cambió a mano y lo que pidió en el chat o en comentarios. No aplica nada sola. Ignorar no agrega ninguna
+    regla. Si sumás un pedido fijo al menú de selección, decí en `RULE_OF_REQUEST` si corrige algo.
+  - De quién es cada documento es solo un nombre (`ana` o `ana/taller`). Lo manda el kit al guardar o lo dice la persona, y
+    lo que dice la persona queda. La ficha del perfil sigue en la carpeta de trabajo y nunca llega a Reloop.
+  - Guardar, ignorar y quitar es de la persona (Claude recibe 403). `preference-store.ts` no importa nada de los
+    documentos: el historial lo usa al borrar, y un ciclo entre esos módulos rompe el servidor.
   - Lo elegido también se comenta (`comun/document-comments.ts`, `server/storage/document-comments.ts`,
     `document-chat/document-comments.tsx`). El comentario guarda la versión y las palabras de alrededor. Si esas palabras
     cambian, queda en su versión y nunca pasa a otra frase. En Guiones, cada frase en revisión tiene además su botón.
