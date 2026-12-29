@@ -1,0 +1,241 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/outcome-observations",
+    "commit": "f23e349fc483365dfd00f09281a635cd77f1bbe3",
+    "fingerprint": "sha256:c2403ed7c267bb9f314a1907dde5abeed97027f394d1e6bbdb6e89c2bdb8be23",
+    "uncommittedFiles": [],
+    "fileCount": 158,
+    "inputCount": 169
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T08:39:16.452Z",
+      "source": "attested",
+      "summary": "Mediciones por publicación y ventana, motivo de cada número que falta, base de los porcentajes y lecturas repetidas."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/server/outcomes.test.ts tests/app/outcome-capture.test.tsx tests/layout/outcomes.test.ts",
+      "durationMs": 7454,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "021f4933d534f9a9f64f59e317e081b28c99308d4c638fdfdea2b890aaec466c",
+      "recordedAt": "2026-12-29T08:39:23.966Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T08:39:24.024Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T08:39:24.130Z",
+  "result": "verified",
+  "runId": "20261229T083916Z-c7d7ff",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "28 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/scripts.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-capture.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-form.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-view.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/local-day.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/production/job-panel.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/document-diff.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/document-pieces.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/outcomes.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/revisions.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/script-signals.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/script-verdicts.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/app.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/routes/history.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/ideas.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/preproduction.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/recording.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/apply-content.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/candidates.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/ideas.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/outcome-captures.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/outcomes.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/preproduction.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/revisions.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-documents.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/script-signals.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
+        "reason": "new visible or interactive code"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/api/queries/scripts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/outcomes/outcome-capture.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/outcomes/outcome-dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/outcomes/outcome-form.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/components/outcomes/outcome-view.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/lib/local-day.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/routes/production/job-panel.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/document-diff.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/document-pieces.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/outcomes.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/revisions.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/script-signals.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/app.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/history.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/ideas.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/preproduction.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/recording.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/apply-content.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/candidates.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/ideas.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/outcome-captures.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/outcomes.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/preproduction.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/revisions.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/script-documents.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/script-signals.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Mediciones por publicación y ventana, motivo de cada número que falta, base de los porcentajes y lecturas repetidas.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T08:39:16.389Z",
+  "unitId": "video.outcomes"
+}
