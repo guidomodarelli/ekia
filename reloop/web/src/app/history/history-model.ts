@@ -117,6 +117,14 @@ export function previousOf(history: DocumentHistory, version: VersionRef): Versi
 export const nextNumber = (history: DocumentHistory) =>
   (history.revisions[0]?.number ?? 0) + (history.draft ? 1 : 0) + 1;
 
+/** The proposals without a decision. Undefined while they are being asked for: an old list would call a new one decided. */
+export function pendingProposals(query: {
+  data: DocumentHistory | undefined;
+  isFetching: boolean;
+}): ReadonlySet<string> | undefined {
+  return query.data && !query.isFetching ? new Set(query.data.candidates.map(({ id }) => id)) : undefined;
+}
+
 /** What the button that opens the versions says. */
 export function historyLabel(history: DocumentHistory | undefined): string {
   const last = history?.revisions[0]?.number;

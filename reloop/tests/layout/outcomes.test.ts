@@ -174,6 +174,14 @@ describe.each(Object.entries(BROWSERS))("Resultados en %s", (name, engine) => {
       expect(await page.getByText("Gancho 2 · publicado · el guion cambió después").count(), `${forecastIssue}`).toBe(
         1,
       );
+      // back to the text of the video, in the editor: it says so without reloading
+      const other = page.getByText("Otra apertura.", { exact: true }).first();
+      await page.getByRole("button", { name: /^Otr.*gancho/ }).press("Enter");
+      await other.click();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.insertText("Hay dos planillas iguales.");
+      await page.keyboard.press("Tab");
+      await page.getByText("Gancho 2 · publicado", { exact: true }).waitFor();
     } finally {
       await browser.close();
     }
@@ -201,7 +209,7 @@ describe.each(Object.entries(BROWSERS))("Resultados en %s", (name, engine) => {
       const addMeasured = async (views: number, extra: object) => {
         const vid = await addVideo(page, app.url, `Con ${views}`);
         const forecast = await page.request.post(`${app.url}/api/forecasts/${vid}`, {
-          data: { script, editado_base: editado, opening: 1, hypothesis: "Siguen." },
+          data: { script, editado_base: editado, opening: 1, hypothesis: "Siguen.", seen: false },
         });
         expect(forecast.status(), `${referenceIssue}`).toBe(200);
         const days = { publishedAt: "2026-12-01", capturedAt: "2026-12-08" };
