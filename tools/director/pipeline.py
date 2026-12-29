@@ -61,8 +61,9 @@ def check(options, console):
     """Read a draft and say what each phrase will show. No model, no picture and no file is touched."""
     draft = read_draft(options.workspace, options.draft_file.expanduser())
     for scene in draft.direction["scenes"]:
+        seen = [f"letras de {scene['layout']['text']:.0f} px"] if "layout" in scene else []
         console.status("ok", f"{scene['start']:.1f} a {scene['end']:.1f} s · «{scene['phrase']}» · {scene['component']}",
-                       " · ".join(f"{value['field']} {value['value']} ({value['origin']})" for value in scene["shows"]))
+                       " · ".join([*(f"{value['field']} {value['value']} ({value['origin']})" for value in scene["shows"]), *seen]))
     for case in draft.direction["cases"].values():
         if case.get("identified"):
             console.status("ok", f"{case['concept']} es un ejemplo", f"Quien mira lo reconoce porque: {case['identified']}")

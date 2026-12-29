@@ -105,13 +105,14 @@ def _scene(index, scene, cases, tokens, duration, catalog):
     if shows and component["kind"] in WITHOUT_DATA:
         raise ValueError(f"{name} pide datos a «{scene['component']}», que es un objeto sin texto. Usá una imagen o un video "
                          "que los muestre.")
-    start, end = tokens[span[0]][1]["start"], min(duration, tokens[span[1] - 1][1]["end"] + hold)
+    start, said = tokens[span[0]][1]["start"], tokens[span[1] - 1][1]["end"]
+    end = min(duration, said + hold)
     lasts = component.get("duration")
     if lasts is not None and end - start > lasts:
         raise ValueError(f"{name} dura {end - start:.1f} s y el video de «{scene['component']}» dura {lasts:.1f} s. Citá una "
                          "frase más corta, bajá hold o elegí otro.")
     drawn = {SCREEN: resolve_screen(name, scene["component"], scene[SCREEN], cases.get(used), shows, catalog)} if SCREEN in scene else {}
-    return {**scene, "start": start, "end": end, "insert": f"{SCREEN}-{index}" if drawn else scene["component"], **drawn,
+    return {**scene, "start": start, "end": end, "said": said, "insert": f"{SCREEN}-{index}" if drawn else scene["component"], **drawn,
             "shows": _values({**scene, "shows": shows}, name, cases.get(used), tokens, span)}
 
 

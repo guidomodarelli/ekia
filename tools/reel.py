@@ -41,9 +41,8 @@ from editorial.footage import LOOK_AHEAD, SegmentJob, paint
 from editorial.geometry import FPS, FRAME_SIZES
 from editorial.plan import TRANSCRIPT_TOLERANCE, build_plan
 from editorial.quality import review
-from editorial.visual import DEFAULTS, draw_hook as draw_hook, plan_frames  # slides.py reuses DEFAULTS and draw_hook.
+from editorial.visual import DEFAULTS as DEFAULTS, draw_hook as draw_hook, layout_config, plan_frames  # slides.py reuses DEFAULTS and draw_hook.
 
-LANDSCAPE_LAYOUT = {"hook_y": 172, "sub_y": 900}
 NOMINAL_PEAK_NITS = {"arib-std-b67": 600, "smpte2084": 100}
 SDR_CONVERSION = ("zscale=t=linear:npl={peak},format=gbrpf32le,zscale=p=bt709,"
                   "tonemap=tonemap=mobius:desat=2,zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
@@ -202,7 +201,7 @@ def main(cfg_path):
     if orientation not in FRAME_SIZES:
         raise ValueError("Elegí vertical u horizontal en format.")
     width, height = FRAME_SIZES[orientation]
-    cfg = {**DEFAULTS, **(LANDSCAPE_LAYOUT if orientation == "horizontal" else {}), **config}
+    cfg = layout_config(config)
     output = Path(cfg["output"])
     if review_modes(cfg):
         if orientation != "vertical":

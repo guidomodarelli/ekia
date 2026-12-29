@@ -62,7 +62,7 @@ Los tiempos salen de la voz. Si preparás otro corte con las mismas frases, EKIA
 | `component` | El `id` de `catalog.json` que se ve durante la frase, o una [pantalla](screens.md) con su contenido en `screen`. |
 | `purpose`, `action`, `result` | Para qué está, qué pasa en la imagen y qué tiene que entenderse. |
 | `case`, `shows` | El caso y, por cada dato, la palabra de la frase que lo nombra. Se omiten si la escena no muestra datos. |
-| `hold` | Opcional. Segundos que el plano sigue después de la frase, para terminar de leer. |
+| `hold` | Opcional. Segundos que el plano sigue después de la frase, para terminar de leer. Si a una pantalla le falta tiempo, `--check` propone cuánto. |
 
 `action` y `result` son indicaciones para preparar el recurso y revisar el video. No agregan una animación.
 
