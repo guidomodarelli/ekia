@@ -112,6 +112,57 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
     90_000,
   );
 
+  it("en un texto corto, editar la descripción vuelve la versión a borrador aunque no se pueda guardar", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      const id = `20261229-23${name === "chromium" ? "0" : "1"}000`;
+      const path = `${app.url}/api/preproduction/scripts/${id}`;
+      await page.request.put(path, {
+        data: {
+          titulo: "Un texto corto",
+          forma: "texto_corto",
+          ganchos: [{ dice: "Mirá la hora." }],
+          partes: [{ texto: "Compará." }],
+          descripcion: "Las dos planillas tienen la misma fecha.",
+        },
+        headers: { "x-reloop-author": "claude" },
+      });
+      const { editado, versions } = (await (await page.request.get(`${path}/verdicts`)).json()) as ScriptVerdicts;
+      const answer = await page.request.post(`${path}/verdicts`, {
+        data: {
+          editado_base: editado,
+          fingerprint: id,
+          decision: "candidate",
+          score: 8.4,
+          best: 1,
+          versions: versions.map((version) => ({ opening: version.opening, id: version.id })),
+        },
+      });
+      expect(answer.status(), `${issue}`).toBe(200);
+      await page.route(`**/api/preproduction/scripts/${id}`, (route) =>
+        route.request().method() === "GET" ? route.continue() : route.fulfill({ status: 500, body: "{}" }),
+      );
+      await page.goto(`${app.url}/preproduction#/g/${id}`);
+      await expect.poll(() => texts(page), { message: issue, timeout: 10_000 }).toEqual([APPROVED]);
+
+      const description = page.getByRole("textbox", { name: "Descripción de la publicación" });
+      if (!(await description.isVisible())) await page.getByRole("tab", { name: /Descripción/ }).click();
+      await description.focus();
+      await page.keyboard.press("Control+End");
+      await page.keyboard.type(" Cambia la hora.");
+      await expect.poll(() => texts(page), { message: issue, timeout: 5000 }).toEqual([UNREAD]);
+      await page.keyboard.press("Tab");
+      await page
+        .getByText(/No se pudo guardar/)
+        .first()
+        .waitFor();
+      expect(await texts(page), `${issue}`).toEqual([UNREAD]);
+    } finally {
+      await browser.close();
+    }
+  }, 90_000);
+
   it("mientras llega el dictamen no mueve el texto, y si falla se puede volver a pedir", async () => {
     const browser = await engine.launch();
     try {

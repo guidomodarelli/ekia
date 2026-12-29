@@ -744,6 +744,8 @@ export function ScriptEditor({
   const hookUnsaved = plainTextOf(lineTexts.hook) !== plainTextOf(reviewed.ganchos[0]?.dice);
   const sharedTextUnsaved =
     plainTextOf(lineTexts.closing) !== plainTextOf(reviewed.cierre) ||
+    // a short text is read in the description too
+    (isShortText(reviewed.forma) && postDescription.text.trim() !== reviewed.descripcion.trim()) ||
     reviewed.partes.some((part, index) => plainTextOf(lineTexts.parts[index]) !== plainTextOf(part.texto));
   const reviewHooks = [reviewed.ganchos[0], ...variants.map((row) => row.saved)];
   const reviewTools: ReviewTools | undefined = reviewing
