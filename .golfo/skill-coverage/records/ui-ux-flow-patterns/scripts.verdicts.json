@@ -6,12 +6,12 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/review-versions",
-      "commit": "0566324bd799095ca3221bdd5100ffd9af47b5dc",
+      "branch": "feature/script-filler",
+      "commit": "1445d096a5f7c649d87feec378e203363ae10843",
       "files": {
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx": "30e641a6c5e00bf0",
-        "reloop/web/src/server/storage/script-verdicts.ts": "4c08f72a57722589",
-        "reloop/web/src/comun/script-verdicts.ts": "08f339b1c488454c",
+        "reloop/web/src/server/storage/script-verdicts.ts": "8f5deb2b1d54f237",
+        "reloop/web/src/comun/script-verdicts.ts": "e2b9670b38432ba4",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/scripts.ts": "101b094619937af4",
@@ -19,7 +19,9 @@
         "reloop/web/src/server/env.ts": "ed7cfd6fdb0955a6",
         "reloop/web/src/server/http.ts": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/storage/preproduction.ts": "6cbdc5adbda7c4b5",
+        "reloop/web/src/server/storage/script-signals.ts": "a2658651b53e9187",
         "reloop/web/src/server/storage/short-text.ts": "f518824457a4361c",
+        "reloop/web/src/comun/script-signals.ts": "0fce9d058247be43",
         "reloop/web/src/ui/reui/button.tsx": "40fb68c8bacbc80b",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
         "reloop/web/src/app/api/api-client.ts": "68b3c1b024cd9446",
@@ -53,7 +55,7 @@
         "reloop/web/src/server/routes/outcomes.ts": "811bf53b2713db93",
         "reloop/web/src/server/routes/pages.ts": "1500a495a9008e06",
         "reloop/web/src/server/routes/pauses.ts": "6cb9bf2b63440e75",
-        "reloop/web/src/server/routes/preproduction.ts": "1b59607e53591c3c",
+        "reloop/web/src/server/routes/preproduction.ts": "3900903ebc3359bc",
         "reloop/web/src/server/routes/production.ts": "ca4c98b5af548eba",
         "reloop/web/src/server/routes/recording.ts": "6ff1fd766789d91d",
         "reloop/web/src/server/routes/review.ts": "e602cda8c4a369c5",
@@ -112,12 +114,12 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:ea7c6e645f288dd852f93ce3a293dd32c9dee7730c54df8c21344dcbe24f2c24",
+      "fingerprint": "sha256:707e46a042f78b5f25afabd0112fdffa5161c14a32c97693cb02f47e8deec3d6",
       "inputs": {
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*": "30e641a6c5e00bf0",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
-        "reloop/web/src/server/storage/script-verdicts.ts#*": "4c08f72a57722589",
-        "reloop/web/src/comun/script-verdicts.ts#*": "08f339b1c488454c",
+        "reloop/web/src/server/storage/script-verdicts.ts#*": "8f5deb2b1d54f237",
+        "reloop/web/src/comun/script-verdicts.ts#*": "e2b9670b38432ba4",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "pkg:react": "8564c18c9e62c01d",
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
@@ -128,7 +130,9 @@
         "reloop/web/src/server/http.ts#*": "0b2e3c58c7e2d53d",
         "pkg:hono": "74d5dd0c7aebb9b3",
         "reloop/web/src/server/storage/preproduction.ts#*": "6cbdc5adbda7c4b5",
+        "reloop/web/src/server/storage/script-signals.ts#*": "a2658651b53e9187",
         "reloop/web/src/server/storage/short-text.ts#*": "f518824457a4361c",
+        "reloop/web/src/comun/script-signals.ts#*": "0fce9d058247be43",
         "reloop/web/src/ui/reui/button.tsx#*": "40fb68c8bacbc80b",
         "pkg:class-variance-authority": "b91b4fa8abf17a6e",
         "pkg:cn": "e575d68641da9c15",
@@ -165,7 +169,7 @@
         "reloop/web/src/server/routes/outcomes.ts#*": "811bf53b2713db93",
         "reloop/web/src/server/routes/pages.ts#*": "1500a495a9008e06",
         "reloop/web/src/server/routes/pauses.ts#*": "6cb9bf2b63440e75",
-        "reloop/web/src/server/routes/preproduction.ts#*": "1b59607e53591c3c",
+        "reloop/web/src/server/routes/preproduction.ts#*": "3900903ebc3359bc",
         "reloop/web/src/server/routes/production.ts#*": "ca4c98b5af548eba",
         "reloop/web/src/server/routes/recording.ts#*": "6ff1fd766789d91d",
         "reloop/web/src/server/routes/review.ts#*": "e602cda8c4a369c5",
@@ -230,46 +234,77 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T06:07:21.162Z",
+        "recordedAt": "2026-12-29T06:37:46.737Z",
         "source": "attested",
-        "summary": "Carga con el lugar reservado; sin lectura, borrador; leída, estado, puntaje y versión; error con reintento; al escribir vuelve a borrador en el momento."
+        "summary": "Sugerencia inline bajo su frase. Sin señales, mientras carga o si falla la lectura no ocupa lugar; el reintento ya lo ofrece el dictamen. No bloquea ni usa color solo."
       },
       {
-        "command": "sh -c 'cd reloop && node_modules/.bin/vitest run --maxWorkers=4 tests/layout/script-verdicts tests/server/script-verdicts'",
-        "durationMs": 12000,
+        "command": "sh -c 'cd reloop && node_modules/.bin/vitest run tests/layout/script-verdicts tests/server/script-verdicts'",
+        "durationMs": 14429,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "d9e15bd19a18e810b3a5956c75137b3d5d1c3895a6e10405498803f7ed9801ad",
-        "recordedAt": "2026-12-29T06:07:33.224Z",
+        "outputSha256": "9683b5b64d24c66d6b331be847f0df23bd87feb94cc9d22458b51e88b21a00d3",
+        "recordedAt": "2026-12-29T06:38:01.224Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T06:07:33.322Z",
+        "recordedAt": "2026-12-29T06:38:01.284Z",
         "source": "attested",
-        "summary": "Celular y computadora: carga lenta, falla y reintento con teclado, edición, deshacer y recarga.",
+        "summary": "Celular de 375 px con teclado: la sugerencia aparece bajo su frase, se va con la primera tecla y vuelve al deshacer, sin desborde.",
         "tool": "Playwright: Chromium y WebKit"
       }
     ],
     "limitations": [
       "Sin lector de pantalla real."
     ],
-    "mode": "full",
+    "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T06:07:33.436Z",
+    "recordedAt": "2026-12-29T06:38:01.388Z",
     "result": "verified",
-    "runId": "20261229T060721Z-44e09f",
+    "runId": "20261229T063746Z-0c8af2",
     "scope": {
-      "decision": "full",
+      "decision": "incremental",
       "reasons": [
-        "no previous coverage: the whole unit is analyzed"
+        "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+        "5 relevant change(s) since the verified run"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "added",
+          "key": "reloop/web/src/comun/script-signals.ts#*",
+          "reason": "new visible or interactive code"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/comun/script-verdicts.ts#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/routes/preproduction.ts#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "added",
+          "key": "reloop/web/src/server/storage/script-signals.ts#*",
+          "reason": "new visible or interactive code"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
+          "reason": "visible or interactive code changed"
+        }
+      ],
       "suggestedScope": [
-        "whole unit scripts.verdicts: state matrix of every region (loading, empty, data, error, partial, no permission), feedback channel per event, copy and browser walk-through"
+        "reloop/web/src/comun/script-signals.ts (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/comun/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/server/routes/preproduction.ts (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/server/storage/script-signals.ts (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/server/storage/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
@@ -286,6 +321,6 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "report": "runs/20261229T060721Z-44e09f.json"
+    "report": "runs/20261229T063746Z-0c8af2.json"
   }
 }

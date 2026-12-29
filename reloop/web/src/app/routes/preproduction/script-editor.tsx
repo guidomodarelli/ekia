@@ -51,6 +51,7 @@ import { CopyableText } from "./copyable-text.tsx";
 import { usePostDescription } from "./use-post-description.ts";
 import { ReadingTime, ScriptDurations } from "./script-durations.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
+import { PassageSignals } from "./passage-signals.tsx";
 import { VersionVerdict } from "./version-verdict.tsx";
 import { AskClaudeButton } from "./ask-claude-button.tsx";
 import { descriptionRequest, promisesResources, resourceRequest } from "./recording-model.ts";
@@ -1079,6 +1080,7 @@ export function ScriptEditor({
                   onLeave={() => void saveTexts()}
                 />
               </PhraseWithCamera>
+              <PassageSignals script={reviewed} at="G" opening={1} unsaved={sharedTextUnsaved || hookUnsaved} />
               <DeliveryNote note={chosenHook?.como_decirlo} shown={deliveryShown} />
               <PhraseReview
                 tools={reviewTools}
@@ -1145,6 +1147,15 @@ export function ScriptEditor({
                             onLeave={() => void saveVariants()}
                           />
                         </PhraseWithCamera>
+                        <PassageSignals
+                          script={reviewed}
+                          at="G"
+                          opening={number}
+                          unsaved={
+                            sharedTextUnsaved ||
+                            plainTextOf(variantTexts[index]) !== plainTextOf(reviewed.variantes?.[number - 2]?.dice)
+                          }
+                        />
                         <DeliveryNote note={row.saved.como_decirlo} shown={deliveryShown} />
                         {!empty ? (
                           <PhraseReview
@@ -1204,6 +1215,7 @@ export function ScriptEditor({
                     onLeave={() => void saveTexts()}
                   />
                 </PhraseWithCamera>
+                <PassageSignals script={reviewed} at={`B${index + 1}`} unsaved={sharedTextUnsaved} />
                 <DeliveryNote note={script.partes[index]?.como_decirlo} shown={deliveryShown} />
                 <PhraseReview
                   tools={reviewTools}
@@ -1237,6 +1249,7 @@ export function ScriptEditor({
                     onLeave={() => void saveTexts()}
                   />
                 </PhraseWithCamera>
+                <PassageSignals script={reviewed} at="C" unsaved={sharedTextUnsaved} />
                 <DeliveryNote note={script.cierre_como_decirlo} shown={deliveryShown} />
                 <PhraseReview
                   tools={reviewTools}

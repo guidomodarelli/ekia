@@ -12,6 +12,7 @@ import {
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
 import type { Hook, Script } from "./preproduction.ts";
+import { signalsOf } from "./script-signals.ts";
 import { isShortText } from "./short-text.ts";
 
 const VERDICTS = "preproduction/verdicts/";
@@ -75,12 +76,15 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
   const [versions, verdicts] = await Promise.all([versionsOf(script), listVerdicts(env, script.id)]);
   return {
     editado: script.editado,
-    versions: versions.map((version) => {
-      const found = verdicts.find((verdict) => verdict.versions.some((read) => read.id === version.id));
-      if (!found) return { ...version, verdict: null };
-      const { versions: _versions, ...verdict } = found;
-      return { ...version, verdict };
-    }),
+    versions: await Promise.all(
+      versions.map(async (version) => {
+        const signals = await signalsOf(env, script.id, version, versions);
+        const found = verdicts.find((verdict) => verdict.versions.some((read) => read.id === version.id));
+        if (!found) return { ...version, signals, verdict: null };
+        const { versions: _versions, ...verdict } = found;
+        return { ...version, signals, verdict };
+      }),
+    ),
     verdicts,
   };
 }

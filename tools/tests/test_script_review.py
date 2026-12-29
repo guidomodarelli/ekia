@@ -297,7 +297,7 @@ class ReadingReloop(FakeReloop):
 
     def __init__(self, script, saved_at):
         super().__init__(script, pace={"valor": 2.5})
-        versions = {"editado": saved_at, "versions": [{"opening": 1, "id": "v-uno"}, {"opening": 2, "id": "v-dos"}]}
+        versions = self.known = {"editado": saved_at, "versions": [{"opening": 1, "id": "v-uno"}, {"opening": 2, "id": "v-dos"}]}
         handler = self.server.RequestHandlerClass
         plain_get, plain_put = handler.do_GET, handler.do_PUT
 
@@ -353,3 +353,95 @@ def test_a_script_nobody_read_has_no_verdict(tmp_path, service):
     result = run_tool(tmp_path, service, *COMMANDS[1])
     assert result.returncode == 0 and "dictamen" not in result.stderr, VERDICT
     assert not any(path.endswith("/verdicts") for _, path, _ in service.requests), VERDICT
+
+
+@pytest.mark.parametrize("command", [COMMANDS[0], COMMANDS[2]])
+def test_a_reviewed_save_says_when_the_marked_proposal_appears(tmp_path, service, command):
+    install_verifier(tmp_path, """import json, sys
+json.load(sys.stdin)
+print(json.dumps({"fingerprint": "una", "errors": [], "warnings": []}))
+""")
+    (tmp_path / "review.json").write_text(json.dumps({"openings": [
+        {"trigger": "esta foto" if command[0] == "save" else "quedó"}, {"trigger": "la recuperás"}]}), encoding="utf-8")
+    saved = run_tool(tmp_path, service, *command, "--review", "review.json")
+    assert saved.returncode == 0, saved.stderr
+    assert "propuesta a los 0,4 s, estimado con tu ritmo" in saved.stdout, diagnostic(
+        "Se guardó un guion sin decir cuándo aparece su propuesta.", "La revisión ya marca esa frase.",
+        "Revisá marked_values y print_script_times en tools/preproduction.py.") + saved.stdout
+
+
+SIGNALS = diagnostic("El relleno no llegó a quien puede corregirlo.", "Se graba una demora que ya se había detectado.",
+                     "Revisá spare_passages, print_signals y remember_signals en tools/preproduction.py.")
+STALL = "Antes de seguir con la explicación vale la pena que prestemos atención a este tema."
+
+
+def test_spare_passages_reach_the_preview_the_terminal_and_the_page_without_blocking(tmp_path, service):
+    install_verifier(tmp_path, READ_CHECK)
+    document = json.loads((tmp_path / "script.json").read_text(encoding="utf-8"))
+    document["lineas"] = [f"Buscá en la papelera. {STALL}"]
+    (tmp_path / "script.json").write_text(json.dumps(document), encoding="utf-8")
+    boundary = ReadingReloop(dict(service.script), 13)
+    try:
+        (tmp_path / "review.json").write_text("{}", encoding="utf-8")
+        preview = run_tool(tmp_path, boundary, *COMMANDS[1], "--review", "review.json", "--check")
+        assert preview.returncode == 0, preview.stderr
+        report = json.loads(preview.stdout)
+        assert report["signals"][0]["signals"][0]["quote"] == STALL and report["errors"] == [], SIGNALS
+        assert writes(boundary) == [], CHECK
+        saved = run_tool(tmp_path, boundary, *COMMANDS[1])
+        assert saved.returncode == 0 and f"[B1 filler.delay] «{STALL}»" in saved.stdout, SIGNALS + saved.stdout
+        _, path, body = writes(boundary)[-1]
+        assert path.endswith("/signals") and body["editado_base"] == 13, SIGNALS
+        version = body["versions"][0]
+        assert (version["opening"], version["id"]) == (1, "v-uno"), SIGNALS
+        assert version["signals"][0]["at"] == "B1" and version["signals"][0]["quote"] == STALL, SIGNALS
+    finally:
+        boundary.stop()
+
+
+def test_signals_of_words_that_changed_right_after_the_save_are_not_sent(tmp_path, service):
+    document = json.loads((tmp_path / "script.json").read_text(encoding="utf-8"))
+    document["lineas"] = [STALL]
+    (tmp_path / "script.json").write_text(json.dumps(document), encoding="utf-8")
+    install_verifier(tmp_path, READ_CHECK)
+    boundary = ReadingReloop(dict(service.script), 14)
+    try:
+        saved = run_tool(tmp_path, boundary, *COMMANDS[1])
+        assert saved.returncode == 0 and "se podría recortar" in saved.stderr, SIGNALS + saved.stderr
+        assert not any(path.endswith("/signals") for _, path, _ in writes(boundary)), SIGNALS
+    finally:
+        boundary.stop()
+
+
+def test_two_openings_alike_name_the_version_they_were_compared_with(tmp_path, service):
+    install_verifier(tmp_path, READ_CHECK)
+    document = json.loads((tmp_path / "script.json").read_text(encoding="utf-8"))
+    document["gancho"] = "¿Qué horario muestra esta foto del estacionamiento?"
+    document["ganchos_extra"] = [{"dice": "¿Qué horario muestra la foto del estacionamiento?"}]
+    (tmp_path / "script.json").write_text(json.dumps(document), encoding="utf-8")
+    boundary = ReadingReloop(dict(service.script), 13)
+    try:
+        saved = run_tool(tmp_path, boundary, *COMMANDS[1])
+        assert saved.returncode == 0 and "filler.variant" in saved.stdout, SIGNALS + saved.stdout + saved.stderr
+        _, path, body = writes(boundary)[-1]
+        assert path.endswith("/signals") and body["versions"][1]["signals"][0]["against"] == "v-uno", SIGNALS
+    finally:
+        boundary.stop()
+
+
+def test_a_passage_explained_later_is_cleared_from_the_page(tmp_path, service):
+    install_verifier(tmp_path, READ_CHECK)
+    document = json.loads((tmp_path / "script.json").read_text(encoding="utf-8"))
+    document["lineas"] = [STALL]
+    (tmp_path / "script.json").write_text(json.dumps(document), encoding="utf-8")
+    (tmp_path / "review.json").write_text(json.dumps({"decisions": {
+        "B1 filler.delay": "Imita al conductor que da vueltas y ahí está el chiste."}}), encoding="utf-8")
+    boundary = ReadingReloop(dict(service.script), 13)
+    boundary.known["versions"][0]["signals"] = [{"at": "B1", "quote": STALL}]
+    try:
+        saved = run_tool(tmp_path, boundary, *COMMANDS[1], "--review", "review.json")
+        assert saved.returncode == 0 and "filler" not in saved.stdout, SIGNALS + saved.stderr
+        _, path, body = writes(boundary)[-1]
+        assert path.endswith("/signals") and body["versions"][0]["signals"] == [], SIGNALS
+    finally:
+        boundary.stop()

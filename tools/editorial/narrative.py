@@ -4,6 +4,7 @@ from itertools import repeat
 import re
 
 from .audience import normalized, unexplained, validate_audience
+from .quantities import amounts
 
 OPENING_SECONDS = 3
 SIGNALS = {
@@ -22,19 +23,7 @@ SIGNALS = {
     "guarantee": r"(?:te )?garantiz(?:o|amos)|garantizad[ao]s?|si o si|sin ningun riesgo|100 por ciento seguro",
 }
 PATTERNS = {key: re.compile(rf"\b(?:{value})\b") for key, value in SIGNALS.items()}
-VALUE = r"\d+(?:[.,]\d+)*"
-UNIT = (r"(?:%|(?:por ciento|d[ií]as?|horas?|minutos?|segundos?|semanas?|mes(?:es)?|años?|"
-        r"clientes?|ventas?|reservas?|turnos?|pedidos?|pesos?|d[oó]lar(?:es)?|euros?|ars|usd|"
-        r"mil|mill[oó]n(?:es)?|km(?:/h)?|kg|cm|metros?)\b)")
-CURRENCY = r"(?:US\$|[$€£])"
-NUMBER = re.compile(rf"{VALUE}\s*{UNIT}|{CURRENCY}\s*{VALUE}", re.I)
-QUANTITY = re.compile(rf"(?:{CURRENCY}\s*)?{VALUE}(?:\s*{UNIT})?", re.I)
 TAG = re.compile(r"<[^>]+>")
-
-
-def quantities(text):
-    """Retain explicit units and currency, never an arbitrary word adjacent to a bare number."""
-    return {re.sub(r"\s+", "", value.casefold()) for value in QUANTITY.findall(text)}
 
 
 def signals_in(text):
@@ -80,8 +69,8 @@ def _issues(lines, audience, title, sales, needs_action):
     if sales and title:
         if "guarantee" in signals_in(title):
             yield "guarantee", 0, "Revisá la garantía en la placa y limitá el texto a lo comprobable."
-        if NUMBER.search(title):
-            yield "figure", 0, "Verificá la cifra de la placa contra la fuente del dato."
+        for amount in amounts(title):
+            yield "figure", 0, f"Verificá «{amount.literal}» de la placa contra la fuente del dato."
     previous = set()
     for line in lines:
         text = line["text"]
@@ -91,8 +80,8 @@ def _issues(lines, audience, title, sales, needs_action):
         previous.add(normalized(text))
         if sales and "guarantee" in line["signals"]:
             yield "guarantee", start, "Revisá la garantía. Mostrá qué podés comprobar y qué depende de terceros."
-        if sales and NUMBER.search(text):
-            yield "figure", start, "Comprobá la cifra y su alcance. Distinguí un caso real de un resultado general."
+        for amount in amounts(text) if sales else ():
+            yield "figure", start, f"Comprobá «{amount.literal}» y su alcance. Distinguí un caso real de un resultado general."
     title_terms = set()
     for term, plain, _ in unexplained(title, audience):
         title_terms.add(term)

@@ -4,8 +4,9 @@ import re
 
 from editorial.anchors import NEGATIONS, phrases
 from editorial.audience import unexplained, validate_audience
-from editorial.narrative import audience_question, quantities, signals_in
+from editorial.narrative import audience_question, signals_in
 from editorial.plan import ACCENT_GAPS, EMOTIONS, validate_options, validate_words
+from editorial.quantities import stated, supported
 from editorial.visual import MAX_TITLE_SECONDS
 from .beats import CONNECTORS, accents
 from .phrasing import SUSPENDED_ENDS, synopsis_indices
@@ -148,7 +149,7 @@ def _story(model, lines, ends, observations, preferences, orientation, sources):
         title = titles[story["hook"]] if titles else story["hook"].strip()
     if not titles:
         reference = " ".join(lines) if lines else str(observations.get("visual", {}).get("summary", ""))
-        if quantities(title) - quantities(reference) or "guarantee" in signals_in(title):
+        if stated(title) - supported(reference) or "guarantee" in signals_in(title):
             raise RuntimeError("El gancho agrega una cifra o garantía. Revisá la apertura con la voz original.")
     if not _can_open(title) or not story["summary"].strip():
         raise RuntimeError("El modelo no produjo un título o resumen completo. Revisá el material y el propósito del video.")

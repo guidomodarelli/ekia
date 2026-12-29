@@ -77,11 +77,34 @@ El proceso recibe un objeto con `script` (guion normalizado), `openings` (orden 
 
 El informe puede sumar `reading`, con `decision` (`pending`, `blocked`, `replan`, `rewrite`, `candidate` o `priority`), `score` de 0 a 10 o `null` y `critique` con la lectura, o `null` si nadie leyó la versión.
 
+#### Qué se podría recortar
+
+Al guardar, el kit señala tramos que quizás no aportan. Cada señal cita la frase y dice por qué, cuánto demora la respuesta en cada apertura y qué probar en su lugar. Aparece en el comando, en `signals` del informe con `--check` y en Guiones, como una marca bajo la frase que abre el detalle al tocarla. Si la frase cambia, la señal desaparece. La comparación entre dos aperturas se va si cambia cualquiera de las dos. Si se deshace el cambio, vuelve.
+
+| Señal | Cuándo aparece |
+| --- | --- |
+| `filler.greeting` | Un saludo antes de dar un motivo para quedarse |
+| `filler.delay` | Dos o más giros que hablan del video o piden atención, sin un dato ni un límite necesario |
+| `filler.repetition` | Una frase que repite otra. Una respuesta, un cambio de opinión u otra cifra no cuentan |
+| `filler.concepts` | Cinco cosas o más nombradas en la misma frase |
+| `filler.variant` | Dos aperturas que dicen casi lo mismo |
+
+Son sugerencias y nunca impiden guardar. Los tiempos se estiman con el ritmo de la persona, y que alguien se vaya ahí es una hipótesis. La duración sola no genera una señal. Una pausa, algo para leer, un límite o la preparación de un chiste se conservan. Para explicar un tramo, agregá en `decisions` de la revisión su lugar y su código, por ejemplo `{"G1 filler.greeting": "Es el saludo con el que siempre aparece el personaje."}`. Vale solo para ese lugar y esa señal. También alcanza con que la lectura independiente diga en `map` qué aporta ese pasaje.
+
 #### Dictamen de cada versión
 
 Una versión es una apertura con el desarrollo y el cierre elegidos. Al guardar con `--review` una lectura terminada, el kit adjunta el dictamen a cada apertura. A Reloop llegan solo la decisión, la nota, la mejor apertura, el ritmo y dos huellas, la del informe (que ata perfil, público e intención) y la de la evidencia. Los motivos, las fuentes y las notas quedan en la carpeta de trabajo.
 
 Al abrir el guion, cada apertura muestra si es una versión aprobada o un borrador, con su nota y la versión del historial que se leyó. Una nota alta nunca aprueba por sí sola. Si cambian la apertura, el desarrollo, el cierre, las tomas, la intención, el formato o el pedido final, esa versión vuelve a ser un borrador que nadie leyó. El dictamen anterior se conserva y nunca se renueva solo. Cambiar el título o el estado no lo afecta. La huella de otra apertura o de otra versión se rechaza. Si alguien edita el guion justo después de guardarlo, el kit avisa que quedó sin dictamen.
+
+#### Primeros segundos de cada apertura
+
+`preproduction.py opening <id>` muestra qué se oye y qué se ve al segundo 1, 3 y 6 de cada apertura y cuándo aparece su propuesta. No modifica el guion.
+
+- **Propuesta.** Es la frase exacta que le da a quien mira un motivo para seguir. Indicala con `--value "…"`, una por apertura. Al guardar con `--review`, el kit usa la que marcó la revisión en `trigger` y muestra su segundo.
+- **Reloj.** Sin otra opción se estima con tu ritmo, sin pausas, y cada tiempo lleva «≈». Con `--take toma.mov` (o su `.words.json`) se mide la voz grabada desde la primera palabra de esa apertura. Si la toma dice otra cosa, lo avisa y no estima en su lugar.
+- **Imagen.** Sale siempre del guion. Contrastala con lo que quedó en pantalla.
+- **Largo.** Cuenta cuándo aparece la propuesta. Una apertura larga que la da en el primer segundo no recibe un aviso por su cantidad de palabras.
 
 El campo `segundos` es opcional. Si lo omitís, un guion nuevo queda con duración libre y `save --id` conserva la referencia del guion que reemplazás. Usá `"segundos": 0` para quitarla. Con duración libre se estiman los tiempos sin avisos de desvío.
 
@@ -99,7 +122,7 @@ Al medir el ritmo, `preproduction.py pace` traduce los rangos de 30 y 60 s a pal
 
 Si una versión queda afuera, el aviso indica la diferencia con el extremo más cercano antes de redondear la duración. Para una referencia de 60 s, una versión de 49 s queda 1 s por debajo y una de 71 s queda 1 s por encima. Probá la lectura en voz alta y conservá el ritmo natural. Si la persona pidió un máximo, un mínimo o una duración exacta, respetá ese pedido.
 
-El control avisa si detecta un hueco de plantilla como `[resultado]` en una apertura. Para vender revisa si se habla a quien mira en los primeros tres segundos, el beneficio, la prueba, las cifras, las garantías y la acción. Una repetición o un término técnico pueden ser deliberados. Estos avisos orientan la revisión y permiten guardar el guion.
+Una cifra se reconoce igual en dígitos o en palabras. «30 minutos», «treinta minutos» y «media hora» piden el mismo respaldo, y el aviso muestra el texto del guion. «Un auto», «A3» y las horas del día no cuentan como cifras. El control avisa si detecta un hueco de plantilla como `[resultado]` en una apertura. Para vender revisa si se habla a quien mira en los primeros tres segundos, el beneficio, la prueba, las cifras, las garantías y la acción. Una repetición o un término técnico pueden ser deliberados. Estos avisos orientan la revisión y permiten guardar el guion.
 
 Al editar con audiencia y voz, el modelo local clasifica el papel de las frases en una muestra de hasta 40. Solo puede seleccionar funciones. Las citas y tiempos se extraen del material. Una cita identificada como ejemplo indica qué mirar, sin certificar la afirmación. El resto del corte sigue pasando por los controles de texto. Los avisos `story.*` indican el segundo real. Se conserva el análisis original en `narrative.json` dentro de la carpeta de trabajo y el final en `direction.narrative` del informe. Al cambiar el texto o el público en un borrador, se recalculan los avisos y se descartan las clasificaciones obsoletas. La revisión automática no reescribe el audio.
 
