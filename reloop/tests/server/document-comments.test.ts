@@ -90,9 +90,23 @@ describe("a comment about some words", () => {
     expect(mine!.replies).toMatchObject([{ author: "claude", text: "Lo miro." }]);
     expect(claude).toMatchObject({ author: "claude", field: "hook-1" });
     expect(await read(id)).toMatchObject({ partes: before.partes, ganchos: before.ganchos });
-    // the same one sent twice stays once
+    // the same one sent twice stays once, also when its words changed before the retry
+    await ok("POST", scriptPath(id), { gancho: "¿Cuál de las dos sirve?" });
     await ok("POST", `${pathOf(id)}/comments`, own, asClaude);
     expect(await commentsOf(id)).toHaveLength(2);
+  });
+
+  it("stops at two hundred per document, and a retry of one of them still answers", async () => {
+    const id = await newScript();
+    const place = await chosen(id, "body-1", BODY[0]!, "planillas");
+    const send = (commentId: string) =>
+      reloop.json("POST", `${pathOf(id)}/comments`, { json: { id: commentId, text: "Hola", ...place } });
+    const ids = Array.from({ length: 200 }, newId);
+    for (const one of ids) await send(one);
+    expect(await commentsOf(id)).toHaveLength(200);
+    expect((await send(newId()))[0]).toBe(409);
+    expect((await send(ids[0]!))[0]).toBe(200);
+    expect(await commentsOf(id)).toHaveLength(200);
   });
 
   it("is refused without words, without a text, too long or about what is not there", async () => {
@@ -221,6 +235,17 @@ describe("a batch of comments", () => {
     expect(byId(after, first).resolved).toBeUndefined();
     expect(byId(after, shorter)).toMatchObject({ field: "body-2" });
     expect(byId(after, shorter).resolved).toBeUndefined();
+  });
+
+  it("keeps the one the person resolved by hand, also when its change goes in and out", async () => {
+    const { id, first, message, resolve, leave } = await batch();
+    const proposal = await proposalOf(id, await answer(id, message, { resolve, leave }));
+    await ok("PUT", `${pathOf(id)}/comments/${first}`, { resolved: true });
+    const byHand = byId(await commentsOf(id), first).resolved;
+    await apply(id, { candidate: proposal.id });
+    expect(byId(await commentsOf(id), first).resolved).toEqual(byHand);
+    await apply(id, { revision: 1 });
+    expect(byId(await commentsOf(id), first).resolved).toEqual(byHand);
   });
 
   it("leaves alone the phrase that changed meanwhile and goes on with the others", async () => {
