@@ -87,7 +87,8 @@ export interface ScriptCut {
 
 const wordsOf = (text: string) =>
   text
-    .replace(/<[^>]*>|&(?:amp|lt|gt|quot|#39|nbsp);/g, " ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, " ")
     .toLocaleLowerCase("es")
     .normalize("NFD")
     .replace(/\p{M}/gu, "")

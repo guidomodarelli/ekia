@@ -202,6 +202,10 @@ it("numbers read before the forecast show that it came afterwards, without touch
     expect(shown, `ERROR: ${capturedAt} se rotuló mal. ${guide}`).toEqual({ ...saved, retrospective: afterwards });
     const kept = await (await server.bucket.get(`forecasts/${vid}.json`))!.json<Forecast[]>();
     expect(kept).toEqual([saved]);
+    // the day was a mistake: once it is corrected, the forecast is what it was
+    const fixed = { revision: 1, corrects: 1, values: { views: 9, capturedAt: day(0) } };
+    expect((await server.json("PUT", "/api/outcomes/" + vid, { json: fixed }))[0]).toBe(200);
+    expect((await read(vid)).history, `ERROR: una fecha ya corregida cambia la previsión. ${guide}`).toEqual([saved]);
   }
 });
 
@@ -218,6 +222,7 @@ it("goes away with its video, and one in the trash is not listed", async () => {
 
 it.each([
   ["una sola, con marcas y sin tildes", "cual es la ultima planilla, mirá", HOOKS, 1],
+  ["con signos escapados", "Una planilla algo más", ["Una <em>plani</em>lla &amp; algo"], 1],
   ["dos tomas seguidas", "Hay dos planillas iguales. Abriste la planilla vieja.", HOOKS, null],
   ["dos que empiezan igual", "Hay dos planillas iguales hoy", ["Hay dos planillas", "Hay dos planillas iguales"], null],
   ["ninguna", "Hola", HOOKS, null],

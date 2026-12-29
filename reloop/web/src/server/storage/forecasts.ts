@@ -11,6 +11,7 @@ import {
   type ForecastVersion,
   type ScriptCut,
 } from "../../comun/forecasts.ts";
+import { replaces } from "../../comun/outcomes.ts";
 import { tooLong } from "../../comun/length-limits.ts";
 import type { Publication } from "../../comun/production/catalog.ts";
 import type { Bindings } from "../env.ts";
@@ -50,7 +51,9 @@ const dayIsOver = (day: string) => Date.parse(day) + 36 * 3_600_000;
  */
 export async function readForecasts(env: Bindings, vid: string): Promise<Forecasts> {
   const [stored, { published, known, results }] = await Promise.all([historyOf(env, vid), publicationOf(env, vid)]);
-  const days = results.flatMap(({ values }) => (values.capturedAt ? [dayIsOver(values.capturedAt)] : []));
+  // a day written by mistake and corrected afterwards says nothing
+  const standing = results.filter((item) => !results.some((later) => replaces(later, item)));
+  const days = standing.flatMap(({ values }) => (values.capturedAt ? [dayIsOver(values.capturedAt)] : []));
   const firstRead = Math.min(...days);
   const history = stored.map((item) => ({
     ...item,
