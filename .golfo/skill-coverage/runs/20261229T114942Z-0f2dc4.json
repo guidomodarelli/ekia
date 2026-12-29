@@ -1,0 +1,133 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/editorial-moments",
+    "commit": "aa10540e03d2f0f9b2049cf15a3244ca6d93820a",
+    "fingerprint": "sha256:91030d281f87994c1679c80bb98eace330dc58cc6eccd5f107d73480648f065f",
+    "uncommittedFiles": [],
+    "fileCount": 181,
+    "inputCount": 192
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T11:49:42.335Z",
+      "source": "attested",
+      "summary": "Mapa frase por frase: lectura bajo demanda con carga, error con reintento, sin previsión, sin transcripción y archivo cambiado; dos series que se ocultan por separado y tabla equivalente con teclado; sin mutaciones nuevas."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/attention-map.test.tsx tests/server/moments.test.ts",
+      "durationMs": 2805,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "b9e0946e24cd41f652624b7c78a9a03f2a296e63ed49ad20dcc8e59755a359d0",
+      "recordedAt": "2026-12-29T11:49:45.205Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T11:49:45.268Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [
+    "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
+  ],
+  "recordedAt": "2026-12-29T11:49:45.383Z",
+  "result": "partial",
+  "runId": "20261229T114942Z-0f2dc4",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "previous run was partial and there is no verified coverage: only a full analysis can accredit the unit"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/outcomes/attention-map.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/forecast-section.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-view.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/retention-curve.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/forecasts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/moments.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/forecasts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/preproduction.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/forecasts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/speaking-pace.ts#*",
+        "reason": "code added"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis",
+      "whole unit video.outcomes"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Mapa frase por frase: lectura bajo demanda con carga, error con reintento, sin previsión, sin transcripción y archivo cambiado; dos series que se ocultan por separado y tabla equivalente con teclado; sin mutaciones nuevas.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T11:49:42.261Z",
+  "unitId": "video.outcomes"
+}

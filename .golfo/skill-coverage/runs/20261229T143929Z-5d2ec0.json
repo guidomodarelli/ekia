@@ -1,0 +1,222 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/editorial-moments",
+    "commit": "7b41c7b2fbb41661d02285b4d5e1f22737d78a3a",
+    "fingerprint": "sha256:840ce8eefb2df776f1e514ec05a6d5a5b519c039e67c6e80ecf15933bba5ea8f",
+    "uncommittedFiles": [],
+    "fileCount": 185,
+    "inputCount": 196
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T14:39:29.602Z",
+      "source": "attested",
+      "summary": "Con «Frase por frase» cada frase del guion se ubica en su segundo real, junto al riesgo previsto y la retención medida. Un video sin medir o con otro corte no muestra números ajenos."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/attention-map.test.tsx tests/server/moments.test.ts tests/app/outcome-capture.test.tsx",
+      "durationMs": 9131,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "496afad23b0b868a0cf185f1a981848ceb74585d98d8629b925190410a61bbe2",
+      "recordedAt": "2026-12-29T14:39:38.799Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T14:39:38.862Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T14:39:38.981Z",
+  "result": "verified",
+  "runId": "20261229T143929Z-5d2ec0",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "25 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/scripts.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/attention-map.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/forecast-section.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-form.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-view.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-text.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-view.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-chat.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/document-selection.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/forecasts.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/moments.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/protections.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/revisions.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/forecasts.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/history.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/ideas.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/script-chat.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/watch.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/document-chat.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/forecasts.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/ideas.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/proposals.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/protections.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/revisions.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/api/queries/scripts.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/app/components/outcomes/attention-map.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/components/outcomes/forecast-section.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/components/outcomes/outcome-dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/components/outcomes/outcome-form.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/components/outcomes/outcome-view.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/script-text.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/script-view.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/document-chat.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/document-selection.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/forecasts.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/moments.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/protections.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/comun/revisions.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/server/routes/forecasts.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/routes/history.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/routes/ideas.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/routes/script-chat.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/routes/watch.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/storage/document-chat.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/storage/forecasts.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/storage/ideas.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/storage/proposals.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/storage/protections.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+      "reloop/web/src/server/storage/revisions.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "b27c2a155455a418",
+      "references/action-catalog.md": "559f6001b563cbca",
+      "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+      "references/framework-primitives.md": "16fc928cc9cc1f3c",
+      "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+      "references/optimistic-decision.md": "62c41b62a67ed97a"
+    },
+    "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+    "name": "optimistic-action-mutations",
+    "version": "1.3.0"
+  },
+  "summary": "Con «Frase por frase» cada frase del guion se ubica en su segundo real, junto al riesgo previsto y la retención medida. Un video sin medir o con otro corte no muestra números ajenos.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T14:39:29.534Z",
+  "unitId": "video.outcomes"
+}

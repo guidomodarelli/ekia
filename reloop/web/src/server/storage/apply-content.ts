@@ -11,6 +11,8 @@ import { visibleText } from "./document-text.ts";
 import { MAX_BODY_LENGTH, type Idea } from "./ideas.ts";
 import type { IdeaLink } from "./idea-links.ts";
 import { MAX_POST_DESCRIPTION_LENGTH, replaceScriptContent, type Script } from "./preproduction.ts";
+import { boardWithContent, cleanDirection } from "./scenes.ts";
+import type { SceneBoard } from "../../comun/scenes.ts";
 
 /** What is still there, to leave out the references to what was deleted. */
 export interface Alive {
@@ -22,6 +24,8 @@ const CHOOSE_PLACE = "Cambió el orden del documento. Elegí dónde va cada fras
 
 /** Parts of two versions can go over the longest text together. @throws a 400 then, also in the preview. */
 function withinLimits(kind: DocumentKind, content: RevisionContent): RevisionContent {
+  // a part of a proposal can name a scene or a datum that the rest does not have
+  if (kind === "scenes") return { ...cleanDirection(content) };
   const [length, limit] =
     kind === "ideas"
       ? [String(content.body ?? "").length, MAX_BODY_LENGTH]
@@ -85,6 +89,7 @@ export function ideaWithContent(idea: Idea, content: RevisionContent, now: strin
 
 /** Leaves out the references to what is not there any more and says which ones. */
 export function settleReferences(kind: DocumentKind, id: string, content: RevisionContent, alive: Alive): ApplyPreview {
+  if (kind === "scenes") return { content, lost: [] };
   if (kind === "ideas") {
     const links = (content.links as IdeaLink[] | undefined) ?? [];
     const kept = links.filter((link) => link.id !== id && alive.ideas.has(link.id));
@@ -108,7 +113,7 @@ export function settleReferences(kind: DocumentKind, id: string, content: Revisi
 }
 
 /** The live document with the content of a preview. */
-export const documentWithContent = <Doc extends Idea | Script>(
+export const documentWithContent = <Doc extends Idea | Script | SceneBoard>(
   kind: DocumentKind,
   document: Doc,
   content: RevisionContent,
@@ -116,4 +121,6 @@ export const documentWithContent = <Doc extends Idea | Script>(
 ): Doc =>
   (kind === "ideas"
     ? ideaWithContent(document as Idea, content, now)
-    : replaceScriptContent(document as Script, content)) as Doc;
+    : kind === "scenes"
+      ? boardWithContent(document as SceneBoard, content)
+      : replaceScriptContent(document as Script, content)) as Doc;
