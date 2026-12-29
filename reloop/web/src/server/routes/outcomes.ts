@@ -6,6 +6,7 @@ import { fail, jsonBody, objectOrNull, sendJson } from "../http.ts";
 import { requireOwner, videoIdParam } from "../middleware.ts";
 import { findJob } from "../production/job-store.ts";
 import { isProductionId } from "../production/workspace.ts";
+import { readReference } from "../storage/references.ts";
 import { appendResult, measuredVideos, readResults } from "../storage/outcomes.ts";
 import { readCapture, storeCapture } from "../storage/outcome-captures.ts";
 import { getMeta } from "../storage/video-meta.ts";
@@ -33,6 +34,7 @@ export const outcomeRoutes = new Hono<ReloopEnv>()
       "cache-control": "private, max-age=300",
     });
   })
+  .get("/api/outcomes/:vid/reference", async (c) => sendJson(c, await readReference(c.env, videoIdParam(c))))
   .get(path, async (c) => {
     const vid = videoIdParam(c);
     const history = await readResults(c.env, vid);
