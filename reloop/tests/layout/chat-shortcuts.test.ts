@@ -79,6 +79,36 @@ async function answerWithOptions(page: Page, id: string): Promise<void> {
 describe.each(Object.entries(BROWSERS))("Los atajos y comandos en %s", (name, engine) => {
   const tag = name === "chromium" ? "0" : "1";
 
+  it.each([320, 375])("el botón de Faro deja tocar el borde de /criticar a %i px", async (width) => {
+    const browser = await engine.launch();
+    try {
+      const page = await openScript(browser, `20261229-4${tag}1${width}`, {
+        ...PHONE,
+        viewport: { width, height: 812 },
+      });
+      await boxOf(page).fill("/");
+      const option = commandsOf(page).getByRole("option", { name: "/criticar" });
+      await option.waitFor();
+      await expect
+        .poll(
+          () =>
+            option.evaluate((item) => {
+              const box = item.getBoundingClientRect();
+              return [0.25, 0.5, 0.75].every((at) =>
+                item.contains(document.elementFromPoint(box.right - 8, box.top + at * box.height)),
+              );
+            }),
+          { message: issue },
+        )
+        .toBe(true);
+      const box = (await option.boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width - 8, box.y + box.height / 2);
+      await modeIs(page, "Criticar");
+    } finally {
+      await browser.close();
+    }
+  });
+
   it("todo el recorrido con el teclado: elegir, pedir, ver las opciones y volver con el borrador", async () => {
     const browser = await engine.launch();
     try {

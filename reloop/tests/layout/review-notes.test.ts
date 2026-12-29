@@ -278,12 +278,13 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
         return route.abort();
       });
       await change.press("Enter");
-      await chatOf(page).getByRole("alert").waitFor();
+      const failure = chatOf(page).getByRole("alert").filter({ hasText: "No se pudo confirmar el envío" });
+      await failure.waitFor();
       await expect.poll(async () => (await messagesOf(page, id)).length, { message: issue }).toBe(1);
       await change.press("Enter");
       await expect.poll(() => tried.length, { message: issue }).toBe(2);
       expect(tried[1], `${issue}`).toBe(tried[0]);
-      await chatOf(page).getByRole("alert").waitFor({ state: "detached" });
+      await failure.waitFor({ state: "detached" });
       const [asked, ...others] = await messagesOf(page, id);
       expect(others, `${issue}`).toEqual([]);
       expect(asked, `${issue}`).toMatchObject({

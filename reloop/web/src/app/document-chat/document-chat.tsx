@@ -135,7 +135,7 @@ export interface ChatActions {
 type Pending = "send" | "cancel" | "again" | "protect" | "comment" | null;
 
 const FAILURES: Record<Exclude<Pending, null>, string> = {
-  send: "No se pudo mandar el mensaje",
+  send: "No se pudo confirmar el envío",
   cancel: "No se pudo cancelar",
   again: "No se pudo volver a pedir",
   protect: "No se pudo proteger",
@@ -701,7 +701,7 @@ export function DocumentChat({
               {draft.unfolded ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden className="max-[420px]:hidden" />}
             </Button>
           ) : null}
-          <span aria-hidden className="shrink-0" {...{ [SEAT_ATTRIBUTE]: "" }} />
+          <span aria-hidden className="shrink-0" {...{ [SEAT_ATTRIBUTE]: command ? undefined : "" }} />
           {onClose ? (
             <IconButton label="Cerrar el chat" size="icon-sm" icon={<X className="size-4" />} onClick={onClose} />
           ) : null}
@@ -748,7 +748,7 @@ export function DocumentChat({
             </p>
             <Button variant="link" size="sm" className="px-0" onClick={actions.refresh}>
               <RotateCcw aria-hidden />
-              Volver a intentar
+              Actualizar conversación
             </Button>
           </div>
         ) : null}

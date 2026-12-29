@@ -191,7 +191,7 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
           .poll(() => alert.innerText({ timeout: 1200 }), { message: mixed })
           .toContain("La conversación puede estar desactualizada");
         await page.unroute(path);
-        await alert.getByRole("button", { name: "Volver a intentar" }).press("Enter");
+        await alert.getByRole("button", { name: "Actualizar conversación" }).press("Enter");
         await alert.waitFor({ state: "hidden" });
         await keepsFirst();
         await page.reload();
@@ -457,7 +457,7 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       await send(page);
       await chatOf(page)
         .getByRole("alert")
-        .getByText(/No se pudo mandar el mensaje/)
+        .getByText(/No se pudo confirmar el envío/)
         .waitFor();
       expect(await boxOf(page).inputValue(), `${resent}`).toBe("Un solo mensaje");
       await boxOf(page).fill("Un solo mensaje");

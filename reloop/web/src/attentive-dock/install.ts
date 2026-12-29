@@ -149,7 +149,7 @@ const COVERED_SHARE = 0.15;
 
 /** What counts as a control of the page: what the person taps or types in. */
 const PAGE_CONTROLS =
-  "a[href],button,input,select,textarea,label,summary,[contenteditable=true],[data-script-phrase],[role=button],[role=switch],[tabindex]:not([tabindex='-1'])";
+  "a[href],button,input,select,textarea,label,summary,[contenteditable=true],[data-script-phrase],[role=button],[role=switch],[role=option],[tabindex]:not([tabindex='-1'])";
 
 /**
  * Whether the closed button, at this size, covers a control of the page where it is now: a control whose box overlaps
@@ -177,7 +177,7 @@ function coversControlsAt(doc: Document, dock: AttentiveDock, size: DockSize): b
       // Even a small overlap hides the native menu arrow or the selected option or the insertion point on a wide editing field.
       // The page's main action (the default Button) is read whole too: «Comentar en 00:12».
       const keptWhole = control.matches(
-        'input,select,textarea,button[aria-pressed],[data-variant="default"],[role="combobox"],[contenteditable="true"],[data-script-phrase]',
+        'input,select,textarea,button[aria-pressed],[data-variant="default"],[role="combobox"],[role="option"],[contenteditable="true"],[data-script-phrase]',
       );
       if (!keptWhole && scrolls && !staysWhenScrolling(doc, control)) {
         const coveredShare = ((right - left) * (bottom - top)) / (box.width * box.height);
