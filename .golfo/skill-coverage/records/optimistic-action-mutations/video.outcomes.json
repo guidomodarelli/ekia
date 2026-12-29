@@ -6,10 +6,10 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/outcome-origins",
-      "commit": "d9fba9f07804d419bfb19268080ebf1c60c8015b",
+      "branch": "feature/editorial-moments",
+      "commit": "aa10540e03d2f0f9b2049cf15a3244ca6d93820a",
       "files": {
-        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "f41c0ffb610cc906",
+        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "ae10d087b93d09fc",
         "reloop/web/src/ui/dialog.tsx": "48ac5dbdf879d1de",
         "reloop/web/src/comun/outcomes.ts": "b856a5da0cdaa37d",
         "reloop/web/src/app/lib/local-day.ts": "47e8c0f3a4ed9060",
@@ -23,9 +23,10 @@
         "reloop/web/src/app/lib/device.ts": "b44779ab34a019e9",
         "reloop/web/src/app/routes/production/job-panel.tsx": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx": "f3cfedf4944d55fb",
-        "reloop/web/src/app/components/outcomes/forecast-section.tsx": "b84c625c3e6fb81b",
+        "reloop/web/src/app/components/outcomes/forecast-section.tsx": "1b0b2bf4515cf524",
+        "reloop/web/src/app/components/outcomes/attention-map.tsx": "e4a45ebb61be1b93",
         "reloop/web/src/app/components/outcomes/outcome-form.tsx": "ce14ee887bd53a65",
-        "reloop/web/src/app/components/outcomes/outcome-view.tsx": "00eece4ef7a6caa0",
+        "reloop/web/src/app/components/outcomes/outcome-view.tsx": "fc2d9462f572891d",
         "reloop/web/src/app/components/outcomes/reference-section.tsx": "fad082e0f46699bf",
         "reloop/web/src/ui/tooltip.tsx": "18f8031f1daae8b7",
         "reloop/web/src/ui/reui/dialog.tsx": "bdfaca997185d511",
@@ -47,13 +48,15 @@
         "reloop/web/src/app/lib/share.ts": "5bbe1b67e101521e",
         "reloop/web/src/app/routes/production/data.ts": "9c694b66d04527ba",
         "reloop/web/src/ui/file-drop-zone.tsx": "04a3a6c42af3cedc",
-        "reloop/web/src/comun/forecasts.ts": "896d79eac629df67",
+        "reloop/web/src/comun/forecasts.ts": "91e765cf632e1114",
         "reloop/web/src/app/api/queries/scripts.ts": "4f983b90fbd5b39a",
         "reloop/web/src/app/routes/preproduction/script-text.ts": "81d0fdda1ffffb22",
         "reloop/web/src/app/routes/preproduction/script-view.ts": "6b744e48d99e70d4",
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx": "6ea65eaf9d2751e7",
+        "reloop/web/src/comun/moments.ts": "c465761e6fc69478",
+        "reloop/web/src/app/routes/preproduction/reading-notes.ts": "0a600e01a061b222",
         "reloop/web/src/app/components/outcomes/outcome-number.ts": "71b286257b5cb49b",
-        "reloop/web/src/app/components/outcomes/retention-curve.tsx": "3d628fc6daf2d0ce",
+        "reloop/web/src/app/components/outcomes/retention-curve.tsx": "1a2b7dd97e323dd5",
         "reloop/web/src/comun/references.ts": "183030538e12cc61",
         "reloop/web/src/app/routes/preproduction/script-intent-model.ts": "0bd6da31cc3c0d38",
         "reloop/web/src/ui/reui/tooltip.tsx": "7a416adccffab621",
@@ -66,11 +69,11 @@
         "reloop/web/src/server/routes/history.ts": "b50f8deaabc5d764",
         "reloop/web/src/server/routes/ideas.ts": "5b2b2b939585fa19",
         "reloop/web/src/server/routes/library.ts": "4c6ea4ec288329c3",
-        "reloop/web/src/server/routes/forecasts.ts": "0620cbf9a88a8ac7",
+        "reloop/web/src/server/routes/forecasts.ts": "e9c0749eb2d92d59",
         "reloop/web/src/server/routes/outcomes.ts": "47daf36606b7b2d2",
         "reloop/web/src/server/routes/pages.ts": "1500a495a9008e06",
         "reloop/web/src/server/routes/pauses.ts": "6cb9bf2b63440e75",
-        "reloop/web/src/server/routes/preproduction.ts": "aa622c522375bfbd",
+        "reloop/web/src/server/routes/preproduction.ts": "d31037a36c1b00cf",
         "reloop/web/src/server/routes/script-chat.ts": "3ffa09b131bb62f2",
         "reloop/web/src/server/routes/production.ts": "ca4c98b5af548eba",
         "reloop/web/src/server/routes/recording.ts": "6ff1fd766789d91d",
@@ -105,7 +108,6 @@
         "reloop/web/src/server/storage/short-text.ts": "f518824457a4361c",
         "reloop/web/src/app/routes/preproduction/preproduction-constants.ts": "2d8db5bd984ec563",
         "reloop/web/src/app/routes/preproduction/script-panel-model.ts": "defa96039a566f57",
-        "reloop/web/src/app/routes/preproduction/reading-notes.ts": "0a600e01a061b222",
         "reloop/web/src/server/storage/script-intent.ts": "3fbacc13b75fef9f",
         "reloop/web/src/ui/choice-menu.tsx": "9355358c3a89521d",
         "reloop/web/src/server/session.ts": "c611de0a2e3b61e6",
@@ -129,7 +131,7 @@
         "reloop/web/src/server/storage/document-chat.ts": "c9d1ce497ce7485b",
         "reloop/web/src/server/storage/watch-state.ts": "5df2ef4da89ad9c1",
         "reloop/web/src/server/storage/folders.ts": "fe1c0a6bb35b320b",
-        "reloop/web/src/server/storage/forecasts.ts": "320d70b3d6628549",
+        "reloop/web/src/server/storage/forecasts.ts": "b21253282337c339",
         "reloop/web/src/server/production/job-store.ts": "16f9e377e751f6bc",
         "reloop/web/src/server/production/workspace.ts": "b37fae6edfae5680",
         "reloop/web/src/server/storage/references.ts": "ed50510bd74eeca2",
@@ -140,6 +142,7 @@
         "reloop/web/src/server/storage/script-files.ts": "0fc41cdf691b9f1f",
         "reloop/web/src/server/storage/script-verdicts.ts": "525eab6692703189",
         "reloop/web/src/comun/script-signals.ts": "afd622e8670300bb",
+        "reloop/web/src/server/storage/speaking-pace.ts": "586563351508fab8",
         "reloop/web/src/server/storage/script-signals.ts": "979ab83582138821",
         "reloop/web/src/server/production/catalog.ts": "311bc3048653adc9",
         "reloop/web/src/server/production/publications.ts": "bdabed3701a63316",
@@ -188,9 +191,9 @@
         "reloop/web/src/attentive-dock/view.ts": "87fd29f3c89d8990",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:fa7d514a152a38727a8739abf31ed8d10cad7d6fe7d8874835ff43341c0c136c",
+      "fingerprint": "sha256:91030d281f87994c1679c80bb98eace330dc58cc6eccd5f107d73480648f065f",
       "inputs": {
-        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "f41c0ffb610cc906",
+        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "ae10d087b93d09fc",
         "pkg:lucide-react": "c9f8c585b62b74c0",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
@@ -210,9 +213,10 @@
         "reloop/web/src/app/lib/device.ts#*": "b44779ab34a019e9",
         "reloop/web/src/app/routes/production/job-panel.tsx#*": "3060e1b83a2ba689",
         "reloop/web/src/app/components/outcomes/outcome-capture.tsx#*": "f3cfedf4944d55fb",
-        "reloop/web/src/app/components/outcomes/forecast-section.tsx#*": "b84c625c3e6fb81b",
+        "reloop/web/src/app/components/outcomes/forecast-section.tsx#*": "1b0b2bf4515cf524",
+        "reloop/web/src/app/components/outcomes/attention-map.tsx#*": "e4a45ebb61be1b93",
         "reloop/web/src/app/components/outcomes/outcome-form.tsx#*": "ce14ee887bd53a65",
-        "reloop/web/src/app/components/outcomes/outcome-view.tsx#*": "00eece4ef7a6caa0",
+        "reloop/web/src/app/components/outcomes/outcome-view.tsx#*": "fc2d9462f572891d",
         "reloop/web/src/app/components/outcomes/reference-section.tsx#*": "fad082e0f46699bf",
         "reloop/web/src/ui/tooltip.tsx#*": "18f8031f1daae8b7",
         "reloop/web/src/ui/reui/dialog.tsx#*": "bdfaca997185d511",
@@ -237,13 +241,15 @@
         "reloop/web/src/app/lib/share.ts#*": "5bbe1b67e101521e",
         "reloop/web/src/app/routes/production/data.ts#*": "9c694b66d04527ba",
         "reloop/web/src/ui/file-drop-zone.tsx#*": "04a3a6c42af3cedc",
-        "reloop/web/src/comun/forecasts.ts#*": "896d79eac629df67",
+        "reloop/web/src/comun/forecasts.ts#*": "91e765cf632e1114",
         "reloop/web/src/app/api/queries/scripts.ts#*": "4f983b90fbd5b39a",
         "reloop/web/src/app/routes/preproduction/script-text.ts#*": "81d0fdda1ffffb22",
         "reloop/web/src/app/routes/preproduction/script-view.ts#*": "6b744e48d99e70d4",
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*": "6ea65eaf9d2751e7",
+        "reloop/web/src/comun/moments.ts#*": "c465761e6fc69478",
+        "reloop/web/src/app/routes/preproduction/reading-notes.ts#*": "0a600e01a061b222",
         "reloop/web/src/app/components/outcomes/outcome-number.ts#*": "71b286257b5cb49b",
-        "reloop/web/src/app/components/outcomes/retention-curve.tsx#*": "3d628fc6daf2d0ce",
+        "reloop/web/src/app/components/outcomes/retention-curve.tsx#*": "1a2b7dd97e323dd5",
         "reloop/web/src/comun/references.ts#*": "183030538e12cc61",
         "reloop/web/src/app/routes/preproduction/script-intent-model.ts#*": "0bd6da31cc3c0d38",
         "reloop/web/src/ui/reui/tooltip.tsx#*": "7a416adccffab621",
@@ -257,11 +263,11 @@
         "reloop/web/src/server/routes/history.ts#*": "b50f8deaabc5d764",
         "reloop/web/src/server/routes/ideas.ts#*": "5b2b2b939585fa19",
         "reloop/web/src/server/routes/library.ts#*": "4c6ea4ec288329c3",
-        "reloop/web/src/server/routes/forecasts.ts#*": "0620cbf9a88a8ac7",
+        "reloop/web/src/server/routes/forecasts.ts#*": "e9c0749eb2d92d59",
         "reloop/web/src/server/routes/outcomes.ts#*": "47daf36606b7b2d2",
         "reloop/web/src/server/routes/pages.ts#*": "1500a495a9008e06",
         "reloop/web/src/server/routes/pauses.ts#*": "6cb9bf2b63440e75",
-        "reloop/web/src/server/routes/preproduction.ts#*": "aa622c522375bfbd",
+        "reloop/web/src/server/routes/preproduction.ts#*": "d31037a36c1b00cf",
         "reloop/web/src/server/routes/script-chat.ts#*": "3ffa09b131bb62f2",
         "reloop/web/src/server/routes/production.ts#*": "ca4c98b5af548eba",
         "reloop/web/src/server/routes/recording.ts#*": "6ff1fd766789d91d",
@@ -297,7 +303,6 @@
         "reloop/web/src/server/storage/short-text.ts#*": "f518824457a4361c",
         "reloop/web/src/app/routes/preproduction/preproduction-constants.ts#*": "2d8db5bd984ec563",
         "reloop/web/src/app/routes/preproduction/script-panel-model.ts#*": "defa96039a566f57",
-        "reloop/web/src/app/routes/preproduction/reading-notes.ts#*": "0a600e01a061b222",
         "reloop/web/src/server/storage/script-intent.ts#*": "3fbacc13b75fef9f",
         "reloop/web/src/ui/choice-menu.tsx#*": "9355358c3a89521d",
         "reloop/web/src/server/session.ts#*": "c611de0a2e3b61e6",
@@ -321,7 +326,7 @@
         "reloop/web/src/server/storage/document-chat.ts#*": "c9d1ce497ce7485b",
         "reloop/web/src/server/storage/watch-state.ts#*": "5df2ef4da89ad9c1",
         "reloop/web/src/server/storage/folders.ts#*": "fe1c0a6bb35b320b",
-        "reloop/web/src/server/storage/forecasts.ts#*": "320d70b3d6628549",
+        "reloop/web/src/server/storage/forecasts.ts#*": "b21253282337c339",
         "reloop/web/src/server/production/job-store.ts#*": "16f9e377e751f6bc",
         "reloop/web/src/server/production/workspace.ts#*": "b37fae6edfae5680",
         "reloop/web/src/server/storage/references.ts#*": "ed50510bd74eeca2",
@@ -332,6 +337,7 @@
         "reloop/web/src/server/storage/script-files.ts#*": "0fc41cdf691b9f1f",
         "reloop/web/src/server/storage/script-verdicts.ts#*": "525eab6692703189",
         "reloop/web/src/comun/script-signals.ts#*": "afd622e8670300bb",
+        "reloop/web/src/server/storage/speaking-pace.ts#*": "586563351508fab8",
         "reloop/web/src/server/storage/script-signals.ts#*": "979ab83582138821",
         "reloop/web/src/server/production/catalog.ts#*": "311bc3048653adc9",
         "reloop/web/src/server/production/publications.ts#*": "bdabed3701a63316",
@@ -387,25 +393,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T10:39:45.740Z",
+        "recordedAt": "2026-12-29T11:49:45.555Z",
         "source": "attested",
-        "summary": "Origen de consultas y conversiones: sin atribución, con prueba, validación junto al formulario y tabla por grupos; teclado y móvil en Chromium y WebKit"
+        "summary": "Mapa frase por frase: lectura bajo demanda con carga, error con reintento, sin previsión, sin transcripción y archivo cambiado; dos series que se ocultan por separado y tabla equivalente con teclado; sin mutaciones nuevas."
       },
       {
-        "command": "cd reloop && node_modules/.bin/vitest run tests/app/reference-section.test.tsx tests/server/outcomes.test.ts",
-        "durationMs": 2929,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/app/attention-map.test.tsx tests/server/moments.test.ts",
+        "durationMs": 2626,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "5579315c5fec479e3cb95e46f01a87ccbe145cbbe692959573d0822d882c7692",
-        "recordedAt": "2026-12-29T10:39:48.728Z",
+        "outputSha256": "90efeeaf6323bce49351f1e56440a34ce0d5e9e9d356af1b9cef0abb2768a863",
+        "recordedAt": "2026-12-29T11:49:48.243Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T10:39:48.784Z",
+        "recordedAt": "2026-12-29T11:49:48.306Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -414,18 +420,28 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T10:39:48.891Z",
+    "recordedAt": "2026-12-29T11:49:48.423Z",
     "result": "verified",
-    "runId": "20261229T103945Z-08c92c",
+    "runId": "20261229T114945Z-f00cf5",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "5 relevant change(s) since the verified run"
+        "11 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
+          "change": "added",
+          "key": "reloop/web/src/app/components/outcomes/attention-map.tsx#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
           "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/outcome-form.tsx#*",
+          "key": "reloop/web/src/app/components/outcomes/forecast-section.tsx#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         },
         {
@@ -435,26 +451,52 @@
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/reference-section.tsx#*",
+          "key": "reloop/web/src/app/components/outcomes/retention-curve.tsx#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/comun/outcomes.ts#*",
+          "key": "reloop/web/src/comun/forecasts.ts#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "added",
+          "key": "reloop/web/src/comun/moments.ts#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/comun/references.ts#*",
+          "key": "reloop/web/src/server/routes/forecasts.ts#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/routes/preproduction.ts#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/storage/forecasts.ts#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "added",
+          "key": "reloop/web/src/server/storage/speaking-pace.ts#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/app/components/outcomes/outcome-form.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/app/components/outcomes/attention-map.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/app/components/outcomes/forecast-section.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
         "reloop/web/src/app/components/outcomes/outcome-view.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/components/outcomes/reference-section.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/outcomes.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/references.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
+        "reloop/web/src/app/components/outcomes/retention-curve.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/comun/forecasts.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/comun/moments.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/server/routes/forecasts.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+        "reloop/web/src/server/routes/preproduction.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+        "reloop/web/src/server/storage/forecasts.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
+        "reloop/web/src/server/storage/speaking-pace.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections"
       ]
     },
     "skill": {
@@ -470,7 +512,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Origen de consultas y conversiones: sin atribución, con prueba, validación junto al formulario y tabla por grupos; teclado y móvil en Chromium y WebKit",
-    "report": "runs/20261229T103945Z-08c92c.json"
+    "summary": "Mapa frase por frase: lectura bajo demanda con carga, error con reintento, sin previsión, sin transcripción y archivo cambiado; dos series que se ocultan por separado y tabla equivalente con teclado; sin mutaciones nuevas.",
+    "report": "runs/20261229T114945Z-f00cf5.json"
   }
 }
