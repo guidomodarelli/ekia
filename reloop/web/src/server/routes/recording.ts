@@ -49,7 +49,7 @@ export const recordingRoutes = new Hono<ReloopEnv>()
         changed.editado = nextEdited(script.editado);
         return changed;
       },
-      "person",
+      { author: "person" },
     );
     return sendJson(context, recordingView(saved));
   });

@@ -31,12 +31,12 @@ async function saveAsClaude(id: string, changes: object = {}): Promise<Script> {
     json: { ...script, ...changes },
     ...asClaude,
   });
-  expect(status, JSON.stringify(saved)).toBe(200);
+  expect({ status, saved }).toMatchObject({ status: 200 });
   return saved;
 }
 async function edit(id: string, changes: object): Promise<Script> {
   const [status, saved] = await reloop.json<Script>("POST", `/api/preproduction/scripts/${id}`, { json: changes });
-  expect(status, JSON.stringify(saved)).toBe(200);
+  expect({ status, saved }).toMatchObject({ status: 200 });
   return saved;
 }
 async function historyOf(path: string): Promise<DocumentHistory> {
@@ -52,7 +52,9 @@ async function revisionOf(path: string, number: number): Promise<Revision> {
 const confirm = (path: string) => reloop.json<Revision>("POST", `/api/history/${path}`);
 /** Number, base and author, oldest first. */
 const outline = (history: DocumentHistory) =>
-  history.revisions.map(({ number, base, author }) => [number, base, author]).reverse();
+  history.revisions
+    .map(({ number, base, author }) => [number, base, author] as const)
+    .sort(([first], [second]) => first - second);
 /** The bucket with one operation replaced. */
 const bucketWith = (changes: Partial<BucketAccess>): { VIDEOS: BucketAccess } => ({
   VIDEOS: new Proxy(reloop.bucket, {
@@ -154,7 +156,7 @@ describe("Historial de un guion", () => {
   it("recupera la versión de Claude si se cortó antes de confirmarla", async () => {
     const id = "20261229-100600";
     // the live document was written and the process died before its revision
-    await changeScript(reloop.bindings, id, (current) => newScript(script, id, current), "claude");
+    await changeScript(reloop.bindings, id, (current) => newScript(script, id, current), { author: "claude" });
     const interrupted = await historyOf(`scripts/${id}`);
     expect(interrupted.revisions).toEqual([]);
     expect(interrupted.draft).toMatchObject({ author: "claude", content: { titulo: "Dos planillas" } });
@@ -172,7 +174,7 @@ describe("Historial de un guion", () => {
         return await reloop.bucket.put(key, ...rest);
       },
     });
-    const failed = changeScript(broken as never, id, (current) => newScript(script, id, current), "claude");
+    const failed = changeScript(broken as never, id, (current) => newScript(script, id, current), { author: "claude" });
     await expect(failed).rejects.toThrow("disco lleno");
     const [, live] = await reloop.json<Script>("GET", `/api/preproduction/scripts/${id}`);
     expect(live.titulo).toBe("Mi borrador");
@@ -207,7 +209,7 @@ describe("Historial de un guion", () => {
       ["videos/aaaaaaaaaaaa", "No encontrado"],
     ] as const) {
       const [status, body] = await reloop.json<{ error: string }>("GET", `/api/history/${path}`);
-      expect([status, body.error], path).toEqual([404, expect.stringContaining(message)]);
+      expect([path, status, body.error]).toEqual([path, 404, expect.stringContaining(message)]);
     }
   });
 });

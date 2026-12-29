@@ -20,7 +20,7 @@ import {
   sendJsonStatus,
 } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
-import { authorOf, confirmRevision, deleteHistory } from "../storage/revisions.ts";
+import { signatureOf, confirmRevision, deleteHistory } from "../storage/revisions.ts";
 import { startIdeaForScript } from "../storage/ideas.ts";
 import { episodeExists } from "../storage/series.ts";
 import {
@@ -232,10 +232,10 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
       await writeDocument(c.env, key, checkedStyle);
       return sendJson(c, checkedStyle);
     }
-    const author = authorOf(c.req);
-    const saved = await changeScript(c.env, id, (current) => newScript(body, id, current), author);
+    const signature = signatureOf(c.req);
+    const saved = await changeScript(c.env, id, (current) => newScript(body, id, current), signature);
     // what Claude sends is a whole version; what the page saves by itself is still the person's draft
-    if (author === "claude") await confirmRevision(c.env, "scripts", saved, savedAt(saved));
+    if (signature.author === "claude") await confirmRevision(c.env, "scripts", saved, savedAt(saved));
     return sendJson(c, saved);
   })
   // 28/11/2026: a script goes to the trash as it does from the page (restored with /api/preproduction/restore); a style is deleted
@@ -275,7 +275,7 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
         }
         return editScript(existing, edit);
       },
-      authorOf(c.req),
+      signatureOf(c.req),
     );
     return sendJson(c, saved);
   })

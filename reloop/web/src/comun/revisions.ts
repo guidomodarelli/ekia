@@ -5,6 +5,8 @@
  * - A **candidate** is a whole proposal that starts from a revision and waits for a decision. It changes nothing.
  * - A **revision** is confirmed: numbered, with its base, and never written again.
  */
+import type { Pick, PieceList } from "./document-pieces.ts";
+
 export const DOCUMENT_KINDS = ["ideas", "scripts"] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
@@ -17,6 +19,13 @@ export const AUTHOR_HEADER = "x-reloop-author";
 export const REVISION_ORIGINS = ["edit", "proposal", "restore"] as const;
 export type RevisionOrigin = (typeof REVISION_ORIGINS)[number];
 
+/** What was brought into the document: an older revision or a proposal, whole or only some pieces. */
+export interface RevisionSource {
+  revision?: number;
+  candidate?: string;
+  partial: boolean;
+}
+
 /** Who left the live document as it is. A document without it was saved before the history existed. */
 export interface DraftStamp {
   /** Changes with every change of the text: a retried confirmation finds the revision it already made. */
@@ -26,6 +35,8 @@ export interface DraftStamp {
   /** The revision it started from, or null when there was none. */
   base: number | null;
   at: string;
+  /** Only when it was restored or it came from a proposal. */
+  source?: RevisionSource;
 }
 
 /** What a list of revisions shows. */
@@ -38,6 +49,7 @@ export interface RevisionSummary {
   author: RevisionAuthor | null;
   origin: RevisionOrigin;
   at: string;
+  source?: RevisionSource;
 }
 
 /** The text and everything that belongs to it: links, cards, camera directions. */
@@ -48,21 +60,63 @@ export interface Revision extends RevisionSummary {
   content: RevisionContent;
 }
 
-/** A proposal over a revision. */
-export interface Candidate {
+/** What was decided about a proposal. The proposal stays as it was sent, also when only a part was accepted. */
+export interface CandidateDecision {
+  result: "accepted" | "discarded";
+  at: string;
+  /** The revision with what was accepted. */
+  revision?: number;
+}
+
+export interface CandidateSummary {
   id: string;
-  document: { kind: DocumentKind; id: string };
+  /** The revision it was written from. */
   base: number;
   author: RevisionAuthor;
   at: string;
+  decision?: CandidateDecision;
+}
+
+/** A proposal over a revision. */
+export interface Candidate extends CandidateSummary {
+  document: { kind: DocumentKind; id: string };
   content: RevisionContent;
 }
 
 /** What `GET /api/history/:kind/:id` answers. */
 export interface DocumentHistory {
   document: { kind: DocumentKind; id: string };
+  /** Changes with the live text. Whoever applies something says which one was on screen. */
+  version: string;
   /** The live text while it differs from the last revision. */
   draft: (Omit<DraftStamp, "id" | "author"> & { author: RevisionAuthor | null; content: RevisionContent }) | null;
   /** Newest first. */
   revisions: RevisionSummary[];
+  /** Newest first, only the ones waiting for a decision. */
+  candidates: CandidateSummary[];
+}
+
+/** What `POST /api/history/:kind/:id/apply` takes: bring back a revision or accept a proposal, whole or some pieces. */
+export interface ApplyRequest {
+  /** One per decision, repeated on a retry: the same request never makes two versions. */
+  request: string;
+  /** The `version` that was on screen. */
+  expected: string;
+  source: { revision: number } | { candidate: string };
+  /** Without them the whole text is replaced. */
+  picks?: Pick[];
+  /** Answers what would happen and changes nothing. */
+  preview?: boolean;
+}
+
+/** A piece whose place in the open document cannot be told: the person chooses it. */
+export interface PendingPlace {
+  list: PieceList;
+  from: number;
+}
+
+export interface ApplyPreview {
+  content: RevisionContent;
+  /** What the older text named and is not there any more. It is left out. */
+  lost: string[];
 }

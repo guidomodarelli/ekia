@@ -43,6 +43,7 @@ const pieceFrom = (item: Item, words: string): Piece => {
   return { text: typeof text === "string" ? text : "", extra };
 };
 const filled = (value: unknown) => value !== undefined && !(Array.isArray(value) && value.length === 0);
+const shotsOf = (shots: unknown): Record<string, unknown> => (filled(shots) ? { tomas: shots } : {});
 
 /** The content of a document in pieces. */
 export function piecesOf(kind: DocumentKind, content: RevisionContent): DocumentPieces {
@@ -61,7 +62,6 @@ export function piecesOf(kind: DocumentKind, content: RevisionContent): Document
     descripcion,
     ...fields
   } = content;
-  const shotsOf = (shots: unknown): Record<string, unknown> => (filled(shots) ? { tomas: shots } : {});
   const alternatives = Array.isArray(extraClosings) ? (extraClosings as string[]) : [];
   const alternativeShots = Array.isArray(extraShots) ? (extraShots as unknown[]) : [];
   return {
@@ -104,7 +104,7 @@ export function contentFrom(kind: DocumentKind, { fields, lists }: DocumentPiece
 export type PiecePlace = { over: number } | { before: number };
 /** What to bring from the other version, or to take out of the open one. */
 export type Pick =
-  { field: string } | { list: PieceList; from: number; place: PiecePlace } | { list: PieceList; remove: number };
+  { field: string } | { list: PieceList; from: number; place?: PiecePlace } | { list: PieceList; remove: number };
 
 /** A pick that points to something that is not there. */
 export class PickError extends Error {
@@ -149,6 +149,7 @@ export function applyPicks(current: DocumentPieces, source: DocumentPieces, pick
       }
       const piece = within(pick.from, other.length) ? other[pick.from] : undefined;
       if (!piece) throw new PickError("Esa frase no está en la versión elegida.");
+      if (!pick.place) throw new PickError("Falta elegir dónde va esa frase.");
       if ("over" in pick.place) take(pick.place.over).piece = piece;
       else {
         const slot = within(pick.place.before, slots.length) ? slots[pick.place.before] : undefined;

@@ -148,13 +148,13 @@ describe("Diferencias entre dos versiones", () => {
   });
 });
 
-describe("Recuperar piezas de otra versión", () => {
-  const recover = (picks: Pick[], current: object = script(), source: object = script()) =>
-    contentFrom(
-      "scripts",
-      applyPicks(piecesOf("scripts", { ...current }), piecesOf("scripts", { ...source }), picks),
-    ) as ReturnType<typeof script>;
+const recover = (picks: Pick[], current: object = script(), source: object = script()) =>
+  contentFrom(
+    "scripts",
+    applyPicks(piecesOf("scripts", { ...current }), piecesOf("scripts", { ...source }), picks),
+  ) as ReturnType<typeof script>;
 
+describe("Recuperar piezas de otra versión", () => {
   it("devuelve el mismo contenido si nadie elige nada", () => {
     expect(recover([])).toEqual(script());
     const onlyExtras = script({ cierre: "", cierre_tomas: undefined });
@@ -204,6 +204,6 @@ describe("Recuperar piezas de otra versión", () => {
         { list: "lines", remove: 0 },
       ],
     ] satisfies Pick[][])
-      expect(() => recover(picks), JSON.stringify(picks)).toThrow(PickError);
+      expect(() => recover(picks)).toThrow(PickError);
   });
 });

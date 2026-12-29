@@ -3,7 +3,7 @@
  * `git diff` does, and not the steps. The fields are matched by name and the passages of each list by their words, so a
  * phrase that only changed its place is told from one that was written again.
  */
-import { piecesOf, type Piece, type PieceList } from "./document-pieces.ts";
+import { CHOSEN_FIRST, piecesOf, type Piece, type PieceList, type PiecePlace } from "./document-pieces.ts";
 import type { DocumentKind, RevisionContent } from "./revisions.ts";
 
 export type WordKind = "same" | "added" | "removed";
@@ -102,12 +102,13 @@ export function wordChanges(before: string, after: string): WordRun[] {
   return runs;
 }
 
+const bag = (text: string): string[] =>
+  readable(text)
+    .toLocaleLowerCase("es")
+    .match(/[\p{L}\p{N}]+/gu) ?? [];
+
 /** How many words two phrases share, from 0 to 1. Signs and capitals do not count. */
 function likeness(before: string, after: string): number {
-  const bag = (text: string): string[] =>
-    readable(text)
-      .toLocaleLowerCase("es")
-      .match(/[\p{L}\p{N}]+/gu) ?? [];
   const first = bag(before);
   const rest = bag(after);
   const total = first.length + rest.length;
@@ -154,25 +155,53 @@ function matchPassages(before: readonly Piece[], after: readonly Piece[]): [numb
     settle(from, to);
   };
   // the same words in another place come first: a repeated phrase keeps one partner for each time it is said
-  for (const from of [...freeFrom]) {
+  for (const from of freeFrom) {
     const to = [...freeTo].find((candidate) => second[candidate] === first[from]);
     if (to !== undefined) add(from, to);
   }
   const rewritten = [...freeFrom]
     .flatMap((from) => [...freeTo].map((to) => ({ from, to, score: likeness(first[from]!, second[to]!) })))
-    .filter(({ score }) => score >= REWRITTEN_FROM)
-    .sort((one, other) => other.score - one.score || Math.abs(one.from - one.to) - Math.abs(other.from - other.to));
+    .filter(({ score }) => score >= REWRITTEN_FROM);
+  rewritten.sort(
+    (one, other) => other.score - one.score || Math.abs(one.from - one.to) - Math.abs(other.from - other.to),
+  );
   for (const { from, to } of rewritten) if (freeFrom.has(from) && freeTo.has(to)) add(from, to);
-  return pairs.sort(([one], [other]) => one - other);
+  pairs.sort(([one], [other]) => one - other);
+  return pairs;
+}
+
+/**
+ * Where a passage of another version goes in the open one: over the same passage, or between the ones it was between.
+ *
+ * @returns null when the structure changed and only a person can tell.
+ */
+export function placeOf(
+  list: PieceList,
+  source: readonly Piece[],
+  current: readonly Piece[],
+  from: number,
+): PiecePlace | null {
+  if (CHOSEN_FIRST.has(list) && from === 0) return current.length ? { over: 0 } : { before: 0 };
+  const partner = new Map(matchPassages(source, current));
+  const same = partner.get(from);
+  // the first one is the chosen one: recovering an alternative never replaces it by itself
+  if (same !== undefined) return CHOSEN_FIRST.has(list) && same === 0 ? null : { over: same };
+  const previous = from === 0 ? -1 : partner.get(from - 1);
+  const next = from === source.length - 1 ? current.length : partner.get(from + 1);
+  return previous !== undefined && next === previous + 1 ? { before: next } : null;
+}
+
+function inKeyOrder(entry: object): object {
+  const fields = Object.entries(entry);
+  fields.sort(([first], [second]) => (first < second ? -1 : 1));
+  return Object.fromEntries(fields);
 }
 
 /** Same value, same text, whatever the order of its keys. */
 export function canonical(value: unknown): string {
   return (
     JSON.stringify(value, (_key, entry: unknown) =>
-      entry && typeof entry === "object" && !Array.isArray(entry)
-        ? Object.fromEntries(Object.entries(entry).sort(([first], [second]) => (first < second ? -1 : 1)))
-        : entry,
+      entry && typeof entry === "object" && !Array.isArray(entry) ? inKeyOrder(entry) : entry,
     ) ?? ""
   );
 }

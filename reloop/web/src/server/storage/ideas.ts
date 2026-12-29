@@ -8,9 +8,9 @@
  * ones (`ideas.py organize`: title, detail and tags); `raw` stays as the person said it.
  */
 import { isContentId as isIdeaId, newContentId as newIdeaId } from "../../comun/content-id.ts";
-import type { DraftStamp, RevisionAuthor } from "../../comun/revisions.ts";
+import type { DraftStamp } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
-import { trackChange } from "./revisions.ts";
+import { trackChange, type Signature } from "./revisions.ts";
 import { fail, isPlainObject } from "../http.ts";
 import {
   FROM_OR_SAID,
@@ -391,7 +391,7 @@ export async function startIdeaForScript(env: Bindings, ideaId: string, now: str
         result: undefined,
       };
     },
-    "person",
+    { author: "person" },
   );
 }
 
@@ -426,7 +426,7 @@ async function snapshot(env: Bindings) {
 }
 
 /** The ideas that changed, with the stamp of who changed their text. */
-function trackIdeas(env: Bindings, before: Idea[], after: Idea[], author: RevisionAuthor): Promise<Idea[]> {
+function trackIdeas(env: Bindings, before: Idea[], after: Idea[], signature: Signature): Promise<Idea[]> {
   const previous = new Map(before.map((idea) => [idea.id, idea]));
   const at = new Date().toISOString();
   return Promise.all(
@@ -434,7 +434,7 @@ function trackIdeas(env: Bindings, before: Idea[], after: Idea[], author: Revisi
       const known = previous.get(idea.id) ?? null;
       return known === idea
         ? idea
-        : trackChange(env, "ideas", known, idea, { author, at, previousSavedAt: known?.updatedAt ?? at });
+        : trackChange(env, "ideas", known, idea, { ...signature, at, previousSavedAt: known?.updatedAt ?? at });
     }),
   );
 }
@@ -444,19 +444,19 @@ const WRITE_ATTEMPTS = 5;
  * Reapply each operation to the latest document when the other device saved in parallel.
  * @param env - Local store bindings.
  * @param change - A pure transformation. Return the original array to acknowledge a replay without writing it again.
- * @param author - Who writes: what someone else left unconfirmed becomes a revision before it is replaced.
+ * @param signature - Who writes: what someone else left unconfirmed becomes a revision before it is replaced.
  * @returns The result of the change that won the conditional write and the ideas as they were stored.
  */
 export async function changeIdeas<Result>(
   env: Bindings,
   change: (ideas: Idea[]) => { ideas: Idea[]; result: Result },
-  author: RevisionAuthor,
+  signature: Signature,
 ): Promise<{ result: Result; ideas: Idea[] }> {
   for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
     const { ideas, etag } = await snapshot(env);
     const next = change(ideas);
     if (ideas === next.ideas) return { result: next.result, ideas };
-    const saved = await trackIdeas(env, ideas, next.ideas, author);
+    const saved = await trackIdeas(env, ideas, next.ideas, signature);
     const written = await env.VIDEOS.put(IDEAS_KEY, JSON.stringify({ ideas: saved }), {
       httpMetadata: { contentType: "application/json" },
       onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: "*" },

@@ -15,9 +15,11 @@ import {
   type RevisionAuthor,
   type RevisionContent,
   type RevisionOrigin,
+  type RevisionSource,
   type RevisionSummary,
 } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
+import { deleteCandidates } from "./candidates.ts";
 
 const REVISIONS = "history/revisions/";
 const NUMBER_DIGITS = 6;
@@ -46,9 +48,19 @@ export interface TrackedDocument {
   draft?: DraftStamp;
 }
 
+/** Who writes, and what they bring when it is not a plain edit. */
+export interface Signature {
+  author: RevisionAuthor;
+  origin?: RevisionOrigin;
+  source?: RevisionSource;
+  /** The id of the decision, so a retry finds what it already did. */
+  draftId?: string;
+}
+
 /** Who sends a request: the kit says so, the page does not need to. */
-export const authorOf = (request: { header(name: string): string | undefined }): RevisionAuthor =>
-  request.header(AUTHOR_HEADER) === "claude" ? "claude" : "person";
+export const signatureOf = (request: { header(name: string): string | undefined }): Signature => ({
+  author: request.header(AUTHOR_HEADER) === "claude" ? "claude" : "person",
+});
 
 /** Two texts are the same when nothing the person can read or record differs. */
 export const sameContent = (first: RevisionContent, second: RevisionContent) => canonical(first) === canonical(second);
@@ -64,7 +76,7 @@ const folderOf = (kind: DocumentKind, id: string) => `${REVISIONS}${kind}/${id}/
 const revisionKey = (kind: DocumentKind, id: string, number: number) =>
   `${folderOf(kind, id)}${String(number).padStart(NUMBER_DIGITS, "0")}.json`;
 
-/** The numbers of the confirmed revisions, oldest first. */
+/** The numbers of the confirmed revisions, newest first. */
 async function revisionNumbers(env: Bindings, kind: DocumentKind, id: string): Promise<number[]> {
   const folder = folderOf(kind, id);
   const numbers: number[] = [];
@@ -74,7 +86,7 @@ async function revisionNumbers(env: Bindings, kind: DocumentKind, id: string): P
     numbers.push(...page.objects.map((object) => Number(object.key.slice(folder.length, -".json".length))));
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  return numbers.sort((first, second) => first - second);
+  return numbers.sort((first, second) => second - first);
 }
 
 /** A confirmed revision, or null when there is none with that number. */
@@ -90,7 +102,7 @@ export async function readRevision(
 
 /** The last confirmed revision, or null. */
 export async function lastRevision(env: Bindings, kind: DocumentKind, id: string): Promise<Revision | null> {
-  const last = (await revisionNumbers(env, kind, id)).at(-1);
+  const [last] = await revisionNumbers(env, kind, id);
   return last === undefined ? null : await readRevision(env, kind, id, last);
 }
 
@@ -101,7 +113,7 @@ export async function listRevisions(env: Bindings, kind: DocumentKind, id: strin
     const revision = await readRevision(env, kind, id, number);
     if (!revision) continue;
     const { content: _content, document: _document, ...summary } = revision;
-    revisions.unshift(summary);
+    revisions.push(summary);
   }
   return revisions;
 }
@@ -122,9 +134,9 @@ export async function confirmRevision(
   const content = contentOf(kind, document);
   for (let attempt = 0; attempt < CONFIRM_ATTEMPTS; attempt++) {
     const numbers = await revisionNumbers(env, kind, id);
-    const last = numbers.at(-1) ?? 0;
+    const last = numbers[0] ?? 0;
     // a slow retry may arrive when there are newer ones: only those after its base can be its own
-    for (const number of numbers.filter((known) => known === last || (draft && known > (draft.base ?? 0))).reverse()) {
+    for (const number of numbers.filter((known) => known === last || (draft && known > (draft.base ?? 0)))) {
       const known = await readRevision(env, kind, id, number);
       if (!known) continue;
       if ((draft && known.draftId === draft.id) || (number === last && sameContent(known.content, content)))
@@ -138,6 +150,7 @@ export async function confirmRevision(
       author: draft?.author ?? null,
       origin: draft?.origin ?? "edit",
       at: draft?.at ?? savedAt,
+      ...(draft?.source ? { source: draft.source } : {}),
       content,
     };
     const written = await env.VIDEOS.put(revisionKey(kind, id, revision.number), JSON.stringify(revision), {
@@ -151,10 +164,8 @@ export async function confirmRevision(
   );
 }
 
-/** Who changes a document, and from what. */
-export interface Change {
-  author: RevisionAuthor;
-  origin?: RevisionOrigin;
+/** Who changes a document, and when. */
+export interface Change extends Signature {
   at: string;
   /** When the stored document was saved, for one older than the history. */
   previousSavedAt: string;
@@ -177,17 +188,35 @@ export async function trackChange<Doc extends TrackedDocument>(
     else delete same.draft;
     return same;
   }
-  const { author, at } = change;
+  const { author, at, source, draftId } = change;
   const origin = change.origin ?? "edit";
   const last = await lastRevision(env, kind, next.id);
-  const stamp = (base: number | null): Doc => ({ ...next, draft: { id: newContentId(), author, origin, base, at } });
+  const stamp = (base: number | null): Doc => ({
+    ...next,
+    draft: { id: draftId ?? newContentId(), author, origin, base, at, ...(source ? { source } : {}) },
+  });
   if (!previous) return stamp(last?.number ?? null);
   if (last && sameContent(last.content, contentOf(kind, previous))) return stamp(last.number);
   if (origin === "edit" && previous.draft?.author === author) return stamp(previous.draft.base);
   return stamp((await confirmRevision(env, kind, previous, change.previousSavedAt)).number);
 }
 
+/** The revision a decision already made, or null. */
+export async function revisionOfDraft(
+  env: Bindings,
+  kind: DocumentKind,
+  id: string,
+  draftId: string,
+): Promise<Revision | null> {
+  for (const number of await revisionNumbers(env, kind, id)) {
+    const revision = await readRevision(env, kind, id, number);
+    if (revision?.draftId === draftId) return revision;
+  }
+  return null;
+}
+
 /** Forgets a document that left the trash for good. */
 export async function deleteHistory(env: Bindings, kind: DocumentKind, id: string): Promise<void> {
   for (const number of await revisionNumbers(env, kind, id)) await env.VIDEOS.delete(revisionKey(kind, id, number));
+  await deleteCandidates(env, kind, id);
 }

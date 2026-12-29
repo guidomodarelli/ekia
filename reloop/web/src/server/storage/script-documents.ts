@@ -3,10 +3,9 @@
  * the `editado` it had: a 409 when the script changed meanwhile) and Claude (`PUT` with `tools/preproduction.py`).
  * Every save moves `editado` strictly forward (`storage/preproduction.ts`).
  */
-import type { RevisionAuthor } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { PRE_SCRIPTS, type Script } from "./preproduction.ts";
-import { trackChange } from "./revisions.ts";
+import { trackChange, type Signature } from "./revisions.ts";
 import { settleScriptFiles } from "./script-files.ts";
 
 const jsonHeaders = { httpMetadata: { contentType: "application/json" } };
@@ -33,7 +32,7 @@ export const scriptKey = (id: string) => `${PRE_SCRIPTS}${id}.json`;
  * @param env the bindings.
  * @param id the script's id.
  * @param change the stored script (null when there is none) → the changed one; it throws the 400, 404 or 409 of a wrong change.
- * @param author who writes: what someone else left unconfirmed becomes a revision before it is replaced.
+ * @param signature who writes: what someone else left unconfirmed becomes a revision before it is replaced.
  * @returns the saved script.
  * @throws what `change` threw, or an Error after {@link SAVE_ATTEMPTS} crossed attempts.
  */
@@ -41,7 +40,7 @@ export async function changeScript(
   env: Bindings,
   id: string,
   change: (existing: Script | null) => Script,
-  author: RevisionAuthor,
+  signature: Signature,
 ): Promise<Script> {
   const key = scriptKey(id);
   for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
@@ -50,7 +49,7 @@ export async function changeScript(
     // `change` may edit the script it receives: the history compares with the one that was stored
     const before = existing && structuredClone(existing);
     const changed = await trackChange(env, "scripts", before, change(existing), {
-      author,
+      ...signature,
       at: new Date().toISOString(),
       previousSavedAt: savedAt(before),
     });

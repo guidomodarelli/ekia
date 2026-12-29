@@ -44,7 +44,7 @@ import {
   withClaudeReply,
   withPersonMessage,
 } from "../storage/ideas.ts";
-import { authorOf, confirmRevision, deleteHistory } from "../storage/revisions.ts";
+import { signatureOf, confirmRevision, deleteHistory } from "../storage/revisions.ts";
 import { NOT_LINKED, linksTo, withoutLinksTo, type IdeaMergeDraft } from "../storage/idea-links.ts";
 import { notifyWatch } from "../storage/watch-state.ts";
 
@@ -92,7 +92,7 @@ async function replaceIdea(
       const changed = change(ideas[index]!, idsOf(ideas));
       return { ideas: ideas.map((idea, position) => (position === index ? changed : idea)), result: undefined };
     },
-    authorOf(c.req),
+    signatureOf(c.req),
   );
   return savedIdea(c, saved, id);
 }
@@ -100,7 +100,7 @@ async function replaceIdea(
 /** The idea as it was stored. What Claude writes is a whole version, so it is confirmed. */
 async function savedIdea(c: Context<ReloopEnv>, ideas: Idea[], id: string): Promise<Idea> {
   const idea = ideas[indexOfIdea(ideas, id)]!;
-  if (authorOf(c.req) === "claude") await confirmRevision(c.env, "ideas", idea, idea.updatedAt);
+  if (signatureOf(c.req).author === "claude") await confirmRevision(c.env, "ideas", idea, idea.updatedAt);
   return idea;
 }
 
@@ -126,7 +126,7 @@ export const ideasRoutes = new Hono<ReloopEnv>()
         }
         return { ideas: [...ideas, candidate], result: { id: candidate.id, created: true } };
       },
-      authorOf(c.req),
+      signatureOf(c.req),
     );
     const idea = await savedIdea(c, stored, result.id);
     // with the switch off nothing is recorded: turning it on hands the ones still raw
@@ -158,7 +158,7 @@ export const ideasRoutes = new Hono<ReloopEnv>()
   .post("/api/ideas/:id/merge", jsonBody<IdeaMergeDraft>(), async (c) => {
     const id = ideaIdParam(c);
     const sent = receivedBody(c.req.valid("json"));
-    const { result: source, ideas: stored } = await changeIdeas(
+    const { result: mergedId, ideas: stored } = await changeIdeas(
       c.env,
       (ideas) => {
         const target = ideas[indexOfIdea(ideas, id)]!;
@@ -174,9 +174,9 @@ export const ideasRoutes = new Hono<ReloopEnv>()
           result: source?.id,
         };
       },
-      authorOf(c.req),
+      signatureOf(c.req),
     );
-    if (source) await deleteHistory(c.env, "ideas", source);
+    if (mergedId) await deleteHistory(c.env, "ideas", mergedId);
     return sendJson(c, await savedIdea(c, stored, id));
   })
   .delete("/api/ideas/:id/links/:other", async (c) => {
@@ -197,7 +197,7 @@ export const ideasRoutes = new Hono<ReloopEnv>()
         );
         return { ideas: updated, result: undefined };
       },
-      authorOf(c.req),
+      signatureOf(c.req),
     );
     return sendJson(c, { ideas: newestFirst(unlinked) });
   })
@@ -214,7 +214,7 @@ export const ideasRoutes = new Hono<ReloopEnv>()
           result: undefined,
         };
       },
-      authorOf(c.req),
+      signatureOf(c.req),
     );
     await deleteHistory(c.env, "ideas", id);
     return sendJson(c, { ok: true as const, id });
