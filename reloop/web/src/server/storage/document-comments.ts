@@ -1,6 +1,7 @@
 /** The comments about the words of a document (`history/comments/<kind>/<id>.json`), apart from its text. */
 import { readingOf, readWords, textFields, uniqueQuoteStart } from "../../comun/document-selection.ts";
 import { fieldAt, type FoundObservation } from "../../comun/script-verdicts.ts";
+import type { Pick } from "../../comun/document-pieces.ts";
 import { isContentId } from "../../comun/content-id.ts";
 import { MAX_QUOTE_LENGTH } from "../../comun/document-chat.ts";
 import {
@@ -198,14 +199,19 @@ export async function settleComments(
   env: Bindings,
   { document: { kind, id }, content, number }: Revision,
   {
+    picks,
     addresses = [],
     restored = null,
-  }: { addresses?: readonly AddressedComments[] | undefined; restored?: number | null },
+  }: {
+    picks?: readonly Pick[] | undefined;
+    addresses?: readonly AddressedComments[] | undefined;
+    restored?: number | null;
+  },
 ): Promise<SettledComments> {
   const changes = addresses.map(({ comments, change }) => ({
     comments,
     change,
-    done: isChangeIn(kind, content, change),
+    done: isChangeIn(kind, content, change, picks),
   }));
   const doneFor = new Map(
     changes.flatMap(({ comments, change, done }) => (done ? comments.map((one) => [one, change] as const) : [])),

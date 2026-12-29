@@ -31,6 +31,18 @@ describe("Los comentarios que atiende cada cambio", () => {
     comments,
   );
 
+  it("distingue dos propuestas idénticas por su posición en el guion", () => {
+    const changes = ["one", "two"].map((id, from) => {
+      const item = address([id], "body", "Abrí la planilla.", "Abrí el archivo.");
+      return { ...item, change: { ...item.change, unit: { list: "lines" as const, from } } };
+    });
+    const answers = addressedComments("scripts", changes, comments);
+    const about = (index: number) => commentsAbout(answers, "lines", "", "Abrí el archivo.", index);
+    expect(about(0), `${HELP}`).toEqual(["Decí cuál"]);
+    expect(about(1), `${HELP}`).toEqual(["Más corto"]);
+    expect(about(2), `${HELP}`).toEqual([]);
+  });
+
   it("van con el cambio que trae sus palabras nuevas, sin mirar las marcas", () => {
     const about = commentsAbout(addressed, "lines", "Borrá la vieja.", "Borrá la de menos filas.");
     expect(about, `${HELP}`).toEqual(["Decí cuál", "Más corto"]);

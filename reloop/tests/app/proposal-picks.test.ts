@@ -242,3 +242,14 @@ it("keeps the explicit place of an extra opening when combining options", () => 
   const picks = optionPicks(original, proposal, choices, { [waiting.key]: { before: 0 } })!;
   expect(applyPicks(original, proposal, picks).lists.openings!.map(({ text }) => text)).toEqual(spelled("BCA"));
 });
+
+it.each([0, 1])("respeta la posición %i de dos comentarios sobre frases idénticas", (index) => {
+  const before = textOf("lines", ["Abrí la planilla.", "Abrí la planilla."]);
+  const after = textOf("lines", ["Abrí el archivo.", "Abrí el archivo."]);
+  const changes = incomingChanges(comparePieces(before, after), before, after, before);
+  const picks = chosenPicks(changes, (key) => [changes[index]!.key, changes[index + 2]!.key].includes(key), {}, [
+    { list: "lines", from: index },
+  ]);
+  const texts = applyPicks(before, after, picks!).lists.lines!.map(({ text }) => text);
+  expect(texts).toEqual([0, 1].map((i) => (i === index ? "Abrí el archivo." : "Abrí la planilla.")));
+});

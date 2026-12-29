@@ -9,6 +9,7 @@ export interface AddressedText {
   part: string;
   from: string;
   to: string;
+  unit: AddressedComments["change"]["unit"];
   texts: string[];
 }
 
@@ -29,9 +30,10 @@ export const addressedComments = (
   addresses: readonly AddressedComments[] | undefined,
   comments: readonly DocumentComment[],
 ): AddressedText[] =>
-  (addresses ?? []).map(({ comments: ids, change: { part, from, to } }) => {
+  (addresses ?? []).map(({ comments: ids, change: { part, from, to, unit } }) => {
     return {
       part,
+      unit,
       from: read(kind, from),
       to: read(kind, to),
       texts: comments.filter(({ id }) => ids.includes(id)).map(({ text }) => text),
@@ -44,10 +46,14 @@ export function commentsAbout(
   where: string,
   before: string,
   after: string,
+  index?: number | null,
 ): string[] {
   const [had, has] = [lettersOf(before), lettersOf(after)];
   const answers = addressed.filter(
-    ({ part, from, to }) => part === PARTS[where] && (to ? has.includes(to) : had.includes(from)),
+    ({ part, from, to, unit }) =>
+      (!unit || (unit.list === where && unit.from === index)) &&
+      part === PARTS[where] &&
+      (to ? has.includes(to) : had.includes(from)),
   );
   return [...new Set(answers.flatMap(({ texts }) => texts))];
 }
