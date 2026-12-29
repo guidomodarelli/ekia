@@ -13,7 +13,7 @@ import { getMeta } from "../storage/video-meta.ts";
 const comparisonLimit = 20;
 const path = "/api/outcomes/:vid";
 const captures = "/api/outcomes/:vid/captures";
-const ofLibraryVideo = createMiddleware<ReloopEnv>(async (c, next) => {
+export const ofLibraryVideo = createMiddleware<ReloopEnv>(async (c, next) => {
   const video = await getMeta(c.env, videoIdParam(c));
   if (!video || video.trashedAt) fail(404, "El video no está disponible en la biblioteca.");
   await next();

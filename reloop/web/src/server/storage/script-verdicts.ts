@@ -34,7 +34,8 @@ const PLACE = /^(?:G|B[1-9]\d*|C|D)$/;
 const OLDER_VERSION = "El guion cambió después de la lectura. El dictamen no se asoció a la versión de ahora.";
 const ANOTHER_VERSION = "Ese dictamen es de otra versión. Volvé a leer la apertura con su desarrollo y su cierre.";
 
-async function idOf(value: unknown): Promise<string> {
+/** A short name for a content: the same one gives the same name. */
+export async function contentId(value: unknown): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical(value)));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0"))
     .join("")
@@ -47,9 +48,9 @@ const recorded = ({ dice, placa, tomas, como_decirlo }: Hook) => ({ dice, placa,
 /** The versions of a script as it is now, one for each opening with the chosen closing. */
 export async function versionsOf(script: Script): Promise<ScriptVersion[]> {
   const [body, closing, brief] = await Promise.all([
-    idOf(script.partes),
-    idOf([script.cierre, script.cierre_tomas, script.cierre_como_decirlo]),
-    idOf([
+    contentId(script.partes),
+    contentId([script.cierre, script.cierre_tomas, script.cierre_como_decirlo]),
+    contentId([
       script.intencion,
       script.forma,
       script.pedido,
@@ -59,8 +60,8 @@ export async function versionsOf(script: Script): Promise<ScriptVersion[]> {
   ]);
   return await Promise.all(
     [script.ganchos[0], ...(script.variantes ?? [])].map(async (hook, index) => {
-      const parts = { opening: await idOf(recorded(hook)), body, closing, brief };
-      return { opening: index + 1, id: await idOf(parts), parts };
+      const parts = { opening: await contentId(recorded(hook)), body, closing, brief };
+      return { opening: index + 1, id: await contentId(parts), parts };
     }),
   );
 }
@@ -233,7 +234,7 @@ export async function saveVerdict(
   verdict: Omit<ScriptVerdict, "id" | "at" | "revision">,
   revision: number,
 ): Promise<ScriptVerdict> {
-  const id = await idOf(verdict);
+  const id = await contentId(verdict);
   const previous = await listVerdicts(env, script);
   const repeated = previous.find((known) => known.id === id);
   if (repeated) return repeated;

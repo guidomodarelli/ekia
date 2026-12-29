@@ -14,7 +14,8 @@ import { useApi } from "../../api/api-context.tsx";
 import { scriptVerdictsQuery, type Script } from "../../api/queries/scripts.ts";
 import { missingText, passagesOf, type PassagePlace } from "./reading-notes.ts";
 
-const DECISION_LABELS: Record<VerdictDecision, string> = {
+/** What a reading said, for a person. */
+export const DECISION_LABELS: Record<VerdictDecision, string> = {
   pending: "lectura incompleta",
   blocked: "tiene un problema que la frena",
   replan: "hay que replantearla",

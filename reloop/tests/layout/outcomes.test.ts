@@ -32,7 +32,7 @@ async function openResults(page: Page, vid: string) {
   return dialog;
 }
 
-describe.each(Object.entries(BROWSERS))("Resultados en %s", (_name, engine) => {
+describe.each(Object.entries(BROWSERS))("Resultados en %s", (name, engine) => {
   it.each([
     ["celular", { width: 375, height: 812 }],
     ["computadora", { width: 1280, height: 800 }],
@@ -96,4 +96,72 @@ describe.each(Object.entries(BROWSERS))("Resultados en %s", (_name, engine) => {
     },
     90_000,
   );
+
+  it("en el celular, la previsión se escribe con el teclado, sigue igual después de los números y el guion la muestra", async () => {
+    const forecastIssue =
+      "ERROR: la previsión se perdió o cambió de sentido. POR QUÉ: solo sirve si quedó escrita antes de los números. " +
+      "CÓMO: revisá components/outcomes/forecast-section.tsx y server/storage/forecasts.ts.";
+    const browser = await engine.launch();
+    try {
+      const page = await (await browser.newContext({ viewport: { width: 375, height: 812 } })).newPage();
+      const script = "20261229-12000" + Object.keys(BROWSERS).indexOf(name);
+      const saved = await page.request.put(`${app.url}/api/preproduction/scripts/${script}`, {
+        data: {
+          titulo: "Dos planillas " + name,
+          ganchos: [{ dice: "¿Cuál es la última planilla?" }],
+          variantes: [{ dice: "Hay dos planillas iguales." }],
+          partes: [{ texto: "Compará la hora." }],
+          cierre: "¿Cómo las distinguís?",
+          intencion: "educar",
+        },
+      });
+      expect(saved.status(), `${forecastIssue}`).toBe(200);
+      const started = await page.request.post(`${app.url}/api/upload/start`, {
+        data: { title: "Corte con la segunda", type: "video/mp4", duration: 12 },
+      });
+      const { vid } = (await started.json()) as { vid: string };
+      const opened = await page.request.post(`${app.url}/api/upload/open?vid=${vid}&type=video/mp4`, { data: {} });
+      const { uploadId } = (await opened.json()) as { uploadId: string };
+      const part = await page.request.put(`${app.url}/api/upload/part?vid=${vid}&uploadId=${uploadId}&n=1`, {
+        data: Buffer.from("not really a video"),
+      });
+      await page.request.post(`${app.url}/api/upload/finish`, { data: { vid, uploadId, parts: [await part.json()] } });
+      await page.request.patch(`${app.url}/api/meta/${vid}`, {
+        data: { tx: { segments: [{ s: 0, e: 3, t: "Hay dos planillas iguales. Compará la hora." }] } },
+      });
+
+      let dialog = await openResults(page, vid);
+      await dialog.getByRole("button", { name: "Anotar qué esperás" }).press("Enter");
+      await dialog.getByLabel(/¿Qué esperás que pase/).fill("Siguen hasta comparar la hora.");
+      await dialog.getByRole("combobox", { name: "Guion" }).selectOption({ label: "Dos planillas " + name });
+      await dialog.getByRole("button", { name: "Dónde puede perder gente" }).press("Enter");
+      await dialog.getByRole("textbox", { name: "¿Por qué?", exact: true }).fill("La hora se ve chica.");
+      const spare = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
+      expect(spare, `${forecastIssue}`).toBeLessThanOrEqual(0);
+      await dialog.getByRole("button", { name: "Guardar previsión" }).press("Enter");
+      await dialog.getByText(/^Previsión · anotada el/).waitFor();
+      await dialog.getByText(/Gancho 2 · V1 del guion/).waitFor();
+
+      // the numbers come later, and the script changes
+      await dialog.getByRole("textbox", { name: "Reproducciones" }).fill("900");
+      await dialog.getByRole("button", { name: "Guardar resultados" }).press("Enter");
+      await dialog.getByRole("button", { name: "Anotar otra previsión" }).waitFor();
+      await page.request.post(`${app.url}/api/preproduction/scripts/${script}`, {
+        data: { variantes: [{ dice: "Otra apertura." }] },
+      });
+      await page.reload();
+      dialog = await openResults(page, vid);
+      await dialog.getByText(/^Previsión · anotada el/).waitFor();
+      await dialog.getByText("Puede perder gente: La hora se ve chica.").waitFor();
+
+      await dialog.getByRole("link", { name: "Dos planillas " + name }).press("Enter");
+      await page.getByRole("button", { name: "Detalles del guion" }).click();
+      await page.getByRole("link", { name: "Corte con la segunda" }).waitFor();
+      expect(await page.getByText("Gancho 2 · publicado · el guion cambió después").count(), `${forecastIssue}`).toBe(
+        1,
+      );
+    } finally {
+      await browser.close();
+    }
+  }, 90_000);
 });

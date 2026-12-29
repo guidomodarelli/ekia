@@ -46,6 +46,7 @@ let routes: FakeRoutes;
 beforeEach(async () => {
   routes = {
     ["GET " + path]: ok({ history: [], comparable: [] }),
+    ["GET /api/forecasts/" + VID]: ok({ history: [], published: false, known: false }),
     "GET /api/production/jobs": ok({ jobs: [] }),
   };
   server = await startFakeReloop(routes);

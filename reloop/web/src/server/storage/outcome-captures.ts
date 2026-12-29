@@ -49,6 +49,10 @@ export async function checkCaptures(env: Bindings, vid: string, ids: string[]) {
   if (found.includes(null)) fail(422, "Falta una captura del pedido. Volvé a subirla.");
 }
 
+/** Somebody already looked at the statistics of this video, even if no number was saved. */
+export const hasCaptures = async (env: Bindings, vid: string) =>
+  (await listObjects(env.VIDEOS, `captures/${vid}/`)).length > 0;
+
 export async function deleteCaptures(env: Bindings, vid: string) {
   const captures = await listObjects(env.VIDEOS, `captures/${vid}/`);
   if (captures.length) await env.VIDEOS.delete(captures.map(({ key }) => key));

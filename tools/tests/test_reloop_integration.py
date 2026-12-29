@@ -1378,6 +1378,32 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual((row["id"], row["opening"]["number"], row["opening"]["emotion"]), (vid, 2, "sorpresa"), reason)
         self.assertNotIn("Otra apertura", learned.stdout, reason)
 
+    def test_what_was_expected_of_a_cut_is_kept_before_its_numbers(self):
+        """The command and the page share one record, and only the server says whether the numbers were known."""
+        script_id = "20261229-110000"
+        self.reviewed_script(script_id)
+        vid = self.new_video_with_file("Corte previsto")
+        self.server.request("PATCH", f"/api/meta/{vid}", {"tx": {"segments": [
+            {"s": 0, "e": 4, "t": "¿Cinco audios para un dato? Ordená los mensajes."}]}})
+        reason = ("ERROR: la previsión no quedó con su versión. POR QUÉ: sin ella no se sabe qué se esperaba de lo que se publicó. "
+                  "CÓMO: revisá forecast en tools/reloop.py y server/storage/forecasts.ts.")
+        first = run_reloop(self, "forecast", vid, "--script-id", script_id, "--hypothesis", "Siguen hasta el orden.",
+                           "--risk", "Es larga", "--quote", "Ordená los mensajes.")
+        self.assertEqual(first.returncode, 0, reason + first.stderr)
+        kept = json.loads(first.stdout)
+        self.assertEqual((kept["opening"], kept["heard"], kept["retrospective"]), (2, 2, False), reason)
+        self.server.request("PUT", f"/api/outcomes/{vid}", {"revision": 0, "values": {"views": 40}})
+        late = run_reloop(self, "forecast", vid, "--script-id", script_id, "--hypothesis", "Se entiende.", "--seen", "no")
+        self.assertTrue(json.loads(late.stdout)["retrospective"], reason)
+        shown = json.loads(run_reloop(self, "forecast", vid).stdout)
+        self.assertEqual([(item["hypothesis"], item["retrospective"]) for item in shown["history"]],
+                         [("Se entiende.", True), ("Siguen hasta el orden.", False)], reason)
+        self.assertEqual(shown["history"][1]["risk"], {"reason": "Es larga", "quote": "Ordená los mensajes."}, reason)
+        self.assertNotIn("40", json.dumps(shown["history"][0]["hypothesis"]))
+        for wrong in (["--hypothesis", "Sin guion"], ["--script-id", script_id, "--hypothesis", "A", "--quote", "frase sola"],
+                      ["--script-id", script_id, "--hypothesis", "A", "--opening", "7"]):
+            self.assertNotEqual(run_reloop(self, "forecast", vid, *wrong).returncode, 0, reason)
+
     def test_a_series_claude_saves_reaches_the_page_and_its_episodes_link_to_their_scripts(self):
         """Series (`/series`, 08/12/2026): `series.py save` puts a series in Reloop with its episodes (ids, days from
         `startDate`), the API the page reads gives it back, a script saved with `preproduction.py save` and `episodio_id`

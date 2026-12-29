@@ -21,6 +21,9 @@
       palabras para que la persona marque cuáles están bien (sección «Pausas» del video, también en el celu).
       Skills: reel, intro-podcast, podcast, carrusel-podcast, ugly-ads, ecommerce, escala, historias, otro,
       y las que la persona creó y sumó a Reloop (reloop.py skills).
+  python reloop.py forecast <id> --script-id ID --hypothesis "…" [--opening N] [--risk "…"] [--quote "…"] [--seen yes|no]
+      Anota qué se espera de un video antes de ver sus números, con la versión del guion que lleva. No se modifica
+      después. Con los números ya cargados queda como análisis retrospectivo. Sin --hypothesis, muestra lo anotado.
   python reloop.py pauses list <id> [--json]
   python reloop.py pauses mark <id> <id_pausa> ok|keep|shorten --author claude [--needs-review] [--note "…"]
   python reloop.py pauses sync [<id> ...]
@@ -707,6 +710,30 @@ def upload(video, title, folder_name, status, fps, skill, transcript, code="", p
     print(json.dumps(answer, ensure_ascii=False))
 
 
+def forecast(link, script_id, hypothesis, opening=None, risk="", quote="", seen=None):
+    """Keep what is expected of a video before its numbers. Without a hypothesis, show what is already there."""
+    ensure_running()
+    path = f"/api/forecasts/{video_id_of(link)}"
+    if not hypothesis:
+        print(json.dumps(request("GET", path), ensure_ascii=False, indent=2))
+        return
+    if not script_id:
+        sys.exit("Falta el guion del que salió este video: --script-id ID (preproduction.py list los muestra)")
+    if quote and not risk:
+        sys.exit("--quote señala la frase donde puede perder gente: contá por qué con --risk")
+    script = request("GET", f"/api/preproduction/scripts/{script_id}")
+    body = {"script": script_id, "editado_base": script["editado"], "hypothesis": hypothesis}
+    if opening is not None:
+        body["opening"] = opening
+    if risk:
+        body["risk"] = {"reason": risk, **({"quote": quote} if quote else {})}
+    if seen is not None:
+        body["seen"] = seen == "yes"
+    saved = request("POST", path, body)
+    print(json.dumps({key: saved[key] for key in ("id", "at", "retrospective", "script", "revision", "opening", "heard",
+                                                  "version")}, ensure_ascii=False))
+
+
 def wait_for_status(statuses, from_now=True, interval=10):
     """Watches Reloop until a video moves to one of those statuses (for example «redo») and prints it.
 
@@ -1002,6 +1029,15 @@ def build_parser():
     upload_parser.add_argument("--code", default="", help="el código de su lugar en el tablero de Variantes de video")
     upload_parser.add_argument("--pauses", nargs="+", default=[], metavar="RUTA",
                                help="la carpeta del proyecto o los .pauses.json de cut.py: Reloop muestra cada pausa para marcarla")
+    forecast_parser = commands.add_parser("forecast", allow_abbrev=False,
+                                          help="anota qué se espera de un video antes de ver sus números")
+    forecast_parser.add_argument("video", help="id o link del video")
+    forecast_parser.add_argument("--script-id", metavar="ID", help="el guion del que salió")
+    forecast_parser.add_argument("--hypothesis", metavar="TEXTO", help="qué se espera que pase y por qué (sin esto, muestra lo anotado)")
+    forecast_parser.add_argument("--opening", type=int, metavar="N", help="qué apertura lleva (1 es la principal; si falta, la que se escucha)")
+    forecast_parser.add_argument("--risk", default="", metavar="TEXTO", help="por qué puede perder gente")
+    forecast_parser.add_argument("--quote", default="", metavar="FRASE", help="la frase donde puede pasar")
+    forecast_parser.add_argument("--seen", choices=("yes", "no"), help="si ya está publicado: si quien escribe vio sus números")
     commands.add_parser("list", help="los videos con estado y comentarios")
     feedback_parser = commands.add_parser("feedback", help="baja el feedback de un video a feedback.md con imágenes")
     feedback_parser.add_argument("video", help="id o link del video")
@@ -1074,6 +1110,9 @@ def main(argv):
                options.pauses, options.script_id)
     elif command == "pauses":
         return pauses_cmd(options)
+    elif command == "forecast":
+        forecast(options.video, options.script_id, options.hypothesis, options.opening, options.risk, options.quote,
+                 options.seen)
     elif command == "list":
         list_videos()
     elif command == "feedback":
