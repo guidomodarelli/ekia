@@ -1,6 +1,12 @@
 /** The net difference between two versions, and what recovering some pieces leaves in the document. */
 import { describe, expect, it } from "vitest";
-import { compareContents, SEPARATION, wordChanges, type DocumentDiff } from "../../web/src/comun/document-diff.ts";
+import {
+  compareContents,
+  picksFor,
+  SEPARATION,
+  wordChanges,
+  type DocumentDiff,
+} from "../../web/src/comun/document-diff.ts";
 import { applyPicks, contentFrom, PickError, piecesOf, type Pick } from "../../web/src/comun/document-pieces.ts";
 
 const shot = (plano: string) => [{ plano }];
@@ -202,6 +208,14 @@ describe("Recuperar piezas de otra versión", () => {
     );
   });
 
+  it("no deja una opción vacía al traer un cierre que era alternativa", () => {
+    const current = script({ cierre: "", cierre_tomas: undefined, cierres_extra: ["¿Cierre A?", "¿Cierre B?"] });
+    const source = script({ cierre: "¿Cierre A?" });
+    const [own, other] = [current, source].map((content) => piecesOf("scripts", { ...content }).lists.closings!);
+    const picks = picksFor("closings", other!, own!, 0, false)!;
+    expect(recover(picks, current, source)).toMatchObject({ cierre: "¿Cierre A?", cierres_extra: ["¿Cierre B?"] });
+  });
+
   it("no toca los montos, los enlaces ni los párrafos de lo que nadie eligió", () => {
     for (const descripcion of [
       "Cobrá $1.500 por 3.5 horas. Entrá a www.ejemplo.com.ar/guia y bajá plan.pdf.\n\nListo.",
@@ -219,6 +233,9 @@ describe("Recuperar piezas de otra versión", () => {
     const replaced = recover([{ list: "description", from: 0, place: { over: 0 } }], current, source);
     expect(replaced.descripcion).toBe("Uno viejo. Medio.\n\nFin.");
     expect(recover([{ list: "description", remove: 1 }], current).descripcion).toBe("Uno nuevo.\n\nFin.");
+    const longer = script({ descripcion: "Uno. Dos. Tres.\n\nCuatro." });
+    const both: Pick[] = [1, 2].map((remove) => ({ list: "description", remove }));
+    expect(recover(both, longer).descripcion).toBe("Uno.\n\nCuatro.");
   });
 
   it("no acepta una frase que no está ni dos cambios sobre la misma", () => {

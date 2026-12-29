@@ -180,10 +180,6 @@ export function applyPicks(current: DocumentPieces, source: DocumentPieces, pick
       if (!("list" in pick) || pick.list !== list) continue;
       if ("remove" in pick) {
         take(pick.remove).piece = null;
-        const before = pick.remove > 0 ? slots[pick.remove - 1] : undefined;
-        // the paragraph ends in the sentence before
-        if (prose && before?.piece && separation(own[pick.remove]!.text).includes("\n"))
-          before.piece = separatedAs(before.piece, own[pick.remove]!);
         continue;
       }
       const piece = within(pick.from, other.length) ? other[pick.from] : undefined;
@@ -196,6 +192,16 @@ export function applyPicks(current: DocumentPieces, source: DocumentPieces, pick
         const slot = within(pick.place.before, slots.length) ? slots[pick.place.before] : undefined;
         if (!slot) throw new PickError("Ese lugar no está en el documento abierto.");
         slot.before.push(piece);
+      }
+    }
+    if (prose) {
+      // when the last sentences of a paragraph leave, it ends in the one that stays before them
+      let previous: (typeof slots)[number] | undefined;
+      for (const [index, slot] of slots.entries()) {
+        const gone = !slot.piece && index < own.length ? own[index]! : undefined;
+        if (gone && !slot.before.length && previous?.piece && separation(gone.text).includes("\n"))
+          previous.piece = separatedAs(previous.piece, gone);
+        if (slot.piece) previous = slot;
       }
     }
     const chosen = slots[0]!;

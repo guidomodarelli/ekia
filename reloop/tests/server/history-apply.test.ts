@@ -11,7 +11,8 @@ import type {
   Revision,
 } from "../../web/src/comun/revisions.ts";
 import type { Idea } from "../../web/src/server/storage/ideas.ts";
-import { decideCandidate } from "../../web/src/server/storage/candidates.ts";
+import { claimCandidate, decideCandidate, releaseCandidate } from "../../web/src/server/storage/candidates.ts";
+import { changeScript } from "../../web/src/server/storage/script-documents.ts";
 import type { Script } from "../../web/src/server/storage/preproduction.ts";
 import { startTestServer, type TestServer } from "./server-harness.ts";
 
@@ -229,6 +230,8 @@ describe("Restaurar una versión", () => {
     const picks: Pick[] = [{ list: "body", from: 0, place: { before: 0 } }];
     const [status, answer] = await apply<Failure>(path, await requestFor(path, { revision: 1 }, picks));
     expect([status, answer.error]).toEqual([400, expect.stringContaining("van hasta 20000")]);
+    const preview = { ...(await requestFor(path, { revision: 1 }, picks)), preview: true };
+    expect((await apply(path, preview))[0]).toBe(400);
     expect((await historyOf(path)).revisions).toHaveLength(2);
   });
 
@@ -399,6 +402,62 @@ describe("Propuestas y escrituras cruzadas", () => {
     expect([history.revisions.length, history.candidates]).toEqual([1, []]);
     await send("DELETE", `/api/ideas/${idea.id}`);
     expect((await reloop.bucket.list({ prefix: `history/candidates/ideas/${idea.id}/` })).objects).toEqual([]);
+  });
+
+  it("vuelve a revisión si solo cambian los cierres alternativos", async () => {
+    const id = nextId();
+    await save(id, { cierres_extra: ["¿Cierre viejo?"] });
+    await save(id, { cierres_extra: ["¿Cierre nuevo?"] });
+    await edit(id, { estado: "por grabar" });
+    const { document } = await applied(`scripts/${id}`, { revision: 1 });
+    expect([document.cierres_extra, document.estado]).toEqual([["¿Cierre viejo?"], "en revisión"]);
+  });
+
+  it("no descarta una propuesta mientras se suma ni suma una descartada", async () => {
+    const id = nextId();
+    const path = `scripts/${id}`;
+    await save(id);
+    const { id: candidate } = await propose(path, { titulo: "Propuesto" });
+    const at = `/api/history/${path}/candidates/${candidate}`;
+    const request = newContentId();
+    await claimCandidate(reloop.bindings, "scripts", id, candidate, request);
+    expect((await reloop.json("DELETE", at))[0]).toBe(409);
+    expect((await send<Candidate>("GET", at)).decision).toBeUndefined();
+    await releaseCandidate(reloop.bindings, "scripts", id, candidate, request);
+    expect((await reloop.json("DELETE", at))[0]).toBe(200);
+    expect(await claimCandidate(reloop.bindings, "scripts", id, candidate, request)).toMatchObject({
+      decision: { result: "discarded" },
+    });
+    expect((await apply(path, await requestFor(path, { candidate })))[0]).toBe(409);
+    expect((await live(id)).titulo).toBe(script.titulo);
+  });
+
+  it("no deja descartar una propuesta que se sumó aunque se haya cortado la respuesta", async () => {
+    const id = nextId();
+    const path = `scripts/${id}`;
+    await save(id);
+    const { id: candidate } = await propose(path, { titulo: "Propuesto" });
+    const at = `/api/history/${path}/candidates/${candidate}`;
+    const request = newContentId();
+    await claimCandidate(reloop.bindings, "scripts", id, candidate, request);
+    await changeScript(reloop.bindings, id, (current) => ({ ...current!, titulo: "Propuesto" }), {
+      author: "person",
+      origin: "proposal",
+      source: { candidate, partial: false },
+      draftId: request,
+    });
+    expect((await reloop.json("DELETE", at))[0]).toBe(409);
+    expect(await send<Candidate>("GET", at)).toMatchObject({ decision: { result: "accepted", revision: 2 } });
+  });
+
+  it("deja descartar una propuesta que no se pudo sumar", async () => {
+    const id = nextId();
+    const path = `scripts/${id}`;
+    await save(id);
+    const { id: candidate } = await propose(path, { titulo: "Propuesto" });
+    await edit(id, { cierre: "¿Y esto?" });
+    expect((await apply(path, await requestFor(path, { candidate })))[0]).toBe(409);
+    expect((await reloop.json("DELETE", `/api/history/${path}/candidates/${candidate}`))[0]).toBe(200);
   });
 
   it("conserva la primera decisión cuando dos se cruzan", async () => {

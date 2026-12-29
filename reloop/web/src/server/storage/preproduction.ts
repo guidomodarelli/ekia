@@ -651,7 +651,8 @@ export function replaceScriptContent(previous: Script, content: RevisionContent)
       400,
       `Quedan demasiadas opciones. Dejá hasta ${MAX_HOOK_NUMBER} ganchos y ${MAX_EXTRA_CLOSINGS + 1} cierres.`,
     );
-  const wordsOf = (document: Script) => JSON.stringify(recordingBlocks(document).map(({ id, text }) => [id, text]));
+  const wordsOf = (document: Script) =>
+    JSON.stringify([recordingBlocks(document).map(({ id, text }) => [id, text]), document.cierres_extra]);
   if (wordsOf(previous) !== wordsOf(script)) script.estado = SCRIPT_STATE.review;
   return finishScriptEdit(previous, script);
 }

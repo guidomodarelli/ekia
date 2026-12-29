@@ -25,7 +25,14 @@ import {
   settleReferences,
   type Alive,
 } from "../storage/apply-content.ts";
-import { decideCandidate, pendingCandidates, readCandidate, saveCandidate } from "../storage/candidates.ts";
+import {
+  claimCandidate,
+  releaseCandidate,
+  decideCandidate,
+  pendingCandidates,
+  readCandidate,
+  saveCandidate,
+} from "../storage/candidates.ts";
 import { changeIdeas, editedIdea, MISSING_IDEA, readIdeas, type Idea } from "../storage/ideas.ts";
 import { isScriptId, newScript, type Script } from "../storage/preproduction.ts";
 import {
@@ -45,6 +52,7 @@ import { episodeExists } from "../storage/series.ts";
 
 const MISSING_SCRIPT = "Ese guion no existe (¿lo borraste?)";
 const MISSING_CANDIDATE = "Esa propuesta no está. Volvé a abrir el historial.";
+const BEING_APPLIED = "Otra pestaña está sumando esta propuesta. Esperá un momento y volvé a intentar.";
 const DECIDED = "Esa propuesta ya se resolvió. Pedí otra si todavía la necesitás.";
 const CHANGED_MEANWHILE = "El documento cambió mientras elegías. Mirá la versión de ahora y confirmá de nuevo.";
 const LATE_PROPOSAL = "Esta propuesta salió de una versión anterior. Elegí qué partes sumás a lo que hay ahora.";
@@ -230,11 +238,22 @@ export const historyRoutes = new Hono<ReloopEnv>()
       source: { ...request.source, partial: !!request.picks },
       draftId: request.request,
     };
-    const saved = await applyTo(c, kind, id, signature, (live, known) => {
-      const result = bring(kind, live, incoming, request, { ideas: known ?? ideas, episode });
-      lost = result.lost;
-      return result.content;
-    });
+    // discarding and writing are two objects: the claim keeps a discarded proposal out of the document
+    if (incoming.candidate) {
+      const claimed = await claimCandidate(c.env, kind, id, incoming.candidate, request.request);
+      if (claimed?.applying?.request !== request.request) fail(409, DECIDED);
+    }
+    let saved: Idea | Script;
+    try {
+      saved = await applyTo(c, kind, id, signature, (live, known) => {
+        const result = bring(kind, live, incoming, request, { ideas: known ?? ideas, episode });
+        lost = result.lost;
+        return result.content;
+      });
+    } catch (caughtError) {
+      if (incoming.candidate) await releaseCandidate(c.env, kind, id, incoming.candidate, request.request);
+      throw caughtError;
+    }
     const when = "updatedAt" in saved ? saved.updatedAt : savedAt(saved);
     return await settle(await confirmRevision(c.env, kind, saved, when), saved, lost);
   })
@@ -265,8 +284,20 @@ export const historyRoutes = new Hono<ReloopEnv>()
     return sendJson(c, candidate ?? fail(404, MISSING_CANDIDATE));
   })
   .delete("/api/history/:kind/:id/candidates/:candidate", async (c) => {
-    const { kind, document } = await liveDocument(c);
+    const { kind, document, at } = await liveDocument(c);
     const candidateId = c.req.param("candidate");
+    const known = isContentId(candidateId) ? await readCandidate(c.env, kind, document.id, candidateId) : null;
+    // it was written and the answer was cut before saying so
+    const request = known?.decision ? undefined : known?.applying?.request;
+    const written =
+      request && document.draft?.id === request
+        ? await confirmRevision(c.env, kind, document, at)
+        : request && (await revisionOfDraft(c.env, kind, document.id, request));
+    if (written) {
+      const decision = { result: "accepted", at: new Date().toISOString(), revision: written.number } as const;
+      await decideCandidate(c.env, kind, document.id, candidateId, decision);
+      fail(409, DECIDED);
+    }
     const discarded = isContentId(candidateId)
       ? await decideCandidate(c.env, kind, document.id, candidateId, {
           result: "discarded",
@@ -274,6 +305,7 @@ export const historyRoutes = new Hono<ReloopEnv>()
         })
       : null;
     if (discarded?.decision?.result === "accepted") fail(409, DECIDED);
+    if (discarded && !discarded.decision) fail(409, BEING_APPLIED);
     return sendJson(c, discarded ?? fail(404, MISSING_CANDIDATE));
   })
   .get("/api/history/:kind/:id/:number", async (c) => {

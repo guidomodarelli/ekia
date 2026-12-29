@@ -49,32 +49,88 @@ export async function pendingCandidates(env: Bindings, kind: DocumentKind, id: s
   for (const key of await candidateKeys(env, kind, id)) {
     const stored = await env.VIDEOS.get(key);
     if (!stored) continue;
-    const { content: _content, document: _document, ...summary } = await stored.json<Candidate>();
+    const { content: _content, document: _document, applying: _applying, ...summary } = await stored.json<Candidate>();
     if (!summary.decision) pending.push(summary);
   }
   return pending.sort((first, second) => second.at.localeCompare(first.at));
 }
 
-/** Writes the decision. The first one stays: a second tab gets what was already decided. */
-export async function decideCandidate(
+/** How long a request that never came back keeps a proposal from being discarded. */
+const APPLYING_MS = 60_000;
+const CHANGE_ATTEMPTS = 12;
+
+/**
+ * Changes a proposal without its text. It reads it again when someone else wrote it in between.
+ *
+ * @param change the proposal → the changed one, or null to leave it as it is.
+ * @returns the proposal as it was left, or null when it is not there.
+ */
+async function changeCandidate(
+  env: Bindings,
+  kind: DocumentKind,
+  id: string,
+  candidateId: string,
+  change: (candidate: Candidate) => Candidate | null,
+): Promise<Candidate | null> {
+  const key = candidateKey(kind, id, candidateId);
+  for (let attempt = 0; attempt < CHANGE_ATTEMPTS; attempt++) {
+    const stored = await env.VIDEOS.get(key);
+    if (!stored) return null;
+    const candidate = await stored.json<Candidate>();
+    const changed = change(candidate);
+    if (!changed) return candidate;
+    const written = await env.VIDEOS.put(key, JSON.stringify(changed), {
+      ...jsonHeaders,
+      onlyIf: { etagMatches: stored.etag },
+    });
+    if (written) return changed;
+  }
+  throw new Error(
+    `changeCandidate: no se pudo guardar la propuesta ${candidateId} de ${kind}/${id} después de ${CHANGE_ATTEMPTS} intentos (demasiados cambios a la vez)`,
+  );
+}
+
+/** Says a request is about to write the proposal in the document. It does nothing once it was decided. */
+export const claimCandidate = (
+  env: Bindings,
+  kind: DocumentKind,
+  id: string,
+  candidateId: string,
+  request: string,
+): Promise<Candidate | null> =>
+  changeCandidate(env, kind, id, candidateId, (candidate) =>
+    candidate.decision ? null : { ...candidate, applying: { request, at: new Date().toISOString() } },
+  );
+
+/** The request did not write it: it can be discarded again. */
+export const releaseCandidate = (
+  env: Bindings,
+  kind: DocumentKind,
+  id: string,
+  candidateId: string,
+  request: string,
+): Promise<Candidate | null> =>
+  changeCandidate(env, kind, id, candidateId, ({ applying, ...candidate }) =>
+    applying?.request === request ? candidate : null,
+  );
+
+/**
+ * Writes the decision. The first one stays: a second tab gets what was already decided. A proposal that is being
+ * written is not discarded, and comes back without a decision.
+ */
+export const decideCandidate = (
   env: Bindings,
   kind: DocumentKind,
   id: string,
   candidateId: string,
   decision: CandidateDecision,
-): Promise<Candidate | null> {
-  const key = candidateKey(kind, id, candidateId);
-  const stored = await env.VIDEOS.get(key);
-  if (!stored) return null;
-  const candidate = await stored.json<Candidate>();
-  if (candidate.decision) return candidate;
-  const decided: Candidate = { ...candidate, decision };
-  const written = await env.VIDEOS.put(key, JSON.stringify(decided), {
-    ...jsonHeaders,
-    onlyIf: { etagMatches: stored.etag },
+): Promise<Candidate | null> =>
+  changeCandidate(env, kind, id, candidateId, (candidate) => {
+    const { applying, ...rest } = candidate;
+    const busy = !!applying && Date.now() - Date.parse(applying.at) < APPLYING_MS;
+    if (candidate.decision || (busy && decision.result === "discarded")) return null;
+    return { ...rest, decision };
   });
-  return written ? decided : await readCandidate(env, kind, id, candidateId);
-}
 
 /** Forgets the proposals of a document that left the trash for good. */
 export async function deleteCandidates(env: Bindings, kind: DocumentKind, id: string): Promise<void> {

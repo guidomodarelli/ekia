@@ -81,6 +81,8 @@ export interface CandidateSummary {
 export interface Candidate extends CandidateSummary {
   document: { kind: DocumentKind; id: string };
   content: RevisionContent;
+  /** The request that is writing it in the document. Meanwhile nobody can discard it. */
+  applying?: { request: string; at: string };
 }
 
 /** What `GET /api/history/:kind/:id` answers. */

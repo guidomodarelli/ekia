@@ -7,9 +7,10 @@ import { picksFor } from "../../comun/document-diff.ts";
 import { applyPicks, contentFrom, PickError, piecesOf, type Pick } from "../../comun/document-pieces.ts";
 import type { ApplyPreview, DocumentKind, PendingPlace, RevisionContent } from "../../comun/revisions.ts";
 import { fail } from "../http.ts";
+import { visibleText } from "./document-text.ts";
 import { MAX_BODY_LENGTH, type Idea } from "./ideas.ts";
 import type { IdeaLink } from "./idea-links.ts";
-import { replaceScriptContent, type Script } from "./preproduction.ts";
+import { MAX_POST_DESCRIPTION_LENGTH, replaceScriptContent, type Script } from "./preproduction.ts";
 
 /** What is still there, to leave out the references to what was deleted. */
 export interface Alive {
@@ -18,6 +19,16 @@ export interface Alive {
 }
 
 const CHOOSE_PLACE = "Cambió el orden del documento. Elegí dónde va cada frase marcada.";
+
+/** Parts of two versions can go over the longest text together. @throws a 400 then, also in the preview. */
+function withinLimits(kind: DocumentKind, content: RevisionContent): RevisionContent {
+  const [length, limit] =
+    kind === "ideas"
+      ? [String(content.body ?? "").length, MAX_BODY_LENGTH]
+      : [visibleText(content.descripcion).length, MAX_POST_DESCRIPTION_LENGTH];
+  if (length > limit) fail(400, `El texto quedaría con ${length} caracteres y van hasta ${limit}. Elegí menos partes.`);
+  return content;
+}
 
 /** The content after bringing `source`, before looking at its references. @throws a 422 with the places to choose. */
 export function mergeContent(
@@ -38,7 +49,7 @@ export function mergeContent(
   });
   if (pending.length) fail(422, CHOOSE_PLACE, { places: pending });
   try {
-    return contentFrom(kind, applyPicks(open, other, placed));
+    return withinLimits(kind, contentFrom(kind, applyPicks(open, other, placed)));
   } catch (caughtError) {
     if (caughtError instanceof PickError) fail(400, caughtError.message);
     throw caughtError;
@@ -47,14 +58,12 @@ export function mergeContent(
 
 /** The idea with that text. Its first dictation and what was merged into it are receipts, so they stay. */
 export function ideaWithContent(idea: Idea, content: RevisionContent, now: string): Idea {
-  const { title, body = "", tags, links } = content as Partial<Idea>;
-  if (body.length > MAX_BODY_LENGTH)
-    fail(400, `El texto quedaría con ${body.length} caracteres y van hasta ${MAX_BODY_LENGTH}. Elegí menos partes.`);
+  const { title, body, tags, links } = content as Partial<Idea>;
   return {
     ...idea,
     // an idea that was organized never goes back to waiting for a title
     title: title || idea.title,
-    body,
+    body: body ?? "",
     tags: tags ?? [],
     links: links ?? [],
     updatedAt: now,

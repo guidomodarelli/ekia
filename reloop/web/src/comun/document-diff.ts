@@ -223,7 +223,7 @@ export function picksFor(
     if (words && alternative > 0 && trimmed(current[0]!.text) !== words)
       return [
         { list, remove: alternative },
-        { list, from, place: { before: 0 } },
+        { list, from, place: trimmed(current[0]!.text) ? { before: 0 } : { over: 0 } },
       ];
     return [{ list, from, place: current.length ? { over: 0 } : { before: 0 } }];
   }
