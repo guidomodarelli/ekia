@@ -672,3 +672,18 @@ print(json.dumps({"errors": [] if valid else ["Sin permiso vigente."], "warnings
     result = run_tool(tmp_path, service, *args)
     assert result.returncode == 1 and "Sin permiso vigente" in result.stderr, BLOCK
     assert writes(service) == [], BLOCK
+
+
+def test_caption_check_precedes_upload_and_uses_the_stored_owner(tmp_path, service):
+    install_verifier(tmp_path, """
+import json, sys
+packet = json.load(sys.stdin)
+valid = packet == {"caption": "Experiencia propia", "profile": "ana", "documentId": "20261221-180001"}
+print(json.dumps({"errors": ["Revisá la experiencia"] if valid else [], "warnings": [], "fingerprint": "abc"}))
+""")
+    service.preferences = {"owner": "ana", "preferences": [], "everywhere": []}
+    (tmp_path / "edit.json").write_text(json.dumps({"descripcion": "Experiencia propia",
+                                                    "recursos": {"archivos": ["guia.pdf"]}}))
+    result = run_tool(tmp_path, service, "recording", SCRIPT_ID, "edit.json")
+    assert writes(service) == [], BLOCK
+    assert result.returncode == 1 and "Revisá la experiencia" in result.stderr, BLOCK
