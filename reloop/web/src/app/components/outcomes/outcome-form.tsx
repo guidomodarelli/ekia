@@ -1,8 +1,9 @@
 import { outcomeDecimal } from "./outcome-number.ts";
 import { Save, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { AutoGrowTextarea, SelectField, TextInput } from "../../../ui/fields.tsx";
 import { Button } from "../../../ui/button.tsx";
+import { cn } from "cn";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import {
   basedMetrics,
@@ -15,6 +16,8 @@ import {
   metrics,
   metricNames,
   missingReasons,
+  originKinds,
+  originMetrics,
   platforms,
   publicationContext,
   publicationOf,
@@ -24,6 +27,8 @@ import {
   type ContextField,
   type Metric,
   type MissingReason,
+  type Origin,
+  type OriginMetric,
   type Outcome,
 } from "../../../comun/outcomes.ts";
 
@@ -46,15 +51,28 @@ const lists: Partial<Record<ContextField, Record<string, string>>> = {
 const mainContext: ContextField[] = ["platform", "account", "publishedAt", "capturedAt", "distribution"];
 const foldedContext = contextNames.filter((key) => !mainContext.includes(key));
 
-/** Blank fields stay absent. Dashes preserve the positions of missing seconds. */
+/**
+ * Blank fields stay absent, and so does what is hidden: its fields only keep what was written in case it comes back.
+ * Dashes preserve the positions of missing seconds.
+ */
 function readForm(form: HTMLFormElement, unavailable: Missing) {
   const data = new FormData(form);
   const read = (key: string) => String(data.get(key) ?? "").trim();
   const values: Outcome = {};
   for (const key of contextNames) if (read(key)) Object.assign(values, { [key]: read(key) });
-  for (const key of metricNames) if (read(key)) values[key] = numberFrom(read(key));
+  for (const key of metricNames) if (read(key) && !unavailable[key]) values[key] = numberFrom(read(key));
   for (const key of basedMetrics)
-    if (read(key) && read("base." + key)) values.bases = { ...values.bases, [key]: read("base." + key) as Base };
+    if (values[key] !== undefined && read("base." + key))
+      values.bases = { ...values.bases, [key]: read("base." + key) as Base };
+  for (const key of originMetrics) {
+    const kind = read(`origin.${key}.kind`) as Origin["kind"] | "";
+    if (!values[key] || !kind) continue;
+    const count = read(`origin.${key}.count`);
+    values.origins = {
+      ...values.origins,
+      [key]: { kind, reference: read(`origin.${key}.reference`), count: count ? numberFrom(count) : values[key] },
+    };
+  }
   if (Object.keys(unavailable).length) values.unavailable = unavailable;
   if (read("currency")) values.currency = read("currency").toUpperCase();
   const curve = read("retentionBySecond");
@@ -78,35 +96,77 @@ function MetricFields({
 }) {
   return (
     <div className="grid grid-cols-2 items-end gap-3">
-      {names.map((key) =>
-        missing[key] ? (
-          <label key={key} className="grid min-w-0 gap-1.5">
-            {metrics[key]}
-            <SelectField
-              className="w-full"
-              value={missing[key]}
-              options={optionsOf(missingReasons, "Tengo el número")}
-              onValueChange={(reason) => onMissing(key, (reason || undefined) as MissingReason | undefined)}
-            />
-          </label>
-        ) : (
-          <MetricInput key={key} name={key} initial={initial} />
-        ),
-      )}
+      {names.map((key) => (
+        <Fragment key={key}>
+          {missing[key] ? (
+            <label className="grid min-w-0 gap-1.5">
+              {metrics[key]}
+              <SelectField
+                className="w-full"
+                value={missing[key]}
+                options={optionsOf(missingReasons, "Tengo el número")}
+                onValueChange={(reason) => onMissing(key, (reason || undefined) as MissingReason | undefined)}
+              />
+            </label>
+          ) : null}
+          <MetricInput name={key} initial={initial} hidden={!!missing[key]} />
+        </Fragment>
+      ))}
     </div>
   );
 }
 
-/** A number and, in the percentages that need it, what it is a part of. */
-function MetricInput({ name, initial }: { name: Metric; initial: Outcome | undefined }) {
-  const based = basedMetrics.find((key) => key === name);
+/** What happens outside the network counts for this video only with something that proves where it came from. */
+function OriginFields({ name, initial, hidden }: { name: OriginMetric; initial: Origin | undefined; hidden: boolean }) {
+  const label = metrics[name].toLowerCase();
+  const [known, setKnown] = useState(!!initial);
+  const proof = known ? "grid min-w-0 gap-1.5" : "hidden";
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <div className={hidden ? "hidden" : "grid gap-3"}>
+      <label className="grid min-w-0 gap-1.5">
+        Cómo sabés de dónde vinieron las {label}
+        <SelectField
+          className="w-full"
+          name={`origin.${name}.kind`}
+          defaultValue={initial?.kind ?? ""}
+          onChange={(event) => setKnown(!!event.target.value)}
+          options={optionsOf(originKinds, "No lo sé")}
+        />
+      </label>
+      <label className={proof}>
+        Referencia que lo prueba, sin datos personales
+        <TextInput
+          name={`origin.${name}.reference`}
+          placeholder="El enlace, el código o el informe"
+          defaultValue={initial?.reference}
+        />
+      </label>
+      <label className={proof}>
+        Cuántas {label} tienen ese origen
+        <TextInput
+          name={`origin.${name}.count`}
+          inputMode="numeric"
+          placeholder="Todas"
+          defaultValue={initial?.count}
+        />
+      </label>
+    </div>
+  );
+}
+
+/** A number and, in the percentages that need it, what it is a part of. Hiding a field keeps what was written in it. */
+function MetricInput({ name, initial, hidden }: { name: Metric; initial: Outcome | undefined; hidden: boolean }) {
+  const based = basedMetrics.find((key) => key === name);
+  const outside = originMetrics.find((key) => key === name);
+  const [some, setSome] = useState(!!initial?.[name]);
+  return (
+    <div className={cn(hidden ? "hidden" : "grid min-w-0 gap-1.5", !hidden && outside && some && "col-span-2 gap-3")}>
       <label className="grid min-w-0 gap-1.5">
         {metrics[name]}
         <TextInput
           name={name}
           inputMode="decimal"
+          onChange={(event) => setSome(numberFrom(event.target.value.trim()) > 0)}
           defaultValue={initial?.[name] === undefined ? undefined : outcomeDecimal(initial[name])}
         />
       </label>
@@ -119,6 +179,7 @@ function MetricInput({ name, initial }: { name: Metric; initial: Outcome | undef
           options={[{ value: "", label: "¿Sobre qué?" }, ...baseOptions]}
         />
       ) : null}
+      {outside ? <OriginFields name={outside} initial={initial?.origins?.[outside]} hidden={!some} /> : null}
     </div>
   );
 }

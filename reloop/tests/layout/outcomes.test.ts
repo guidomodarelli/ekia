@@ -32,6 +32,20 @@ async function openResults(page: Page, vid: string) {
   return dialog;
 }
 
+async function addVideo(page: Page, url: string, title: string): Promise<string> {
+  const started = await page.request.post(`${url}/api/upload/start`, {
+    data: { title, type: "video/mp4", duration: 12 },
+  });
+  const { vid } = (await started.json()) as { vid: string };
+  const opened = await page.request.post(`${url}/api/upload/open?vid=${vid}&type=video/mp4`, { data: {} });
+  const { uploadId } = (await opened.json()) as { uploadId: string };
+  const part = await page.request.put(`${url}/api/upload/part?vid=${vid}&uploadId=${uploadId}&n=1`, {
+    data: Buffer.from("not really a video"),
+  });
+  await page.request.post(`${url}/api/upload/finish`, { data: { vid, uploadId, parts: [await part.json()] } });
+  return vid;
+}
+
 describe.each(Object.entries(BROWSERS))("Resultados en %s", (name, engine) => {
   it.each([
     ["celular", { width: 375, height: 812 }],
@@ -193,18 +207,7 @@ describe.each(Object.entries(BROWSERS))("Resultados en %s", (name, engine) => {
       const { editado } = (await put.json()) as { editado: number };
       const account = "cuenta " + name;
       const addMeasured = async (views: number, extra: object) => {
-        const started = await page.request.post(`${app.url}/api/upload/start`, {
-          data: { title: `Con ${views}`, type: "video/mp4", duration: 12 },
-        });
-        const { vid } = (await started.json()) as { vid: string };
-        const opened = await page.request.post(`${app.url}/api/upload/open?vid=${vid}&type=video/mp4`, { data: {} });
-        const { uploadId } = (await opened.json()) as { uploadId: string };
-        const part = await page.request.put(`${app.url}/api/upload/part?vid=${vid}&uploadId=${uploadId}&n=1`, {
-          data: Buffer.from("not really a video"),
-        });
-        await page.request.post(`${app.url}/api/upload/finish`, {
-          data: { vid, uploadId, parts: [await part.json()] },
-        });
+        const vid = await addVideo(page, app.url, `Con ${views}`);
         const forecast = await page.request.post(`${app.url}/api/forecasts/${vid}`, {
           data: { script, editado_base: editado, opening: 1, hypothesis: "Siguen.", seen: false },
         });
@@ -236,4 +239,50 @@ describe.each(Object.entries(BROWSERS))("Resultados en %s", (name, engine) => {
       await browser.close();
     }
   }, 90_000);
+
+  it("en el celular, una consulta sin origen queda sin atribución y con su prueba cuenta para el video", async () => {
+    const originIssue =
+      "ERROR: se atribuyó una consulta sin prueba, o se perdió la que la tenía. POR QUÉ: llegar después de publicar no " +
+      "prueba el origen. CÓMO: revisá components/outcomes/outcome-form.tsx y comun/outcomes.ts.";
+    const browser = await engine.launch();
+    try {
+      const page = await (await browser.newContext({ viewport: { width: 375, height: 812 } })).newPage();
+      const vid = await addVideo(page, app.url, "Vender " + name);
+      const saved = await page.request.put(`${app.url}/api/outcomes/${vid}`, {
+        data: { revision: 0, values: { views: 120, saves: 4, inquiries: 5 } },
+      });
+      expect(saved.status(), `${originIssue}`).toBe(200);
+      const dialog = await openResults(page, vid);
+      const row = dialog.getByRole("row", { name: /^Consultas/ });
+      expect(await row.textContent(), `${originIssue}`).toContain("5, sin atribución");
+      await dialog.getByRole("rowheader", { name: "Acciones comerciales" }).waitFor();
+
+      await dialog.getByRole("button", { name: "Corregir la última" }).press("Enter");
+      await dialog.getByRole("combobox", { name: /Cómo sabés de dónde vinieron las consultas/ }).selectOption({
+        label: "Usó un código o una palabra de este video",
+      });
+      await dialog.getByRole("button", { name: "Guardar resultados" }).press("Enter");
+      await dialog
+        .getByText("Consultas: falta la referencia que lo prueba, por ejemplo el enlace o el código.")
+        .waitFor();
+      await dialog.getByRole("textbox", { name: "Referencia que lo prueba, sin datos personales" }).fill("PLANILLA");
+      await dialog.getByRole("textbox", { name: "Cuántas consultas tienen ese origen" }).fill("3");
+      // correcting the total hides the origin for a moment, and it comes back as it was written
+      const total = dialog.getByRole("textbox", { name: "Consultas", exact: true });
+      const reference = dialog.getByRole("textbox", { name: "Referencia que lo prueba, sin datos personales" });
+      await total.fill("");
+      await reference.waitFor({ state: "hidden" });
+      await total.fill("5");
+      expect(await reference.inputValue(), `${originIssue}`).toBe("PLANILLA");
+      const spare = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
+      expect(spare, `${originIssue}`).toBeLessThanOrEqual(0);
+      if (process.env.SHOT) await dialog.screenshot({ path: `${process.env.SHOT}/origin-form-${name}.png` });
+      await dialog.getByRole("button", { name: "Guardar resultados" }).press("Enter");
+      await dialog.getByText("Consultas · Usó un código o una palabra de este video: PLANILLA").waitFor();
+      expect(await row.textContent(), `${originIssue}`).toContain("5, 3 con origen comprobable");
+      if (process.env.SHOT) await dialog.screenshot({ path: `${process.env.SHOT}/origin-view-${name}.png` });
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
 });

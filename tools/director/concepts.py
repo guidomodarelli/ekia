@@ -31,6 +31,10 @@ def _check_case(name, case):
     values, illustrative = case.get("values"), case.get("illustrative", [])
     if not isinstance(values, dict) or not values or not all(map(_text, values)):
         raise ValueError(f"El caso «{name}» necesita en values cada dato con su valor.")
+    named = {}
+    for field in values:
+        if named.setdefault(normalized(field), field) != field:
+            raise ValueError(f"En el caso «{name}», {named[normalized(field)]} y {field} son el mismo dato. Dejá uno.")
     missing = [field for field, value in values.items() if not _text(value) or normalized(value).strip() in PLACEHOLDERS]
     if missing:
         raise ValueError(f"Falta {', '.join(missing)} en el caso «{name}». Pedí el dato o elegí un valor de ejemplo y "
@@ -122,28 +126,28 @@ def _quoted(scene):
 
 def _check_same_values(scenes, cases):
     """The car of the question is the car of the form. Two different cars are welcome when the draft says so."""
-    first = {}
-    for scene in scenes:
-        if "case" in scene:
-            first.setdefault(scene["case"], scene)
     latest = {}  # what was last said of each subject: a declared change replaces what came before it
-    for name, scene in first.items():
+    for scene in scenes:
+        if "case" not in scene:
+            continue
+        name = scene["case"]
         case = cases[name]
         subject = _entity(case)
         for known, fields in latest.items():
             declared = subject and known[0]
             if declared and subject != known[0]:
                 continue
+            changes = {normalized(field) for field in case.get("changes", [])}
             for field, value in case["values"].items():
-                before, earlier = fields.get(field, (value, None))
-                if normalized(before) == normalized(value) or declared and field in case.get("changes", []):
+                before, earlier = fields.get(normalized(field), (value, None))
+                if normalized(before) == normalized(value) or declared and normalized(field) in changes:
                     continue
                 raise ValueError(
                     f"{field} es {before} en {_quoted(earlier)} y {value} en {_quoted(scene)}. Si es lo mismo, corregilo. "
                     "Si son dos distintos, poné un entity diferente en cada caso. Si el dato cambia en la historia, "
                     "usá el mismo entity y sumalo a changes.")
         latest.setdefault((subject, None if subject else name), {}).update(
-            {field: (value, scene) for field, value in case["values"].items()})
+            {normalized(field): (value, scene) for field, value in case["values"].items()})
 
 
 def _follow(scenes, cases, catalog):

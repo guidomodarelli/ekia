@@ -40,6 +40,8 @@ import {
   revisionQuery,
   type HistoryTarget,
 } from "./history-queries.ts";
+import type { LinkedChanges } from "./linked-changes.ts";
+import { ProtectedReview } from "./protected-review.tsx";
 import { PlaceField } from "./place-field.tsx";
 import { placedPicks, waitingPhrase, type WaitingPhrase } from "./proposal-picks.ts";
 import { NOTHING_DECIDED, ProposalReview, type ProposalDecisions } from "./proposal-review.tsx";
@@ -54,6 +56,8 @@ interface Recovery {
   title: string;
   source: ApplyRequest["source"];
   picks?: Pick[] | undefined;
+  /** The changes that go in without the one they were written with. */
+  split?: LinkedChanges[];
   /** The phrase that waits for a place. */
   pending?: WaitingPhrase & { runs: WordRun[] };
 }
@@ -282,8 +286,11 @@ function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentH
               }
               discarding={discard.isPending}
               onDiscard={() => discard.mutate(view.candidate)}
-              onPreview={(picks) =>
-                recover({ title: "Así queda con la propuesta", source: { candidate: view.candidate }, picks }, view)
+              onPreview={(picks, split) =>
+                recover(
+                  { title: "Así queda con la propuesta", source: { candidate: view.candidate }, picks, split },
+                  view,
+                )
               }
               onAskAgain={onAsk && ((request) => void askAgain(onAsk, request))}
             />
@@ -614,7 +621,7 @@ function Proposal({
   candidateId: string;
   layout: ComparisonLayout;
   onLayoutChange: (layout: ComparisonLayout) => void;
-  onPreview: (picks: Pick[] | undefined) => void;
+  onPreview: (picks: Pick[] | undefined, split: LinkedChanges[]) => void;
   onDiscard: () => void;
   onAskAgain?: ((request: string) => void) | undefined;
   discarding: boolean;
@@ -656,6 +663,7 @@ function Proposal({
   );
 }
 
+const isLocked = (error: unknown) => error instanceof ApiError && error.status === 423;
 const isConflict = (error: unknown) => error instanceof ApiError && error.status === 409;
 
 function RecoveryPreview({
@@ -681,23 +689,29 @@ function RecoveryPreview({
 }) {
   const api = useApi();
   const [place, setPlace] = useState<PiecePlace | null>(null);
+  const [unlocked, setUnlocked] = useState<readonly string[]>([]);
   const { pending } = recovery;
   const picks = pending ? place && placedPicks(pending, place) : recovery.picks;
   const asked = { expected: recovery.expected, source: recovery.source, ...(picks ? { picks } : {}) };
   const open = useVersionContent(target, history, openVersion(history));
   const preview = useQuery({ ...previewQuery(api, target, asked), enabled: picks !== null });
+  // a broken condition is only unlocked for the change that is on screen
+  const broken = preview.data?.broken ?? [];
+  const unlock = broken.map((protection) => protection.id).filter((protection) => unlocked.includes(protection));
   const apply = useMutation({
     mutationKey: APPLYING,
     mutationFn: () =>
       api.call(
         api.rpc.api.history[":kind"][":id"].apply.$post({
           param: { kind: target.kind, id: target.id },
-          json: { ...asked, request: recovery.request },
+          json: { ...asked, request: recovery.request, ...(unlock.length ? { unlock } : {}) },
         }),
       ) as Promise<{ revision: Revision; lost: string[] }>,
     onSuccess: ({ revision, lost }) => onApplied(revision, lost),
     onError: async (error) => {
       if (isConflict(error)) await onOutdated();
+      // protected in another tab meanwhile: the preview says what
+      if (isLocked(error)) await preview.refetch();
     },
   });
 
@@ -764,6 +778,20 @@ function RecoveryPreview({
             {history.draft ? ` Lo que tenés ahora queda como V${nextNumber(history) - 1}.` : null}
             {approved ? " Si cambian las palabras, el guion vuelve a «En revisión»." : null}
           </p>
+          {recovery.split?.length ? (
+            <Notice tone="warning" title="Sumás solo una parte de cambios que van juntos.">
+              {recovery.split.map(({ names }) => names.join(" va con ")).join(". ")}. Leé cómo queda antes de guardar.
+            </Notice>
+          ) : null}
+          {shown ? (
+            <ProtectedReview
+              preview={shown}
+              partial={!!picks}
+              unlocked={unlocked}
+              disabled={apply.isPending}
+              onUnlock={setUnlocked}
+            />
+          ) : null}
           {shown?.lost.length ? (
             <Notice tone="warning" title="Hay algo que ya no se puede recuperar.">
               Queda afuera: {shown.lost.join(". ")}.
@@ -778,17 +806,20 @@ function RecoveryPreview({
           />
         </>
       )}
-      {apply.isError && !isConflict(apply.error) ? (
+      {apply.isError && !isConflict(apply.error) && !isLocked(apply.error) ? (
         <Notice tone="error" title="No sabemos si se guardó.">
           {reasonForPerson(apply.error)} Probá de nuevo: si ya estaba guardada, no se repite.
         </Notice>
       ) : null}
       <div className="sticky bottom-0 mt-6 flex flex-wrap gap-2 border-t border-border bg-background py-3">
         {!outdated && (written || (diff && !diff.equal)) ? (
-          <Button disabled={apply.isPending} onClick={() => apply.mutate()}>
+          <Button
+            disabled={apply.isPending || (!written && unlock.length < broken.length)}
+            onClick={() => apply.mutate()}
+          >
             {apply.isPending
               ? "Guardando…"
-              : apply.isError
+              : apply.isError && !isLocked(apply.error)
                 ? "Probar de nuevo"
                 : `Guardar como ${versionName(nextNumber(history))}`}
           </Button>

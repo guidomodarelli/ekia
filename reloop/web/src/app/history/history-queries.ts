@@ -1,11 +1,11 @@
 /** The versions of an idea or a script (`/api/history`, `server/routes/history.ts`). */
 import { queryOptions } from "@tanstack/react-query";
 import type {
-  ApplyPreview,
   ApplyRequest,
   Candidate,
   DocumentHistory,
   DocumentKind,
+  ProtectedPreview,
   Revision,
 } from "../../comun/revisions.ts";
 import type { ApiClient } from "../api/api-client.ts";
@@ -64,12 +64,12 @@ export function previewQuery(api: ApiClient, target: HistoryTarget, request: Omi
     queryKey: [...historyKeys.of(target), "preview", request],
     staleTime: 0,
     retry: false,
-    queryFn: async (): Promise<ApplyPreview> =>
+    queryFn: async (): Promise<ProtectedPreview> =>
       (await api.call(
         api.rpc.api.history[":kind"][":id"].apply.$post({
           param: { kind: target.kind, id: target.id },
           json: { ...request, request: PREVIEW_REQUEST, preview: true },
         }),
-      )) as ApplyPreview,
+      )) as ProtectedPreview,
   });
 }

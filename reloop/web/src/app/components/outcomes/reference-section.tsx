@@ -4,7 +4,16 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { distributions, metrics, percentages, platforms, type Outcome } from "../../../comun/outcomes.ts";
+import {
+  attributedTo,
+  originMetrics,
+  distributions,
+  metrics,
+  percentages,
+  platforms,
+  type OriginMetric,
+  type Outcome,
+} from "../../../comun/outcomes.ts";
 import {
   MIN_COMPARABLE,
   requirements,
@@ -12,6 +21,7 @@ import {
   type Reference,
   type ReferenceMetric,
   type Requirement,
+  type SalesState,
 } from "../../../comun/references.ts";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import { useApi } from "../../api/api-context.tsx";
@@ -74,7 +84,26 @@ function MissingNote({ missing }: { missing: readonly Requirement[] }) {
   );
 }
 
-function Differences({ reference: { differences, unmatched } }: { reference: Reference }) {
+/** Whether a video made to sell brought somebody, whatever its views. */
+function Sales({ state, values }: { state: SalesState; values: Outcome }) {
+  const counted = (of: (metric: OriginMetric) => number | undefined) =>
+    listed.format(
+      originMetrics.flatMap((metric) => {
+        const count = of(metric);
+        return count ? [`${show(count)} ${metrics[metric].toLowerCase()}`] : [];
+      }),
+    );
+  const views = values.views === undefined ? "" : ` Tuvo ${show(values.views)} reproducciones.`;
+  const texts: Record<SalesState, string> = {
+    met: `Cumplió lo que buscaba, vender: ${counted((metric) => attributedTo(values, metric))} con origen comprobable.${views}`,
+    unattributed: `No se sabe si vendió: ${counted((metric) => values[metric])} sin atribución. Que hayan llegado después de publicar no prueba que vinieran de este video.`,
+    none: "Es para vender y todavía no trajo consultas ni conversiones.",
+    unmeasured: "Es para vender y falta anotar si trajo consultas o conversiones.",
+  };
+  return <p className="m-0 text-sm">{texts[state]}</p>;
+}
+
+function Differences({ reference: { differences, unmatched, unattributed } }: { reference: Reference }) {
   const { seconds, untold, field } = differences;
   const notes = [
     seconds && `Duran entre ${seconds[0]} y ${seconds[1]} s.`,
@@ -82,6 +111,7 @@ function Differences({ reference: { differences, unmatched } }: { reference: Ref
     field.campaign &&
       `No son todos de la misma campaña${field.campaign.length ? `: ${field.campaign.join(", ")}` : ""}.`,
     field.audience && `Hay videos sin audiencia anotada, junto a ${listed.format(field.audience)}.`,
+    ...unattributed.map((metric) => `${metrics[metric]} no se compara: falta decir de dónde vinieron.`),
     ...unmatched.map(({ metric, videos }) => {
       const having = videos === 1 ? "1 lo tiene" : `${videos} lo tienen`;
       return `${metrics[metric]} sin referencia: ${having} en las mismas condiciones y hacen falta ${MIN_COMPARABLE}.`;
@@ -179,6 +209,7 @@ export function ReferenceSection({ vid, revision, values }: { vid: string; revis
           onRetry={() => void query.refetch()}
         />
       ) : null}
+      {reference?.sales ? <Sales state={reference.sales} values={values} /> : null}
       {reference?.missing.length ? <MissingNote missing={reference.missing} /> : null}
       {reference && !reference.missing.length && found < MIN_COMPARABLE ? (
         <p className="text-sm">

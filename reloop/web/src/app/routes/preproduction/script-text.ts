@@ -50,6 +50,12 @@ export function durationRange(reference = FREE_DURATION): DurationRange | null {
   return { minimum, maximum, label: `${minimum}–${maximum} s` };
 }
 
+/** The longest a script can take, or undefined when nobody chose a length or it has no voice. */
+export function timeLimitOf(script: { segundos: number; forma: string }, wordsPerSecond: number) {
+  const range = isShortText(script.forma) ? null : durationRange(script.segundos);
+  return range ? { seconds: range.maximum, wordsPerSecond } : undefined;
+}
+
 /**
  * Counts whole words that fit between the time limits without rounding the duration.
  *
