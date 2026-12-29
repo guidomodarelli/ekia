@@ -1177,7 +1177,8 @@ def print_signals(signals):
         print(f"    {line}")
 
 
-def save(path, gid=None, open_browser=False, *, review_path=None, check_only=False):
+def save(path, gid=None, open_browser=False, *, review_path=None, check_only=False, on_id=None):
+    """Check a script and save it. `on_id` gets its id before anything is written, so a cut save can be repeated on it."""
     if gid and not ID_PATTERN.fullmatch(gid):
         sys.exit("El id tiene que ser como 20261108-153000")
     document = read_json(path)
@@ -1227,6 +1228,8 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     if basis:
         g["readingBasis"] = basis
     gid = gid or free_id()
+    if on_id:
+        on_id(gid)
     if isinstance(g.get("recursos"), dict) and isinstance(g["recursos"].get("archivos"), list):
         upload_resource_files(gid, g, files)
     saved = reloop.request("PUT", f"/api/preproduction/scripts/{gid}", g)

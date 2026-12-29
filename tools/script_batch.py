@@ -1,8 +1,8 @@
 """Check or save several scripts of one file. Each one goes through the same `save` as on its own, with its own review.
 
 Nothing is shared between them: a script with a problem stays out, and the others go on. Being in the same batch as an
-approved one never approves it. Each id is written back to the file, so repeating a batch that was cut replaces the
-scripts that were already saved instead of duplicating them.
+approved one never approves it. Each id is written back to the file before its script is sent, so repeating a batch that
+was cut at any point replaces what was already saved instead of duplicating it.
 """
 import json
 import os
@@ -51,12 +51,12 @@ def write_batch(path, pieces):
     os.replace(temporary, path)
 
 
-def _attempt(save, piece, folder, check_only):
+def _attempt(save, piece, folder, check_only, **options):
     """The outcome of a piece. A refusal of one piece is not the end of the batch."""
     review = piece.get("review")
     try:
         return save(os.path.join(folder, piece["script"]), piece.get("id"),
-                    review_path=os.path.join(folder, review) if review else None, check_only=check_only), None
+                    review_path=os.path.join(folder, review) if review else None, check_only=check_only, **options), None
     except (SystemExit, OSError, ValueError) as refused:
         return None, str(refused) or "No se pudo guardar."
 
@@ -78,13 +78,16 @@ def save_batch(path, save, is_id):
     for number, piece in enumerate(pieces, 1):
         console.write()
         console.step(number, len(pieces), piece["script"])
-        saved, problem = _attempt(save, piece, folder, False)
+
+        def keep_id(script_id, piece=piece):
+            if piece.get("id") != script_id:
+                piece["id"] = script_id
+                write_batch(path, pieces)
+
+        saved, problem = _attempt(save, piece, folder, False, on_id=keep_id)
         if problem:
             groups["error"].append(f"{piece['script']} · {problem}")
             continue
-        if piece.get("id") != saved["id"]:
-            piece["id"] = saved["id"]
-            write_batch(path, pieces)
         approved = saved["decision"] in APPROVED
         groups["ok" if approved else "warn"].append(f"{piece['script']} · {saved['id']}")
     titles = {"ok": "Aprobados para grabar", "warn": "Guardados como borrador, sin una lectura que los apruebe",

@@ -372,9 +372,19 @@ def test_a_batch_does_not_call_approved_a_script_that_changed_while_it_was_saved
             plain_post(request)
 
         handler.do_POST = do_post
+        plain_put, noted = handler.do_PUT, []
+
+        def do_put(request, plain_put=plain_put, noted=noted):
+            noted += [(json.loads((tmp_path / "lote.json").read_text(encoding="utf-8"))[0].get("id"), request.path)]
+            plain_put(request)
+
+        handler.do_PUT = do_put
         try:
             result = run_tool(tmp_path, boundary, "batch", "lote.json")
             assert result.returncode == 0 and title in result.stdout, VERDICT + result.stdout + result.stderr
+            assert all(script_id and path.endswith(script_id) for script_id, path in noted) and noted, diagnostic(
+                f"Al enviar el guion el lote decía {noted}.", "Un corte en ese momento dejaría un duplicado.",
+                "Avisá el id con on_id antes de escribir, en save de tools/preproduction.py.")
             assert late == ("Aprobados" not in result.stdout), VERDICT
         finally:
             boundary.stop()
