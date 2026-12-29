@@ -19,6 +19,8 @@ import {
   type ChatMessage,
   type ChatMessageDraft,
 } from "../../comun/document-chat.ts";
+import type { ProtectionMode } from "../../comun/protections.ts";
+import type { RevisionContent } from "../../comun/revisions.ts";
 import { Button, IconButton } from "../../ui/button.tsx";
 import { notify } from "../../ui/toaster.tsx";
 import { reasonForPerson } from "../components/api-error-notice.tsx";
@@ -27,6 +29,13 @@ import { DictatedBox, type DictatedBoxTexts } from "../components/dictated-box.t
 import { IS_PHONE } from "../lib/device.ts";
 import { formatScriptDate } from "../routes/preproduction/script-text.ts";
 import { readDraft, saveDraft, withoutSent, type ChatDocument, type ChatDraft } from "./chat-draft.ts";
+import {
+  MeaningForm,
+  ProtectedTexts,
+  ProtectedTimeNotice,
+  useProtections,
+  type TimeLimit,
+} from "./protected-texts.tsx";
 import { SelectionActions } from "./selection-actions.tsx";
 import { selectedIn, selectedName, type OpenText } from "./selection-place.ts";
 import { useChatDock } from "./use-chat-dock.ts";
@@ -77,16 +86,19 @@ export interface ChatActions {
   send: (message: ChatMessageDraft) => Promise<unknown>;
   cancel: () => Promise<unknown>;
   askAgain: (provider: AssistantProvider) => Promise<unknown>;
+  /** Waits until Reloop has what the person has just written. */
+  settled?: () => Promise<unknown>;
   /** Asks Reloop for the conversation again. */
   refresh: () => void;
 }
 
-type Pending = "send" | "cancel" | "again" | null;
+type Pending = "send" | "cancel" | "again" | "protect" | null;
 
 const FAILURES: Record<Exclude<Pending, null>, string> = {
   send: "No se pudo mandar el mensaje",
   cancel: "No se pudo cancelar",
   again: "No se pudo volver a pedir",
+  protect: "No se pudo proteger",
 };
 
 const formatMessageDate = (at: string) => formatScriptDate(Date.parse(at) / 1000);
@@ -152,6 +164,8 @@ export function DocumentChat({
   version,
   regionId,
   openText,
+  content,
+  limit,
   proposals,
   messages,
   loadError,
@@ -168,6 +182,10 @@ export function DocumentChat({
   regionId: string;
   /** What tells where a selection is in the document. */
   openText: Omit<OpenText, "kind">;
+  /** The text on screen, by its fields. */
+  content: RevisionContent;
+  /** How long a script can be, when the person chose it. */
+  limit?: TimeLimit | undefined;
   proposals: ChatProposals;
   messages: ChatMessage[] | undefined;
   loadError?: unknown;
@@ -182,6 +200,8 @@ export function DocumentChat({
   const [draft, setDraft] = useState(() => readDraft(target));
   const [pending, setPending] = useState<Pending>(null);
   const [failure, setFailure] = useState("");
+  const [meaning, setMeaning] = useState(false);
+  const protections = useProtections(target);
   const response = useAttentiveResponse();
   const provider = response ? providerOf(response) : null;
   const chat = useRef<HTMLElement | null>(null);
@@ -268,6 +288,21 @@ export function DocumentChat({
     }
   }
 
+  /** Protects what is selected. The words stay selected when it could not be done. */
+  async function protect(mode: ProtectionMode, condition?: string): Promise<void> {
+    const { quote, place } = draft;
+    if (!place || pending) return;
+    const done = await run("protect", async () => {
+      await actions.settled?.();
+      const about = { field: place.field, quote, ...(condition ? { condition } : {}) };
+      await protections.add.mutateAsync({ id: newContentId(), mode, ...about });
+    });
+    if (!done) return;
+    setMeaning(false);
+    change((current) => (current.quote === quote ? { ...current, quote: "", place: undefined } : current));
+    notify.info(mode === "words" ? "Esas palabras quedan como están." : "Faro va a cuidar esa idea.");
+  }
+
   const waiting = messages && provider ? waitingMessages(messages) : [];
   // a message stays with the assistant it was sent to until the person asks the new one
   const elsewhere = waiting.filter((message) => (message.provider ?? provider) !== provider).at(-1)?.provider;
@@ -302,6 +337,7 @@ export function DocumentChat({
               · {version} · {provider ? ASSISTANT_PROVIDERS[provider] : "sin conexión"}
             </span>
           </p>
+          <ProtectedTexts kind={kind} protections={protections} content={content} />
           {count > 0 ? (
             <Button
               variant="ghost"
@@ -347,6 +383,7 @@ export function DocumentChat({
 
         <div role="status" className="text-[13.5px] leading-snug text-muted-foreground">
           {status ? <p className="mb-1.5">{status}</p> : null}
+          {limit ? <ProtectedTimeNotice protections={protections.protections} content={content} limit={limit} /> : null}
           {!provider ? <p className="mb-1.5">{CHAT_TEXTS.unknown}</p> : null}
           {messages === undefined && !loadError ? <p className="mb-1.5">Trayendo la conversación…</p> : null}
         </div>
@@ -399,12 +436,19 @@ export function DocumentChat({
             />
           </p>
         ) : null}
-        {draft.quote && draft.place ? (
+        {draft.quote && draft.place && meaning ? (
+          <MeaningForm
+            saving={pending === "protect"}
+            onSave={(condition) => void protect("meaning", condition)}
+            onCancel={() => setMeaning(false)}
+          />
+        ) : draft.quote && draft.place ? (
           <SelectionActions
             kind={kind}
             disabled={!provider || pending !== null}
             onAsk={(request) => void send(request)}
             onWrite={() => window.document.getElementById(boxId)?.focus()}
+            onProtect={(mode) => (mode === "words" ? void protect(mode) : setMeaning(true))}
           />
         ) : null}
         <DictatedBox

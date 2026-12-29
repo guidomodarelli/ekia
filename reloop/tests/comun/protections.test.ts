@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { protectedWordCount, timesThere, wordsLost, type Protection } from "../../web/src/comun/protections.ts";
+import { countWords } from "../../web/src/server/storage/short-text.ts";
+
+const words = (part: string, quote: string, id = quote): Protection => ({ id, mode: "words", part, quote, at: "" });
+const meaning = (part: string, quote: string): Protection => ({
+  ...words(part, quote),
+  mode: "meaning",
+  condition: "x",
+});
+const script = (hooks: string[], body: string[], closing = "", extra: string[] = []) => ({
+  ganchos: [{ dice: hooks[0] }],
+  variantes: hooks.slice(1).map((dice) => ({ dice })),
+  partes: body.map((texto) => ({ texto })),
+  cierre: closing,
+  cierres_extra: extra,
+});
+
+const count = (content: ReturnType<typeof script>, ...protections: Protection[]) =>
+  protectedWordCount(content, protections, countWords);
+
+describe("the protected words of a text", () => {
+  it("are found without looking at marks nor spaces, only in their part", () => {
+    const content = script(["Mirá <em>la hora</em>"], ["la  hora y la&nbsp;hora", "La hora"]);
+    expect(timesThere("scripts", content, words("body", "la hora"))).toBe(1);
+    expect(timesThere("scripts", content, words("hook", "Mirá la hora"))).toBe(1);
+    expect(timesThere("scripts", content, words("closing", "la hora"))).toBe(0);
+    expect(timesThere("ideas", { title: "La hora", body: "- **La** hora" }, words("body", "La hora"))).toBe(1);
+  });
+
+  it("are lost when one of them goes, not when they move or were already missing", () => {
+    const before = script(["Uno"], ["la hora", "la hora"], "Chau");
+    const lost = (after: object, protection: Protection) =>
+      wordsLost("scripts", [protection], before, after as Record<string, unknown>).length;
+    expect(lost(script(["Uno"], ["la hora"]), words("body", "la hora"))).toBe(1);
+    expect(lost(script(["Uno"], ["x", "y la hora, la hora"]), words("body", "la hora"))).toBe(0);
+    expect(lost(script(["Dos", "Uno"], []), words("hook", "Uno"))).toBe(0);
+    expect(lost(script(["Uno"], []), words("body", "no estaba"))).toBe(0);
+    expect(lost(script(["Uno"], [], "Hola"), meaning("closing", "Chau"))).toBe(0);
+  });
+});
+
+describe("the time the protected words need", () => {
+  it("is the longest version: one opening, the body and the main closing", () => {
+    const content = script(["uno dos", "uno dos tres"], ["cuatro cinco", "seis"], "siete ocho", [
+      "nueve diez once doce",
+    ]);
+    const all = [words("hook", "uno dos"), words("hook", "tres"), words("body", "cuatro cinco")];
+    expect(count(content, ...all)).toBe(5);
+    expect(count(content, words("closing", "siete ocho"), words("closing", "nueve diez once doce"))).toBe(2);
+    expect(count(content, meaning("body", "cuatro cinco"))).toBe(0);
+    expect(count(content)).toBe(0);
+  });
+
+  it("counts once a phrase that is inside another", () => {
+    const content = script(["uno"], ["cuatro cinco seis"]);
+    expect(count(content, words("body", "cuatro cinco seis"), words("body", "cinco"))).toBe(3);
+    expect(count(content, words("body", "cinco", "a"), words("body", "cinco", "b"))).toBe(1);
+  });
+});
