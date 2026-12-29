@@ -154,14 +154,25 @@ export function PromiseCheck({ result }: { result: DocumentPieces }) {
   )?.[1];
   if (!lines || !promised) return null;
   const singular = promised.endsWith("es") ? promised.slice(0, -2) : promised.slice(0, -1);
-  const body = lines.map(({ text }) => plain(text));
-  if (body.some((text) => /\b(?:aparece|mostra|ves|se ve) (?:el segundo|la segunda|el otro|la otra)\b/u.test(text)))
-    return null;
-  const index = body.findIndex(
-    (text) =>
-      text.match(
-        /\b(?:un(?:a)? (?:sol[oa]|unic[oa])|(?:solo|solamente) (?:se ve |hay |mostra |ves )?una?) (\w+)/u,
-      )?.[1] === singular,
+  const body = lines.map(({ text }) =>
+    plain(text)
+      .split(/[.,!?:;\n]|\bpero\b/u)
+      .filter((part) => !/\b(?:no|nunca|tampoco)\b/u.test(part)),
+  );
+  const mentionsSecond = (part: string) => {
+    const match = part
+      .trim()
+      .match(/\b(?:aparece|mostra|ves|se ve) (?:el segundo|la segunda|el otro|la otra)(?:\s+(\w+)|$)/u);
+    return match && (!match[1] || match[1] === singular);
+  };
+  if (body.some((parts) => parts.some(mentionsSecond))) return null;
+  const index = body.findIndex((parts) =>
+    parts.some(
+      (text) =>
+        text.match(
+          /\b(?:un(?:a)? (?:sol[oa]|unic[oa])|(?:solo|solamente) (?:se ve |hay |mostra |ves )?una?) (\w+)/u,
+        )?.[1] === singular,
+    ),
   );
   if (index < 0) return null;
   const title =

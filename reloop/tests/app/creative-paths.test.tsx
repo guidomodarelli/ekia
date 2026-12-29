@@ -6,6 +6,11 @@ import { piecesOf } from "../../web/src/comun/document-pieces.ts";
 afterEach(cleanup);
 it.each([
   ["Compará dos títulos.", "Solo se ve un título.", true],
+  ["Compará dos títulos.", "Hay un solo título. No aparece el segundo.", true],
+  ["Compará dos títulos.", "Hay un solo título. No se ve el segundo.", true],
+  ["Compará dos títulos.", "Hay un solo título. Aparece el segundo precio.", true],
+  ["Compará dos títulos.", "No hay un solo título. Hay dos títulos.", false],
+  ["Compará dos títulos.", "Al principio hay un solo título. Después aparece el segundo título.", false],
   ["Compará dos títulos.", "Mostrá el primero y el segundo.", false],
   ["Te muestro dos ofertas.", "Hay una sola oferta.", true],
   ["Te muestro dos ofertas.", "Hay una sola fecha.", false],
