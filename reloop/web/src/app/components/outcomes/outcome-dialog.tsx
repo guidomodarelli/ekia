@@ -50,15 +50,16 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
   const settled = query.data?.history.some((entry) => entry.job === reading.job?.id) || dismissed === reading.job?.id;
   const job = settled ? undefined : reading.job;
   // What Claude read opens as a form to confirm. On the same days, the numbers the
-  // screenshot does not show stay as they were; read another day, they are another measurement.
+  // screenshot does not show stay as they were; read another day, or when nobody said which one, they are another measurement.
   const proposal: Draft | null =
     query.data && !edit && job?.state === "completed" && job.metrics
       ? {
           base: current,
-          initial: withReading(
-            current && { ...current.values, capturedAt: current.values.capturedAt ?? localDay(current.savedAt) },
-            { source: "capture", capturedAt: localDay(job.createdAt), ...job.metrics },
-          ),
+          initial: withReading(current?.values, {
+            source: "capture",
+            capturedAt: localDay(job.createdAt),
+            ...job.metrics,
+          }),
           job: job.id,
         }
       : null;

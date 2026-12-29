@@ -164,11 +164,13 @@ it("shows only what Claude read, next to the capture, and saves what the person 
 });
 
 it.each([
-  ["the same day", "2026-12-21T09:00:00.000Z", "3"],
-  ["another day", "2026-12-19T11:00:00.000Z", ""],
-])("keeps the numbers the capture does not show only if they were read %s", async (_day, savedAt, inquiries) => {
+  ["the same day", { capturedAt: "2026-12-21" }, "3"],
+  ["another day", { capturedAt: "2026-12-19" }, ""],
+  ["a day nobody wrote, saved that same day", {}, ""],
+])("keeps the numbers the capture does not show only if they were read on %s", async (_day, known, inquiries) => {
   reading("completed", { metrics: { views: 1500 } });
-  const values = { views: 1200, inquiries: 3, platform: "tiktok", account: "cuenta de ejemplo" };
+  const values = { ...known, views: 1200, inquiries: 3, platform: "tiktok", account: "cuenta de ejemplo" };
+  const savedAt = "2026-12-21T09:00:00.000Z";
   routes["GET " + path] = ok({ history: [{ revision: 1, savedAt, values }], comparable: [] });
   const dialog = await openResults();
   const read = async (label: string) => ((await dialog.findByLabelText(label)) as HTMLInputElement).value;
