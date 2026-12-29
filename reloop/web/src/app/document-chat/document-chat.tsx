@@ -756,9 +756,17 @@ export function DocumentChat({
               {messages === undefined
                 ? "No se pudo traer la conversación"
                 : "La conversación puede estar desactualizada"}
-              : {reasonForPerson(loadError)}
+              {failure?.reason.endsWith(`: ${reasonForPerson(loadError)}`) ? "." : `: ${reasonForPerson(loadError)}`}
             </p>
-            <Button variant="link" size="sm" className="px-0" onClick={actions.refresh}>
+            <Button
+              variant="link"
+              size="sm"
+              className="px-0"
+              onClick={() => {
+                focusBox();
+                actions.refresh();
+              }}
+            >
               <RotateCcw aria-hidden />
               Actualizar conversación
             </Button>

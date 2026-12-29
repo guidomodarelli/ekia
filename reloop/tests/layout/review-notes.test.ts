@@ -287,7 +287,7 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
           const refresh = chatOf(page).getByRole("button", { name: "Actualizar conversación" });
           await refresh.waitFor();
           await page.unroute(`**/api/preproduction/scripts/${id}/chat`);
-          await refresh.click();
+          await refresh.press("Enter");
         } else {
           await change.press("Enter");
         }
@@ -301,9 +301,8 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
           place: { field: "body-2" },
         });
         expect(await message.inputValue(), `${issue}`).toBe("Algo que estaba escribiendo");
-        const expectedFocus = expect.any(String);
-        expect(await focused(page), `${issue}`).toEqual(
-          recovery === "reintentar" ? "Proponer el cambio" : expectedFocus,
+        expect(await focused(page), `${issue}`).toBe(
+          recovery === "reintentar" ? "Proponer el cambio" : "Tu mensaje para Faro",
         );
 
         const before = await textsOf(page, id);
