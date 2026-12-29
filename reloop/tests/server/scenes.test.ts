@@ -4,6 +4,7 @@
  * by the digest of what it was drawn from, so a change only makes old the ones of the scenes it reaches and going back
  * gives them their picture again.
  */
+import { encode } from "jpeg-js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { newContentId } from "../../web/src/comun/content-id.ts";
 import type { Candidate, DocumentHistory } from "../../web/src/comun/revisions.ts";
@@ -14,7 +15,7 @@ let reloop: TestServer;
 let vid = "";
 
 const asClaude = { "x-reloop-author": "claude" };
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+const JPEG = new Uint8Array(encode({ width: 8, height: 8, data: new Uint8Array(8 * 8 * 4) }).data);
 const NAMED = "la marca, el modelo y el año";
 const ANSWERED = "les mandás el precio";
 const MEETING = "agendás la visita";
@@ -174,6 +175,22 @@ describe("the scenes of a video", () => {
 });
 
 describe("a preview", () => {
+  it("rechaza una carga interrumpida sin dar por vigente la vista ni perder la anterior", async () => {
+    const first = await upload(sent());
+    const { key } = sceneOf(first, NAMED);
+    for (const partial of [JPEG.slice(0, 2), JPEG.slice(0, -2), new Uint8Array([255, 216, 255, 217])]) {
+      expect((await putPreview(NAMED, key, partial)).status).toBe(400);
+      expect(sceneOf(await read(), NAMED).preview).toBeNull();
+    }
+    expect((await putPreview(NAMED, key)).status).toBe(200);
+    const restored = sceneOf(await read(), NAMED).preview;
+    expect(restored?.changed).toEqual([]);
+    expect((await putPreview(NAMED, key, JPEG.slice(0, 30))).status).toBe(400);
+    expect(sceneOf(await read(), NAMED).preview).toEqual(restored);
+    const saved = await reloop.request("GET", `/api/scenes/${vid}/previews/${key}`);
+    expect(new Uint8Array(await saved.arrayBuffer())).toEqual(JPEG);
+  });
+
   it("is served with the name of what it was drawn from, and one of another picture is refused", async () => {
     const board = await upload(sent());
     const { key } = sceneOf(board, NAMED);
