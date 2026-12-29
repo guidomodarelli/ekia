@@ -438,6 +438,38 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
     }
   }, 60_000);
 
+  it("mantiene el encabezado de Versiones a la vista al elegir cambios con el teclado", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: PHONE });
+      const title = `Planilla ${name}`;
+      const body =
+        "Abrí la planilla del lunes.\n\nRevisá la fecha de la primera columna.\n\nGuardá una copia en el escritorio.";
+      const idea = await (
+        await page.request.post(`${app.url}/api/ideas`, { data: { title, body }, headers: asClaude })
+      ).json();
+      const proposal = body.replace("lunes", "martes").replace("primera", "segunda").replace("escritorio", "servidor");
+      const response = await page.request.post(`${app.url}/api/history/ideas/${idea.id}/candidates`, {
+        data: { body: proposal },
+        headers: asClaude,
+      });
+      expect(response.status()).toBe(200);
+      await page.goto(`${app.url}/ideas`);
+      await page.getByRole("button", { name: `Versiones de «${title}»` }).press("Enter");
+      const dialog = dialogOf(page);
+      await dialog.getByRole("button", { name: /^Propuesta sobre V1/ }).press("Enter");
+      await dialog.getByRole("checkbox", { name: /segunda columna/ }).press("Space");
+      await dialog.getByText("2 de 3 cambios elegidos").waitFor();
+      await dialog.evaluate(async (el) => {
+        await Promise.all(el.getAnimations().map((a) => a.finished));
+      });
+      const heading = dialog.getByRole("heading", { name: "Versiones", exact: true });
+      expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual((await dialog.boundingBox())!.y);
+    } finally {
+      await browser.close();
+    }
+  });
+
   it.each([
     ["celular", PHONE],
     ["computadora", COMPUTER],

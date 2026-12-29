@@ -90,8 +90,9 @@ export function ResponsivePanel({
 const DIALOG_SIZES = {
   default: "max-h-[calc(100svh-2rem)] overflow-y-auto",
   wide: "max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-[40rem]",
+  // Only the body scrolls. Hidden lets keyboard focus scroll the header out of view.
   large:
-    "grid-rows-[auto_minmax(0,1fr)] gap-3 h-[calc(100svh-1.5rem)] max-w-[calc(100%-1rem)] overflow-hidden p-3 shadow-2xl sm:h-[92svh] sm:max-w-[min(94vw,92rem)] sm:gap-5 sm:p-6",
+    "grid-rows-[auto_minmax(0,1fr)] gap-3 h-[calc(100svh-1.5rem)] max-w-[calc(100%-1rem)] overflow-clip p-3 shadow-2xl sm:h-[92svh] sm:max-w-[min(94vw,92rem)] sm:gap-5 sm:p-6",
   full: "inset-0 top-0 left-0 h-dvh w-full max-w-none translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden rounded-none bg-background text-foreground ring-0 sm:max-w-none sm:p-6 data-open:zoom-in-100 data-closed:zoom-out-100",
 } as const;
 
