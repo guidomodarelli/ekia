@@ -6,13 +6,13 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/selection-actions",
-      "commit": "bfc77c5e78e490fb4ecc5cb6960fd77bc1827361",
+      "branch": null,
+      "commit": "1c88ff2d27426c22f54ef9bf8fe6a30e172ee350",
       "files": {
         "reloop/web/src/app/document-chat/document-chat.tsx": "c8276912539f4aab",
         "reloop/web/src/app/routes/preproduction/script-chat.tsx": "b85255327894ae1d",
         "reloop/web/src/server/routes/script-chat.ts": "8860516b554051e9",
-        "reloop/web/src/server/storage/document-chat.ts": "811c69435e5f9392",
+        "reloop/web/src/server/storage/document-chat.ts": "71c2256ba018c560",
         "reloop/web/src/attentive-dock/install.ts": "04bbb87ba7ae11df",
         "reloop/web/src/comun/assistant-provider.ts": "ee493b0519f8b9db",
         "reloop/web/src/comun/attentive-status.ts": "f75ca41dabe76e58",
@@ -27,13 +27,13 @@
         "reloop/web/src/app/routes/preproduction/script-text.ts": "81d0fdda1ffffb22",
         "reloop/web/src/app/document-chat/chat-draft.ts": "a9de8aa701e3c3a8",
         "reloop/web/src/app/document-chat/selection-actions.tsx": "6489c7f54900b6d3",
-        "reloop/web/src/app/document-chat/selection-place.ts": "668fea344e625e15",
+        "reloop/web/src/app/document-chat/selection-place.ts": "2a1acea9df47bffb",
         "reloop/web/src/app/document-chat/use-chat-dock.ts": "f3a65d2d57ebcb9c",
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/document-chat.ts": "3bfb9e4b4af78c0c",
         "reloop/web/src/app/history/history-queries.ts": "f6302aa65adf3509",
-        "reloop/web/src/app/routes/preproduction/script-editor.tsx": "cb07a9e257069697",
-        "reloop/web/src/comun/document-selection.ts": "ceed2685c05e58ea",
+        "reloop/web/src/app/routes/preproduction/script-editor.tsx": "e981b98420aae5b0",
+        "reloop/web/src/comun/document-selection.ts": "18b9d6073cdb793f",
         "reloop/web/src/server/env.ts": "ed7cfd6fdb0955a6",
         "reloop/web/src/server/http.ts": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/middleware.ts": "bf9659c877aadf8f",
@@ -60,7 +60,7 @@
         "reloop/web/src/app/routes/preproduction/preproduction-constants.ts": "2d8db5bd984ec563",
         "reloop/web/src/app/routes/preproduction/script-intent-model.ts": "0bd6da31cc3c0d38",
         "reloop/web/src/ui/popover.tsx": "a47a8677bc1cdb19",
-        "reloop/web/src/ui/collapsible.tsx": "68a80b90b4e4d56f",
+        "reloop/web/src/ui/collapsible.tsx": "b62816f152df998c",
         "reloop/web/src/comun/script-review.ts": "f8dadf3fa757a151",
         "reloop/web/src/server/storage/script-options.ts": "8ba2d4d6b7051023",
         "reloop/web/src/app/routes/preproduction/review-drafts.ts": "a536d186b9145713",
@@ -84,8 +84,9 @@
         "reloop/web/src/app/routes/preproduction/use-post-description.ts": "4f18271dc64208db",
         "reloop/web/src/app/routes/preproduction/script-durations.tsx": "9eb5456bc243f79c",
         "reloop/web/src/app/routes/preproduction/script-decisions.tsx": "f041b427480296c0",
-        "reloop/web/src/app/routes/preproduction/passage-signals.tsx": "b0e7eeef0c60a802",
-        "reloop/web/src/app/routes/preproduction/version-verdict.tsx": "30e641a6c5e00bf0",
+        "reloop/web/src/app/routes/preproduction/passage-notes.tsx": "4d20ab4183415375",
+        "reloop/web/src/app/routes/preproduction/reading-notes.ts": "0a600e01a061b222",
+        "reloop/web/src/app/routes/preproduction/version-verdict.tsx": "4a8df63284846f8c",
         "reloop/web/src/app/routes/preproduction/ask-claude-button.tsx": "f2afbf2a21b0d50a",
         "reloop/web/src/app/routes/preproduction/recording-model.ts": "3f79f8e1f2c1be96",
         "reloop/web/src/app/routes/preproduction/script-lines.tsx": "d3ac30f6ee036f87",
@@ -138,7 +139,7 @@
         "reloop/web/src/ui/badge.tsx": "575b7ccd2c09c846",
         "reloop/web/src/app/routes/preproduction/script-status.tsx": "fa7caf45846854ad",
         "reloop/web/src/comun/length-limits.ts": "832859cc8f6e3133",
-        "reloop/web/src/comun/script-verdicts.ts": "e2b9670b38432ba4",
+        "reloop/web/src/comun/script-verdicts.ts": "f723f659f5570c75",
         "reloop/web/src/ui/toggle.tsx": "7325f95c4c3f3a05",
         "reloop/web/src/app/lib/preferences.ts": "91adbb30f1671857",
         "reloop/web/src/app/api/queries/library.ts": "58b74b2bcd968cb4",
@@ -235,7 +236,7 @@
         "reloop/web/src/server/storage/folders.ts": "fe1c0a6bb35b320b",
         "reloop/web/src/server/production/workspace.ts": "b37fae6edfae5680",
         "reloop/web/public/app-routes.json": "29521d237651f2b3",
-        "reloop/web/src/server/storage/script-verdicts.ts": "7b7044c1dfacf1ee",
+        "reloop/web/src/server/storage/script-verdicts.ts": "09c0887e84cda18f",
         "reloop/web/src/server/storage/script-signals.ts": "979ab83582138821",
         "reloop/web/src/server/production/catalog.ts": "e774b7a8375d8bef",
         "reloop/web/src/server/production/publications.ts": "cd6f14beda5c52ca",
@@ -269,7 +270,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:1d1db59ea471300d2851482e637e28559c2da3d2081282ae193c1214d349aea9",
+      "fingerprint": "sha256:e831757572a80af82344e0a359e737b9a9c7b241928042c796c4db5dba240b12",
       "inputs": {
         "reloop/web/src/app/document-chat/document-chat.tsx#*": "c8276912539f4aab",
         "pkg:react": "8564c18c9e62c01d",
@@ -279,7 +280,7 @@
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "reloop/web/src/server/routes/script-chat.ts#*": "8860516b554051e9",
         "pkg:hono": "74d5dd0c7aebb9b3",
-        "reloop/web/src/server/storage/document-chat.ts#*": "811c69435e5f9392",
+        "reloop/web/src/server/storage/document-chat.ts#*": "71c2256ba018c560",
         "reloop/web/src/attentive-dock/install.ts#*": "04bbb87ba7ae11df",
         "reloop/web/src/comun/assistant-provider.ts#*": "ee493b0519f8b9db",
         "reloop/web/src/comun/attentive-status.ts#*": "f75ca41dabe76e58",
@@ -295,15 +296,15 @@
         "reloop/web/src/app/routes/preproduction/script-text.ts#*": "81d0fdda1ffffb22",
         "reloop/web/src/app/document-chat/chat-draft.ts#*": "a9de8aa701e3c3a8",
         "reloop/web/src/app/document-chat/selection-actions.tsx#*": "6489c7f54900b6d3",
-        "reloop/web/src/app/document-chat/selection-place.ts#*": "668fea344e625e15",
+        "reloop/web/src/app/document-chat/selection-place.ts#*": "2a1acea9df47bffb",
         "reloop/web/src/app/document-chat/use-chat-dock.ts#*": "f3a65d2d57ebcb9c",
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/document-chat.ts#*": "3bfb9e4b4af78c0c",
         "reloop/web/src/app/history/history-queries.ts#*": "f6302aa65adf3509",
-        "reloop/web/src/app/routes/preproduction/script-editor.tsx#*": "cb07a9e257069697",
+        "reloop/web/src/app/routes/preproduction/script-editor.tsx#*": "e981b98420aae5b0",
         "pkg:react-dom": "0714ecd270252a3b",
         "pkg:@tanstack/react-router": "b8ee84cdd2d2b398",
-        "reloop/web/src/comun/document-selection.ts#*": "ceed2685c05e58ea",
+        "reloop/web/src/comun/document-selection.ts#*": "18b9d6073cdb793f",
         "reloop/web/src/server/env.ts#*": "ed7cfd6fdb0955a6",
         "pkg:@cloudflare/workers-types": "6b2caf59958d9ad1",
         "reloop/web/src/server/http.ts#*": "0b2e3c58c7e2d53d",
@@ -333,7 +334,7 @@
         "reloop/web/src/app/routes/preproduction/preproduction-constants.ts#*": "2d8db5bd984ec563",
         "reloop/web/src/app/routes/preproduction/script-intent-model.ts#*": "0bd6da31cc3c0d38",
         "reloop/web/src/ui/popover.tsx#*": "a47a8677bc1cdb19",
-        "reloop/web/src/ui/collapsible.tsx#*": "68a80b90b4e4d56f",
+        "reloop/web/src/ui/collapsible.tsx#*": "b62816f152df998c",
         "reloop/web/src/comun/script-review.ts#*": "f8dadf3fa757a151",
         "reloop/web/src/server/storage/script-options.ts#*": "8ba2d4d6b7051023",
         "reloop/web/src/app/routes/preproduction/review-drafts.ts#*": "a536d186b9145713",
@@ -357,8 +358,9 @@
         "reloop/web/src/app/routes/preproduction/use-post-description.ts#*": "4f18271dc64208db",
         "reloop/web/src/app/routes/preproduction/script-durations.tsx#*": "9eb5456bc243f79c",
         "reloop/web/src/app/routes/preproduction/script-decisions.tsx#*": "f041b427480296c0",
-        "reloop/web/src/app/routes/preproduction/passage-signals.tsx#*": "b0e7eeef0c60a802",
-        "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*": "30e641a6c5e00bf0",
+        "reloop/web/src/app/routes/preproduction/passage-notes.tsx#*": "4d20ab4183415375",
+        "reloop/web/src/app/routes/preproduction/reading-notes.ts#*": "0a600e01a061b222",
+        "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*": "4a8df63284846f8c",
         "reloop/web/src/app/routes/preproduction/ask-claude-button.tsx#*": "f2afbf2a21b0d50a",
         "reloop/web/src/app/routes/preproduction/recording-model.ts#*": "3f79f8e1f2c1be96",
         "reloop/web/src/app/routes/preproduction/script-lines.tsx#*": "d3ac30f6ee036f87",
@@ -413,7 +415,7 @@
         "reloop/web/src/ui/badge.tsx#*": "575b7ccd2c09c846",
         "reloop/web/src/app/routes/preproduction/script-status.tsx#*": "fa7caf45846854ad",
         "reloop/web/src/comun/length-limits.ts#*": "832859cc8f6e3133",
-        "reloop/web/src/comun/script-verdicts.ts#*": "e2b9670b38432ba4",
+        "reloop/web/src/comun/script-verdicts.ts#*": "f723f659f5570c75",
         "reloop/web/src/ui/toggle.tsx#*": "7325f95c4c3f3a05",
         "reloop/web/src/app/lib/preferences.ts#*": "91adbb30f1671857",
         "reloop/web/src/app/api/queries/library.ts#*": "58b74b2bcd968cb4",
@@ -512,7 +514,7 @@
         "reloop/web/src/server/storage/folders.ts#*": "fe1c0a6bb35b320b",
         "reloop/web/src/server/production/workspace.ts#*": "b37fae6edfae5680",
         "reloop/web/public/app-routes.json#*": "29521d237651f2b3",
-        "reloop/web/src/server/storage/script-verdicts.ts#*": "7b7044c1dfacf1ee",
+        "reloop/web/src/server/storage/script-verdicts.ts#*": "09c0887e84cda18f",
         "reloop/web/src/server/storage/script-signals.ts#*": "979ab83582138821",
         "reloop/web/src/server/production/catalog.ts#*": "e774b7a8375d8bef",
         "reloop/web/src/server/production/publications.ts#*": "cd6f14beda5c52ca",
@@ -552,25 +554,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T09:19:27.098Z",
+        "recordedAt": "2026-12-29T09:49:50.420Z",
         "source": "attested",
-        "summary": "Pedidos sobre el fragmento elegido: referencia removible, cuatro acciones y Más, propuesta que se abre en Versiones, 409 si cambió el texto"
+        "summary": "Selección de una frase repetida: se pide elegir otra vez cuando el texto cambió"
       },
       {
-        "command": "cd reloop && node_modules/.bin/vitest run tests/layout/selection-actions.test.ts tests/layout/document-chat.test.ts",
-        "durationMs": 25540,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/app/selection-place.test.ts tests/app/document-chat.test.ts",
+        "durationMs": 1188,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "9efb89edec5ed911222e22645f1a5b7f3d20232d086da78899d9db454954754b",
-        "recordedAt": "2026-12-29T09:19:52.698Z",
+        "outputSha256": "a85ad5e6eec9debaabcbd048e560cdc9472c530b5ebdaa5836e728c20201d904",
+        "recordedAt": "2026-12-29T09:49:51.669Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T09:19:52.758Z",
+        "recordedAt": "2026-12-29T09:49:51.725Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -579,45 +581,34 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T09:19:52.874Z",
+    "recordedAt": "2026-12-29T09:49:51.840Z",
     "result": "verified",
-    "runId": "20261229T091927Z-15944f",
+    "runId": "20261229T094950Z-211214",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
-        "16 relevant change(s) since the verified run"
+        "11 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/document-chat/chat-draft.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/document-chat/selection-actions.tsx#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "added",
           "key": "reloop/web/src/app/document-chat/selection-place.ts#*",
-          "reason": "new visible or interactive code"
+          "reason": "visible or interactive code changed"
         },
         {
           "change": "added",
-          "key": "reloop/web/src/app/history/history-queries.ts#*",
+          "key": "reloop/web/src/app/routes/preproduction/passage-notes.tsx#*",
           "reason": "new visible or interactive code"
         },
         {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-chat.tsx#*",
-          "reason": "visible or interactive code changed"
+          "change": "removed",
+          "key": "reloop/web/src/app/routes/preproduction/passage-signals.tsx#*",
+          "reason": "code no longer reached by the unit: check that no state lost its feedback"
+        },
+        {
+          "change": "added",
+          "key": "reloop/web/src/app/routes/preproduction/reading-notes.ts#*",
+          "reason": "new visible or interactive code"
         },
         {
           "change": "modified",
@@ -626,32 +617,17 @@
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-lines.tsx#*",
+          "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
           "reason": "visible or interactive code changed"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/comun/document-chat.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
           "key": "reloop/web/src/comun/document-selection.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/history.ts#*",
           "reason": "visible or interactive code changed"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/server/routes/ideas.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/script-chat.ts#*",
+          "key": "reloop/web/src/comun/script-verdicts.ts#*",
           "reason": "visible or interactive code changed"
         },
         {
@@ -661,32 +637,27 @@
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/server/storage/ideas.ts#*",
+          "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
           "reason": "visible or interactive code changed"
         },
         {
-          "change": "added",
-          "key": "reloop/web/src/server/storage/proposals.ts#*",
-          "reason": "new visible or interactive code"
+          "change": "modified",
+          "key": "reloop/web/src/ui/collapsible.tsx#*",
+          "reason": "visible or interactive code changed"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/app/document-chat/chat-draft.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/document-chat/document-chat.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/document-chat/selection-actions.tsx (whole file) — behavior of this code in every state of the unit that uses it",
         "reloop/web/src/app/document-chat/selection-place.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/history/history-queries.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/script-chat.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/app/routes/preproduction/passage-notes.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/app/routes/preproduction/passage-signals.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/app/routes/preproduction/reading-notes.ts (whole file) — behavior of this code in every state of the unit that uses it",
         "reloop/web/src/app/routes/preproduction/script-editor.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/script-lines.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/document-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file) — behavior of this code in every state of the unit that uses it",
         "reloop/web/src/comun/document-selection.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/routes/history.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/routes/ideas.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/routes/script-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/comun/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it",
         "reloop/web/src/server/storage/document-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/ideas.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/proposals.ts (whole file) — behavior of this code in every state of the unit that uses it"
+        "reloop/web/src/server/storage/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/ui/collapsible.tsx (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
@@ -703,7 +674,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "summary": "Pedidos sobre el fragmento elegido: referencia removible, cuatro acciones y Más, propuesta que se abre en Versiones, 409 si cambió el texto",
-    "report": "runs/20261229T091927Z-15944f.json"
+    "summary": "Selección de una frase repetida: se pide elegir otra vez cuando el texto cambió",
+    "report": "runs/20261229T094950Z-211214.json"
   }
 }
