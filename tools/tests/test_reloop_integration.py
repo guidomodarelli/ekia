@@ -2232,6 +2232,26 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.assertIn("No entra en 1,0 s sin tocar lo protegido", impossible.stderr)
         self.assertEqual(self.server.request("GET", path), before, "ERROR: el guion cambió sin que la persona lo acepte.")
 
+    def test_a_verdict_that_arrives_late_stays_with_the_text_it_read(self):
+        """Someone edits the script between the save and its verdict. The new words are not approved."""
+        from unittest import mock
+        import preproduction
+        script_id = "20261229-132000"
+        path = f"/api/preproduction/scripts/{script_id}"
+        status, saved = self.server.request("PUT", path, {"titulo": "La hora", "ganchos": [{"dice": "Mirá la hora."}],
+                                                          "partes": [{"texto": "Compará."}]})
+        self.assertEqual(status, 200, saved)
+        self.server.request("POST", f"/api/history/scripts/{script_id}")
+        self.server.request("POST", path, {"gancho": "¿Qué hora dice?"})
+        verdict = {"fingerprint": "huella", "decision": "candidate", "score": 8.0, "best": 1, "observations": [], "blind": True,
+                   "missing": [], "impressions": {"1": {"understood": "Una hora.", "expects": "Cuál.", "leave": "Si tarda."}}}
+        with mock.patch.object(preproduction.reloop, "request", lambda *sent: self.server.request(*sent)[1]):
+            preproduction.remember_verdict(script_id, saved, verdict, 2.7, None)
+        _, after = self.server.request("GET", f"{path}/verdicts")
+        self.assertEqual([len(after["verdicts"]), after["versions"][0]["verdict"], after["versions"][0]["stale"]["changed"]],
+                         [1, None, ["opening"]], "ERROR: el dictamen de otro texto aprobó el de ahora, o se perdió. "
+                         "CÓMO: remember_verdict en tools/preproduction.py y readText en storage/script-verdicts.ts.")
+
     def test_a_question_about_a_script_is_answered_without_changing_it(self):
         """The chat of a script: Claude atento gets «Conversar guiones», `preproduction.py pending-chats` shows the script,
         what was said and the phrase chosen, and `reply` answers. The script and its versions stay the same."""

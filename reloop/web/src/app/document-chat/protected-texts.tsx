@@ -21,6 +21,7 @@ import { Button } from "../../ui/button.tsx";
 import { Label, TextInput } from "../../ui/fields.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../ui/popover.tsx";
 import { notify } from "../../ui/toaster.tsx";
+import { scriptKeys } from "../api/queries/scripts.ts";
 import { useApi } from "../api/api-context.tsx";
 import { reasonForPerson } from "../components/api-error-notice.tsx";
 import { historyKeys, historyQuery, type HistoryTarget } from "../history/history-queries.ts";
@@ -43,7 +44,13 @@ export function useProtections(target: HistoryTarget) {
     await queryClient.cancelQueries({ queryKey });
     queryClient.setQueryData<DocumentHistory>(queryKey, (known) => known && { ...known, protections });
     // a preview says what is locked
-    await queryClient.invalidateQueries({ queryKey: historyKeys.of(target) });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: historyKeys.of(target) }),
+      // a script says which protected ideas nobody checked
+      ...(target.kind === "scripts"
+        ? [queryClient.invalidateQueries({ queryKey: scriptKeys.verdictsOf(target.id) })]
+        : []),
+    ]);
   };
   const add = useMutation({
     mutationFn: (json: ProtectionDraft) => api.call(route.$post({ param, json })),

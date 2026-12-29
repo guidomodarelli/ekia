@@ -1,5 +1,12 @@
 /** How the page names what a reading found and where it is. */
-import type { ObservationKind, ReadingObservation } from "../../../comun/script-verdicts.ts";
+import { protectedText, type Protection } from "../../../comun/protections.ts";
+import {
+  checksAfter,
+  type ObservationKind,
+  type ReadingChange,
+  type ReadingCheck,
+  type ReadingObservation,
+} from "../../../comun/script-verdicts.ts";
 
 export interface PassagePlace {
   at: string;
@@ -25,6 +32,35 @@ const CRITERIA: Record<string, string> = {
   interaction: "interacción",
 };
 const list = new Intl.ListFormat("es-AR", { type: "conjunction" });
+
+const CHANGES: Record<ReadingChange, string> = {
+  opening: "el gancho",
+  body: "el desarrollo",
+  closing: "el cierre",
+  brief: "para qué es",
+  audience: "el público",
+  references: "las fuentes",
+  pace: "tu ritmo",
+};
+const CHECKS: Record<ReadingCheck, string> = {
+  opening: "si el gancho engancha y promete lo que sigue",
+  body: "si el desarrollo cumple esa promesa",
+  closing: "si el cierre responde a lo que se contó",
+  claims: "si las fuentes sostienen lo que se dice",
+  times: "los tiempos",
+};
+
+/** «cambió el gancho y tu ritmo». */
+export const changedText = (changed: readonly ReadingChange[]) =>
+  `${changed.length > 1 ? "cambiaron" : "cambió"} ${list.format(changed.map((change) => CHANGES[change]))}`;
+
+/** «Hay que volver a mirar si el desarrollo cumple esa promesa y los tiempos.» */
+export const checksText = (changed: readonly ReadingChange[]) =>
+  `Hay que volver a mirar ${list.format(checksAfter(changed).map((check) => CHECKS[check]))}.`;
+
+/** The protected ideas nobody checked in this text, or nothing. */
+export const uncheckedText = (unchecked: readonly Protection[]) =>
+  unchecked.length ? `Nadie comprobó que siga diciendo ${list.format(unchecked.map(protectedText))}.` : "";
 
 /** «falta evaluar credibilidad e interacción», or nothing when every criterion has its score. */
 export const missingText = (missing: readonly string[]) =>
