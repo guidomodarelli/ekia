@@ -116,6 +116,20 @@ class ReloopServer:
             return http_error.code, json.loads(http_error.read() or b"null")
 
 
+# Stands for the verifier of a work folder: it signs the exact packet, and the review has to be about that signature.
+BATCH_VERIFIER = """
+import hashlib, json, sys
+packet = json.load(sys.stdin)
+review = packet.pop("review") or {}
+signature = hashlib.sha256(json.dumps(packet, sort_keys=True).encode()).hexdigest()
+errors = [] if review.get("fingerprint") == signature else ["[review.stale] La revisión no es de este guion."]
+print(json.dumps({"fingerprint": signature, "errors": errors, "warnings": [], "reading": {
+    "decision": review.get("decision"), "score": 8.0, "critique": review.get("critique"), "pendingScores": [],
+    "blind": True, "observations": [], "firstImpressions": {"G1": {
+        "understood": "Hay una foto.", "expects": "Encontrarla.", "leave": "Si tarda."}}}}))
+"""
+
+
 def run_series(test, *arguments):
     """Runs `tools/series.py` against the test's Reloop (`test.server`), with a kit of its own (as `run_ideas`)."""
     kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
@@ -2201,6 +2215,79 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.assertEqual(impossible.returncode, 1, impossible.stdout)
         self.assertIn("No entra en 1,0 s sin tocar lo protegido", impossible.stderr)
         self.assertEqual(self.server.request("GET", path), before, "ERROR: el guion cambió sin que la persona lo acepte.")
+
+    def test_the_same_script_keeps_its_verdict_checked_alone_saved_or_in_a_batch(self):
+        """An educational piece, a demo and one the reader rejected. The batch approves only what was approved on its own,
+        a piece without its own review stays out, and repeating it does not duplicate any script."""
+        kit = tempfile.mkdtemp(prefix="reloop-integration-kit-")
+        self.addCleanup(shutil.rmtree, kit, ignore_errors=True)
+        folder = os.path.join(kit, "trabajo")
+        os.makedirs(os.path.join(folder, "verification"))
+        with open(os.path.join(folder, "verification", "lint_script.py"), "w", encoding="utf-8") as verifier:
+            verifier.write(BATCH_VERIFIER)
+        with open(os.path.join(kit, ".instalado"), "w", encoding="utf-8") as installed:
+            installed.write(f"kit={folder}\n")
+
+        def write(name, content):
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as target:
+                json.dump(content, target)
+
+        def command(*arguments):
+            return subprocess.run([sys.executable, os.path.join(TOOLS_DIR, "preproduction.py"), *arguments], cwd=folder,
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+                                  env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
+                                       "RELOOP_URL": f"http://127.0.0.1:{self.server.port}"})
+
+        def reading(script_id):
+            version = self.server.request("GET", f"/api/preproduction/scripts/{script_id}/verdicts")[1]["versions"][0]
+            kept = version["verdict"]
+            return kept and [kept[field] for field in ("fingerprint", "evidence", "decision", "score", "pace")]
+
+        for name, shape, purpose, decision in (("clase", "pasos", "educar", "candidate"), ("demo", "demo", "vender", "priority"),
+                                               ("floja", "pasos", "educar", "rewrite")):
+            write(f"{name}.json", {"titulo": f"Pieza {name}", "intencion": purpose, "forma": shape, "pedido": {"tipo": "ninguno"},
+                                   "gancho": f"Mirá la {name}.", "lineas": ["Buscá la hora en la foto."]})
+            checked = command("save", f"{name}.json", "--check")
+            self.assertTrue(checked.stdout, checked.stderr)
+            write(f"{name}.review.json", {"fingerprint": json.loads(checked.stdout)["fingerprint"], "decision": decision,
+                                          "critique": {"best": {"at": "G1"}}})
+        alone = {}
+        for name in ("clase", "demo", "floja"):
+            checked = command("save", f"{name}.json", "--review", f"{name}.review.json", "--check")
+            self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+            saved = command("save", f"{name}.json", "--review", f"{name}.review.json")
+            self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
+            alone[name] = reading(re.search(r"^ID (\S+)$", saved.stdout, re.M)[1])
+            self.assertEqual(alone[name][0], json.loads(checked.stdout)["fingerprint"])
+
+        pieces = [{"script": f"{name}.json", "review": f"{name}.review.json"} for name in ("clase", "floja", "demo")]
+        write("sin-leer.json", {"titulo": "Sin leer", "intencion": "educar", "forma": "pasos", "pedido": {"tipo": "ninguno"},
+                                "gancho": "Mirá otra cosa.", "lineas": ["Buscá la hora en la foto."]})
+        write("lote.json", [*pieces, {"script": "sin-leer.json"}])
+        checked = command("batch", "lote.json", "--check")
+        self.assertEqual((checked.returncode, json.loads(checked.stdout)["observed"]), (1, ["sin-leer.json"]), checked.stderr)
+        count = lambda: len(self.server.request("GET", "/api/preproduction")[1]["guiones"])
+        before = count()
+        saved = command("batch", "lote.json")
+        self.assertEqual(saved.returncode, 1, saved.stdout + saved.stderr)
+        summary = saved.stdout[saved.stdout.index("Aprobados para grabar (2)"):]
+        self.assertRegex(summary, r"(?s)clase\.json.*demo\.json.*borrador.*\(1\).*floja\.json.*Sin guardar \(1\).*sin-leer\.json")
+        with open(os.path.join(folder, "lote.json"), encoding="utf-8") as batch:
+            ids = {piece["script"].removesuffix(".json"): piece.get("id") for piece in json.load(batch)}
+        self.assertIsNone(ids.pop("sin-leer"))
+        self.assertEqual({name: reading(script_id) for name, script_id in ids.items()}, alone,
+                         "ERROR: el dictamen o su evidencia cambian según la ruta. CÓMO: save y script_batch en tools/.")
+        self.assertEqual([alone["clase"][2], alone["demo"][2], alone["floja"][2]], ["candidate", "priority", "rewrite"])
+        # the batch was cut and it is repeated
+        again = command("batch", "lote.json")
+        self.assertEqual((again.returncode, count() - before), (1, 3), again.stdout + again.stderr)
+        self.assertEqual({name: reading(script_id) for name, script_id in ids.items()}, alone)
+        # with another pace the review of each piece no longer signs it, and Reloop shows it as unread
+        self.server.request("PUT", "/api/preproduction/pace", {"valor": 3.4})
+        self.addCleanup(self.server.request, "DELETE", "/api/preproduction/pace")
+        self.assertEqual([reading(script_id) for script_id in ids.values()], [None] * 3)
+        stale = command("batch", "lote.json", "--check")
+        self.assertEqual(len(json.loads(stale.stdout)["observed"]), 4, stale.stdout)
 
     def test_a_verdict_that_arrives_late_stays_with_the_text_it_read(self):
         """Someone edits the script between the save and its verdict. The new words are not approved."""

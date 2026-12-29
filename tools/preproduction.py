@@ -9,6 +9,10 @@
       Con --id reemplaza ese guion. Si la carpeta registrada tiene verificador editorial, primero usá --check.
       Devuelve el informe local sin guardar. Revisá cada apertura y repetí con --review REVISION.json.
       Cuando pase, quitá --check. La revisión queda fuera de Reloop. Esto también vale para hook.
+  python preproduction.py batch lote.json [--check]
+      Revisa o guarda varios guiones. El lote es una lista: [{"script": "a.json", "review": "a.review.json"}, …].
+      Cada pieza pasa por lo mismo que «save», con su propia revisión. La que tiene un problema queda afuera y las demás
+      siguen. Anota el id de cada una en el lote, así repetirlo reemplaza en vez de duplicar.
   python preproduction.py recording <id> archivo.json
       Actualiza «descripcion» y «recursos» de un guion guardado sin tocar sus líneas. El archivo trae solo
       esas claves (la sintaxis está abajo; «null» vacía una) y sube los archivos de las rutas. Parte de la versión que
@@ -164,6 +168,7 @@ from editorial.filler import filler_signals, signal_lines
 from editorial.narrative import review_script
 from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, opening_times
 from editorial.reel_context import PRIVATE_FIELDS, context_path, private_fields, publication_context, save_context
+import script_batch
 from script_review import ScriptReviewError, add_review_options, reading_basis, verify_script
 
 DATA_DIR = os.path.join(ff.EDITORIAL_DATA, "preproduction")
@@ -1098,6 +1103,8 @@ def remember_verdict(gid, saved, verdict, pace, basis):
 
     Someone may have edited the script right after the save. The verdict stays with the text that was read, and the one
     of now is still a draft. Without a verdict, say which openings lost the one they had.
+
+    Returns the decision that the saved text has now, or None.
     """
     path = f"/api/preproduction/scripts/{gid}/verdicts"
     # A script from before the history has no draft: the text of now is the one that was saved.
@@ -1110,16 +1117,18 @@ def remember_verdict(gid, saved, verdict, pace, basis):
                     changed = ", ".join(READING_CHANGES[change] for change in version["stale"]["changed"])
                     Console().status("warn", f"G{version['opening']} vuelve a ser un borrador. Desde la lectura de la "
                                              f"V{version['stale']['revision']} cambió {changed}. Pedí otra lectura.")
-            return
+            return None
         versions = [{"opening": version["opening"], "id": version["id"]} for version in current["versions"]]
         kept = reloop.request("POST", path, {**verdict, "pace": round(pace, 2), "versions": versions,
                                              **({"basis": basis} if basis else {})})
-        if kept.get("late"):
-            Console().status("warn", f"El guion cambió mientras se guardaba. El dictamen quedó con la V{kept['revision']}, "
-                                     "que es la que se leyó. La de ahora sigue como borrador.")
+        if not kept.get("late"):
+            return verdict["decision"]
+        Console().status("warn", f"El guion cambió mientras se guardaba. El dictamen quedó con la V{kept['revision']}, "
+                                 "que es la que se leyó. La de ahora sigue como borrador.")
     except (SystemExit, KeyError, TypeError, ValueError) as error:
         if verdict:
             Console().status("warn", f"Guion {gid} guardado sin su dictamen. Volvé a leer la versión de ahora. {error}")
+    return None
 
 
 def spare_passages(candidate, pace, review):
@@ -1221,7 +1230,7 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
         upload_resource_files(gid, g, files)
     saved = reloop.request("PUT", f"/api/preproduction/scripts/{gid}", g)
     remember_script(gid, saved, candidate, review)
-    remember_verdict(gid, saved, verdict, pace, basis)
+    decision = remember_verdict(gid, saved, verdict, pace, basis)
     remember_signals(gid, saved, signals, review)
     summary = f"✔ Guion guardado: «{re.sub('<[^>]+>', '', saved['titulo'])}»"
     print_script_times(saved, pace, source, summary, marked_values(review, len(recording_hooks(saved))))
@@ -1232,6 +1241,7 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     print(f"LINK {link(gid)}")
     if open_browser:
         webbrowser.open(link(gid))
+    return {"id": gid, "decision": decision}
 
 
 def recording_edit(path):
@@ -1541,6 +1551,12 @@ if __name__ == "__main__":
                             description='Para revisar cada frase en Reloop incluí "estado": "en revisión" en el JSON.')
     s.add_argument("file"); s.add_argument("--id"); s.add_argument("--open", action="store_true", help="abrirlo en Reloop")
     add_review_options(s)
+    s = commands.add_parser("batch", allow_abbrev=False, formatter_class=CommandHelp, help="revisa y guarda varios guiones",
+                            description="Cada pieza pasa por lo mismo que «save», con su propia revisión.",
+                            epilog='Ejemplo del lote · [{"script": "a.json", "review": "a.review.json"}]. '
+                                   "Salidas 0 todas pasan, 1 alguna quedó afuera o el lote no se pudo leer.")
+    s.add_argument("file", help="un JSON con la lista de piezas")
+    s.add_argument("--check", action="store_true", help="devuelve los informes en JSON sin guardar nada")
     s = commands.add_parser("recording", help="actualiza la descripción y los recursos sin cambiar el texto del guion")
     s.add_argument("id"); s.add_argument("file", help="un JSON con «descripcion» o «recursos» (sintaxis en la ayuda de este archivo)")
     commands.add_parser("list", help="tus guiones, estilos y ritmo")
@@ -1592,6 +1608,15 @@ if __name__ == "__main__":
         if a.check:
             print(json.dumps(report))
             sys.exit(1 if report["errors"] else 0)
+    elif a.command == "batch":
+        try:
+            if a.check:
+                report = script_batch.check_batch(a.file, save, ID_PATTERN.fullmatch)
+                print(json.dumps(report))
+                sys.exit(1 if report["observed"] else 0)
+            sys.exit(0 if script_batch.save_batch(a.file, save, ID_PATTERN.fullmatch) else 1)
+        except (OSError, ValueError) as error:
+            raise SystemExit(f"✗ No pude leer el lote «{a.file}». {error}") from error
     elif a.command == "recording":
         save_recording(a.id, a.file)
     elif a.command == "list":

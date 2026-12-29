@@ -353,6 +353,30 @@ def test_a_finished_reading_is_kept_with_the_saved_version_without_its_notes(tmp
         boundary.stop()
 
 
+def test_a_batch_does_not_call_approved_a_script_that_changed_while_it_was_saved(tmp_path, service):
+    install_verifier(tmp_path, READ_CHECK.replace('"rewrite"', '"candidate"'))
+    (tmp_path / "review.json").write_text(json.dumps({"critique": {"best": {"at": "G1"}}}), encoding="utf-8")
+    for late, title in ((False, "Aprobados para grabar (1)"), (True, "Guardados como borrador")):
+        (tmp_path / "lote.json").write_text(json.dumps([{"script": "script.json", "review": "review.json"}]), encoding="utf-8")
+        boundary = ReadingReloop(dict(service.script), 13)
+        handler = boundary.server.RequestHandlerClass
+        plain_post = handler.do_POST
+
+        def do_post(request, late=late, plain_post=plain_post):
+            answer = request.answer
+            if request.path.endswith("/verdicts"):
+                request.answer = lambda status, body: answer(200, {"late": late, "revision": 1})
+            plain_post(request)
+
+        handler.do_POST = do_post
+        try:
+            result = run_tool(tmp_path, boundary, "batch", "lote.json")
+            assert result.returncode == 0 and title in result.stdout, VERDICT + result.stdout + result.stderr
+            assert late == ("Aprobados" not in result.stdout), VERDICT
+        finally:
+            boundary.stop()
+
+
 def test_a_reading_that_knew_the_script_is_kept_as_such_for_its_own_opening(tmp_path, service):
     second = READ_CHECK.replace('"blind": True', '"blind": False').replace('"G1"', '"G2"')
     install_verifier(tmp_path, second.replace('"score": 7.4', '"score": None').replace('"pendingScores": []', '"pendingScores": ["credibility"]'))
