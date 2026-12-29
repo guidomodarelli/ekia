@@ -246,6 +246,7 @@ it("a reading of another publication does not take what was known of the last on
     { platform: "tiktok" as const },
     { account: "otra cuenta" },
     { publication: "https://example.com/watch?v=2" },
+    { distribution: "paid" as const },
   ])
     expect(sameWindow(known, { ...known, ...other }), `${lost}`).toBe(false);
 });

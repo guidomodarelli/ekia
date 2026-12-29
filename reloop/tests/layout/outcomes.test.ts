@@ -32,7 +32,7 @@ async function openResults(page: Page, vid: string) {
   return dialog;
 }
 
-describe.each(Object.entries(BROWSERS))("Resultados en %s", (_name, engine) => {
+describe.each(Object.entries(BROWSERS))("Resultados en %s", (name, engine) => {
   it.each([
     ["celular", { width: 375, height: 812 }],
     ["computadora", { width: 1280, height: 800 }],
@@ -96,4 +96,144 @@ describe.each(Object.entries(BROWSERS))("Resultados en %s", (_name, engine) => {
     },
     90_000,
   );
+
+  it("en el celular, la previsión se escribe con el teclado, sigue igual después de los números y el guion la muestra", async () => {
+    const forecastIssue =
+      "ERROR: la previsión se perdió o cambió de sentido. POR QUÉ: solo sirve si quedó escrita antes de los números. " +
+      "CÓMO: revisá components/outcomes/forecast-section.tsx y server/storage/forecasts.ts.";
+    const browser = await engine.launch();
+    try {
+      const page = await (await browser.newContext({ viewport: { width: 375, height: 812 } })).newPage();
+      const script = "20261229-12000" + Object.keys(BROWSERS).indexOf(name);
+      const saved = await page.request.put(`${app.url}/api/preproduction/scripts/${script}`, {
+        data: {
+          titulo: "Dos planillas " + name,
+          ganchos: [{ dice: "¿Cuál es la última planilla?" }],
+          variantes: [{ dice: "Hay dos planillas iguales." }],
+          partes: [{ texto: "Compará la hora." }],
+          cierre: "¿Cómo las distinguís?",
+          intencion: "educar",
+        },
+      });
+      expect(saved.status(), `${forecastIssue}`).toBe(200);
+      const started = await page.request.post(`${app.url}/api/upload/start`, {
+        data: { title: "Corte con la segunda", type: "video/mp4", duration: 12 },
+      });
+      const { vid } = (await started.json()) as { vid: string };
+      const opened = await page.request.post(`${app.url}/api/upload/open?vid=${vid}&type=video/mp4`, { data: {} });
+      const { uploadId } = (await opened.json()) as { uploadId: string };
+      const part = await page.request.put(`${app.url}/api/upload/part?vid=${vid}&uploadId=${uploadId}&n=1`, {
+        data: Buffer.from("not really a video"),
+      });
+      await page.request.post(`${app.url}/api/upload/finish`, { data: { vid, uploadId, parts: [await part.json()] } });
+      await page.request.patch(`${app.url}/api/meta/${vid}`, {
+        data: { tx: { segments: [{ s: 0, e: 3, t: "Hay dos planillas iguales. Compará la hora." }] } },
+      });
+
+      let dialog = await openResults(page, vid);
+      await dialog.getByRole("button", { name: "Anotar qué esperás" }).press("Enter");
+      await dialog.getByLabel(/¿Qué esperás que pase/).fill("Siguen hasta comparar la hora.");
+      await dialog.getByRole("combobox", { name: "Guion" }).selectOption({ label: "Dos planillas " + name });
+      await dialog.getByRole("button", { name: "Dónde puede perder gente" }).press("Enter");
+      await dialog.getByRole("textbox", { name: "¿Por qué?", exact: true }).fill("La hora se ve chica.");
+      const spare = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
+      expect(spare, `${forecastIssue}`).toBeLessThanOrEqual(0);
+      await dialog.getByRole("button", { name: "Guardar previsión" }).press("Enter");
+      await dialog.getByText(/^Previsión · anotada el/).waitFor();
+      await dialog.getByText(/Gancho 2 · V1 del guion/).waitFor();
+
+      // the numbers come later, and the script changes
+      await dialog.getByRole("textbox", { name: "Reproducciones" }).fill("900");
+      await dialog.getByRole("button", { name: "Guardar resultados" }).press("Enter");
+      await dialog.getByRole("button", { name: "Anotar otra previsión" }).waitFor();
+      await page.request.post(`${app.url}/api/preproduction/scripts/${script}`, {
+        data: { variantes: [{ dice: "Otra apertura." }] },
+      });
+      await page.reload();
+      dialog = await openResults(page, vid);
+      await dialog.getByText(/^Previsión · anotada el/).waitFor();
+      await dialog.getByText("Puede perder gente: La hora se ve chica.").waitFor();
+
+      await dialog.getByRole("link", { name: "Dos planillas " + name }).press("Enter");
+      await page.getByRole("button", { name: "Detalles del guion" }).click();
+      await page.getByRole("link", { name: "Corte con la segunda" }).waitFor();
+      expect(await page.getByText("Gancho 2 · publicado · el guion cambió después").count(), `${forecastIssue}`).toBe(
+        1,
+      );
+      // back to the text of the video, in the editor: it says so without reloading
+      const other = page.getByText("Otra apertura.", { exact: true }).first();
+      await page.getByRole("button", { name: /^Otr.*gancho/ }).press("Enter");
+      await other.click();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.insertText("Hay dos planillas iguales.");
+      await page.keyboard.press("Tab");
+      await page.getByText("Gancho 2 · publicado", { exact: true }).waitFor();
+    } finally {
+      await browser.close();
+    }
+  }, 90_000);
+
+  it("en el celular, completar la distribución alcanza para ver el video contra los comparables", async () => {
+    const referenceIssue =
+      "ERROR: la referencia no siguió a los números. POR QUÉ: se compara solo con videos equivalentes. " +
+      "CÓMO: revisá components/outcomes/reference-section.tsx y comun/references.ts.";
+    const browser = await engine.launch();
+    try {
+      const page = await (await browser.newContext({ viewport: { width: 375, height: 812 } })).newPage();
+      const script = "20261229-14000" + Object.keys(BROWSERS).indexOf(name);
+      const put = await page.request.put(`${app.url}/api/preproduction/scripts/${script}`, {
+        data: {
+          titulo: "Comparar " + name,
+          ganchos: [{ dice: "Abrí la última." }],
+          partes: [{ texto: "Mirá la hora." }],
+          intencion: "educar",
+          forma: "demo",
+        },
+      });
+      const { editado } = (await put.json()) as { editado: number };
+      const account = "cuenta " + name;
+      const addMeasured = async (views: number, extra: object) => {
+        const started = await page.request.post(`${app.url}/api/upload/start`, {
+          data: { title: `Con ${views}`, type: "video/mp4", duration: 12 },
+        });
+        const { vid } = (await started.json()) as { vid: string };
+        const opened = await page.request.post(`${app.url}/api/upload/open?vid=${vid}&type=video/mp4`, { data: {} });
+        const { uploadId } = (await opened.json()) as { uploadId: string };
+        const part = await page.request.put(`${app.url}/api/upload/part?vid=${vid}&uploadId=${uploadId}&n=1`, {
+          data: Buffer.from("not really a video"),
+        });
+        await page.request.post(`${app.url}/api/upload/finish`, {
+          data: { vid, uploadId, parts: [await part.json()] },
+        });
+        const forecast = await page.request.post(`${app.url}/api/forecasts/${vid}`, {
+          data: { script, editado_base: editado, opening: 1, hypothesis: "Siguen.", seen: false },
+        });
+        expect(forecast.status(), `${referenceIssue}`).toBe(200);
+        const days = { publishedAt: "2026-12-01", capturedAt: "2026-12-08" };
+        const saved = await page.request.put(`${app.url}/api/outcomes/${vid}`, {
+          data: { revision: 0, values: { platform: "instagram", account, ...days, views, ...extra } },
+        });
+        expect(saved.status(), `${referenceIssue}`).toBe(200);
+        return vid;
+      };
+      for (const views of [100, 200, 300, 400, 500]) await addMeasured(views, { distribution: "organic" });
+      const vid = await addMeasured(450, {});
+
+      const dialog = await openResults(page, vid);
+      await dialog.getByText(/falta saber más de este/).waitFor();
+      await dialog.getByRole("button", { name: "Corregir la última" }).press("Enter");
+      await dialog.getByRole("combobox", { name: "Distribución" }).selectOption("Orgánica");
+      await dialog.getByRole("button", { name: "Guardar resultados" }).press("Enter");
+      const row = dialog.getByRole("row", { name: /^Reproducciones De 100 a 500, en 5 videos/ });
+      await row.waitFor();
+      expect(await row.getByRole("cell").allTextContents(), `${referenceIssue}`).toEqual(["450", "300", "+50 %"]);
+      const spare = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
+      expect(spare, `${referenceIssue}`).toBeLessThanOrEqual(0);
+      await dialog.getByRole("button", { name: "Qué videos se compararon" }).press("Enter");
+      await dialog.getByRole("link", { name: "Con 300" }).waitFor();
+      if (process.env.SHOT) await dialog.screenshot({ path: `${process.env.SHOT}/reference-${name}.png` });
+    } finally {
+      await browser.close();
+    }
+  }, 90_000);
 });

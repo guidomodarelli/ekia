@@ -1,0 +1,84 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/publication-forecasts",
+    "commit": "21e3ed710f470debcb07fd5226c9fa4f7dd547ae",
+    "fingerprint": "sha256:9d71507366c715c1a037708c4ee1f0a7a76670715b5411bc42870b252ef4189a",
+    "uncommittedFiles": [],
+    "fileCount": 177,
+    "inputCount": 188
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T12:21:52.421Z",
+      "source": "attested",
+      "summary": "Una fecha corregida ya no vuelve retrospectiva la previsión; sin cambios de pantalla."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/forecast-section.test.tsx tests/server/forecasts.test.ts",
+      "durationMs": 3258,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "0396e0fb1cb115acbe35a2884970822866919b7bf99d33b8b443c20e82fe9581",
+      "recordedAt": "2026-12-29T12:21:55.753Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T12:21:55.831Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T12:21:55.954Z",
+  "result": "verified",
+  "runId": "20261229T122152Z-351ab7",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "2 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/forecasts.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/forecasts.ts#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/comun/forecasts.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/server/storage/forecasts.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "b27c2a155455a418",
+      "references/action-catalog.md": "559f6001b563cbca",
+      "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+      "references/framework-primitives.md": "16fc928cc9cc1f3c",
+      "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+      "references/optimistic-decision.md": "62c41b62a67ed97a"
+    },
+    "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+    "name": "optimistic-action-mutations",
+    "version": "1.3.0"
+  },
+  "summary": "Una fecha corregida ya no vuelve retrospectiva la previsión; sin cambios de pantalla.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T12:21:52.350Z",
+  "unitId": "video.outcomes"
+}

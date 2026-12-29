@@ -2,13 +2,10 @@
 import type { Publication } from "../../comun/production/catalog.ts";
 import type { Bindings } from "../env.ts";
 import { fail } from "../http.ts";
+import { publicationKey } from "./publication-state.ts";
 import { checkResources } from "./resources.ts";
 import { isResource, revisionOf } from "./workspace.ts";
 
-export const PUBLICATIONS = "production/publications/";
-export function publicationKey(key: string) {
-  return PUBLICATIONS + key + ".json";
-}
 export async function savePublication(env: Bindings, key: string, sent: Record<string, unknown>) {
   if (
     !isResource(key) ||

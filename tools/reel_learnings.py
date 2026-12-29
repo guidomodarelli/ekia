@@ -20,6 +20,7 @@ GOAL_LABELS = {"reach": "cuentas alcanzadas", "completion": "% de finalización"
                "inquiriesPerThousand": "consultas cada 1.000 reproducciones",
                "commentsPerThousand": "comentarios cada 1.000 reproducciones",
                "savesPerThousand": "guardados cada 1.000 reproducciones"}
+DISTRIBUTIONS = {"organic": "orgánica", "paid": "con publicidad", "mixed": "orgánica y con publicidad, sin separar"}
 METRICS = {"views": "Reproducciones", "reach": "Cuentas alcanzadas", "averageSeconds": "Tiempo medio (s)",
            "initialRetention": "Retención a los 3 s (%)", "completion": "Finalización (%)", "likes": "Me gusta",
            "comments": "Comentarios", "saves": "Guardados", "shares": "Compartidos", "follows": "Seguidores nuevos",
@@ -118,7 +119,9 @@ def build_report(catalog, read, workspace="", endpoint="", profile=None):
         result = video["result"]
         values = result["values"]
         identity = {key: context.get(key) for key in ("profile", "scope", "subniche", "intent")}
-        identity.update(campaign=values.get("campaign"), audience=values.get("audience"), days=measurement_window(values))
+        # the same number means another thing in another network, another account or an ad
+        identity.update((key, values.get(key)) for key in ("platform", "account", "distribution", "campaign", "audience"))
+        identity["days"] = measurement_window(values)
         group = groups.setdefault(tuple(identity.values()), {**identity, "reels": []})
         group["reels"].append({"id": video_id, "title": video["title"], "scriptId": script_id,
                                "summary": context.get("summary"), "opening": opening,
@@ -174,7 +177,8 @@ def print_report(report, console):
     for group in report["groups"]:
         period = f"{group['days']} días" if isinstance(group["days"], int) else "período incompleto"
         labels = [group["profile"] or "Sin perfil", SCOPES.get(group["scope"]), group["subniche"],
-                  group["intent"], group["campaign"], group["audience"], period]
+                  group["intent"], group["platform"], group["account"],
+                  DISTRIBUTIONS.get(group["distribution"]), group["campaign"], group["audience"], period]
         console.write(console.paint(" · ".join(filter(None, labels)), ACCENT, BOLD))
         suggestion = group["hypothesis"]
         if suggestion:

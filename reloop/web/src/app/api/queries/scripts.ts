@@ -10,6 +10,7 @@ import type {
   ScriptVariant as StoredVariant,
   Style as StoredStyle,
 } from "../../../server/storage/preproduction.ts";
+import type { ScriptCut } from "../../../comun/forecasts.ts";
 import type { ScriptVerdicts } from "../../../comun/script-verdicts.ts";
 import type { ResourceFile } from "../../../server/storage/script-resources.ts";
 import type { ApiClient } from "../api-client.ts";
@@ -50,6 +51,7 @@ export const scriptKeys = {
   one: (id: string) => ["scripts", "one", id] as const,
   verdicts: (id: string, editado: number) => ["scripts", "verdicts", id, editado] as const,
   scaleProjects: ["scripts", "scale-projects"] as const,
+  cuts: (id: string, editado: number) => ["scripts", "cuts", id, editado] as const,
 };
 
 /**
@@ -80,6 +82,17 @@ export function scriptQuery(api: ApiClient, id: string) {
     queryKey: scriptKeys.one(id),
     queryFn: async (): Promise<Script> =>
       scriptOf(await api.call(api.rpc.api.preproduction[":kind"][":id"].$get({ param: { kind: "scripts", id } }))),
+  });
+}
+
+/** The videos that say they came out of a script. The key has its last save: they say whether it changed after them. */
+export function scriptCutsQuery(api: ApiClient, id: string, editado: number) {
+  return queryOptions({
+    queryKey: scriptKeys.cuts(id, editado),
+    queryFn: (): Promise<ScriptCut[]> =>
+      api.call(api.rpc.api.preproduction.scripts[":id"].cuts.$get({ param: { id } })),
+    // the list stays while it is compared with the new text
+    placeholderData: (previous, query) => (query?.queryKey.includes(id) ? previous : undefined),
   });
 }
 
