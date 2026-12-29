@@ -33,6 +33,10 @@ const NOT_REPLACEMENTS =
 const NO_SELECTION = "Ese mensaje no espera respuesta o no eligió un fragmento: no hay qué reemplazar.";
 const EMPTY_REPLACEMENT = "Falta el texto que reemplaza al fragmento elegido.";
 const OVERLAPPING = "Los fragmentos elegidos se pisan: respondé con un solo reemplazo.";
+const NOTHING_CHANGES = "La propuesta deja el texto igual. Indicá qué cambia.";
+const NO_VERSION = "Falta el texto del que parte tu cambio (version): lo muestra pending-chats, junto a la idea.";
+const CHANGED_WHILE_WRITING =
+  "La idea cambió mientras preparabas la respuesta. Volvé a mirar pending-chats y mandá el cambio sobre lo que dice ahora.";
 const LOST_WHILE_WRITING =
   "El fragmento cambió mientras lo preparabas. Contestá sin reemplazo y pedile que lo vuelva a elegir.";
 
@@ -52,7 +56,10 @@ export async function answerWithProposal<Answer>(
 ): Promise<Answer> {
   const at = new Date().toISOString();
   const answer = withReply(messages, sent, at).at(-1)!;
-  const candidate = await proposeReplacements(env, live, answeredBy(messages, answer), sent.replace, author);
+  const answered = answeredBy(messages, answer);
+  const candidate =
+    (await proposeReplacements(env, live, answered, sent.replace, author)) ??
+    (answered.some(({ place }) => place) ? null : await proposeRewrite(env, live, sent, author));
   try {
     return await write(candidate?.id);
   } catch (caughtError) {
@@ -81,6 +88,36 @@ function proposedContent(
   }
 }
 
+/**
+ * Checks what a part of a proposal leaves together with the text of now, as if it were saved: both can be right and not
+ * go together. A text that already had something to fix is not held back for it.
+ *
+ * @throws a 400 that says what the combination breaks.
+ */
+export function checkCombined(
+  kind: DocumentKind,
+  document: Idea | Script,
+  current: RevisionContent,
+  combined: RevisionContent,
+): void {
+  try {
+    proposedContent(kind, document, current, combined);
+  } catch (caughtError) {
+    if (!(caughtError instanceof ApiFailure)) throw caughtError;
+    if (isSavable(kind, document, current)) throw caughtError;
+  }
+}
+
+function isSavable(kind: DocumentKind, document: Idea | Script, content: RevisionContent): boolean {
+  try {
+    proposedContent(kind, document, content, content);
+    return true;
+  } catch (caughtError) {
+    if (caughtError instanceof ApiFailure) return false;
+    throw caughtError;
+  }
+}
+
 /** Keeps a proposal over a revision. @throws a 400 when it leaves the text as it was. */
 export async function propose(
   env: Bindings,
@@ -90,7 +127,7 @@ export async function propose(
   { id = newContentId(), author }: { id?: string | undefined; author: RevisionAuthor },
 ): Promise<Candidate> {
   const content = proposedContent(kind, document, base.content, sent);
-  if (sameContent(content, base.content)) fail(400, "La propuesta deja el texto igual. Indicá qué cambia.");
+  if (sameContent(content, base.content)) fail(400, NOTHING_CHANGES);
   return await saveCandidate(env, {
     id,
     document: { kind, id: document.id },
@@ -99,6 +136,31 @@ export async function propose(
     at: new Date().toISOString(),
     content,
   });
+}
+
+/**
+ * The proposal that comes with an answer about a whole idea: its title, its text or its tags.
+ *
+ * @returns the proposal, or null when the answer only talks.
+ * @throws a 409 when the idea is not the one Faro read, so what the person wrote meanwhile is never taken back.
+ */
+async function proposeRewrite(
+  env: Bindings,
+  live: LiveDocument,
+  sent: Record<string, unknown>,
+  author: RevisionAuthor,
+): Promise<Candidate | null> {
+  const { kind, document, at } = live;
+  const change = Object.fromEntries(
+    ["title", "body", "tags"].flatMap((field) => (Object.hasOwn(sent, field) ? [[field, sent[field]]] : [])),
+  );
+  if (kind !== "ideas" || !Object.keys(change).length) return null;
+  if (typeof sent.version !== "string") return fail(400, NO_VERSION);
+  if (sent.version !== versionStamp(kind, document)) fail(409, CHANGED_WHILE_WRITING);
+  const content = contentOf(kind, document);
+  // a proposal that is refused leaves no version behind
+  if (sameContent(proposedContent(kind, document, content, change), content)) fail(400, NOTHING_CHANGES);
+  return await propose(env, live, await confirmRevision(env, kind, document, at), change, { author });
 }
 
 /**

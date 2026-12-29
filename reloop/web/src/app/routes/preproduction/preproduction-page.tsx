@@ -84,6 +84,7 @@ import { DEFAULT_SPEECH_RATE, countWords, plainTextOf, scriptRequest, type Scrip
 import {
   ALL_SCRIPTS_HASH,
   ONLY_THE_SCRIPT,
+  opensHooks,
   scriptHash,
   scriptIdOf,
   scriptToOpen,
@@ -268,7 +269,7 @@ function ScriptWorkspace() {
     current.version++;
     setShown({ script: data, version: current.version });
     if (!isNewScript) return;
-    setUnfolded(ONLY_THE_SCRIPT);
+    setUnfolded({ ...ONLY_THE_SCRIPT, hooks: opensHooks(hash) });
     savePreference(PREPRODUCTION_STORAGE_KEYS.lastScript, data.id);
     rememberScript(data.id);
     if (data.segundos !== undefined && readPreference(PREPRODUCTION_STORAGE_KEYS.seconds) === null)

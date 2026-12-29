@@ -8,14 +8,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Lightbulb } from "lucide-react";
 import { cn } from "cn";
-import { retentionAround, type Moment, type Reading, type VideoMoments } from "../../../comun/moments.ts";
+import { ofAnotherCut, retentionAround, type Moment, type Reading, type VideoMoments } from "../../../comun/moments.ts";
 import type { Outcome } from "../../../comun/outcomes.ts";
 import { Button } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import { Checkbox } from "../../../ui/fields.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { KIND_LABELS } from "../../routes/preproduction/reading-notes.ts";
-import { scriptHash } from "../../routes/preproduction/script-view.ts";
+import { scriptHooksHash } from "../../routes/preproduction/script-view.ts";
 import { ApiErrorNotice } from "../api-error-notice.tsx";
 import { outcomeDecimal } from "./outcome-number.ts";
 import { trace } from "./retention-curve.tsx";
@@ -98,7 +98,7 @@ function Detail({ vid, moment, curve, forecast }: DetailProps) {
         ) : null}
         {heard && noFrame ? <p className="m-0 text-muted-foreground">No pude mostrar el cuadro.</p> : null}
         <Button asChild variant="outline" size="sm" className="justify-self-start">
-          <Link to="/preproduction" hash={scriptHash(forecast.script)}>
+          <Link to="/preproduction" hash={scriptHooksHash(forecast.script)}>
             <Lightbulb aria-hidden="true" /> Probar otra apertura
           </Link>
         </Button>
@@ -193,15 +193,18 @@ interface MapProps {
   curve: Outcome["retentionBySecond"];
   /** Where and when the curve was read. */
   origin: string;
+  /** When that measurement was saved. */
+  savedAt: string | undefined;
 }
 
-function Attention({ vid, data, curve: measured, origin }: MapProps) {
+function Attention({ vid, data, curve: measured, origin, savedAt }: MapProps) {
   const { moments, forecast, transcript, replaced } = data;
   const [chosen, setChosen] = useState<number | null>(null);
   const [shows, setShows] = useState({ risk: true, retention: true });
   const details = useId();
   // the numbers are of the file that was published: another one keeps only what was expected of it
-  const curve = replaced ? undefined : measured;
+  const otherCut = savedAt === undefined ? replaced : ofAnotherCut(data, savedAt);
+  const curve = otherCut ? undefined : measured;
   const last = Math.max(0, ...moments.map(({ heard }) => heard?.end ?? 0));
   const length = Math.max(2, Math.ceil(Math.max(data.seconds ?? 0, last)));
   const choose = (index: number) => setChosen((current) => (current === index ? null : index));
@@ -215,9 +218,10 @@ function Attention({ vid, data, curve: measured, origin }: MapProps) {
             : "El video no tiene transcripción. Transcribilo en la pestaña «Transcripción» para ver en qué segundo se dice cada frase."}
         </p>
       )}
-      {replaced ? (
+      {otherCut ? (
         <p className="m-0 text-sm" role="status">
-          El archivo cambió después de la previsión. La retención puede ser de otro corte, por eso no se muestra acá.
+          El archivo cambió después de {replaced ? "la previsión" : "guardar estos números"}. La retención puede ser de
+          otro corte, por eso no se muestra acá.
         </p>
       ) : null}
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -296,16 +300,18 @@ function Attention({ vid, data, curve: measured, origin }: MapProps) {
 /**
  * The map of a video, folded until somebody wants it.
  *
- * @param props the video, the curve of the measurement on screen, if there is one, and where that comes from.
+ * @param props the video, the curve of the measurement on screen, if there is one, where it comes from and when it was saved.
  */
 export function AttentionMap({
   vid,
   curve,
   origin = "",
+  savedAt,
 }: {
   vid: string;
   curve?: Outcome["retentionBySecond"];
   origin?: string;
+  savedAt?: string;
 }) {
   const api = useApi();
   const [open, setOpen] = useState(false);
@@ -327,7 +333,13 @@ export function AttentionMap({
         />
       ) : null}
       {data?.forecast ? (
-        <Attention vid={vid} data={{ ...data, forecast: data.forecast }} curve={curve} origin={origin} />
+        <Attention
+          vid={vid}
+          data={{ ...data, forecast: data.forecast }}
+          curve={curve}
+          origin={origin}
+          savedAt={savedAt}
+        />
       ) : data ? (
         <p className="m-0 pt-2 text-sm">
           Anotá qué esperás de este video, acá arriba, para saber de qué guion y apertura salió cada frase.

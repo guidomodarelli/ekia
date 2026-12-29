@@ -407,6 +407,27 @@ it("the comparison goes away with an earlier measurement in sight: it has the nu
   expect(await dialog.findByRole("heading", { name: "Contra tus propios videos" })).toBeTruthy();
 });
 
+it("does not save what an empty percentage would be a part of", async () => {
+  routes["GET " + path] = ok({
+    history: [measured({ views: 9, conversion: 2, bases: { conversion: "clicks" } })],
+    comparable: [],
+  });
+  routes["PUT " + path] = (request) =>
+    ok({ ...(request.json as object), revision: 2, savedAt: "2026-12-29T11:00:00.000Z" });
+  const dialog = await openResults();
+  expect(
+    await dialog.findByText("Conversión (%): como se anotó, sin comprobar de dónde vino."),
+    `ERROR: un porcentaje parece atribuido a este video. ${guide}`,
+  ).toBeTruthy();
+  await userEvent.click(dialog.getByRole("button", { name: "Corregir la última" }));
+  await userEvent.clear(await dialog.findByLabelText("Conversión (%)"));
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await waitFor(() => expect(server.requests.some(({ method }) => method === "PUT")).toBe(true));
+  const { values } = server.requests.find(({ method }) => method === "PUT")!.json as { values: object };
+  expect(values, `ERROR: quedó la base de un número que no está. ${guide}`).not.toHaveProperty("bases");
+  expect(values).not.toHaveProperty("conversion");
+});
+
 it("tells a corrected measurement and a percentage without its base", async () => {
   const later = { ...measured({ capturedAt: "2026-12-03", ctr: 2 }), revision: 2, corrects: 1 };
   routes["GET " + path] = ok({ history: [later, measured({})], comparable: [] });

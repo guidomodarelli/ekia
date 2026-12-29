@@ -37,7 +37,7 @@ type Idea = {
   status: string;
   raw: string;
   organizedAt: string | null;
-  messages: { id: string; author: "person" | "claude"; text: string; at: string }[];
+  messages: { id: string; author: "person" | "claude"; text: string; at: string; proposal?: string }[];
   links: { id: string; kind: "related" | "variant" }[];
   merges: { said: string; note: string; at: string }[];
   createdAt: string;
@@ -49,8 +49,11 @@ const fromPerson = (text: string, id = newContentId()) => ({ id, text, provider:
 /** An answer of Faro that read everything up to now. */
 const answer = async (server: TestServer, id: string, reply: object) => {
   const [, { ideas }] = await server.json<{ ideas: Idea[] }>("GET", "/api/ideas");
-  const answers = ideas.find((idea) => idea.id === id)?.messages.at(-1)?.id;
-  return server.json<Idea>("POST", `/api/ideas/${id}/reply`, { json: { answers, ...reply } });
+  const idea = ideas.find((one) => one.id === id);
+  const answers = idea?.messages.at(-1)?.id;
+  return server.json<Idea>("POST", `/api/ideas/${id}/reply`, {
+    json: { answers, version: idea?.draft?.id, ...reply },
+  });
 };
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const MISSING_IDEA = { error: "Esa idea no existe (¿la borraste?)" };
@@ -285,7 +288,7 @@ describe("the conversation with Claude about an idea", () => {
       })
     )[1];
 
-  it("keeps what the person says as a message that waits for Claude, and Claude's reply edits the idea and answers", async () => {
+  it("keeps what the person says as a message that waits for Claude, and Claude's reply answers and proposes the change", async () => {
     const idea = await organized();
     const [sent, waiting] = await chat.json<Idea>("POST", `/api/ideas/${idea.id}/messages`, {
       json: fromPerson("  que el vago esté\r\ncomiendo papas fritas  "),
@@ -304,11 +307,18 @@ describe("the conversation with Claude about an idea", () => {
       tags: ["ia", "humor"],
     });
     expect(replied).toBe(200);
-    expect([edited.title, edited.body, edited.tags]).toEqual([
-      idea.title,
-      "## 💡 La idea\n- El vago **come papas fritas**",
-      ["ia", "humor"],
-    ]);
+    // it waits: the idea is the same until the person accepts it
+    expect([edited.title, edited.body, edited.tags]).toEqual([idea.title, idea.body, idea.tags]);
+    const { proposal } = edited.messages[1]!;
+    const [, candidate] = await chat.json<{ content: object }>(
+      "GET",
+      `/api/history/ideas/${idea.id}/candidates/${proposal}`,
+    );
+    expect(candidate.content).toMatchObject({
+      title: idea.title,
+      body: "## 💡 La idea\n- El vago **come papas fritas**",
+      tags: ["ia", "humor"],
+    });
     expect(edited.messages.map((message) => [message.author, message.text])).toEqual([
       ["person", "que el vago esté\ncomiendo papas fritas"],
       ["claude", "Listo: el vago come papas fritas en el sillón."],
@@ -316,6 +326,32 @@ describe("the conversation with Claude about an idea", () => {
     expect(edited.updatedAt).toBe(edited.messages[1]!.at);
     const [, list] = await chat.json<{ ideas: Idea[] }>("GET", "/api/ideas");
     expect(list.ideas.find((one) => one.id === idea.id)?.messages).toHaveLength(2);
+  });
+
+  it("keeps what the person wrote while Claude was answering, and makes no version of a talk or a refused change", async () => {
+    const idea = await organized("Planillas");
+    const history = async () =>
+      (await chat.json<{ revisions: unknown[]; candidates: unknown[] }>("GET", `/api/history/ideas/${idea.id}`))[1];
+    const before = (await history()).revisions.length;
+    await chat.json("POST", `/api/ideas/${idea.id}/messages`, { json: fromPerson("Acortala") });
+    const mine = "## 💡 La idea\n- El contraste, con la hora";
+    await chat.json("PATCH", `/api/ideas/${idea.id}`, { json: { body: mine, version: idea.draft!.id } });
+
+    const late = await answer(chat, idea.id, { message: "Listo", body: "Corta.", version: idea.draft!.id });
+    expect(late).toEqual([
+      409,
+      {
+        error:
+          "La idea cambió mientras preparabas la respuesta. Volvé a mirar pending-chats y mandá el cambio sobre lo que dice ahora.",
+      },
+    ]);
+    expect((await answer(chat, idea.id, { message: "Listo", body: "Corta.", version: undefined }))[0]).toBe(400);
+    expect((await answer(chat, idea.id, { message: "Listo", body: mine }))[0]).toBe(400);
+    expect((await answer(chat, idea.id, { message: "Listo", title: " " }))[0]).toBe(400);
+    const [status, talked] = await answer(chat, idea.id, { message: "¿Cuál saco?" });
+    expect([status, talked.body, talked.messages.at(-1)!.proposal]).toEqual([200, mine, undefined]);
+    expect(await history()).toMatchObject({ candidates: [] });
+    expect((await history()).revisions).toHaveLength(before);
   });
 
   it("never lets a second reply overwrite an answered conversation", async () => {

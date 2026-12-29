@@ -6,10 +6,10 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": null,
-      "commit": "07de92517ddb62db85abed5882fb50bd1f8a11b3",
+      "branch": "feature/partial-acceptance",
+      "commit": "2d71821cf4de4bd49df72ec0fee4f14f10a697e1",
       "files": {
-        "reloop/web/src/app/document-chat/document-chat.tsx": "c8276912539f4aab",
+        "reloop/web/src/app/document-chat/document-chat.tsx": "550e06c84d987ad1",
         "reloop/web/src/app/routes/preproduction/script-chat.tsx": "b85255327894ae1d",
         "reloop/web/src/server/routes/script-chat.ts": "8860516b554051e9",
         "reloop/web/src/server/storage/document-chat.ts": "71c2256ba018c560",
@@ -38,7 +38,7 @@
         "reloop/web/src/server/http.ts": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/middleware.ts": "bf9659c877aadf8f",
         "reloop/web/src/server/storage/preproduction.ts": "6cbdc5adbda7c4b5",
-        "reloop/web/src/server/storage/proposals.ts": "8512faf345da75da",
+        "reloop/web/src/server/storage/proposals.ts": "530ed35da1818db6",
         "reloop/web/src/server/storage/revisions.ts": "6be31a3dfd0d4099",
         "reloop/web/src/server/storage/script-documents.ts": "8fe40a786c2732a4",
         "reloop/web/src/server/storage/watch-state.ts": "5df2ef4da89ad9c1",
@@ -107,7 +107,7 @@
         "reloop/web/src/server/storage/shots.ts": "1a95c08cee92637e",
         "reloop/web/src/server/storage/apply-content.ts": "2439bb2fbdd04503",
         "reloop/web/src/server/storage/candidates.ts": "810cc67380e6d445",
-        "reloop/web/src/server/storage/ideas.ts": "f35e84a97ee068ad",
+        "reloop/web/src/server/storage/ideas.ts": "c3ef82fb5a883318",
         "reloop/web/src/comun/document-diff.ts": "52dca82cf11cec92",
         "reloop/web/src/server/storage/script-files.ts": "0fc41cdf691b9f1f",
         "reloop/web/src/server/storage/render-queue.ts": "436d2f670f1bc429",
@@ -176,17 +176,17 @@
         "reloop/web/src/ui/file-drop-zone.tsx": "04a3a6c42af3cedc",
         "reloop/web/src/app/routes/preproduction/resource-file-row.tsx": "00b16734fd02e5ad",
         "reloop/web/src/server/storage/comparisons.ts": "936afd947923a36a",
-        "reloop/web/src/server/storage/outcome-captures.ts": "74cd50fdbf3f147e",
-        "reloop/web/src/server/storage/outcomes.ts": "f57255cf7dd75803",
+        "reloop/web/src/server/storage/outcome-captures.ts": "78e480a0596f97df",
+        "reloop/web/src/server/storage/outcomes.ts": "eb3c9ac60b0cf695",
         "reloop/web/src/server/storage/pauses.ts": "323d50c6f7bae7a3",
         "reloop/web/src/comun/video-id.ts": "b237322da7f77e0b",
         "reloop/web/src/server/storage/idea-links.ts": "7d93aae4931ed8ef",
         "reloop/web/src/server/routes/compare.ts": "325b3a16b7370586",
         "reloop/web/src/server/routes/files.ts": "30fab9e3081d3608",
-        "reloop/web/src/server/routes/history.ts": "4d84363618bdaf04",
-        "reloop/web/src/server/routes/ideas.ts": "54acfa996d5ae238",
+        "reloop/web/src/server/routes/history.ts": "a86de8e60354b3e1",
+        "reloop/web/src/server/routes/ideas.ts": "22fc68ad6712ba82",
         "reloop/web/src/server/routes/library.ts": "4c6ea4ec288329c3",
-        "reloop/web/src/server/routes/outcomes.ts": "811bf53b2713db93",
+        "reloop/web/src/server/routes/outcomes.ts": "ac08c378c8cbd055",
         "reloop/web/src/server/routes/pages.ts": "1500a495a9008e06",
         "reloop/web/src/server/routes/pauses.ts": "6cb9bf2b63440e75",
         "reloop/web/src/server/routes/preproduction.ts": "704e12ee16b2f24f",
@@ -200,7 +200,7 @@
         "reloop/web/src/server/routes/skills.ts": "b02adde05d91033f",
         "reloop/web/src/server/routes/studio.ts": "fc19cd957d0782f6",
         "reloop/web/src/server/routes/upload.ts": "a3d3d7a200e2dd2c",
-        "reloop/web/src/server/routes/watch.ts": "6c7f3308e76e9c86",
+        "reloop/web/src/server/routes/watch.ts": "04fabf3ccfefbde3",
         "reloop/web/src/ui/reui/badge.tsx": "638ca6da80502e62",
         "reloop/web/src/comun/script-signals.ts": "afd622e8670300bb",
         "reloop/web/src/ui/reui/toggle.tsx": "4eb12534720ac24d",
@@ -224,7 +224,7 @@
         "reloop/web/src/app/routes/preproduction/camera/room/room-stage.ts": "14c2915ea85fbb15",
         "reloop/web/src/app/routes/preproduction/camera/room/place-models.ts": "505ca197d3d01eb9",
         "reloop/web/src/app/routes/preproduction/reading/keep-awake-video.ts": "1922188039d86517",
-        "reloop/web/src/comun/outcomes.ts": "e9b9ffd5aa2478fb",
+        "reloop/web/src/comun/outcomes.ts": "bc5a9c4adc654deb",
         "reloop/web/src/comun/production/workspace.ts": "ddbb177da8287f3a",
         "reloop/web/src/comun/production/jobs.ts": "0462ef00bbe4cc7b",
         "reloop/web/src/app/lib/video-versions.ts": "574e76b2bdace5d1",
@@ -234,13 +234,13 @@
         "reloop/web/src/server/storage/comparison-data.ts": "458ea3d83311b6f6",
         "reloop/web/src/server/storage/series.ts": "ee5cc660c55a8154",
         "reloop/web/src/server/storage/folders.ts": "fe1c0a6bb35b320b",
+        "reloop/web/src/server/production/job-store.ts": "16f9e377e751f6bc",
         "reloop/web/src/server/production/workspace.ts": "b37fae6edfae5680",
         "reloop/web/public/app-routes.json": "29521d237651f2b3",
         "reloop/web/src/server/storage/script-verdicts.ts": "09c0887e84cda18f",
         "reloop/web/src/server/storage/script-signals.ts": "979ab83582138821",
         "reloop/web/src/server/production/catalog.ts": "e774b7a8375d8bef",
         "reloop/web/src/server/production/publications.ts": "cd6f14beda5c52ca",
-        "reloop/web/src/server/production/job-store.ts": "16f9e377e751f6bc",
         "reloop/web/src/server/production/jobs.ts": "29172eea77990f8d",
         "reloop/web/src/server/storage/recording-takes.ts": "d112baf9288ea75a",
         "reloop/web/src/server/review-input.ts": "82b64b9f56e78fce",
@@ -270,9 +270,9 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:361cdba6fd7f67fe92597831c6c2cfe6a2abca8eb7ac33d0cd971721f9e20440",
+      "fingerprint": "sha256:d59181e13b6307bdff538ba8e8bb5dd66a1f4d8dc672f4b741b6a8de95ef6643",
       "inputs": {
-        "reloop/web/src/app/document-chat/document-chat.tsx#*": "c8276912539f4aab",
+        "reloop/web/src/app/document-chat/document-chat.tsx#*": "550e06c84d987ad1",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:lucide-react": "c9f8c585b62b74c0",
         "pkg:cn": "e575d68641da9c15",
@@ -310,7 +310,7 @@
         "reloop/web/src/server/http.ts#*": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/middleware.ts#*": "bf9659c877aadf8f",
         "reloop/web/src/server/storage/preproduction.ts#*": "6cbdc5adbda7c4b5",
-        "reloop/web/src/server/storage/proposals.ts#*": "8512faf345da75da",
+        "reloop/web/src/server/storage/proposals.ts#*": "530ed35da1818db6",
         "reloop/web/src/server/storage/revisions.ts#*": "6be31a3dfd0d4099",
         "reloop/web/src/server/storage/script-documents.ts#*": "8fe40a786c2732a4",
         "reloop/web/src/server/storage/watch-state.ts#*": "5df2ef4da89ad9c1",
@@ -381,7 +381,7 @@
         "reloop/web/src/server/storage/shots.ts#*": "1a95c08cee92637e",
         "reloop/web/src/server/storage/apply-content.ts#*": "2439bb2fbdd04503",
         "reloop/web/src/server/storage/candidates.ts#*": "810cc67380e6d445",
-        "reloop/web/src/server/storage/ideas.ts#*": "f35e84a97ee068ad",
+        "reloop/web/src/server/storage/ideas.ts#*": "c3ef82fb5a883318",
         "reloop/web/src/comun/document-diff.ts#*": "52dca82cf11cec92",
         "reloop/web/src/server/storage/script-files.ts#*": "0fc41cdf691b9f1f",
         "reloop/web/src/server/storage/render-queue.ts#*": "436d2f670f1bc429",
@@ -453,17 +453,17 @@
         "reloop/web/src/ui/file-drop-zone.tsx#*": "04a3a6c42af3cedc",
         "reloop/web/src/app/routes/preproduction/resource-file-row.tsx#*": "00b16734fd02e5ad",
         "reloop/web/src/server/storage/comparisons.ts#*": "936afd947923a36a",
-        "reloop/web/src/server/storage/outcome-captures.ts#*": "74cd50fdbf3f147e",
-        "reloop/web/src/server/storage/outcomes.ts#*": "f57255cf7dd75803",
+        "reloop/web/src/server/storage/outcome-captures.ts#*": "78e480a0596f97df",
+        "reloop/web/src/server/storage/outcomes.ts#*": "eb3c9ac60b0cf695",
         "reloop/web/src/server/storage/pauses.ts#*": "323d50c6f7bae7a3",
         "reloop/web/src/comun/video-id.ts#*": "b237322da7f77e0b",
         "reloop/web/src/server/storage/idea-links.ts#*": "7d93aae4931ed8ef",
         "reloop/web/src/server/routes/compare.ts#*": "325b3a16b7370586",
         "reloop/web/src/server/routes/files.ts#*": "30fab9e3081d3608",
-        "reloop/web/src/server/routes/history.ts#*": "4d84363618bdaf04",
-        "reloop/web/src/server/routes/ideas.ts#*": "54acfa996d5ae238",
+        "reloop/web/src/server/routes/history.ts#*": "a86de8e60354b3e1",
+        "reloop/web/src/server/routes/ideas.ts#*": "22fc68ad6712ba82",
         "reloop/web/src/server/routes/library.ts#*": "4c6ea4ec288329c3",
-        "reloop/web/src/server/routes/outcomes.ts#*": "811bf53b2713db93",
+        "reloop/web/src/server/routes/outcomes.ts#*": "ac08c378c8cbd055",
         "reloop/web/src/server/routes/pages.ts#*": "1500a495a9008e06",
         "reloop/web/src/server/routes/pauses.ts#*": "6cb9bf2b63440e75",
         "reloop/web/src/server/routes/preproduction.ts#*": "704e12ee16b2f24f",
@@ -477,7 +477,7 @@
         "reloop/web/src/server/routes/skills.ts#*": "b02adde05d91033f",
         "reloop/web/src/server/routes/studio.ts#*": "fc19cd957d0782f6",
         "reloop/web/src/server/routes/upload.ts#*": "a3d3d7a200e2dd2c",
-        "reloop/web/src/server/routes/watch.ts#*": "6c7f3308e76e9c86",
+        "reloop/web/src/server/routes/watch.ts#*": "04fabf3ccfefbde3",
         "reloop/web/src/ui/reui/badge.tsx#*": "638ca6da80502e62",
         "reloop/web/src/comun/script-signals.ts#*": "afd622e8670300bb",
         "reloop/web/src/ui/reui/toggle.tsx#*": "4eb12534720ac24d",
@@ -502,7 +502,7 @@
         "reloop/web/src/app/routes/preproduction/camera/room/room-stage.ts#*": "14c2915ea85fbb15",
         "reloop/web/src/app/routes/preproduction/camera/room/place-models.ts#*": "505ca197d3d01eb9",
         "reloop/web/src/app/routes/preproduction/reading/keep-awake-video.ts#*": "1922188039d86517",
-        "reloop/web/src/comun/outcomes.ts#*": "e9b9ffd5aa2478fb",
+        "reloop/web/src/comun/outcomes.ts#*": "bc5a9c4adc654deb",
         "reloop/web/src/comun/production/workspace.ts#*": "ddbb177da8287f3a",
         "reloop/web/src/comun/production/jobs.ts#*": "0462ef00bbe4cc7b",
         "reloop/web/src/app/lib/video-versions.ts#*": "574e76b2bdace5d1",
@@ -512,13 +512,13 @@
         "reloop/web/src/server/storage/comparison-data.ts#*": "458ea3d83311b6f6",
         "reloop/web/src/server/storage/series.ts#*": "ee5cc660c55a8154",
         "reloop/web/src/server/storage/folders.ts#*": "fe1c0a6bb35b320b",
+        "reloop/web/src/server/production/job-store.ts#*": "16f9e377e751f6bc",
         "reloop/web/src/server/production/workspace.ts#*": "b37fae6edfae5680",
         "reloop/web/public/app-routes.json#*": "29521d237651f2b3",
         "reloop/web/src/server/storage/script-verdicts.ts#*": "09c0887e84cda18f",
         "reloop/web/src/server/storage/script-signals.ts#*": "979ab83582138821",
         "reloop/web/src/server/production/catalog.ts#*": "e774b7a8375d8bef",
         "reloop/web/src/server/production/publications.ts#*": "cd6f14beda5c52ca",
-        "reloop/web/src/server/production/job-store.ts#*": "16f9e377e751f6bc",
         "reloop/web/src/server/production/jobs.ts#*": "29172eea77990f8d",
         "reloop/web/src/server/storage/recording-takes.ts#*": "d112baf9288ea75a",
         "reloop/web/src/server/review-input.ts#*": "82b64b9f56e78fce",
@@ -554,25 +554,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T09:55:59.681Z",
+        "recordedAt": "2026-12-29T12:23:54.006Z",
         "source": "attested",
-        "summary": "Selección sobre un título que parece una lista y un texto con signos escritos por su nombre"
+        "summary": "Integración con main; el teclado vuelve al cuadro del chat al pedir una acción o quitar el fragmento."
       },
       {
-        "command": "cd reloop && node_modules/.bin/vitest run tests/app/selection-place.test.ts tests/app/document-chat.test.ts",
-        "durationMs": 1191,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/layout/selection-actions.test.ts tests/server/selection-replies.test.ts",
+        "durationMs": 22001,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "2412c28c917472e67978d6a4ec6eb4f67171d680acdc6c0fac2e9ac32e58c7c5",
-        "recordedAt": "2026-12-29T09:56:00.933Z",
+        "outputSha256": "5882be46c8800d00f8c2458b61bc7585ab2425df6428cb2626cf904f32c3e419",
+        "recordedAt": "2026-12-29T12:24:16.136Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T09:56:00.990Z",
+        "recordedAt": "2026-12-29T12:24:16.269Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -581,29 +581,47 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T09:56:01.104Z",
+    "recordedAt": "2026-12-29T12:24:16.508Z",
     "result": "verified",
-    "runId": "20261229T095559Z-395c48",
+    "runId": "20261229T122353Z-15bb69",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "2 relevant change(s) since the verified run"
+        "5 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/document-chat/selection-place.ts#*",
+          "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
           "reason": "code modified"
         },
         {
           "change": "modified",
-          "key": "reloop/web/src/comun/document-selection.ts#*",
+          "key": "reloop/web/src/comun/outcomes.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/routes/outcomes.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/storage/outcome-captures.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/storage/outcomes.ts#*",
           "reason": "code modified"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/app/document-chat/selection-place.ts (whole file)",
-        "reloop/web/src/comun/document-selection.ts (whole file)"
+        "reloop/web/src/app/document-chat/document-chat.tsx (whole file)",
+        "reloop/web/src/comun/outcomes.ts (whole file)",
+        "reloop/web/src/server/routes/outcomes.ts (whole file)",
+        "reloop/web/src/server/storage/outcome-captures.ts (whole file)",
+        "reloop/web/src/server/storage/outcomes.ts (whole file)"
       ]
     },
     "skill": {
@@ -621,7 +639,7 @@
       "name": "ui-simplification",
       "version": "2.0.0"
     },
-    "summary": "Selección sobre un título que parece una lista y un texto con signos escritos por su nombre",
-    "report": "runs/20261229T095559Z-395c48.json"
+    "summary": "Integración con main; el teclado vuelve al cuadro del chat al pedir una acción o quitar el fragmento.",
+    "report": "runs/20261229T122353Z-15bb69.json"
   }
 }

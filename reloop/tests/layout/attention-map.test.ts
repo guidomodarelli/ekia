@@ -3,6 +3,7 @@
  * On the real page, a phrase is found at its real second with the keyboard and nothing overflows on a phone. Chromium
  * always; `RELOOP_TEST_WEBKIT=1` repeats it in WebKit (`bunx playwright-core install webkit`).
  */
+import { readFileSync } from "node:fs";
 import { chromium, webkit, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, type TestApp } from "./real-browser.ts";
@@ -11,6 +12,8 @@ const BROWSERS = process.env.RELOOP_TEST_WEBKIT === "1" ? { chromium, webkit } :
 const issue =
   "ERROR: la frase y la curva no se leen en el mismo segundo. POR QUÉ: con el teclado o en el celular tiene que decir lo " +
   "mismo. CÓMO: revisá app/components/outcomes/attention-map.tsx.";
+/** Ten seconds without sound: red until second 5, green until 7 and blue afterwards. */
+const COLORS = readFileSync(new URL("colors.mp4", import.meta.url));
 const SCRIPT = "/api/preproduction/scripts/20261229-150000";
 
 let app: TestApp;
@@ -30,7 +33,7 @@ async function addMeasured({ request }: Page): Promise<string> {
   const opened = await request.post(`${app.url}/api/upload/open?vid=${vid}&type=video/mp4`, { data: {} });
   const { uploadId } = (await opened.json()) as { uploadId: string };
   const part = await request.put(`${app.url}/api/upload/part?vid=${vid}&uploadId=${uploadId}&n=1`, {
-    data: Buffer.from("not really a video"),
+    data: COLORS,
   });
   await request.post(`${app.url}/api/upload/finish`, { data: { vid, uploadId, parts: [await part.json()] } });
   const segments = [
@@ -104,6 +107,20 @@ describe.each(Object.entries(BROWSERS))("Frase por frase en %s", (_name, engine)
         await row.getByText("Bajó 26 puntos: de 76 % al segundo 5 a 50 % al segundo 7.").first().waitFor();
         await phrase.press("Enter");
         await row.getByText("Previsión: Llega tarde.").waitFor();
+        const frame = row.getByLabel("Cuadro del video en «Compará la hora de cada una.»");
+        const green = () =>
+          frame.evaluate((element) => {
+            const video = element as HTMLVideoElement;
+            if (video.readyState < 2 || video.seeking) return null;
+            const canvas = document.createElement("canvas").getContext("2d")!;
+            canvas.drawImage(video, 0, 0, 1, 1);
+            const [red, middle, blue] = canvas.getImageData(0, 0, 1, 1).data;
+            return middle! > 60 && red! < 40 && blue! < 40;
+          });
+        await expect
+          .poll(green, { timeout: 10_000, message: `ERROR: el cuadro es de otra frase. ${issue}` })
+          .toBe(true);
+        if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/phrases-${viewport.width}.png` });
         expect(await phrase.evaluate((element) => element === document.activeElement), `${issue}`).toBe(true);
         const boxes = await dialog.evaluate((element) => {
           const bar = element.querySelectorAll("[data-band=risk] button")[1]!.getBoundingClientRect();
@@ -128,7 +145,11 @@ describe.each(Object.entries(BROWSERS))("Frase por frase en %s", (_name, engine)
         await dialog.getByRole("button", { name: "Pruebas anotadas (1)" }).waitFor();
         await dialog.getByText("Solo la primera frase.").waitFor();
         await row.getByRole("link", { name: "Probar otra apertura" }).click();
-        await page.waitForURL(/\/preproduction#\/g\/20261229-150000$/);
+        await page.waitForURL(/\/preproduction#\/g\/20261229-150000\/hooks$/);
+        // the opening that was published stays as it is: another one is written next to it
+        await page.getByRole("button", { name: "Gancho extra" }).waitFor();
+        await page.getByText("¿Cuál es la última planilla?").first().waitFor();
+        if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/hooks-${viewport.width}.png` });
       } finally {
         await browser.close();
       }
