@@ -403,6 +403,12 @@ describe("the origin of what happens outside the network", () => {
     expect(await save(dialog), `ERROR: se perdió lo escrito. ${guide}`).toEqual({ inquiries: 5, origins: edited });
   });
 
+  it("is taken off by saying that it is not known", async () => {
+    const dialog = await correct();
+    await userEvent.selectOptions(dialog.getByLabelText("Cómo sabés de dónde vinieron las consultas"), "");
+    expect(await save(dialog), `ERROR: no se pudo quitar el origen. ${guide}`).toEqual({ inquiries: 5 });
+  });
+
   it("is not saved without a number that it explains", async () => {
     const dialog = await correct();
     const total = dialog.getByLabelText("Consultas");
