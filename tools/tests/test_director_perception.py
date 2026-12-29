@@ -83,6 +83,8 @@ def test_observation_keeps_speech_and_project_out_of_the_visual_prompt(tmp_path)
     check(report["visual"].get("performance") == "Sin personas." and progress and len(model.requests) == 1,
           "no llegó la observación o el progreso", "el director necesita separar el plano de la voz")
     system, prompt, images = model.requests[0]
+    check("contraprueba" in system, "Falta contrastar la observación con el material",
+          "una valoración previa podría condicionar la lectura de la acción")
     check("ornitorrinco" not in system + prompt and "private-project" not in system + prompt,
           "se reveló información ajena a la imagen", "el modelo podría inventar lo que cree que va a ver")
     check(len(images) == 1 and Image.open(io.BytesIO(images[0])).format == "JPEG",

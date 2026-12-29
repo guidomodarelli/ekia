@@ -481,3 +481,12 @@ def test_a_passage_explained_later_is_cleared_from_the_page(tmp_path, service):
         assert path.endswith("/signals") and body["versions"][0]["signals"] == [], SIGNALS
     finally:
         boundary.stop()
+
+
+@pytest.mark.parametrize("decision", ["candidate", "priority"])
+def test_prior_exposure_cannot_be_published_as_a_positive_verdict(tmp_path, service, decision):
+    source = READ_CHECK.replace('"blind": True', '"blind": False').replace('"rewrite"', json.dumps(decision))
+    install_verifier(tmp_path, source.replace('"approved": False', '"approved": True'))
+    (tmp_path / "review.json").write_text(json.dumps({"critique": {"best": {"at": "G1"}}}), encoding="utf-8")
+    result = run_tool(tmp_path, service, *COMMANDS[0], "--review", "review.json")
+    assert result.returncode == 1 and "a ciegas" in result.stderr and not writes(service), VERDICT
