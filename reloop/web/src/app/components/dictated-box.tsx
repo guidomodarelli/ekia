@@ -5,8 +5,9 @@
  * the phone Enter adds a line and the button sends. Ctrl or ⌘ with Enter sends on both.
  */
 import { useRef, useState, type AriaAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowUp } from "lucide-react";
 import { cn } from "cn";
-import { Button } from "../../ui/button.tsx";
+import { Button, IconButton } from "../../ui/button.tsx";
 import { Kbd } from "../../ui/feedback.tsx";
 import { AutoGrowTextarea } from "../../ui/fields.tsx";
 import { useApi } from "../api/api-context.tsx";
@@ -41,6 +42,7 @@ export function DictatedBox({
   onChange,
   sending,
   onSend,
+  cancelAction,
   texts,
   controlKey,
   boxId,
@@ -57,6 +59,8 @@ export function DictatedBox({
   onChange: (value: string) => void;
   sending: boolean;
   onSend: () => void;
+  /** Replaces the empty submit button while a previous message is waiting for a reply. */
+  cancelAction?: ReactNode;
   texts: DictatedBoxTexts;
   controlKey: boolean;
   boxId?: string;
@@ -146,24 +150,35 @@ export function DictatedBox({
           }}
           className={cn("w-full", compact && "min-w-0 flex-1", boxClassName)}
         />
-        <div className={cn("flex items-center justify-between gap-3", !compact && "mt-2.5")}>
-          <p className="min-w-0 text-xs leading-snug text-muted-foreground">
-            {IS_PHONE || compact ? null : (
-              <>
-                {controlKey ? (
-                  <>
-                    <Kbd>⌃ Control</Kbd> dicta ·{" "}
-                  </>
-                ) : null}
-                <Kbd>Enter</Kbd> {texts.enter}
-              </>
-            )}
-          </p>
+        <div className={cn("flex items-center justify-between gap-3", !compact && "mt-2.5", IS_PHONE && "justify-end")}>
+          {IS_PHONE || compact ? null : (
+            <p className="min-w-0 text-xs leading-snug text-muted-foreground">
+              {controlKey ? (
+                <>
+                  <Kbd>⌃ Control</Kbd> dicta ·{" "}
+                </>
+              ) : null}
+              <Kbd>Enter</Kbd> {texts.enter}
+            </p>
+          )}
           <div className="flex shrink-0 items-center gap-2">
             <DictateButton dictation={dictation} label={texts.dictate} disabled={sending} />
-            <Button type="submit" variant={compact ? "outline" : "default"} disabled={!canSend}>
-              {sending ? texts.sending : texts.send}
-            </Button>
+            {cancelAction}
+            {cancelAction ? (
+              value.trim() ? (
+                <IconButton
+                  type="submit"
+                  variant="outline"
+                  label={sending ? texts.sending : texts.send}
+                  disabled={!canSend}
+                  icon={<ArrowUp />}
+                />
+              ) : null
+            ) : (
+              <Button type="submit" variant={compact ? "outline" : "default"} disabled={!canSend}>
+                {sending ? texts.sending : texts.send}
+              </Button>
+            )}
           </div>
         </div>
       </div>

@@ -51,15 +51,18 @@ function fieldLine(field: HTMLTextAreaElement): Line {
 }
 
 /** Where the person is in the document, or null when they are in the chat or in none. */
-function focusedLine(chat: HTMLElement): Line | null {
+function focusedLine(chat: HTMLElement, dock: DOMRect): Line | null {
   const focused = document.activeElement;
   if (!(focused instanceof HTMLElement) || focused === document.body || chat.contains(focused)) return null;
+  const bounds = focused.getBoundingClientRect();
+  // The desktop summary scrolls beside the chat, independently of the script.
+  if (bounds.left >= dock.right || bounds.right <= dock.left) return null;
   if (focused instanceof HTMLTextAreaElement) return fieldLine(focused);
-  if (!focused.isContentEditable) return focused.getBoundingClientRect();
+  if (!focused.isContentEditable) return bounds;
   const selection = window.getSelection();
   const caret = selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null;
   // an empty line has no rectangle of its own
-  return caret?.height ? caret : focused.getBoundingClientRect();
+  return caret?.height ? caret : bounds;
 }
 
 export function useChatDock(chat: RefObject<HTMLElement | null>): void {
@@ -69,9 +72,10 @@ export function useChatDock(chat: RefObject<HTMLElement | null>): void {
     const viewport = window.visualViewport;
 
     function showLine(): void {
-      const line = focusedLine(element!);
+      const dock = element!.getBoundingClientRect();
+      const line = focusedLine(element!, dock);
       if (!line) return;
-      const covered = line.bottom + CARET_AIR - element!.getBoundingClientRect().top;
+      const covered = line.bottom + CARET_AIR - dock.top;
       // something taller than the space left shows its beginning
       const by = Math.min(covered, Math.max(0, line.top - CARET_AIR));
       if (by > 0) window.scrollBy({ top: by, behavior: "instant" });

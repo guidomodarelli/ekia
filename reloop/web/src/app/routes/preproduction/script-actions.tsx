@@ -1,8 +1,4 @@
-/**
- * What is done with the open script, right under its title: reading it while recording, copying it and marking it
- * recorded are always one tap away; once it is recorded (or has its project) so is taking it to Variantes de video, the
- * next step. The menu keeps what is used now and then.
- */
+/** Acciones inmediatas del guion y menú de operaciones secundarias. */
 import type { ReactNode } from "react";
 import { History, ListChecks, Copy, CircleCheck, MessageSquare, Ellipsis, Layers3, RefreshCw } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
@@ -40,7 +36,6 @@ export function ScriptActions({
   onAnotherVersion,
   onScale,
   onDelete,
-  versions,
   related,
   listen,
 }: {
@@ -61,8 +56,6 @@ export function ScriptActions({
   onAnotherVersion: () => void;
   onScale: () => void;
   onDelete: () => void;
-  /** «V6»: opens the versions of the script. */
-  versions: { label: string; opening: boolean; open: () => void };
   /** Opens what goes with the script. Absent where there is no local workspace. */
   related: { resource: string; open: () => void } | undefined;
   /** «Escuchar», for a script that someone says. */
@@ -70,85 +63,84 @@ export function ScriptActions({
 }) {
   const scaleLabel = hasProject ? "Abrir variantes" : "Crear variantes";
   const scaleIsNext = !reviewing && (recorded || hasProject);
-  const recordedButton = (
-    <Button
-      variant={recorded ? "secondary" : "outline"}
-      disabled={!online || changingStatus}
-      aria-pressed={recorded}
-      onClick={onToggleRecorded}
-    >
-      <CircleCheck aria-hidden="true" />
-      {recorded ? "Ya lo grabaste" : "Ya lo grabé"}
-    </Button>
-  );
+  const showReader = !reviewing && spoken;
+  const showGuide = showReader && !scaleIsNext;
+  const showRecorded = !reviewing && !spoken && !scaleIsNext;
+  const guideLabel = preparingRecording && !verifyingReading ? "Guardando guion…" : RECORDING_GUIDE_LABEL;
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-2">
+    <div role="group" aria-label="Acciones del guion" className="flex shrink-0 items-center gap-1">
       {reviewing ? (
-        <Button disabled={!online || changingStatus} onClick={onToggleReview}>
-          <CircleCheck aria-hidden="true" />
-          Listo para grabar
-        </Button>
-      ) : spoken ? (
-        <>
-          <Button disabled={!online || preparingRecording || changingStatus} onClick={onRecord}>
-            <ListChecks aria-hidden="true" />
-            {preparingRecording && !verifyingReading ? "Guardando guion…" : RECORDING_GUIDE_LABEL}
+        <Tooltip label="Listo para grabar" side="bottom">
+          <Button
+            size="sm"
+            aria-label="Listo para grabar"
+            disabled={!online || changingStatus}
+            onClick={onToggleReview}
+          >
+            <CircleCheck aria-hidden="true" /> Listo
           </Button>
-          <Tooltip label="Leé con desplazamiento automático o escuchá cada frase" side="bottom">
-            <Button
-              variant="outline"
-              disabled={changingStatus || preparingRecording}
-              aria-busy={verifyingReading}
-              onClick={onRead}
-            >
-              <MicrophoneIcon />
-              {verifyingReading ? "Verificando guion…" : "Leer mientras grabo"}
-            </Button>
-          </Tooltip>
-        </>
-      ) : null}
+        </Tooltip>
+      ) : scaleIsNext ? (
+        <Button size="sm" disabled={changingStatus} onClick={onScale}>
+          <ScaleIcon className="size-4" /> {scaleLabel}
+        </Button>
+      ) : showGuide ? (
+        <Button
+          size="sm"
+          aria-label={guideLabel}
+          disabled={!online || preparingRecording || changingStatus}
+          onClick={onRecord}
+        >
+          <ListChecks aria-hidden="true" /> {guideLabel === RECORDING_GUIDE_LABEL ? "Guía" : guideLabel}
+        </Button>
+      ) : (
+        <Button size="sm" disabled={!online || changingStatus} onClick={onToggleRecorded}>
+          <CircleCheck aria-hidden="true" /> Ya lo grabé
+        </Button>
+      )}
       {spoken ? listen : null}
-      <Button variant="outline" disabled={changingStatus} onClick={onCopy}>
-        <Copy aria-hidden="true" />
-        Copiar guion
-      </Button>
-      {reviewing ? null : recorded ? (
-        <Tooltip label="Tocá para dejarlo otra vez como «Por grabar»" side="bottom">
-          {recordedButton}
+      {showReader ? (
+        <Tooltip label="Leé con desplazamiento automático o escuchá cada frase" side="bottom">
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="Leer mientras grabo"
+            disabled={changingStatus || preparingRecording}
+            aria-busy={verifyingReading}
+            onClick={onRead}
+          >
+            <MicrophoneIcon /> {verifyingReading ? "Verificando…" : "Leer"}
+          </Button>
         </Tooltip>
       ) : (
-        recordedButton
+        <IconButton
+          label="Copiar guion"
+          icon={<Copy />}
+          disabled={changingStatus}
+          onClick={onCopy}
+          tooltipSide="bottom"
+        />
       )}
-      {scaleIsNext ? (
-        <Tooltip
-          label={
-            hasProject ? "Este guion ya tiene su proyecto" : "Cargá lo que grabaste y Faro lo corta en muchos videos"
-          }
-          side="bottom"
-        >
-          <Button variant="outline" disabled={changingStatus} onClick={onScale}>
-            <ScaleIcon className="size-4" />
-            {scaleLabel}
-          </Button>
-        </Tooltip>
-      ) : null}
-      <Tooltip label="Compará versiones y recuperá lo que quieras" side="bottom">
-        <Button
-          id={SCRIPT_VERSIONS_ID}
-          variant="outline"
-          disabled={!online || changingStatus || versions.opening}
-          aria-label={versions.label === "Versiones" ? undefined : `Versiones, ${versions.label}`}
-          onClick={versions.open}
-        >
-          <History aria-hidden="true" />
-          {versions.label}
-        </Button>
-      </Tooltip>
       <Menu>
         <MenuTrigger asChild>
           <IconButton label="Más acciones" icon={<Ellipsis />} tooltipSide="bottom" />
         </MenuTrigger>
         <MenuContent align="end" className="w-auto min-w-52">
+          {showReader ? (
+            <MenuItem disabled={changingStatus} onSelect={onCopy}>
+              <Copy aria-hidden="true" /> Copiar guion
+            </MenuItem>
+          ) : null}
+          {showReader && !showGuide ? (
+            <MenuItem disabled={!online || preparingRecording || changingStatus} onSelect={onRecord}>
+              <ListChecks aria-hidden="true" /> {guideLabel}
+            </MenuItem>
+          ) : null}
+          {!reviewing && !showRecorded ? (
+            <MenuItem disabled={!online || changingStatus} onSelect={onToggleRecorded}>
+              <CircleCheck aria-hidden="true" /> {recorded ? "Volver a Por grabar" : "Ya lo grabé"}
+            </MenuItem>
+          ) : null}
           {!reviewing && !recorded ? (
             <MenuItem disabled={!online || changingStatus} onSelect={onToggleReview}>
               <MessageSquare aria-hidden="true" />
@@ -183,5 +175,24 @@ export function ScriptActions({
         </MenuContent>
       </Menu>
     </div>
+  );
+}
+
+/** Acceso al historial junto al estado, incluso cuando el resumen está plegado. */
+export function ScriptVersions({ label, disabled, open }: { label: string; disabled: boolean; open: () => void }) {
+  return (
+    <Tooltip label="Compará versiones y recuperá lo que quieras" side="bottom">
+      <Button
+        id={SCRIPT_VERSIONS_ID}
+        variant="ghost"
+        size="sm"
+        disabled={disabled}
+        aria-label={label === "Versiones" ? undefined : `Versiones, ${label}`}
+        onClick={open}
+      >
+        <History aria-hidden="true" />
+        {label}
+      </Button>
+    </Tooltip>
   );
 }

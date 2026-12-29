@@ -17,6 +17,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 
@@ -2198,6 +2199,30 @@ class ReloopRawIdeasTests(unittest.TestCase):
                              "atento. CÓMO: watchPendingJobs con pendingIdeaJobs (storage/watch-state.ts).")
         finally:
             self.server.request("PUT", "/api/watch", {"enabled": False})
+
+    def test_codex_replies_keep_the_requested_model_on_the_idea_and_script(self):
+        status, idea = self.server.request("POST", "/api/ideas", {"title": "La hora", "body": "Compará la hora."})
+        self.assertEqual(status, 200, idea)
+        script_id = "20261229-131502"
+        chat = f"/api/preproduction/scripts/{script_id}"
+        status, script = self.server.request("PUT", chat, {"titulo": "La hora", "ganchos": [{"dice": "Mirá la hora."}],
+                                                         "partes": [{"texto": "Compará con tu comprobante."}]})
+        self.assertEqual(status, 200, script)
+        for tool, document, path in (("ideas.py", idea["id"], f"/api/ideas/{idea['id']}/messages"),
+                                     ("preproduction.py", script_id, f"{chat}/chat")):
+            with self.subTest(tool=tool):
+                message = {"id": "abcdef123456", "text": "¿Se entiende?", "provider": "codex"}
+                status, sent = self.server.request("POST", path, message)
+                self.assertEqual(status, 200, sent)
+                with patch.dict(os.environ, RELOOP_CODEX_MODEL="modelo-de-prueba", RELOOP_CODEX_EFFORT="medium"):
+                    replied = run_kit_tool(self, tool, "reply", document, "--answers", message["id"], "--message", "Sí.")
+                self.assertEqual(replied.returncode, 0, replied.stdout + replied.stderr)
+                saved = idea_from_api(self, document) if tool == "ideas.py" else self.server.request("GET", path)[1]
+                answer = saved["messages"][-1]
+                self.assertEqual((answer.get("provider"), answer.get("requestedModel"), answer.get("requestedEffort")),
+                                 ("codex", "modelo-de-prueba", "medium"),
+                                 f"ERROR: {tool} perdió el modelo pedido. POR QUÉ: Faro no puede identificar la respuesta. "
+                                 "CÓMO: revisá reply_payload en tools/document_chats.py y withReply en storage/document-chat.ts.")
 
     def test_a_selected_phrase_is_answered_with_a_proposal_of_that_phrase(self):
         """`--replace` proposes other words for the ones the message selected. The script changes only if the person accepts."""
