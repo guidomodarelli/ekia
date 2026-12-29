@@ -33,6 +33,12 @@ export interface TextField {
   text: string;
 }
 
+/** How a text is stored: as it is shown, in Markdown or with the marks of a script. */
+type TextSyntax = "plain" | "markdown" | "script";
+/** The page shows the title of an idea as it is written: `1. Una idea` is not a list there. */
+export const syntaxOf = (kind: DocumentKind, field: string): TextSyntax =>
+  kind === "scripts" ? "script" : field === "title" ? "plain" : "markdown";
+
 /** How many characters next to a selection tell it apart. */
 export const AROUND = 40;
 
@@ -97,9 +103,16 @@ const ENTITIES: Readonly<Record<string, string>> = {
 };
 /** What a script stores and the page does not show as it is. */
 const SCRIPT_MARKS = /<[^>]*>|&(?:amp|lt|gt|quot|#39);/g;
+/** A sign written with its name, which is read as one character. */
+const ENTITY = /^&(?:amp|lt|gt|quot|#39);/;
 /** The start of a Markdown line, the target of a link and the row under the head of a table. */
 const MARKDOWN_MARKS =
-  /^[ \t]*[|:\- \t]*-{3,}[|:\- \t]*$|^[ \t]*(?:>[ \t]*)*(?:#{1,6}[ \t]+|[-*+][ \t]+(?:\[[ xX]\][ \t]+)?|\d+[.)][ \t]+)?|\]\([^)\s]*\)/gm;
+  /^[ \t]*[|:\- \t]*-{3,}[|:\- \t]*$|^[ \t]*(?:>[ \t]*)*(?:#{1,6}[ \t]+|[-*+][ \t]+(?:\[[ xX]\][ \t]+)?|\d+[.)][ \t]+)?|\]\([^)\s]*\)|&(?:amp|lt|gt|quot|#39);/gm;
+const MARKS: Readonly<Record<TextSyntax, RegExp | null>> = {
+  plain: null,
+  markdown: MARKDOWN_MARKS,
+  script: SCRIPT_MARKS,
+};
 /** What a selection of the page and the stored text may not both have. */
 const SILENT = /[\s*_`~|\\[\]]/;
 
@@ -110,7 +123,7 @@ interface Reading {
 }
 
 /** The characters that are read, with the place each one has in the stored text. */
-export function readingOf(kind: DocumentKind, stored: string): Reading {
+export function readingOf(syntax: TextSyntax, stored: string): Reading {
   const text: string[] = [];
   const at: number[] = [];
   const add = (characters: string, start: number, whole = false) => {
@@ -122,9 +135,10 @@ export function readingOf(kind: DocumentKind, stored: string): Reading {
     }
   };
   let end = 0;
-  for (const mark of stored.matchAll(kind === "ideas" ? MARKDOWN_MARKS : SCRIPT_MARKS)) {
+  const marks = MARKS[syntax];
+  for (const mark of marks ? stored.matchAll(marks) : []) {
     add(stored.slice(end, mark.index), end);
-    const entity = kind === "scripts" ? ENTITIES[mark[0]] : undefined;
+    const entity = ENTITIES[mark[0]];
     if (entity) add(entity, mark.index, true);
     end = mark.index + mark[0].length;
   }
@@ -156,10 +170,11 @@ function placesOf(kind: DocumentKind, content: RevisionContent, quote: string, p
   const words = readWords(quote);
   if (!words) return [];
   return textFields(kind, content).flatMap((field) => {
-    const reading = readingOf(kind, field.text);
+    const syntax = syntaxOf(kind, field.id);
+    const reading = readingOf(syntax, field.text);
     return placesIn(reading.text, words, place).map((from): FoundPlace => {
       const last = reading.at[from + words.length - 1]!;
-      const entity = kind === "scripts" ? /^&(?:amp|lt|gt|quot|#39);/.exec(field.text.slice(last)) : null;
+      const entity = syntax === "plain" ? null : ENTITY.exec(field.text.slice(last));
       return { field, from: reading.at[from]!, to: last + (entity?.[0].length ?? 1) };
     });
   });
@@ -193,14 +208,20 @@ export function findPlace(
 export const versionStamp = (kind: DocumentKind, document: { editado?: number; draft?: { id: string } }) =>
   kind === "scripts" ? String(document.editado ?? "") : (document.draft?.id ?? "");
 
-const SCRIPT_PAIRS = /<\/?em>/g;
 const MARKDOWN_PAIRS = /\[[ xX]\]|\[|\]\([^)\s]*\)|\*\*|__|~~|(?<=\S)[*_`~]|[*_`~](?=\S)/g;
 
+const PAIRS: Readonly<Record<TextSyntax, RegExp | null>> = {
+  plain: null,
+  markdown: MARKDOWN_PAIRS,
+  script: /<\/?em>/g,
+};
+
 /** The marks of a slice that open or close outside it. They go after the new words, so the rest keeps its own. */
-function marksLeft(kind: DocumentKind, slice: string): { closing: string[]; opening: string[] } {
+function marksLeft(syntax: TextSyntax, slice: string): { closing: string[]; opening: string[] } {
   const closing: string[] = [];
   const opening: string[] = [];
-  for (const [mark] of slice.matchAll(kind === "scripts" ? SCRIPT_PAIRS : MARKDOWN_PAIRS)) {
+  const pairs = PAIRS[syntax];
+  for (const [mark] of pairs ? slice.matchAll(pairs) : []) {
     if (/^\[.\]$/.test(mark)) continue;
     const opens = mark === "<em>" || mark === "[";
     const closes = mark === "</em>" || mark.startsWith("](");
@@ -224,7 +245,7 @@ function closedAt(mark: string, text: string): string | undefined {
 export function replacedText(kind: DocumentKind, { field, from, to }: FoundPlace, words: string): string {
   const written =
     kind === "scripts" ? words.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;") : words;
-  const { closing, opening } = marksLeft(kind, field.text.slice(from, to));
+  const { closing, opening } = marksLeft(syntaxOf(kind, field.id), field.text.slice(from, to));
   let rest = field.text.slice(to);
   // marks that opened inside and close right after have no words left: both go
   for (let mark = opening.at(-1); mark; mark = opening.at(-1)) {

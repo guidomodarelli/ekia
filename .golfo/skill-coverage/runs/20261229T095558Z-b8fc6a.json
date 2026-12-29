@@ -1,0 +1,85 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": null,
+    "commit": "07de92517ddb62db85abed5882fb50bd1f8a11b3",
+    "fingerprint": "sha256:361cdba6fd7f67fe92597831c6c2cfe6a2abca8eb7ac33d0cd971721f9e20440",
+    "uncommittedFiles": [],
+    "fileCount": 260,
+    "inputCount": 275
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T09:55:58.077Z",
+      "source": "attested",
+      "summary": "Selección sobre un título que parece una lista y un texto con signos escritos por su nombre"
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/selection-place.test.ts tests/app/document-chat.test.ts",
+      "durationMs": 1192,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "e9b14f899860e153c6f2af4f5b1bed578a1c8e059aa33284fd1f69e6bcda57ae",
+      "recordedAt": "2026-12-29T09:55:59.330Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T09:55:59.389Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T09:55:59.506Z",
+  "result": "verified",
+  "runId": "20261229T095558Z-b8fc6a",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "2 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/selection-place.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-selection.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/document-chat/selection-place.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/document-selection.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Selección sobre un título que parece una lista y un texto con signos escritos por su nombre",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T09:55:58.015Z",
+  "unitId": "documents.chat"
+}

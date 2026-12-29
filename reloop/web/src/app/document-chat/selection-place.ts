@@ -4,6 +4,7 @@ import {
   aroundOf,
   placesIn,
   readWords,
+  syntaxOf,
   readingOf,
   textName,
   type SelectedPlace,
@@ -52,8 +53,9 @@ function placeOf(
   const from = wordsUntil(field, range).length;
   if (!words || words !== readWords(quote) || shown.slice(from, from + words.length) !== words) return undefined;
   const textOf = (element: Element) => {
-    const source = stored?.[element.getAttribute(CHAT_FIELD_ATTRIBUTE)!];
-    return source === undefined ? readWords(element.textContent ?? "") : readingOf(kind, source).text;
+    const id = element.getAttribute(CHAT_FIELD_ATTRIBUTE)!;
+    const source = stored?.[id];
+    return source === undefined ? readWords(element.textContent ?? "") : readingOf(syntaxOf(kind, id), source).text;
   };
   const text = textOf(field);
   // the page shows something the document does not have there: it is only what the message talks about
