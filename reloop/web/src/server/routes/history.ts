@@ -4,7 +4,7 @@
  */
 import type { Context } from "hono";
 import { Hono } from "hono";
-import { isContentId, newContentId } from "../../comun/content-id.ts";
+import { isContentId } from "../../comun/content-id.ts";
 import { isPick, type Pick } from "../../comun/document-pieces.ts";
 import {
   DOCUMENT_KINDS,
@@ -16,25 +16,19 @@ import {
   type RevisionContent,
 } from "../../comun/revisions.ts";
 import type { ReloopEnv } from "../env.ts";
-import { ApiFailure, fail, isPlainObject, jsonBody, objectOrEmpty, sendJson } from "../http.ts";
+import { fail, isPlainObject, jsonBody, objectOrEmpty, sendJson } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
-import {
-  documentWithContent,
-  ideaWithContent,
-  mergeContent,
-  settleReferences,
-  type Alive,
-} from "../storage/apply-content.ts";
+import { documentWithContent, mergeContent, settleReferences, type Alive } from "../storage/apply-content.ts";
 import {
   claimCandidate,
   releaseCandidate,
   decideCandidate,
   pendingCandidates,
   readCandidate,
-  saveCandidate,
 } from "../storage/candidates.ts";
-import { changeIdeas, editedIdea, MISSING_IDEA, readIdeas, type Idea } from "../storage/ideas.ts";
-import { isScriptId, newScript, type Script } from "../storage/preproduction.ts";
+import { changeIdeas, MISSING_IDEA, readIdeas, type Idea } from "../storage/ideas.ts";
+import { isScriptId, type Script } from "../storage/preproduction.ts";
+import { propose, type LiveDocument } from "../storage/proposals.ts";
 import {
   confirmRevision,
   contentOf,
@@ -59,9 +53,7 @@ const LATE_PROPOSAL = "Esta propuesta salió de una versión anterior. Elegí qu
 const MISSING_REVISION = "Esa versión no está en el historial. Volvé a abrir la lista de versiones.";
 
 /** The live document of the path and when it was saved. @throws a 404 when it is not there. */
-async function liveDocument(
-  c: Context<ReloopEnv>,
-): Promise<{ kind: DocumentKind; document: Idea | Script; at: string }> {
+async function liveDocument(c: Context<ReloopEnv>): Promise<LiveDocument> {
   const kind = DOCUMENT_KINDS.find((known) => known === c.req.param("kind"));
   const id = c.req.param("id") ?? "";
   if (kind === "ideas") {
@@ -156,26 +148,6 @@ async function applyTo(
   return ideas.find((idea) => idea.id === id)!;
 }
 
-/** The text a proposal would leave, checked as if it were saved. */
-function proposedContent(
-  kind: DocumentKind,
-  document: Idea | Script,
-  base: RevisionContent,
-  sent: Record<string, unknown>,
-): RevisionContent {
-  if (kind === "ideas") {
-    const { status: _status, ...change } = sent;
-    const idea = document as Idea;
-    return contentOf(kind, editedIdea(ideaWithContent(idea, base, idea.updatedAt), change, idea.updatedAt));
-  }
-  try {
-    return contentOf(kind, newScript({ ...base, ...sent, estado: undefined }, document.id, document as Script));
-  } catch (caughtError) {
-    if (caughtError instanceof ApiFailure) throw caughtError;
-    return fail(400, caughtError instanceof Error ? caughtError.message : String(caughtError));
-  }
-}
-
 export const historyRoutes = new Hono<ReloopEnv>()
   .use("/api/history/*", onlyOnTheComputer, requireOwner)
   .get("/api/history/:kind/:id", async (c) => {
@@ -258,23 +230,16 @@ export const historyRoutes = new Hono<ReloopEnv>()
     return await settle(await confirmRevision(c.env, kind, saved, when), saved, lost);
   })
   .post("/api/history/:kind/:id/candidates", jsonBody<Record<string, unknown>>(), async (c) => {
-    const { kind, document, at } = await liveDocument(c);
+    const live = await liveDocument(c);
+    const { kind, document, at } = live;
     const { id: sentId, base: sentBase, ...sent } = objectOrEmpty(c.req.valid("json"));
     const base =
       sentBase === undefined
         ? await confirmRevision(c.env, kind, document, at)
         : (Number.isInteger(sentBase) && (await readRevision(c.env, kind, document.id, Number(sentBase)))) ||
           fail(404, MISSING_REVISION);
-    const content = proposedContent(kind, document, base.content, sent);
-    if (sameContent(content, base.content)) fail(400, "La propuesta deja el texto igual. Indicá qué cambia.");
-    const candidate = await saveCandidate(c.env, {
-      id: typeof sentId === "string" && isContentId(sentId) ? sentId : newContentId(),
-      document: { kind, id: document.id },
-      base: base.number,
-      author: signatureOf(c.req).author,
-      at: new Date().toISOString(),
-      content,
-    });
+    const id = typeof sentId === "string" && isContentId(sentId) ? sentId : undefined;
+    const candidate = await propose(c.env, live, base, sent, { id, author: signatureOf(c.req).author });
     return sendJson(c, candidate);
   })
   .get("/api/history/:kind/:id/candidates/:candidate", async (c) => {

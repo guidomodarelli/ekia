@@ -49,7 +49,9 @@ Si un video tiene comentarios, tocá **Pedir el cambio** en el que quieras: se a
 
 ## Revisá lo que funcionó
 
-**Marcar como publicado** registra que ya publicaste una pieza por tu cuenta. Podés deshacer la marca. En **Resultados** anotá el período, el público, la campaña y lo que mediste. Cero consultas es un dato válido. Un campo vacío quiere decir que no lo mediste.
+**Marcar como publicado** registra que ya publicaste una pieza por tu cuenta. Podés deshacer la marca. En **Resultados** anotá la red, la cuenta, cuándo lo publicaste, cuándo leíste los números y lo que mediste. Cero consultas es un dato válido. Un campo vacío quiere decir que no lo mediste. Si la red no te muestra un número, elegí el motivo en **Más campos**.
+
+Para volver a medir el mismo video más adelante, usá **Cargar otra medición**. La anterior queda en el historial con sus fechas.
 
 Para comparar dos videos, abrí **Resultados** en uno y elegí el otro. La diferencia describe lo observado en esas condiciones.
 

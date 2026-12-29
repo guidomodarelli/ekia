@@ -1,0 +1,171 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/selection-actions",
+    "commit": "bfc77c5e78e490fb4ecc5cb6960fd77bc1827361",
+    "fingerprint": "sha256:1d1db59ea471300d2851482e637e28559c2da3d2081282ae193c1214d349aea9",
+    "uncommittedFiles": [],
+    "fileCount": 259,
+    "inputCount": 274
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T09:19:53.051Z",
+      "source": "attested",
+      "summary": "Pedidos sobre el fragmento elegido: referencia removible, cuatro acciones y Más, propuesta que se abre en Versiones, 409 si cambió el texto"
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/layout/selection-actions.test.ts tests/layout/document-chat.test.ts",
+      "durationMs": 25424,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "205202f871fbc9d4a1b51a57648cdc499563fc20ea2abf697636fd59877d37fb",
+      "recordedAt": "2026-12-29T09:20:18.534Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T09:20:18.594Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T09:20:18.712Z",
+  "result": "verified",
+  "runId": "20261229T091952Z-2eaba5",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "16 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/chat-draft.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/document-chat/selection-actions.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/document-chat/selection-place.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/history/history-queries.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-chat.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-lines.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/document-selection.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/history.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/ideas.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/script-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/document-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/ideas.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/proposals.ts#*",
+        "reason": "code added"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/document-chat/chat-draft.ts (whole file)",
+      "reloop/web/src/app/document-chat/document-chat.tsx (whole file)",
+      "reloop/web/src/app/document-chat/selection-actions.tsx (whole file)",
+      "reloop/web/src/app/document-chat/selection-place.ts (whole file)",
+      "reloop/web/src/app/history/history-queries.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/script-chat.tsx (whole file)",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx (whole file)",
+      "reloop/web/src/app/routes/preproduction/script-lines.tsx (whole file)",
+      "reloop/web/src/comun/document-chat.ts (whole file)",
+      "reloop/web/src/comun/document-selection.ts (whole file)",
+      "reloop/web/src/server/routes/history.ts (whole file)",
+      "reloop/web/src/server/routes/ideas.ts (whole file)",
+      "reloop/web/src/server/routes/script-chat.ts (whole file)",
+      "reloop/web/src/server/storage/document-chat.ts (whole file)",
+      "reloop/web/src/server/storage/ideas.ts (whole file)",
+      "reloop/web/src/server/storage/proposals.ts (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Pedidos sobre el fragmento elegido: referencia removible, cuatro acciones y Más, propuesta que se abre en Versiones, 409 si cambió el texto",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T09:19:52.989Z",
+  "unitId": "documents.chat"
+}

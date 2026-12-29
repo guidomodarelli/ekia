@@ -86,7 +86,10 @@ function ideasRoutes(ideas: Map<string, Idea>): FakeRoutes {
     },
   };
   for (const id of ideas.keys()) {
-    routes[`GET /api/history/ideas/${id}`] = { status: 200, body: { revisions: [], proposals: [], draft: null } };
+    routes[`GET /api/history/ideas/${id}`] = {
+      status: 200,
+      body: { version: "", draft: null, revisions: [], candidates: [] },
+    };
     routes[`PATCH /api/ideas/${id}`] = (request: FakeRequest) =>
       one(id, (idea) => {
         const edited = { ...idea, ...(request.json as Partial<Idea>) };
@@ -95,8 +98,9 @@ function ideasRoutes(ideas: Map<string, Idea>): FakeRoutes {
       })();
     routes[`POST /api/ideas/${id}/messages`] = (request: FakeRequest) =>
       one(id, (idea) => {
+        const { place: _place, ...draft } = request.json as ChatMessageDraft;
         const message = {
-          ...(request.json as ChatMessageDraft),
+          ...draft,
           author: "person" as const,
           at: "2026-11-30T16:00:00.000Z",
         };

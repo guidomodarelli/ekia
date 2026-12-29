@@ -308,6 +308,7 @@ export function screenRoutes(fixture: ScreenFixture): FakeRoutes {
         unavailable: [],
       }),
       [`GET /api/outcomes/${VIDEO_ID}`]: json({ history: [], comparable: [] }),
+      [`GET /api/forecasts/${VIDEO_ID}`]: json({ history: [], published: false, known: false }),
       [`GET /api/preproduction/scripts/${SCRIPT_ID}`]: json(script),
     },
     library: {
@@ -317,6 +318,7 @@ export function screenRoutes(fixture: ScreenFixture): FakeRoutes {
     scripts: {
       ...shared,
       [`GET /api/preproduction/scripts/${SCRIPT_ID}`]: () => json(currentScript),
+      [`GET /api/preproduction/scripts/${SCRIPT_ID}/cuts`]: json([]),
       [`POST /api/preproduction/scripts/${SCRIPT_ID}`]: (request) => {
         currentScript = {
           ...currentScript,
@@ -392,6 +394,7 @@ export function screenRoutes(fixture: ScreenFixture): FakeRoutes {
     video: {
       ...shared,
       [`GET /api/outcomes/${VIDEO_ID}`]: json({ history: [], comparable: [] }),
+      [`GET /api/forecasts/${VIDEO_ID}`]: json({ history: [], published: false, known: false }),
       [`GET /api/meta/${VIDEO_ID}`]: () => json(videoMeta(comments)),
       [`POST /api/comment/${VIDEO_ID}`]: (request) => {
         comments.push({ id: "c1", name: "Guido", t: 0, ...(request.json as object) });

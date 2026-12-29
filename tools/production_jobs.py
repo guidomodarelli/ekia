@@ -89,7 +89,13 @@ TASKS = {
                 "nuevos, averageSeconds tiempo medio en segundos, initialRetention retención a los 3 s en porcentaje, completion "
                 "finalización en porcentaje, inquiries consultas, ctr y conversion en porcentaje, costPerCustomer costo por cliente con "
                 "currency (ARS, USD). retentionBySecond es una lista de porcentajes desde el segundo 1 y va solo si la captura muestra "
-                "los valores escritos: no los saques de la forma del gráfico. No guardes el resultado: lo confirma la persona. Si no se lee "
+                "los valores escritos: no los saques de la forma del gráfico. Un cero escrito va como 0 y lo que no aparece "
+                "se omite. Si la red dice que no lo muestra, ponelo en unavailable, por ejemplo {\"reach\":\"noAccess\"}: noAccess sin "
+                "permiso, notApplicable no corresponde, smallSample muy pocos datos. En bases decí sobre qué se calcula ctr o conversion, "
+                "solo si se lee: views, reach, impressions, clicks o inquiries. Si se leen, sumá platform (instagram, tiktok, youtube, "
+                "facebook u other), account, publication con el enlace o identificador, publishedAt, y from y to si los números son de un "
+                "período, con fechas AAAA-MM-DD. Si la imagen muestra el día en que se sacó o el archivo dice cuándo se exportó, ponelo en "
+                "capturedAt; si no, omitilo. source es capture para una imagen y export para un CSV. No guardes el resultado: lo confirma la persona. Si no se lee "
                 "ningún número, usá fail y explicá qué captura hace falta."),
     "variants": "Generá las piezas pedidas con el mismo material. Verificá y vinculá cada entrega por separado.",
 }
@@ -147,7 +153,10 @@ def editorial_prompt(job):
 
 
 BRIEF_FIELDS = ("audience", "goal", "action")
-TEXT_METRICS = ("campaign", "audience", "from", "to", "currency")
+TEXT_METRICS = ("campaign", "audience", "from", "to", "currency", "platform", "account", "publication", "publishedAt",
+                "capturedAt", "source")
+# what each percentage is a part of and why a number is missing: a text for each metric
+METRIC_NOTES = ("bases", "unavailable")
 
 
 def filled(value):
@@ -163,7 +172,8 @@ def is_measurement(value):
 
 def metrics_are_valid(metrics):
     return isinstance(metrics, dict) and all(
-        is_measurement(value) and (not isinstance(value, str) or key in TEXT_METRICS) for key, value in metrics.items())
+        isinstance(value, dict) and all(filled(text) for text in value.values()) if key in METRIC_NOTES
+        else is_measurement(value) and (not isinstance(value, str) or key in TEXT_METRICS) for key, value in metrics.items())
 
 
 def learned_from(answer):

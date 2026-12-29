@@ -14,7 +14,10 @@ import {
   waitingMessages,
   type ChatMessage,
   type ChatMessageDraft,
+  type ChatPlace,
 } from "../../comun/document-chat.ts";
+import { AROUND, findPlace, type SelectedPlace } from "../../comun/document-selection.ts";
+import type { DocumentKind, RevisionContent } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
 import { PRE_SCRIPTS } from "./preproduction.ts";
@@ -26,6 +29,8 @@ const EMPTY_MESSAGE = "El mensaje está vacío: escribí o dictá qué querés c
 const EMPTY_REPLY = "A la respuesta le falta el mensaje para la persona (message): qué cambiaste o qué le preguntás.";
 const NO_PROVIDER = "Falta a quién se lo mandás (provider): claude o codex.";
 const LONG_QUOTE = `El fragmento elegido puede tener hasta ${MAX_QUOTE_LENGTH} caracteres. Elegí uno más corto.`;
+const NOT_A_PLACE = "No se entiende qué fragmento elegiste. Volvé a seleccionarlo en el texto.";
+const LOST_PLACE = "Ese fragmento cambió o ya no está. Volvé a seleccionarlo en el texto y mandalo de nuevo.";
 const NO_ID = "Falta el identificador del mensaje (id).";
 const ANOTHER_TEXT = "Ya se mandó otro mensaje con este identificador. Volvé a mandarlo.";
 const NOTHING_WAITS = "No hay un mensaje esperando respuesta. Actualizá la conversación.";
@@ -47,12 +52,39 @@ function sentProvider(sent: Record<string, unknown>): AssistantProvider {
   return isAssistantProvider(sent.provider) ? sent.provider : fail(400, NO_PROVIDER);
 }
 
+/** The document a conversation is about, as it is now. */
+export interface TalkedDocument {
+  kind: DocumentKind;
+  content: RevisionContent;
+  stamp: string;
+}
+
+const isSelectedPlace = (value: unknown): value is SelectedPlace =>
+  isPlainObject(value) &&
+  [value.field, value.before, value.after, value.version].every((part) => typeof part === "string") &&
+  typeof value.alone === "boolean" &&
+  [value.before, value.after].every((part) => (part as string).length <= AROUND);
+
+/** The place of the selected words in the text of now. @throws a 409 when they are not there, so nobody edits others. */
+function settledPlace({ kind, content, stamp }: TalkedDocument, quote: string, sent: unknown): ChatPlace {
+  if (!isSelectedPlace(sent)) return fail(400, NOT_A_PLACE);
+  const found = findPlace(kind, content, quote, sent, stamp) ?? fail(409, LOST_PLACE);
+  const { before, after } = sent;
+  return { field: found.field.id, name: found.field.name, before, after, version: stamp, alone: found.alone };
+}
+
 /**
  * The person writes. The same message sent twice (its answer was lost) returns the same list.
  *
- * @throws a 400 for an incomplete message, or a 409 when its id already has another text.
+ * @throws a 400 for an incomplete message, or a 409 when its id already has another text or the words it is
+ *   about are not in the document any more.
  */
-export function withPersonMessage(messages: ChatMessage[], body: unknown, at: string): ChatMessage[] {
+export function withPersonMessage(
+  messages: ChatMessage[],
+  body: unknown,
+  at: string,
+  document: TalkedDocument,
+): ChatMessage[] {
   if (!isPlainObject(body)) return fail(400, NOT_A_MESSAGE);
   const text = cleanMessage(body.text, EMPTY_MESSAGE);
   const provider = sentProvider(body);
@@ -62,7 +94,8 @@ export function withPersonMessage(messages: ChatMessage[], body: unknown, at: st
   if (known) return known.author === "person" && known.text === text ? messages : fail(409, ANOTHER_TEXT);
   const quote = typeof body.quote === "string" ? body.quote.trim() : "";
   if (quote.length > MAX_QUOTE_LENGTH) return fail(400, LONG_QUOTE);
-  return [...messages, { id, author: "person", text, ...(quote ? { quote } : {}), at, provider }];
+  const place = quote && body.place !== undefined ? { place: settledPlace(document, quote, body.place) } : {};
+  return [...messages, { id, author: "person", text, ...(quote ? { quote } : {}), ...place, at, provider }];
 }
 
 /** The person takes back what still waits. A late answer finds nothing to answer. @throws a 409 when nothing waits. */
@@ -93,12 +126,30 @@ export function askedAgain(messages: ChatMessage[], body: unknown): ChatMessage[
   });
 }
 
+/** What Faro answers. */
+export interface ChatReply {
+  message: string;
+  /** The last message it had read ({@link requestOf}). */
+  answers: string;
+  /** Other words for the ones each of these messages selected. They become one proposal. */
+  replace?: { message: string; text: string }[];
+}
+
+/** The messages an answer settles. */
+export const answeredBy = (messages: readonly ChatMessage[], { answers = [] }: ChatMessage): ChatMessage[] =>
+  messages.filter(({ id }) => answers.includes(id));
+
 /**
- * Faro answers up to the last message it read. A newer one keeps waiting, and so does one for another assistant.
+ * Faro answers up to the last message it read, with the proposal it made for them if there is one. A newer one keeps waiting, and so does one for another assistant.
  *
  * @throws a 409 when that message was already answered or taken back, 400 for an incomplete answer.
  */
-export function withReply(messages: ChatMessage[], sent: Record<string, unknown>, at: string): ChatMessage[] {
+export function withReply(
+  messages: ChatMessage[],
+  sent: Record<string, unknown>,
+  at: string,
+  proposal?: string,
+): ChatMessage[] {
   const waiting = waitingMessages(messages);
   if (!waiting.length) return fail(409, ALREADY_ANSWERED);
   if (typeof sent.answers !== "string" || !sent.answers) return fail(400, NO_ANSWERS);
@@ -111,7 +162,14 @@ export function withReply(messages: ChatMessage[], sent: Record<string, unknown>
   const answers = unanswered(messages)
     .filter((message) => settled.includes(message))
     .map(({ id }) => id);
-  const answer: ChatMessage = { id: newContentId(), author: "claude", text, at, answers };
+  const answer: ChatMessage = {
+    id: newContentId(),
+    author: "claude",
+    text,
+    at,
+    answers,
+    ...(proposal ? { proposal } : {}),
+  };
   return [...messages, read.provider ? { ...answer, provider: read.provider } : answer];
 }
 
