@@ -70,7 +70,7 @@ import {
 import { changeScript, savedAt, scriptKey } from "../storage/script-documents.ts";
 import { addProtection, readProtections, refuseLocked, removeProtection, unlock } from "../storage/protections.ts";
 import { observationOf, readingsLost } from "../storage/script-verdicts.ts";
-import { changeScenes, MISSING_SCENES, readScenes } from "../storage/scenes.ts";
+import { boardWithContent, impactOf, changeScenes, MISSING_SCENES, readScenes } from "../storage/scenes.ts";
 import { episodeExists } from "../storage/series.ts";
 import { figuresOf } from "../storage/version-figures.ts";
 import { changeMark, checkedMark, readMarks } from "../storage/version-marks.ts";
@@ -334,7 +334,9 @@ export const historyRoutes = new Hono<ReloopEnv>()
     if (request.preview) {
       const result = checked(document, ideas);
       const unread = "ganchos" in document ? await readingsLost(c.env, document, result.content) : [];
-      return sendJson(c, { ...result, unread } satisfies ProtectedPreview);
+      const scenes =
+        "scenes" in document ? { impact: await impactOf(document, boardWithContent(document, result.content)) } : {};
+      return sendJson(c, { ...result, unread, ...scenes } satisfies ProtectedPreview);
     }
     let lost: string[] = [];
     const signature: Signature = {

@@ -94,6 +94,14 @@ export const BASIS_NAMES: Record<BasisPart, string> = {
   look: "el estilo o lo que la rodea",
 };
 
+/** The pictures affected by a proposed direction, before anything is saved or drawn. */
+export interface SceneImpact {
+  link: string;
+  /** The changed values that this scene actually shows. */
+  fields: string[];
+  state: "stale" | "ready" | "missing" | "untimed" | "removed";
+}
+
 export interface ScenePreview {
   key: string;
   link: string;

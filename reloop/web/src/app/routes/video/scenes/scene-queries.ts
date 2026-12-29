@@ -2,9 +2,10 @@
  * The scenes of the open video (`/api/scenes/<vid>`): reading them, changing one and undoing the last change. The answer
  * of each change is the whole board, so what is outdated is always what the server says.
  */
+import { useRef } from "react";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { newContentId } from "../../../../comun/content-id.ts";
-import type { BoardView, SceneView } from "../../../../comun/scenes.ts";
+import type { BoardView, SceneView, SceneImpact } from "../../../../comun/scenes.ts";
 import type { SceneEdit, ValueEdit } from "../../../../server/storage/scenes.ts";
 import { notify } from "../../../../ui/toaster.tsx";
 import { ApiError, type ApiClient } from "../../../api/api-client.ts";
@@ -41,11 +42,25 @@ export const scenesBetween = (board: BoardView | undefined, from: number, to: nu
 
 type SceneChange = Omit<SceneEdit, "version"> | Omit<ValueEdit, "version"> | "undo";
 
+const noticeKey = (change: SceneChange) =>
+  change === "undo"
+    ? change
+    : "link" in change
+      ? JSON.stringify([change.link, change.text === undefined ? "trial" : "text"])
+      : JSON.stringify(["case", change.case, change.field]);
+
 /** Changes the scenes over the ones on screen. One at a time: each one starts from the answer of the one before. */
 export function useSceneChange(board: BoardView) {
   const api = useApi();
   const queryClient = useQueryClient();
   const { id: vid, version, undo } = board;
+  const notices = useRef(new Map<string, string | number>());
+  const dismiss = (change: SceneChange) => {
+    const key = noticeKey(change);
+    const id = notices.current.get(key);
+    if (id !== undefined) notify.dismiss(id);
+    notices.current.delete(key);
+  };
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: scenesKey(vid) });
     await queryClient.invalidateQueries({ queryKey: historyKeys.of(scenesTarget(vid)) });
@@ -67,14 +82,32 @@ export function useSceneChange(board: BoardView) {
           }),
         );
     },
-    onSuccess: refresh,
+    onSuccess: (_, change) => {
+      dismiss(change);
+      return refresh();
+    },
     onError: async (changeError, change) => {
       console.error(`scenes:change ${change === "undo" ? "deshacer" : "PATCH"} de ${vid} falló`, changeError);
-      notify.error(
+      dismiss(change);
+      const id = notify.error(
         `${change === "undo" ? "No se pudo deshacer el cambio." : "No se guardó el cambio."} ${reasonForPerson(changeError)}`,
       );
+      notices.current.set(noticeKey(change), id);
       // someone else changed them meanwhile: the person decides over what there is now
       if (changeError instanceof ApiError && changeError.status === 409) await refresh();
     },
+  });
+}
+
+/** Try a representation against the stored pictures without editing the board or its history. */
+export function useSceneImpact(vid: string, edit: SceneEdit) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...scenesKey(vid), "impact", edit],
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+    queryFn: (): Promise<SceneImpact[]> =>
+      api.call(api.rpc.api.scenes[":vid"].impact.$post({ param: { vid }, json: edit })),
   });
 }

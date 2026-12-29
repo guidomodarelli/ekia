@@ -1,9 +1,9 @@
 /**
  * «Escenas»: what is seen while each phrase is said. Each row has its phrase (which takes the video there), the picture
- * the kit drew, how it is shown and its words. A change is saved at once and can be undone, and the picture that no
+ * the kit drew, how it is shown and its words. A change can be tried and undone, and the picture that no
  * longer goes with its scene says so. The data live once, below, because a change in one reaches every scene that shows it.
  */
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { History, Lock, LockOpen, Play, Undo2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { cn } from "cn";
@@ -18,6 +18,7 @@ import {
   linkOf,
   representationsOf,
   type BoardView,
+  type Channel,
   type MessageComponent,
   type SceneView,
 } from "../../../../comun/scenes.ts";
@@ -27,6 +28,8 @@ import { AutoGrowTextarea, Label, SelectField, TextInput } from "../../../../ui/
 import { Notice } from "../../../../ui/notice.tsx";
 import { Skeleton } from "../../../../ui/skeleton.tsx";
 import { notify } from "../../../../ui/toaster.tsx";
+import { ApiError } from "../../../api/api-client.ts";
+import { SceneEffects } from "../../../history/scene-impact.tsx";
 import { useApi } from "../../../api/api-context.tsx";
 import { ApiErrorNotice, reasonForPerson } from "../../../components/api-error-notice.tsx";
 import { useProtections } from "../../../document-chat/protected-texts.tsx";
@@ -34,7 +37,14 @@ import { DocumentHistoryDialog } from "../../../history/document-history-dialog.
 import { historyQuery } from "../../../history/history-queries.ts";
 import { clockTime } from "../model/time.ts";
 import { useReview, useReviewValue, useVideoMeta } from "../state/review-context.tsx";
-import { previewAddress, scenesTarget, useSceneBoard, useSceneChange } from "./scene-queries.ts";
+import {
+  previewAddress,
+  scenesKey,
+  scenesTarget,
+  useSceneBoard,
+  useSceneChange,
+  useSceneImpact,
+} from "./scene-queries.ts";
 
 type Change = ReturnType<typeof useSceneChange>;
 
@@ -127,7 +137,17 @@ function PreviewState({ view }: { view: SceneView }) {
   );
 }
 
-function SceneText({ view, values, change }: { view: SceneView; values: Record<string, string>; change: Change }) {
+function SceneText({
+  view,
+  values,
+  change,
+  trying,
+}: {
+  view: SceneView;
+  values: Record<string, string>;
+  change: Change;
+  trying: boolean;
+}) {
   const text = String(view.scene.screen?.text ?? "");
   const [draft, setDraft] = useState<string | null>(null);
   const id = useId();
@@ -139,7 +159,7 @@ function SceneText({ view, values, change }: { view: SceneView; values: Record<s
   if (draft === null)
     return (
       <div>
-        <p className="m-0 text-sm leading-snug [overflow-wrap:anywhere]">
+        <p className="m-0 text-sm leading-snug whitespace-pre-wrap [overflow-wrap:anywhere]">
           <Written text={text} values={values} />
         </p>
         <Button
@@ -147,6 +167,7 @@ function SceneText({ view, values, change }: { view: SceneView; values: Record<s
           variant="link"
           size="xs"
           className="px-0"
+          hidden={trying}
           aria-label={`Editar el texto de «${view.link}»`}
           onClick={() => setDraft(text)}
         >
@@ -156,6 +177,7 @@ function SceneText({ view, values, change }: { view: SceneView; values: Record<s
     );
   return (
     <form
+      hidden={trying}
       className="grid gap-1.5"
       onSubmit={(event) => {
         event.preventDefault();
@@ -183,6 +205,80 @@ function SceneText({ view, values, change }: { view: SceneView; values: Record<s
   );
 }
 
+interface Trial {
+  component?: MessageComponent;
+  channel?: string;
+}
+
+/** Only the explicit save button changes the board. A conflicting version leaves no trial to apply. */
+function TrialReview({
+  board,
+  link,
+  trial,
+  change,
+  close,
+}: {
+  board: BoardView;
+  link: string;
+  trial: Trial;
+  change: Change;
+  close: () => void;
+}) {
+  const preview = useSceneImpact(board.id, { version: board.version, link, ...trial });
+  const client = useQueryClient();
+  const action = useRef<HTMLButtonElement>(null);
+  const retrying = useRef(false);
+  useEffect(() => {
+    if (retrying.current && !preview.isFetching && action.current) {
+      retrying.current = false;
+      if (document.activeElement === document.body) action.current.focus();
+    }
+  }, [preview.isFetching, preview.isSuccess, preview.errorUpdatedAt]);
+  const conflict = preview.error instanceof ApiError && preview.error.status === 409;
+  const cancel = (
+    <Button variant="outline" size="sm" disabled={change.isPending} onClick={close}>
+      Cancelar
+    </Button>
+  );
+  return (
+    <div aria-live="polite">
+      {preview.isError ? (
+        <ApiErrorNotice
+          title="No se pudo comprobar el cambio."
+          error={preview.error}
+          retryRef={action}
+          onRetry={() => {
+            retrying.current = true;
+            void (conflict
+              ? client.invalidateQueries({ queryKey: scenesKey(board.id), exact: true })
+              : preview.refetch());
+          }}
+        />
+      ) : preview.isPending || preview.isFetching ? (
+        <p role="status" className="m-0 text-sm">
+          Comprobando las vistas…
+        </p>
+      ) : (
+        <SceneEffects impact={preview.data} total={board.scenes.length}>
+          <div className="flex flex-wrap gap-1.5">
+            <Button
+              size="sm"
+              ref={action}
+              className="w-fit"
+              disabled={change.isPending}
+              onClick={() => change.mutate({ link, ...trial }, { onSuccess: close })}
+            >
+              Guardar cambios
+            </Button>
+            {cancel}
+          </div>
+        </SceneEffects>
+      )}
+      {preview.isError || preview.isPending || preview.isFetching ? cancel : null}
+    </div>
+  );
+}
+
 function SceneItem({ board, view, change }: { board: BoardView; view: SceneView; change: Change }) {
   const review = useReview();
   const asked = useReviewValue((state) => state.sceneAsked);
@@ -191,6 +287,33 @@ function SceneItem({ board, view, change }: { board: BoardView; view: SceneView;
   const { scene, link, heard } = view;
   const values = scene.case === undefined ? {} : (board.cases[scene.case]?.values ?? {});
   const pieces = representationsOf(scene);
+  const opener = useRef<HTMLSelectElement | null>(null);
+  const [choice, setChoice] = useState<(Trial & { version: string }) | null>(null);
+  const trial = choice?.version === board.version ? choice : null;
+  const returnToSelector = useRef(false);
+  const cancelTrial = () => {
+    returnToSelector.current = true;
+    setChoice(null);
+  };
+  useEffect(() => {
+    // A successful save replaces the board before the selector is enabled again.
+    if (!returnToSelector.current || change.isPending || choice !== null) return;
+    returnToSelector.current = false;
+    if (document.activeElement === document.body) opener.current?.focus();
+  }, [change.isPending, choice]);
+  const choose = (next: Trial) => {
+    const component = next.component ?? trial?.component ?? scene.component;
+    const channel = next.channel ?? trial?.channel ?? String(scene.screen?.channel ?? "");
+    setChoice(
+      component === scene.component && channel === scene.screen?.channel
+        ? null
+        : {
+            version: board.version,
+            ...(component === scene.component ? {} : { component: component as MessageComponent }),
+            ...(channel === scene.screen?.channel ? {} : { channel }),
+          },
+    );
+  };
   const isAsked = asked?.link === link;
 
   useEffect(() => {
@@ -227,26 +350,43 @@ function SceneItem({ board, view, change }: { board: BoardView; view: SceneView;
       <div className="mt-2 flex gap-3 px-1">
         <PreviewImage vid={board.id} view={view} />
         <div className="grid min-w-0 flex-1 content-start gap-2.5">
+          {trial ? (
+            <p className="m-0 text-xs text-muted-foreground">
+              Versión guardada · {COMPONENT_NAMES[scene.component]}
+              {scene.screen?.channel
+                ? ` · ${CHANNEL_NAMES[scene.screen.channel as Channel] ?? scene.screen.channel}`
+                : ""}
+            </p>
+          ) : null}
           <PreviewState view={view} />
           {pieces.length ? (
             <>
               <div className="flex flex-wrap gap-2">
                 <SelectField
+                  onFocus={(event) => {
+                    opener.current = event.currentTarget;
+                  }}
                   aria-label={`Cómo se muestra «${link}»`}
-                  value={scene.component}
+                  value={trial?.component ?? scene.component}
                   disabled={change.isPending || pieces.length < 2}
                   options={pieces.map((piece) => ({ value: piece, label: COMPONENT_NAMES[piece]! }))}
-                  onValueChange={(component) => change.mutate({ link, component: component as MessageComponent })}
+                  onValueChange={(component) => choose({ component: component as MessageComponent })}
                 />
                 <SelectField
+                  onFocus={(event) => {
+                    opener.current = event.currentTarget;
+                  }}
                   aria-label={`Canal de «${link}»`}
-                  value={String(scene.screen?.channel ?? "")}
+                  value={trial?.channel ?? String(scene.screen?.channel ?? "")}
                   disabled={change.isPending}
                   options={CHANNEL_OPTIONS}
-                  onValueChange={(channel) => change.mutate({ link, channel })}
+                  onValueChange={(channel) => choose({ channel })}
                 />
               </div>
-              <SceneText view={view} values={values} change={change} />
+              <SceneText view={view} values={values} change={change} trying={!!trial} />
+              {trial ? (
+                <TrialReview board={board} link={link} trial={trial} change={change} close={cancelTrial} />
+              ) : null}
             </>
           ) : (
             <p className="m-0 text-sm">{COMPONENT_NAMES[scene.component] ?? scene.component}</p>
@@ -341,6 +481,11 @@ function ValueRow({ board, caseName, field, value, change, protections }: ValueR
           <p className="m-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
             {links.length ? `Se ve en ${listed(links.map((link) => `«${link}»`))}.` : "Ninguna escena lo muestra."}
           </p>
+          {links.length > 0 && draft.trim() && draft.trim() !== value ? (
+            <p className="m-0 text-xs">
+              Al guardar, revisá las vistas de esas escenas. Podés reutilizarlas si ya existen para ese valor.
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" size="sm" disabled={!draft.trim() || change.isPending}>
               {links.length ? `Cambiar en ${inScenes(links.length)}` : "Cambiar"}

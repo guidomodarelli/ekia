@@ -21,6 +21,7 @@ import {
   cleanShown,
   cleanTimes,
   filmOf,
+  impactOf,
   MISSING_SCENES,
   previewKey,
   readScenes,
@@ -117,6 +118,12 @@ export const scenesRoutes = new Hono<ReloopEnv>()
       meta.hasScenes = true;
     });
     return sendJson<BoardView>(c, await boardView(saved));
+  })
+  .post(`/api/scenes/${VID}/impact`, jsonBody<SceneEdit>(), async (c) => {
+    const board = (await readScenes(c.env, videoIdParam(c))) ?? fail(404, MISSING_SCENES);
+    const sent = objectOrEmpty(c.req.valid("json"));
+    refuseOutdated(board, sent.version);
+    return sendJson(c, await impactOf(board, withSceneEdit(board, sent)));
   })
   .patch(`/api/scenes/${VID}`, jsonBody<SceneEdit | ValueEdit>(), async (c) => {
     const vid = videoIdParam(c);

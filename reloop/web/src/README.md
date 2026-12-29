@@ -361,8 +361,14 @@ Convenciones:
     sus datos, los tiempos y lo que la rodea (`basisOf`). Un cambio deja viejas solo las escenas que alcanza, y deshacer
     vuelve a la imagen que ya estaba. Nadie marca una imagen como vieja a mano. Si sumás algo que cambia el dibujo, va en
     `basisOf` o en `look_of` de `tools/director/scene_previews.py`.
-  - La forma y el canal se cambian en el lugar. Lo que está entre llaves es un dato: el texto lo conserva, y cambiar su
-    valor nombra antes todas las escenas donde se ve. Un dato protegido contesta 423.
+  - Elegí la forma y el canal en la misma escena. Antes de guardar, `POST /api/scenes/:vid/impact` comprueba la
+    representación contra la versión abierta sin escribir. La imagen sigue siendo la guardada. «Cancelar» descarta
+    la prueba. «Guardar cambios» aplica las dos decisiones en una sola versión.
+  - En «Ver cómo queda», el historial calcula el mismo impacto sobre los cambios elegidos. Cada frase afectada indica
+    si hace falta actualizar la vista, crearla o ubicarla en la voz, si se puede reutilizar o si se quita la escena.
+    Se usa la voz actual incluso al recuperar una dirección anterior.
+  - El texto conserva sus saltos y los datos entre llaves. Al editar un dato se indican las escenas que lo muestran
+    (`appearancesOf`). El servidor vuelve a comprobar la versión y la protección al guardar. Un dato protegido contesta 423.
   - Cada cambio es una versión (`history/`, tipo `scenes`). El video subido no cambia: la escena avisa si todavía muestra
     lo anterior o si la voz del borrador ya es otra.
   - Reloop no dibuja ni escribe en la compu. Eso lo hace `tools/reloop.py scenes pull`.
