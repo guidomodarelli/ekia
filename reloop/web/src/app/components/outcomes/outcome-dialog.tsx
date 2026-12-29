@@ -24,6 +24,7 @@ import { CaptureDrop, CapturePreview, useCaptureReading } from "./outcome-captur
 import { ForecastSection } from "./forecast-section.tsx";
 import { OutcomeForm } from "./outcome-form.tsx";
 import { OutcomeView } from "./outcome-view.tsx";
+import { ReferenceSection } from "./reference-section.tsx";
 
 /**
  * What is being edited. `base` is the revision it starts from; `job`, the reading the person is confirming; `corrects`,
@@ -248,7 +249,9 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
           </div>
         ) : (
           <>
-            <OutcomeView results={query.data} current={current} />
+            <OutcomeView results={query.data} current={current}>
+              <ReferenceSection vid={vid} revision={current.revision} values={current.values} />
+            </OutcomeView>
             {gathering}
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={startMeasuring}>
