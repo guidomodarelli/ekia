@@ -191,7 +191,7 @@ def test_a_value_nobody_described_is_warned_about_before_exporting(tmp_path, pic
     monkeypatch.setattr(pipeline, "local_model", lambda **_: nullcontext())
     monkeypatch.setattr(pipeline, "deliver", lambda *_: {})
     arguments = ["finish", str(project.draft), "--workspace", str(tmp_path), *([] if exporting else ["--check"])]
-    assert auto_edit.main(arguments) == 0
+    assert auto_edit.main(arguments) == 0, diagnostic("La exportación falló.", "Quien edita no vería el aviso.", FIX)
     told = capsys.readouterr().err
     assert "Comprobá que «comentario» muestre Fiat" in told, diagnostic("No se avisó.", "Se vería otro auto.", FIX)
     if not exporting:
