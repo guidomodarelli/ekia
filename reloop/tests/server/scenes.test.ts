@@ -66,9 +66,9 @@ const direction = (): Direction => ({
 });
 
 const timesAt = (shift = 0): SceneTimes[] => [
-  { link: NAMED, start: 1, end: 4, said: 3.5, at: { marca: 1.5, modelo: 2, año: 3 }, look: "a" },
-  { link: ANSWERED, start: 5 + shift, end: 7 + shift, said: 6.5 + shift, at: {}, look: "a" },
-  { link: MEETING, start: 8 + shift, end: 9 + shift, said: 9 + shift, at: {}, look: "a" },
+  { link: NAMED, start: 1, end: 4, said: 3.5, at: { marca: 1.5, modelo: 2, año: 3 }, rhythm: "original", look: "a" },
+  { link: ANSWERED, start: 5 + shift, end: 7 + shift, said: 6.5 + shift, at: {}, rhythm: "original", look: "a" },
+  { link: MEETING, start: 8 + shift, end: 9 + shift, said: 9 + shift, at: {}, rhythm: "original", look: "a" },
 ];
 
 const sent = (shown: ShownVideo = "cut", change: Partial<Direction & { times: SceneTimes[] }> = {}) => ({
@@ -148,6 +148,7 @@ describe("the scenes of a video", () => {
       [{ ...sent(), ...twice }, NAMED],
       [{ ...sent(), ...unknown }, "{color}"],
       [{ ...sent(), times: timesAt().slice(1) }, NAMED],
+      [{ ...sent(), times: timesAt().map((time) => ({ ...time, rhythm: "" })) }, NAMED],
       [{ ...sent(), scenes: [] }, "escenas"],
       [{ ...sent(), shown: "otro" }, "final"],
     ];
@@ -237,6 +238,21 @@ describe("a preview", () => {
     expect(outdated(await read())).toEqual({ [ANSWERED]: ["time"], [MEETING]: ["time"] });
     expect(await drawMissing()).toEqual([ANSWERED, MEETING]);
     expect(outdated(await read())).toEqual({});
+  });
+
+  it("un cambio de ritmo dentro de la frase invalida solo esa vista y se puede deshacer", async () => {
+    await upload(sent());
+    await drawMissing();
+    const before = await read();
+    const times = timesAt().map((time) => (time.link === NAMED ? { ...time, rhythm: "pausa" } : time));
+    const changed = await upload(sent("cut", { times }));
+    expect(outdated(changed)).toEqual({ [NAMED]: ["time"] });
+    expect(changed.views.map(({ otherVoice }) => otherVoice)).toEqual([true, false, false]);
+    await edit({ version: changed.version, link: NAMED, channel: "tiktok" });
+    await undo(await read());
+    expect(await drawMissing()).toEqual([NAMED]);
+    expect((await upload(sent())).views).toEqual(before.views);
+    expect(await drawMissing()).toEqual([]);
   });
 
   it("another title or style makes it old, and a note for the editor does not", async () => {

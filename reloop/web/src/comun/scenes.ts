@@ -73,6 +73,8 @@ export interface SceneTimes {
   said: number;
   /** When the voice names each value. */
   at: Record<string, number>;
+  /** Fingerprint of the start and end of every spoken word, including pauses inside the phrase. */
+  rhythm: string;
   /** Changes with whatever else is drawn around the scene: the title, the captions, the style, a picture of its own. */
   look: string;
 }
@@ -106,6 +108,7 @@ export type ShownVideo = (typeof SHOWN_VIDEOS)[number];
 export interface FilmedScene {
   start: number;
   said: number;
+  rhythm: string;
   key: string;
 }
 
@@ -183,7 +186,7 @@ export function basisOf({ cases }: Direction, scene: Scene, times: SceneTimes | 
           values: Object.fromEntries(usedValues(scene).map((field) => [field, used.values[field] ?? null])),
         }
       : null,
-    time: times ? { start: times.start, said: times.said, at: times.at } : null,
+    time: times ? { start: times.start, said: times.said, rhythm: times.rhythm, at: times.at } : null,
     look: times?.look ?? "",
   };
 }

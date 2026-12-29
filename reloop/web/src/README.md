@@ -268,6 +268,8 @@ Convenciones:
   para el dueño y si se subió con `--scenes`. Se llega también con «Ver escena», desde una frase de la transcripción o un
   comentario.
   - Una escena se une a su frase por las palabras y no por el segundo. Los tiempos los manda el kit, que tiene la voz.
+    La huella `rhythm` incluye el inicio y el fin de cada palabra de esa frase. Si cambia una pausa interna, se marca la
+    vista previa de esa escena y se avisa que el video conserva la voz anterior, aunque la frase dure lo mismo.
   - El nombre de cada vista previa (`scene-previews/<vid>/<clave>.jpg`) resume aquello de lo que se dibujó: la pantalla,
     sus datos, los tiempos y lo que la rodea (`basisOf`). Un cambio deja viejas solo las escenas que alcanza, y deshacer
     vuelve a la imagen que ya estaba. Nadie marca una imagen como vieja a mano. Si sumás algo que cambia el dibujo, va en

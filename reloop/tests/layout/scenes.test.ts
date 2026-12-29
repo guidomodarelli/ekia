@@ -66,9 +66,9 @@ const upload = {
   shown: "render",
   draftFile: "/proyecto/v1/reel.work/draft.json",
   times: [
-    { link: NAMED, start: 1, end: 4, said: 3.5, at: { marca: 1.5, modelo: 2, año: 3 }, look: "a" },
-    { link: ANSWERED, start: 5, end: 7, said: 6.5, at: {}, look: "a" },
-    { link: MEETING, start: 8, end: 9, said: 9, at: {}, look: "a" },
+    { link: NAMED, start: 1, end: 4, said: 3.5, at: { marca: 1.5, modelo: 2, año: 3 }, rhythm: "original", look: "a" },
+    { link: ANSWERED, start: 5, end: 7, said: 6.5, at: {}, rhythm: "original", look: "a" },
+    { link: MEETING, start: 8, end: 9, said: 9, at: {}, rhythm: "original", look: "a" },
   ],
 };
 

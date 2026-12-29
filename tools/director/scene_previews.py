@@ -44,10 +44,8 @@ def undrawn_reason(draft, scene):
     return None
 
 
-def look_of(draft, scene):
+def _look_of(draft, scene, spoken):
     """Changes with what is drawn around a scene, never with its data or with a voice that only moved."""
-    start, said = scene["start"], scene["said"]
-    spoken = [index for index, word in enumerate(draft.words) if start <= word["start"] < said]
     pictures = {scene["component"]} if SCREEN not in scene else {scene[SCREEN].get("avatar"), scene[SCREEN].get("image")}
     files = draft.context["files"]
     around = {
@@ -61,11 +59,19 @@ def look_of(draft, scene):
     return sha256(json.dumps(around, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
 
 
+def _time_of(draft, scene):
+    """Even with the same endpoints, a pause can change the caption or accent in the preview frame."""
+    start, said = scene["start"], scene["said"]
+    spoken = [index for index, word in enumerate(draft.words) if start <= word["start"] < said]
+    timings = [(draft.words[index]["start"], draft.words[index]["end"]) for index in spoken]
+    return {"link": link_of(scene), "start": start, "end": scene["end"], "said": said,
+            "at": {value["field"]: value["at"] for value in scene["shows"]},
+            "rhythm": sha256(json.dumps(timings).encode()).hexdigest(), "look": _look_of(draft, scene, spoken)}
+
+
 def times_of(draft):
     """When the voice says each phrase and names each value in this cut."""
-    return [{"link": link_of(scene), "start": scene["start"], "end": scene["end"], "said": scene["said"],
-             "at": {value["field"]: value["at"] for value in scene["shows"]}, "look": look_of(draft, scene)}
-            for scene in draft.direction["scenes"]]
+    return [_time_of(draft, scene) for scene in draft.direction["scenes"]]
 
 
 def _instant(scene, duration):
