@@ -208,7 +208,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
     const browser = await engine.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
-      const id = `20261229-23${name === "chromium" ? "0" : "1"}000`;
+      const id = `20261229-24${name === "chromium" ? "0" : "1"}000`;
       const path = `${app.url}/api/preproduction/scripts/${id}`;
       const hint =
         "ERROR: la sugerencia no acompaña a su frase. POR QUÉ: se recorta otra versión. CÓMO: revisá passage-signals.tsx.";
