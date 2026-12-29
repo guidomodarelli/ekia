@@ -25,6 +25,7 @@ import {
   type Scene,
   type SceneBoard,
   type SceneCase,
+  type SceneImpact,
   type SceneTimes,
   type SceneView,
 } from "../../comun/scenes.ts";
@@ -179,6 +180,40 @@ export async function boardView(board: SceneBoard): Promise<BoardView> {
   };
 }
 
+/** Index only changed data, using the same dependencies that the direct editor asks the person to confirm. */
+function changedFields(before: Direction, next: Direction) {
+  const fields = new Map<string, string[]>();
+  for (const [name, { values }] of Object.entries(next.cases)) {
+    const previous = before.cases[name]?.values;
+    if (previous === values) continue;
+    for (const [field, value] of Object.entries(values)) {
+      if (previous?.[field] === value) continue;
+      for (const scene of appearancesOf(next, name, field)) {
+        const link = linkOf(scene);
+        fields.set(link, [...(fields.get(link) ?? []), field]);
+      }
+    }
+  }
+  return fields;
+}
+
+/** Use the current cut, playback order and cached pictures, even when trying an older direction. */
+export async function impactOf(before: SceneBoard, next: SceneBoard): Promise<SceneImpact[]> {
+  const original = new Map(before.scenes.map((scene) => [linkOf(scene), scene]));
+  const changes: SceneImpact[] = [];
+  const fields = changedFields(before, next);
+  const { views } = await boardView(next);
+  for (const { link, scene, times, preview } of views) {
+    const previous = original.get(link);
+    original.delete(link);
+    if (previous && !changedParts(basisOf(before, previous, times), basisOf(next, scene, times)).length) continue;
+    const state = !times ? "untimed" : !preview ? "missing" : preview.changed.length ? "stale" : "ready";
+    changes.push({ link, state, fields: fields.get(link) ?? [] });
+  }
+  for (const link of original.keys()) changes.push({ link, state: "removed", fields: [] });
+  return changes;
+}
+
 export async function readScenes(env: Bindings, vid: string): Promise<SceneBoard | null> {
   const stored = await env.VIDEOS.get(scenesKey(vid));
   return stored ? await stored.json<SceneBoard>() : null;
@@ -254,7 +289,16 @@ export function refuseOutdated(board: SceneBoard, version: unknown): void {
 
 /** The words of a scene with the same data. Taking one out would change what the video says. */
 function editedText(scene: Scene, sent: unknown): string {
-  const text = withinLimit(oneLine(sent), MAX_TEXT_LENGTH, "El texto de la pantalla");
+  // Each internal line break is a layout decision, including consecutive blank lines.
+  const lines =
+    typeof sent === "string"
+      ? sent
+          .trim()
+          .split(/\r\n?|\n/)
+          .map(oneLine)
+          .join("\n")
+      : "";
+  const text = withinLimit(lines, MAX_TEXT_LENGTH, "El texto de la pantalla");
   if (!text) fail(400, "Escribí el texto de la pantalla.");
   const before = placeholdersIn(scene.screen?.text);
   const after = placeholdersIn(text);

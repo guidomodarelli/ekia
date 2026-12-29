@@ -8,6 +8,7 @@
 import type { AddressedComments, LocatedComment } from "./document-comments.ts";
 import type { ReadingBasis, ReadingChange } from "./script-verdicts.ts";
 import type { MeaningCheck, Protection } from "./protections.ts";
+import type { SceneImpact } from "./scenes.ts";
 import type { VersionMark } from "./version-marks.ts";
 import type { Pick, PieceList } from "./document-pieces.ts";
 
@@ -178,6 +179,8 @@ export interface ApplyPreview {
 
 /** What a preview says about what is protected. */
 export interface ProtectedPreview extends ApplyPreview {
+  /** Only when reviewing a direction, after merging the chosen fields. */
+  impact?: SceneImpact[];
   /** What this change would lose. It does not go in until the person unlocks each one. */
   broken: Protection[];
   /** The conditions Reloop cannot check by itself. */

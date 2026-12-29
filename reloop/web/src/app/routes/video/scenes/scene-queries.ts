@@ -4,7 +4,7 @@
  */
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { newContentId } from "../../../../comun/content-id.ts";
-import type { BoardView, SceneView } from "../../../../comun/scenes.ts";
+import type { BoardView, SceneView, SceneImpact } from "../../../../comun/scenes.ts";
 import type { SceneEdit, ValueEdit } from "../../../../server/storage/scenes.ts";
 import { notify } from "../../../../ui/toaster.tsx";
 import { ApiError, type ApiClient } from "../../../api/api-client.ts";
@@ -76,5 +76,18 @@ export function useSceneChange(board: BoardView) {
       // someone else changed them meanwhile: the person decides over what there is now
       if (changeError instanceof ApiError && changeError.status === 409) await refresh();
     },
+  });
+}
+
+/** Try a representation against the stored pictures without editing the board or its history. */
+export function useSceneImpact(vid: string, edit: SceneEdit) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...scenesKey(vid), "impact", edit],
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+    queryFn: (): Promise<SceneImpact[]> =>
+      api.call(api.rpc.api.scenes[":vid"].impact.$post({ param: { vid }, json: edit })),
   });
 }

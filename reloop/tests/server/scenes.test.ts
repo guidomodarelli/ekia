@@ -6,8 +6,15 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { newContentId } from "../../web/src/comun/content-id.ts";
-import type { Candidate, DocumentHistory } from "../../web/src/comun/revisions.ts";
-import type { BoardView, Direction, SceneTimes, SceneView, ShownVideo } from "../../web/src/comun/scenes.ts";
+import type { Candidate, DocumentHistory, ProtectedPreview } from "../../web/src/comun/revisions.ts";
+import type {
+  BoardView,
+  Direction,
+  SceneImpact,
+  SceneTimes,
+  SceneView,
+  ShownVideo,
+} from "../../web/src/comun/scenes.ts";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
 
 let reloop: TestServer;
@@ -329,6 +336,15 @@ describe("what a visual change cannot touch", () => {
     expect(sceneOf(changed, NAMED).scene.screen!.text).toBe("Hola, tengo un {marca} {modelo} {año}");
   });
 
+  it("keeps line breaks on reopening without relaxing the placeholders or length", async () => {
+    const { version } = await upload(sent());
+    const text = "¿Cuánto sale?\n\n\n{marca} {modelo}\n{año}";
+    await edit({ version, link: NAMED, text: text.replaceAll("\n", "\r\n") });
+    expect(sceneOf(await read(), NAMED).scene.screen!.text).toBe(text);
+    expect(await refuse({ link: NAMED, text: text + "x".repeat(500) })).toMatchObject({ status: 400 });
+    expect(await refuse({ link: NAMED, text: text.replace("{año}", "2022") })).toMatchObject({ status: 400 });
+  });
+
   it("a channel or a piece that does not exist, or a scene that is not there", async () => {
     await upload(sent());
     expect(await refuse({ link: NAMED, channel: "fax" })).toMatchObject({ status: 400 });
@@ -407,6 +423,80 @@ describe("a proposal", () => {
     expect(board.scenes[0]).toEqual({ ...first, screen: { ...first!.screen, text: words } });
     expect(board.cases).toEqual(direction().cases);
     expect(outdated(board)).toEqual({ [NAMED]: ["screen"] });
+  });
+
+  it("predicts only the selected changes, including shared data and reusable pictures", async () => {
+    const form = "completás la ficha";
+    const { cases, scenes } = direction();
+    scenes[1]!.component = "quote";
+    scenes.push({ phrase: form, component: "form", case: "auto", shows: { año: "año" } });
+    await upload(
+      sent("render", {
+        scenes,
+        times: [...timesAt(), { link: form, start: 4, end: 5, said: 5, at: {}, rhythm: "original", look: "a" }],
+      }),
+    );
+    await drawMissing();
+    const before = await read();
+    cases.auto!.values.año = "2021";
+    cases.auto!.values.precio = "$ 46.000";
+    scenes[2]!.screen!.channel = "email";
+    const candidate = await ok<Candidate>("POST", `/api/history/scenes/${vid}/candidates`, { cases, scenes }, asClaude);
+    const request = {
+      request: newContentId(),
+      expected: before.version,
+      source: { candidate: candidate.id },
+      picks: [{ field: "value:auto:año" }, { field: "value:auto:precio" }],
+    };
+    const path = `/api/history/scenes/${vid}/apply`;
+    const preview = await ok<ProtectedPreview>("POST", path, { ...request, preview: true });
+    expect(preview.impact).toEqual([
+      { link: NAMED, state: "stale", fields: ["año"] },
+      { link: form, state: "stale", fields: ["año"] },
+      { link: ANSWERED, state: "stale", fields: ["año", "precio"] },
+    ]);
+    expect(await read()).toEqual(before);
+    await ok("POST", path, request);
+    await drawMissing();
+    const changed = await read();
+    const restore = await ok<ProtectedPreview>("POST", path, {
+      request: newContentId(),
+      expected: changed.version,
+      source: { revision: 1 },
+      preview: true,
+    });
+    expect(restore.impact).toEqual([
+      { link: NAMED, state: "ready", fields: ["año"] },
+      { link: form, state: "ready", fields: ["año"] },
+      { link: ANSWERED, state: "ready", fields: ["año", "precio"] },
+    ]);
+    expect(await read()).toEqual(changed);
+  });
+
+  it("a lock added after a proposal still protects the shared value when reviewing and saving", async () => {
+    const { version } = await upload(sent());
+    const { cases } = direction();
+    cases.auto!.values.año = "2022";
+    const path = `/api/history/scenes/${vid}`;
+    const candidate = await ok<Candidate>("POST", path + "/candidates", { cases }, asClaude);
+    const id = newContentId();
+    await ok("POST", path + "/protections", { id, mode: "words", field: "value-auto.año", quote: "2020" });
+    const request = { request: newContentId(), expected: version, source: { candidate: candidate.id } };
+    const preview = await ok<ProtectedPreview>("POST", path + "/apply", { ...request, preview: true });
+    expect(preview.broken.map((one) => one.id)).toEqual([id]);
+    expect(preview.impact).toEqual([
+      { link: NAMED, state: "missing", fields: ["año"] },
+      { link: ANSWERED, state: "missing", fields: ["año"] },
+    ]);
+    expect((await reloop.json("POST", path + "/apply", { json: request }))[0]).toBe(423);
+    const trial = await ok<SceneImpact[]>("POST", `/api/scenes/${vid}/impact`, {
+      link: NAMED,
+      version,
+      component: "message",
+      channel: "whatsapp",
+    });
+    expect(trial).toEqual([{ link: NAMED, state: "missing", fields: [] }]);
+    expect((await read()).cases).toEqual(direction().cases);
   });
 
   it("a part that leaves a scene without its phrase is refused", async () => {

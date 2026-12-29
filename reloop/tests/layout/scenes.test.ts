@@ -173,10 +173,28 @@ describe.each(Object.entries(BROWSERS))("Escenas en %s", (name, engine) => {
       const channel = row(NAMED).getByRole("combobox", { name: `Canal de «${NAMED}»` });
       await channel.focus();
       await focused(`Canal de «${NAMED}»`);
+      const before = await board();
       await channel.selectOption({ label: "WhatsApp" });
+      const trial = row(NAMED).getByRole("region", { name: "Antes de guardar" });
+      await trial.getByText(/Hay que actualizar la vista/).waitFor({ timeout: 4000 });
+      await trial.getByText("Las otras 2 escenas siguen igual.").waitFor();
+      await fits(width);
+      await shot(`trial-${width}`);
+      await trial.getByRole("button", { name: "Cancelar" }).click();
+      expect(await channel.inputValue(), `${issue}`).toBe("instagram");
+      expect(await board(), `${issue}`).toEqual(before);
+      await channel.selectOption({ label: "WhatsApp" });
+      await row(NAMED)
+        .getByRole("combobox", { name: /Cómo se muestra/ })
+        .selectOption({ label: "Mensaje directo" });
+      await trial.getByRole("button", { name: "Guardar cambios" }).click();
       await row(NAMED).getByText("Vista previa vieja. Cambió la pantalla.").waitFor();
       await row(NAMED).getByText("El video todavía muestra la escena anterior.").waitFor();
       expect(await outdated(), `${issue}`).toEqual([NAMED]);
+      expect((await board()).views[0], `${issue}`).toMatchObject({
+        times: before.views[0]!.times,
+        scene: { component: "message", screen: { ...upload.scenes[0]!.screen, channel: "whatsapp" } },
+      });
       await row(ANSWERED).getByText("Vista previa del borrador.").waitFor();
       await fits(width);
       await shot(`old-${width}`);
@@ -193,6 +211,43 @@ describe.each(Object.entries(BROWSERS))("Escenas en %s", (name, engine) => {
     },
     60_000,
   );
+
+  it("anticipa las vistas del año compartido antes de aceptar una propuesta", async () => {
+    const before = await board();
+    const cases = structuredClone(upload.cases);
+    cases.auto.values.año = "2021";
+    const proposed = await page.request.post(`${app.url}/api/history/scenes/${vid}/candidates`, {
+      headers: asClaude,
+      data: { cases },
+    });
+    expect(proposed.status(), `${issue}`).toBe(200);
+    await openScenes();
+    await page.getByRole("button", { name: "Ver propuesta" }).click();
+    await page.getByRole("button", { name: "Ver cómo queda" }).click();
+    const impact = page.getByRole("region", { name: "Antes de guardar" });
+    await impact.getByText("La otra escena sigue igual.").waitFor({ timeout: 4000 });
+    expect(await impact.getByRole("listitem").allTextContents(), `${issue}`).toEqual(
+      [NAMED, ANSWERED].map((link) => `«${link}» (año). Hay que actualizar la vista.`),
+    );
+    await shot("proposal");
+    await page.getByRole("button", { name: "Volver", exact: true }).click();
+    expect(await board(), `${issue}`).toEqual(before);
+  }, 60000);
+
+  it("conserva los saltos al reabrir el texto", async () => {
+    await openScenes();
+    const edit = row(NAMED).getByRole("button", { name: /Editar el texto/ });
+    await edit.click();
+    const words = "¿Cuánto sale?\n{marca} {modelo}\n{año}";
+    const field = row(NAMED).getByRole("textbox");
+    await field.fill(words);
+    await row(NAMED).getByRole("button", { name: "Guardar texto" }).click();
+    await edit.waitFor();
+    await openScenes();
+    expect(await row(NAMED).innerText(), `${issue}`).toContain("¿Cuánto sale?\nAudi A3\n2020");
+    await edit.click();
+    expect(await field.inputValue(), `${issue}`).toBe(words);
+  }, 60000);
 
   it("un dato avisa qué escenas alcanza, y protegido no se puede cambiar", async () => {
     await openScenes();
@@ -273,7 +328,8 @@ describe.each(Object.entries(BROWSERS))("Escenas en %s", (name, engine) => {
     await row(NAMED)
       .getByRole("combobox", { name: `Canal de «${NAMED}»` })
       .selectOption({ label: "WhatsApp" });
-    await page.getByText(/No se guardó el cambio\./).waitFor();
+    await page.getByText(/Las escenas cambiaron mientras elegías/).waitFor();
+    await row(NAMED).getByRole("button", { name: "Probar de nuevo" }).click();
     await row(MEETING).getByText("Vista previa vieja. Cambió la pantalla.").waitFor();
     expect((await board()).scenes[0]!.screen!.channel, `${issue}`).toBe("instagram");
   }, 60_000);
@@ -283,6 +339,15 @@ describe.each(Object.entries(BROWSERS))("Escenas en %s", (name, engine) => {
     await openScenes();
     await fits(1440);
     await shot("desktop");
+    const channel = row(NAMED).getByRole("combobox", { name: /Canal de/ });
+    await channel.focus();
+    await channel.selectOption({ label: "WhatsApp" });
+    const trial = row(NAMED).getByRole("region", { name: "Antes de guardar" });
+    await trial.waitFor();
+    await fits(1440);
+    await shot("trial-desktop");
+    await trial.getByRole("button", { name: "Cancelar" }).click();
+    await focused(`Canal de «${NAMED}»`);
     expect(await row(MEETING).getByRole("img").count(), `${issue}`).toBe(1);
   }, 60_000);
 });

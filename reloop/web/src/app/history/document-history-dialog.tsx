@@ -7,6 +7,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { cn } from "cn";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, History } from "lucide-react";
+import { SceneEffects } from "./scene-impact.tsx";
 import { newContentId } from "../../comun/content-id.ts";
 import { openComments } from "../../comun/document-comments.ts";
 import { canonical, comparePieces, picksFor, type PassageChange, type WordRun } from "../../comun/document-diff.ts";
@@ -1015,6 +1016,9 @@ function RecoveryPreview({
             {history.draft ? ` Lo que tenés ahora queda como V${nextNumber(history) - 1}.` : null}
             {approved ? " Si cambian las palabras, el guion vuelve a «En revisión»." : null}
           </p>
+          {shown?.impact && Array.isArray(shown.content.scenes) ? (
+            <SceneEffects impact={shown.impact} total={shown.content.scenes.length} />
+          ) : null}
           <PromiseCheck result={result} />
           {recovery.split?.length ? (
             <Notice tone="warning" title="Sumás solo una parte de cambios que van juntos.">
