@@ -20,7 +20,11 @@ const WHAT_FARO_DOES: Record<ChatMode | "", string> = {
   edit: "Propone un cambio en",
   explore: "Propone alternativas para",
 };
-const WHOLE: Record<DocumentKind, string> = { scripts: "todo el guion", ideas: "toda la idea" };
+const WHOLE: Record<DocumentKind, string> = {
+  scripts: "todo el guion",
+  ideas: "toda la idea",
+  scenes: "todas las escenas",
+};
 
 const HINTS: Record<ChatMode, string> = {
   talk: "Responde y no propone cambios",
