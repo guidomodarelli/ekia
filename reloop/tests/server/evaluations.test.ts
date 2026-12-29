@@ -16,7 +16,7 @@ import type { Outcome } from "../../web/src/comun/outcomes.ts";
 import type { Reference, ReferenceMetric } from "../../web/src/comun/references.ts";
 import type { ScriptVerdicts } from "../../web/src/comun/script-verdicts.ts";
 import type { Script } from "../../web/src/server/storage/preproduction.ts";
-import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
+import { addVideo, replaceFile, startTestServer, type TestServer } from "./server-harness.ts";
 
 const guide =
   "POR QUÉ: un solo video no prueba una regla ni lo que nadie midió. CÓMO: revisá web/src/comun/evaluations.ts.";
@@ -65,6 +65,12 @@ describe("the start", () => {
         { initialRetention: 10 },
         /El archivo cambió/,
         { moments: { ...evidence({}).moments, cutSince: "2026-12-11T12:00:00.000Z" } },
+      ],
+      [
+        // saved after the file changed, read in the network before
+        { initialRetention: 10, capturedAt: "2026-12-04" },
+        /El archivo cambió/,
+        { moments: { ...evidence({}).moments, cutSince: "2026-12-09T12:00:00.000Z" } },
       ],
     ];
     for (const [values, observation, extra] of unknown) {
@@ -203,6 +209,11 @@ describe("what comes after the start", () => {
       result: "unknown",
       observation: expect.stringContaining("El archivo cambió"),
     });
+    const earlier = { moments: { ...evidence({}).moments, cutSince: "2026-12-09T12:00:00.000Z" } };
+    expect(
+      finding(evidence({ retentionBySecond: falling, capturedAt: "2026-12-04" }, earlier), "development").result,
+      `ERROR: se juzgó con números de otro archivo. ${guide}`,
+    ).toBe("unknown");
     expect(finding(evidence({ retentionBySecond: [80, 60, 50, 45, 40] }), "development").result).toBe("unknown");
   });
 
@@ -447,7 +458,7 @@ it("only a forecast of this file, written before its numbers, was right or wrong
   await forecast(after);
   expect(await said(after), `ERROR: un análisis posterior cuenta como acierto. ${guide}`).toBeNull();
   await forecast(replaced);
-  await server.bucket.put("v/" + replaced, "another cut");
+  await replaceFile(server, replaced, "another cut");
   await measure(replaced, 0, values);
   expect(await said(replaced), `ERROR: acertó sobre otro archivo. ${guide}`).toBeNull();
 });

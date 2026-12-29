@@ -187,7 +187,7 @@ function developmentOf({ measurement, reference, moments }: Evidence): Judged {
         : "Finalización, leída con los mismos días de publicado.",
     },
   };
-  if (ofAnotherCut(moments, savedAt))
+  if (ofAnotherCut(moments, { savedAt, capturedAt: values.capturedAt }))
     return {
       ...shared,
       result: "unknown",
@@ -258,7 +258,7 @@ function openingOf({ measurement: { values, savedAt }, reference, moments }: Evi
     },
   };
   const unproven = "La caída al inicio sigue sin comprobarse.";
-  if (ofAnotherCut(moments, savedAt))
+  if (ofAnotherCut(moments, { savedAt, capturedAt: values.capturedAt }))
     return {
       ...shared,
       result: "unknown",
