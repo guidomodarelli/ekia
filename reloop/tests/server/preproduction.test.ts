@@ -38,7 +38,9 @@ type Script = {
 
 describe("scripts", () => {
   it("saves what Claude sends, cleaned, and lists it", async () => {
-    const [saved, body] = await reloop.json<Script>("PUT", `/api/preproduction/scripts/${SCRIPT_ID}`, { json: script });
+    const [saved, body] = await reloop.json<Script>("PUT", `/api/preproduction/scripts/${SCRIPT_ID}`, {
+      json: { ...script, estado: "por grabar" },
+    });
     expect(saved).toBe(200);
     expect([body.titulo, body.ganchos[0]!.dice, body.partes[1]!.formato, body.estado]).toEqual([
       "Un <em>guion</em>",
@@ -796,6 +798,39 @@ const forReview = {
 type ReviewedScript = Script & { phraseReviews?: Record<string, { vote?: string; comment?: string }> };
 
 describe("revisión por frase de un guion", () => {
+  it("deja en revisión un alta sin estado e impide marcarla como grabada", async () => {
+    const path = "/api/preproduction/scripts/20261229-153000";
+    const issue =
+      "ERROR: Se habilitó un guion sin revisar. POR QUÉ: Omitir el estado no autoriza grabar. CÓMO: Revisá el valor inicial de scriptState y la transición a Por grabar.";
+    const [created, draft] = await reloop.json<Script>("PUT", path, { json: script });
+    const [, stored] = await reloop.json<Script>("GET", path);
+    const [blocked] = await reloop.json("POST", path, {
+      json: { estado: "grabado", editado_base: stored.editado },
+    });
+
+    expect([created, draft.estado, stored.estado, blocked], `${issue}`).toStrictEqual([
+      200,
+      "en revisión",
+      "en revisión",
+      409,
+    ]);
+  });
+
+  it.each([
+    ["en revisión", "153001"],
+    ["por grabar", "153002"],
+    ["grabado", "153003"],
+  ])("conserva %s al reemplazar sin estado", async (estado, time) => {
+    const path = `/api/preproduction/scripts/20261229-${time}`;
+    const [created, initial] = await reloop.json<Script>("PUT", path, { json: { ...script, estado } });
+    const [saved, next] = await reloop.json<Script>("PUT", path, { json: { ...script, titulo: "Otra versión" } });
+
+    expect(
+      [created, initial.estado, saved, next.estado],
+      "ERROR: Cambió el estado del guion. POR QUÉ: Un reemplazo sin estado debe conservar la decisión anterior. CÓMO: Revisá scriptState.",
+    ).toStrictEqual([200, estado, 200, estado]);
+  });
+
   it.each([{ gancho: " " }, { partes: [""] }, { partes: ["<em> </em>"] }])(
     "rechaza una frase vacía en revisión en vez de guardar la original como aprobada (%j)",
     async (change) => {
