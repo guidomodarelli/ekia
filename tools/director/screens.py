@@ -226,17 +226,21 @@ def _eased(elapsed, duration):
 
 
 def frames(screen, shows, files, start, first, count, fps):
-    """One picture per frame: it rises into place and lights each value when the voice names it."""
-    drawn, stills = {}, {}
+    """One picture per frame: it rises into place and lights each value when the voice names it.
+
+    Neither the lights nor the entrance go back, so only the last picture of each is worth keeping: all of them together
+    would be hundreds of megabytes in a screen with many values.
+    """
+    still = drawn = still_state = drawn_state = None
     for index in range(first, first + count):
         time = index / fps
         lit = tuple((value["field"], _eased(time - value["at"], HIGHLIGHT)) for value in shows)
         entered = _eased(time - start + 1 / fps, ENTER)
-        if (lit, entered) not in drawn:
-            if lit not in stills:
-                stills[lit] = draw(screen, files, dict(lit))
-            drawn[lit, entered] = _risen(stills[lit], entered)
-        yield drawn[lit, entered]
+        if lit != still_state:
+            still, still_state = draw(screen, files, dict(lit)), lit
+        if (lit, entered) != drawn_state:
+            drawn, drawn_state = _risen(still, entered), (lit, entered)
+        yield drawn
 
 
 def _risen(still, entered):

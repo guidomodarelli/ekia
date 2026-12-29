@@ -1,5 +1,6 @@
 """A comment, a message or a post is drawn whole, with the data of its case and nothing covered."""
 import json
+import weakref
 
 import numpy as np
 from PIL import Image
@@ -193,3 +194,17 @@ def test_the_draft_is_exported_with_its_own_screen(tmp_path, spoken_draft):   # 
     assert ff.duration(shot["path"]) > 0 and job["inserts"][0]["family"] == "auto", diagnostic(
         "La pantalla no llega al motor.", "La frase quedaría sin imagen.", FIX)
     json.dumps(ready.direction["scenes"])  # it goes to the report as it is
+
+
+def test_a_screen_with_many_values_does_not_keep_the_pictures_already_shown():
+    shows = [{"field": field, "at": 1 + index * .5} for index, field in enumerate(("marca", "modelo", "año"))]
+    resolved = screen(shows=[value["field"] for value in shows])
+    alive, most = [], 0
+    for picture in frames(resolved, shows, {}, 0, 0, 3 * FPS, FPS):
+        if not any(known() is picture for known in alive):
+            alive.append(weakref.ref(picture))
+        del picture
+        most = max(most, sum(known() is not None for known in alive))
+    assert len(alive) > 10, diagnostic("La pantalla no cambió al nombrar los datos.", "La prueba no mediría nada.", FIX)
+    assert most <= 2, diagnostic(
+        f"Quedaron {most} imágenes en memoria a la vez.", "Una pantalla con muchos datos agotaría la memoria.", FIX)
