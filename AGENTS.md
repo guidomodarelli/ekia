@@ -2,6 +2,15 @@
 
 Reglas para los agentes (Claude, Codex) que trabajan en el kit ekia y en Reloop. Este archivo es la fuente canónica: `CLAUDE.md` solo lo importa. Para agregar o cambiar una regla, editá acá.
 
+## Criterio propio en toda revisión y en la decisión final
+
+Fijá tu dictamen antes de leer el de otra IA. Hacé la contraprueba que más podría cambiarlo en la pieza. El consenso no es evidencia. Rectificá ante una prueba o un error comprobado. No inventes fallas.
+
+- Entregá al revisor la versión exacta y los requisitos del rol. Reservá opiniones, puntajes y preferencias del autor hasta su primera lectura. Si ya los vio, que declare qué conocía. Conservá las instrucciones de la persona y el orden de cada prueba a ciegas.
+- Cuestioná también la premisa. En ideas y guiones probá si alguien haría esa tarea y si el resultado le sirve. En montaje, personajes, texto, voz, pausas, música y efectos, verificá el pasaje crítico en el medio real. En código y UI, reproducí un caso que distinga el acierto del defecto.
+- Quien integra comprueba primero ese punto por su cuenta. Después contrasta los dictámenes sobre la misma versión. Conservá aciertos, rechazá críticas infundadas y registrá qué evidencia resolvió el desacuerdo. Una objeción decisiva sin resolver o la falta del medio deja ese punto pendiente. El autor no se autoaprueba.
+- Usá el informe existente. Indicá ubicación, efecto y cambio o motivo para conservar. Separá lo observado de lo supuesto. Sin votos, elogios de trámite ni rondas extra por defecto. Reutilizá pruebas vigentes. Si hace falta, repetí solo el contraste en duda. Mantené el trato respetuoso y la voz del creador.
+
 ## Simplificación obligatoria antes de responder o implementar
 
 - Aplicá `golfo-kit:kiss` en cada pedido, sin esperar que la persona lo solicite. Identificá el resultado que necesita hoy y comprobá si una función, herramienta o flujo existente ya lo resuelve. Para programar un Reel, comprobá si el publicador actual ya admite las dos redes antes de proponer otro servicio.
