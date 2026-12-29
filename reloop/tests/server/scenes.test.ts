@@ -199,6 +199,7 @@ describe("a preview", () => {
     expect(back.views).toEqual(before.views);
     // nothing to draw again, and nothing twice
     expect(await drawMissing()).toEqual([]);
+    expect((await reloop.request("GET", `/api/history/scenes/${vid}/now/figures`)).status).toBe(400);
     const { revisions } = await ok<DocumentHistory>("GET", `/api/history/scenes/${vid}`);
     expect(revisions.map(({ origin }) => origin)).toEqual(["restore", "edit", "edit"]);
   });

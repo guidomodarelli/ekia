@@ -17,6 +17,7 @@ import { Label, SelectField } from "../../ui/fields.tsx";
 import { Notice } from "../../ui/notice.tsx";
 import { useCompactLayout } from "../../ui/responsive.ts";
 import { Skeleton } from "../../ui/skeleton.tsx";
+import { Toggle } from "../../ui/toggle.tsx";
 import { notify } from "../../ui/toaster.tsx";
 import { ApiError } from "../api/api-client.ts";
 import { useApi } from "../api/api-context.tsx";
@@ -24,6 +25,7 @@ import { ApiErrorNotice, reasonForPerson } from "../components/api-error-notice.
 import { formatScriptDate } from "../routes/preproduction/script-text.ts";
 import {
   authorName,
+  namedVersion,
   nextNumber,
   openVersion,
   originText,
@@ -45,6 +47,8 @@ import { ProtectedReview } from "./protected-review.tsx";
 import { PlaceField } from "./place-field.tsx";
 import { placedPicks, waitingPhrase, type WaitingPhrase } from "./proposal-picks.ts";
 import { NOTHING_DECIDED, ProposalReview, type ProposalDecisions } from "./proposal-review.tsx";
+import { VersionFiguresTable } from "./version-figures.tsx";
+import { FavoriteToggle, useChangeMark, VersionNotes } from "./version-marks.tsx";
 import { VersionComparison, Words, type ComparisonLayout } from "./version-comparison.tsx";
 
 /** What the person asked to bring, before it is written. */
@@ -102,6 +106,9 @@ export function DocumentHistoryDialog({
   function change(next: boolean): void {
     // what is written while a version is being saved would be replaced by it
     if (!next && applying) return;
+    // Escape unmounts the editor before its normal blur can save the last edit.
+    const field = document.activeElement;
+    if (!next && field instanceof HTMLElement && field.hasAttribute("data-version-mark")) field.blur();
     onOpenChange(next);
     if (next) return;
     setTimeout(() => {
@@ -165,6 +172,7 @@ function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentH
     },
     onError: (error) => notify.error(`No se pudo guardar la versión: ${reasonForPerson(error)}`),
   });
+  const changeMark = useChangeMark(target);
   const discard = useMutation({
     mutationKey: ["history", "discard"],
     mutationFn: (candidate: string) =>
@@ -232,7 +240,10 @@ function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentH
 
   const options = [
     ...(data.draft ? [{ value: "now", label: "Ahora, sin guardar como versión" }] : []),
-    ...data.revisions.map(({ number, at }) => ({ value: String(number), label: `V${number} · ${when(at)}` })),
+    ...data.revisions.map(({ number, at, mark }) => ({
+      value: String(number),
+      label: `${namedVersion(number, mark)} · ${when(at)}`,
+    })),
   ];
 
   return (
@@ -244,6 +255,7 @@ function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentH
         openProposal={view.name === "proposal" ? view.candidate : null}
         saving={confirm.isPending}
         onSave={() => confirm.mutate()}
+        onFavorite={(number, favorite) => changeMark.mutate({ number, change: { favorite } })}
         onShow={(version) => compare(previousOf(data, version), version)}
         onProposal={(candidate) => {
           setNotice(null);
@@ -261,6 +273,17 @@ function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentH
                 to={String(pair.to)}
                 onChange={(from, to) => compare(parseVersion(from), parseVersion(to))}
               />
+              {pair.to === "now" ? null : (
+                <VersionNotes
+                  key={pair.to}
+                  number={pair.to}
+                  mark={data.revisions.find(({ number }) => number === pair.to)?.mark}
+                  onChange={(change) => changeMark.mutateAsync({ number: Number(pair.to), change })}
+                />
+              )}
+              {target.kind === "scenes" || pair.from === pair.to ? null : (
+                <VersionFiguresTable target={target} version={data.version} {...pair} />
+              )}
               <Comparison
                 key={`${pair.from}-${pair.to}`}
                 target={target}
@@ -350,6 +373,7 @@ function VersionList({
   openProposal,
   saving,
   onSave,
+  onFavorite,
   onShow,
   onProposal,
 }: {
@@ -359,16 +383,22 @@ function VersionList({
   openProposal: string | null;
   saving: boolean;
   onSave: () => void;
+  onFavorite: (number: number, favorite: boolean) => void;
   onShow: (version: VersionRef) => void;
   onProposal: (candidate: string) => void;
 }) {
   const { draft, revisions, candidates } = history;
-  const row = (version: VersionRef, title: string, detail: string) => (
-    <li key={version}>
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const favorites = revisions.filter(({ mark }) => mark?.favorite);
+  // without any, the filter goes away and the whole list comes back
+  const filtered = onlyFavorites && favorites.length > 0;
+  const row = (version: VersionRef, title: string, detail: string, star?: ReactNode) => (
+    <li key={version} className="flex items-start gap-1">
       <button type="button" className={ROW} aria-current={shown === version} onClick={() => onShow(version)}>
         <span className="block text-sm font-medium">{title}</span>
         <span className="block text-xs text-muted-foreground">{detail}</span>
       </button>
+      {star}
     </li>
   );
   return (
@@ -404,15 +434,25 @@ function VersionList({
         >
           {revisions.length === 1 ? "1 versión" : `${revisions.length} versiones`}
         </summary>
+        {favorites.length ? (
+          <Toggle size="sm" className="mb-1" pressed={onlyFavorites} onPressedChange={setOnlyFavorites}>
+            Solo favoritas
+          </Toggle>
+        ) : null}
         <ul aria-label="Versiones" className="m-0 list-none p-0">
-          {draft
+          {draft && !filtered
             ? row("now", "Ahora", `${authorName(draft.author)} · ${when(draft.at)} · Sin guardar como versión`)
             : null}
-          {revisions.map((revision) =>
+          {(filtered ? favorites : revisions).map((revision) =>
             row(
               revision.number,
-              `V${revision.number}`,
+              namedVersion(revision.number, revision.mark),
               `${authorName(revision.author)} · ${when(revision.at)}${revision.author ? ` · ${originText(revision)}` : ""}`,
+              <FavoriteToggle
+                number={revision.number}
+                favorite={!!revision.mark?.favorite}
+                onChange={(favorite) => onFavorite(revision.number, favorite)}
+              />,
             ),
           )}
         </ul>

@@ -67,14 +67,18 @@ export async function saveSignals(
 }
 
 /** The signals of one version, or none when nobody checked those exact words. @param live the versions of now. */
-export async function signalsOf(
+export const signalsOf = async (...version: Parameters<typeof checkedSignalsOf>): Promise<ScriptSignal[]> =>
+  (await checkedSignalsOf(...version)) ?? [];
+
+/** The same, with null when nobody checked those exact words. */
+export async function checkedSignalsOf(
   env: Bindings,
   script: string,
   { id: version, opening }: ScriptVersion,
   live: readonly ScriptVersion[],
-): Promise<ScriptSignal[]> {
+): Promise<ScriptSignal[] | null> {
   const stored = await env.VIDEOS.get(keyOf(script, version));
-  if (!stored) return [];
+  if (!stored) return null;
   const openings = await stored.json<Record<number, ScriptSignal[]>>();
   // the person can change the order of the openings
   const signals = openings[opening] ?? Object.values(openings)[0] ?? [];

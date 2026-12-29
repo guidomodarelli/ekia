@@ -162,6 +162,132 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
     90_000,
   );
 
+  it.each([
+    ["celular", PHONE],
+    ["computadora", COMPUTER],
+  ])(
+    "vuelve a encontrar una versión con nombre y estrella sin cambiarla (%s)",
+    async (screen, viewport) => {
+      const lost =
+        "ERROR: no se encontró la versión marcada o cambió. POR QUÉ: la estrella y el nombre sirven para volver a ella y " +
+        "no aprueban ni crean otra. CÓMO: revisá app/history/version-marks.tsx y version-figures.tsx.";
+      const browser = await engine.launch();
+      try {
+        const page = await browser.newPage({ viewport });
+        page.setDefaultTimeout(10_000);
+        const id = `20261229-1${name === "webkit" ? 1 : 0}${screen === "celular" ? "0013" : "0014"}`;
+        await saveScript(page, id);
+        const before = await read(page, `/api/history/scripts/${id}/3`);
+        const readAs = async (rubric: string, score: number) => {
+          const { versions } = await read(page, `/api/preproduction/scripts/${id}/verdicts`);
+          const reading = await page.request.post(`${app.url}/api/preproduction/scripts/${id}/verdicts`, {
+            data: {
+              fingerprint: `${id}-${rubric}`,
+              decision: "blocked",
+              score,
+              rubric,
+              basis: { audience: "a".repeat(64), references: [] },
+              best: 1,
+              blind: true,
+              missing: [],
+              observations: [],
+              impressions: { 1: { understood: "Dos planillas.", expects: "La última.", leave: "Si tarda." } },
+              versions: versions.map(({ opening, id: version }: { opening: number; id: string }) => ({
+                opening,
+                id: version,
+              })),
+            },
+          });
+          expect(reading.status(), `${lost}`).toBe(200);
+        };
+        await readAs("reglas-1", 6.5);
+        await page.goto(`${app.url}/preproduction#/g/${id}`);
+        const opener = page.getByRole("button", { name: /^Versiones, V8/ });
+        await opener.press("Enter");
+        const dialog = dialogOf(page);
+        const list = dialog.getByRole("list", { name: "Versiones", exact: true });
+        // a phone folds the list to leave room for the text
+        const unfold = async () => {
+          await dialog.getByText("8 versiones").waitFor({ state: "attached" });
+          if (screen === "celular") await dialog.getByText("8 versiones").click();
+        };
+        await unfold();
+
+        // what could not be saved is not shown as saved
+        await page.route("**/mark", (route) => route.abort());
+        await dialog.getByRole("button", { name: "Marcar la V3 como favorita" }).press("Enter");
+        await page.getByText(/^No se pudo guardar en la V3/).waitFor();
+        await dialog.getByRole("button", { name: "Marcar la V3 como favorita", pressed: false }).waitFor();
+        await page.unroute("**/mark");
+
+        await dialog.getByRole("button", { name: "Marcar la V3 como favorita" }).press("Enter");
+        await dialog.getByRole("button", { name: "Sacar la V3 de favoritas", pressed: true }).waitFor();
+        await comparePair(page, "8", "3");
+        await dialog.getByRole("button", { name: "Nombre y notas de la V3" }).press("Enter");
+        const nameField = dialog.getByRole("textbox", { name: "Nombre" });
+        await nameField.fill("La más corta");
+        await nameField.press("Enter");
+        await dialog.getByRole("textbox", { name: "Notas" }).fill("Probar este arranque");
+        await dialog.getByRole("textbox", { name: "Notas" }).press("Tab");
+        const marks = async () =>
+          (await read(page, `/api/history/scripts/${id}`)).revisions.find(
+            ({ number }: { number: number }) => number === 3,
+          ).mark;
+        await expect
+          .poll(marks, { message: lost })
+          .toEqual({ name: "La más corta", favorite: true, note: "Probar este arranque" });
+
+        const notes = dialog.getByRole("textbox", { name: "Notas" });
+        await notes.fill("Revisar la última frase");
+        // After Tab, the previous button’s tooltip can still own the first Escape.
+        await page.getByRole("tooltip").first().waitFor({ state: "hidden" });
+        await notes.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+        await expect.poll(marks, { message: lost }).toMatchObject({ note: "Revisar la última frase" });
+        await app.restart();
+        await page.reload();
+        await opener.press("Enter");
+        await unfold();
+        await dialog.getByRole("button", { name: "Solo favoritas" }).press("Enter");
+        expect(await list.getByRole("listitem").count(), `${lost}`).toBe(1);
+        await list.getByRole("button", { name: /^V3 · La más corta/ }).press("Enter");
+        await dialog.getByText("Primera vuelta.").waitFor({ state: "hidden" });
+        expect(await read(page, `/api/history/scripts/${id}/3`), `${lost}`).toEqual(before);
+        expect((await read(page, `/api/history/scripts/${id}`)).revisions, `${lost}`).toHaveLength(8);
+
+        // its numbers next to those of a version that was read: the star is not a grade
+        await comparePair(page, "8", "3");
+        const numbers = dialog.getByRole("table", { name: "Las dos versiones en números" });
+        const row = (title: string) => numbers.getByRole("row", { name: new RegExp(`^${title}`) });
+        await row("Evaluación").getByText("Sin leer").waitFor();
+        expect(await row("Evaluación").textContent(), `${lost}`).toContain("Falta leer una");
+        expect(await row("Palabras").getByRole("cell").count(), `${lost}`).toBe(3);
+        expect(await row("Avisos").count(), `${lost}`).toBe(0);
+        expect(await overflow(page), `${lost}`).toBeLessThanOrEqual(0);
+        const wide = await numbers.evaluate(
+          (table) => table.getBoundingClientRect().right - table.parentElement!.getBoundingClientRect().right,
+        );
+        expect(wide, `${lost}`).toBeLessThanOrEqual(1);
+        // two readings with other rules are shown, never subtracted
+        const put = await page.request.put(`${app.url}/api/preproduction/scripts/${id}`, {
+          data: { ...script(VERSIONS[7]!), cierre: "¿Y vos?" },
+          headers: asClaude,
+        });
+        expect(put.status(), `${lost}`).toBe(200);
+        await readAs("reglas-2", 8.5);
+        await page.reload();
+        await page.getByRole("button", { name: /^Versiones, V9/ }).press("Enter");
+        await comparePair(page, "8", "9");
+        await row("Evaluación").getByText("No se comparan: usaron rúbricas distintas").waitFor();
+        expect(await row("Duración estimada").textContent(), `${lost}`).toMatch(/−\d+(,\d)? s$/);
+        if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/marks-${name}-${screen}.png` });
+      } finally {
+        await browser.close();
+      }
+    },
+    90_000,
+  );
+
   it("resuelve por partes una propuesta tardía sin pisar lo escrito a mano ni en otra pestaña", async () => {
     const browser = await engine.launch();
     try {

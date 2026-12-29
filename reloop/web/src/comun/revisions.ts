@@ -5,8 +5,9 @@
  * - A **candidate** is a whole proposal that starts from a revision and waits for a decision. It changes nothing.
  * - A **revision** is confirmed: numbered, with its base, and never written again.
  */
-import type { ReadingChange } from "./script-verdicts.ts";
+import type { ReadingBasis, ReadingChange } from "./script-verdicts.ts";
 import type { MeaningCheck, Protection } from "./protections.ts";
+import type { VersionMark } from "./version-marks.ts";
 import type { Pick, PieceList } from "./document-pieces.ts";
 
 export const DOCUMENT_KINDS = ["ideas", "scripts", "scenes"] as const;
@@ -58,6 +59,8 @@ export interface RevisionSummary {
 export type RevisionContent = Record<string, unknown>;
 
 export interface Revision extends RevisionSummary {
+  /** Used to place late readings, never copied into the live document on restore. */
+  readingBasis?: ReadingBasis & { openings: string[] };
   document: { kind: DocumentKind; id: string };
   content: RevisionContent;
 }
@@ -98,8 +101,8 @@ export interface DocumentHistory {
   version: string;
   /** The live text while it differs from the last revision. */
   draft: (Omit<DraftStamp, "id" | "author"> & { author: RevisionAuthor | null; content: RevisionContent }) | null;
-  /** Newest first. */
-  revisions: RevisionSummary[];
+  /** Newest first, with what the person wrote about each one. */
+  revisions: (RevisionSummary & { mark?: VersionMark })[];
   /** Newest first, only the ones waiting for a decision. */
   candidates: CandidateSummary[];
   /** What the person does not want to lose, oldest first. */

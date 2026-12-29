@@ -121,18 +121,23 @@ export async function readText(
   const named = isPlainObject(body) && Array.isArray(body.versions) ? body.versions.filter(isPlainObject) : [];
   const hasAll = (versions: readonly ScriptVersion[]) =>
     named.every((sent) => versions.some(({ id, opening }) => id === sent.id && opening === sent.opening));
-  if (hasAll(live)) return { versions: live, revision: null };
+  const basis = isPlainObject(body) ? readingBasisOf(body.basis) : undefined;
+  const matches = (known: Script["readingBasis"]) =>
+    !basis ||
+    (known?.audience === basis.audience && JSON.stringify(known.references) === JSON.stringify(basis.references));
+  const sameWords = hasAll(live);
+  if (sameWords && matches(script.readingBasis)) return { versions: live, revision: null };
   for (const summary of await listRevisions(env, "scripts", script.id)) {
     const revision = await readRevision(env, "scripts", script.id, summary.number);
     if (!revision) continue;
     const versions = await versionsOf(withContent("scripts", script, revision.content));
-    if (hasAll(versions)) return { versions, revision: summary };
+    if (hasAll(versions) && matches(revision.readingBasis)) return { versions, revision: summary };
   }
   return { versions: live, revision: null };
 }
 
 /** What is not the same as when that version was read. What one of the two sides does not know is not compared. */
-function changesSince(
+export function changesSince(
   verdict: ScriptVerdict,
   read: ScriptVersion,
   version: ScriptVersion,
@@ -310,6 +315,9 @@ export function checkedVerdict(body: unknown, versions: readonly ScriptVersion[]
   const evidence = sent.evidence ?? null;
   if (evidence !== null && !(typeof evidence === "string" && evidence.length <= MAX_FINGERPRINT_LENGTH))
     return fail(400, "La huella de la evidencia no es válida.");
+  const rubric = sent.rubric ?? null;
+  if (rubric !== null && !(typeof rubric === "string" && rubric.trim() && rubric.length <= MAX_FINGERPRINT_LENGTH))
+    return fail(400, "La identificación de la rúbrica no es válida.");
   if (score !== null && !(typeof score === "number" && score >= 0 && score <= TOP_SCORE))
     return fail(400, `La nota va de 0 a ${TOP_SCORE}, o null si queda pendiente.`);
   const basis = readingBasisOf(sent.basis);
@@ -335,6 +343,7 @@ export function checkedVerdict(body: unknown, versions: readonly ScriptVersion[]
     ...(basis ? { basis } : {}),
     decision,
     score,
+    rubric,
     best: best as number | null,
     ...notes,
     versions: read,
