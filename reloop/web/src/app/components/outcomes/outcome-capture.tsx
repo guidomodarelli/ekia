@@ -66,9 +66,9 @@ export function CaptureDrop({ vid }: { vid: string }) {
   return (
     <div className="space-y-3">
       <FileDropZone
-        accept="image/png,image/jpeg,image/webp"
+        accept="image/png,image/jpeg,image/webp,text/csv,.csv"
         multiple
-        title="Subí una captura de las estadísticas"
+        title="Subí una captura de las estadísticas o el archivo CSV"
         hint="Claude lee los números y vos los confirmás."
         onFiles={(files) => {
           if (!files.length) return;
@@ -99,12 +99,27 @@ export function CapturePreview({ vid, captures }: { vid: string; captures: strin
     <div className="flex gap-3 overflow-x-auto">
       {captures.map((id, index) => {
         const url = `/api/outcomes/${vid}/captures/${id}`;
-        return (
-          <a key={id} href={url} target="_blank" rel="noreferrer" className="shrink-0">
-            <img src={url} alt={"Captura " + (index + 1)} className="max-h-64 max-w-full rounded-md object-contain" />
-          </a>
-        );
+        return <CaptureLink key={id} url={url} position={index + 1} />;
       })}
     </div>
+  );
+}
+
+/** One of them. An exported file has nothing to draw, so it stays as a link. */
+function CaptureLink({ url, position }: { url: string; position: number }) {
+  const [drawn, setDrawn] = useState(true);
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="shrink-0 text-sm underline">
+      {drawn ? (
+        <img
+          src={url}
+          alt={"Captura " + position}
+          onError={() => setDrawn(false)}
+          className="max-h-64 max-w-full rounded-md object-contain"
+        />
+      ) : (
+        "Abrir el archivo " + position
+      )}
+    </a>
   );
 }
