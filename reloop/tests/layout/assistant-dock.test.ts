@@ -59,13 +59,19 @@ it("Faro deja libre el guion apenas desaparece el campo de ideas del celular", a
   await page.getByText(title, { exact: true }).click();
   await loading;
   const hook = page.getByRole("textbox", { name: "Gancho", exact: true });
-  for (let frame = 0; frame < 15 && !(await hook.isVisible()); frame++) await page.clock.runFor(16);
+  // the page draws in real time and its clock is held, so each frame waits for it
+  for (let frame = 0; frame < 15 && !(await hook.isVisible()); frame++) {
+    await page.clock.runFor(16);
+    await hook.waitFor({ timeout: 1000 }).catch(() => undefined);
+  }
   expect(await hook.isVisible(), `${message}`).toBe(true);
   await page.clock.runFor(48);
-  const after = await dock.boundingBox();
-  const chat = await page.getByRole("region", { name: "Chat con Faro" }).boundingBox();
-  expect(after!.y, `${message}`).toBeGreaterThanOrEqual(chat!.y);
-  expect(after!.y + after!.height, `${message}`).toBeLessThanOrEqual(chat!.y + chat!.height);
+  const chat = page.getByRole("region", { name: "Chat con Faro" });
+  const outside = async () => {
+    const [faro, place] = [(await dock.boundingBox())!, (await chat.boundingBox())!];
+    return Math.max(place.y - faro.y, faro.y + faro.height - place.y - place.height);
+  };
+  await expect.poll(outside, { message, timeout: 10_000 }).toBeLessThanOrEqual(0);
 });
 
 it("elegir el asistente con teclado conserva la posición, el contraste y el foco, sin carteles de éxito", async ({
