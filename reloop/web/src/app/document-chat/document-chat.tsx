@@ -8,7 +8,7 @@
  */
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ChevronDown, ChevronUp, GitCompare, Sparkles, X } from "lucide-react";
+import { ChevronDown, ChevronUp, GitCompare, Sparkles, Volume2, X } from "lucide-react";
 import { cn } from "cn";
 import { SEAT_ATTRIBUTE } from "../../attentive-dock/install.ts";
 import { ASSISTANT_PROVIDERS, providerOf, type AssistantProvider } from "../../comun/assistant-provider.ts";
@@ -23,6 +23,7 @@ import {
 import type { LocatedComment } from "../../comun/document-comments.ts";
 import type { ProtectionMode } from "../../comun/protections.ts";
 import type { RevisionContent } from "../../comun/revisions.ts";
+import { instructionsMessage, readInstruction } from "../../comun/spoken-instructions.ts";
 import { Button, IconButton } from "../../ui/button.tsx";
 import { notify } from "../../ui/toaster.tsx";
 import { reasonForPerson } from "../components/api-error-notice.tsx";
@@ -33,6 +34,7 @@ import { formatScriptDate } from "../routes/preproduction/script-text.ts";
 import { readDraft, saveDraft, withoutSent, type ChatDocument, type ChatDraft } from "./chat-draft.ts";
 import { CommentForm, DocumentComments, useComments } from "./document-comments.tsx";
 import { DocumentPreferencesPanel } from "./document-preferences.tsx";
+import { chosenOf, InstructionList, SplitOffer } from "./instruction-list.tsx";
 import {
   MeaningForm,
   ProtectedTexts,
@@ -41,7 +43,18 @@ import {
   type TimeLimit,
 } from "./protected-texts.tsx";
 import { SELECTION_REQUESTS, SelectionActions } from "./selection-actions.tsx";
-import { COMMENT_EVENT, selectedIn, selectedName, selectField, showWords, type OpenText } from "./selection-place.ts";
+import {
+  COMMENT_EVENT,
+  OBSERVATION_EVENT,
+  selectedIn,
+  selectedName,
+  selectField,
+  showWords,
+  wordsIn,
+  type ObservationRequest,
+  type OpenText,
+  type Selected,
+} from "./selection-place.ts";
 import { useChatDock } from "./use-chat-dock.ts";
 
 /** Who wrote each message, as the person reads it. */
@@ -57,7 +70,7 @@ const MESSAGE_TEXTS: DictatedBoxTexts = {
   sending: "Mandando…",
   notices: {
     listening: "Te escucho…",
-    holding: "Decile a Faro qué necesitás. Soltá ⌃ Control cuando termines.",
+    holding: "Decile a Faro qué necesitás. Soltá cuando termines.",
     transcribing: "Pasando a texto…",
     review: "Revisá el mensaje y mandalo.",
   },
@@ -107,6 +120,8 @@ const FAILURES: Record<Exclude<Pending, null>, string> = {
   protect: "No se pudo proteger",
   comment: "No se pudo guardar el comentario",
 };
+
+const LONG_PHRASE = "Esa frase es muy larga para comentarla entera. Elegí las palabras en el texto.";
 
 const formatMessageDate = (at: string) => formatScriptDate(Date.parse(at) / 1000);
 
@@ -184,6 +199,7 @@ export function DocumentChat({
   actions,
   controlKey,
   autoFocus = false,
+  onListen,
   boxId,
   onClose,
   className,
@@ -204,6 +220,8 @@ export function DocumentChat({
   actions: ChatActions;
   controlKey: boolean;
   autoFocus?: boolean;
+  /** Reads aloud what is selected. Absent where nothing is said. */
+  onListen?: ((selected: Selected) => void) | undefined;
   boxId: string;
   onClose?: () => void;
   className?: string;
@@ -224,15 +242,27 @@ export function DocumentChat({
   const mounted = useRef(false);
   /** The comment and the request being sent, to repeat them as the same ones when their answer was lost. */
   const commentAttempt = useRef<string | null>(null);
-  const resolveAttempt = useRef<{ key: string; id: string } | null>(null);
+  const requestAttempt = useRef<{ key: string; id: string } | null>(null);
+  const waiting = messages && provider ? waitingMessages(messages) : [];
   useChatDock(chat);
 
   function change(next: (draft: ChatDraft) => ChatDraft): void {
+    // what was dictated can arrive when the person is already in another document
+    if (!mounted.current) return saveDraft({ kind, id }, next(readDraft({ kind, id })));
     setDraft((current) => {
       const changed = next(current);
       if (changed !== current) saveDraft({ kind, id }, changed);
       return changed;
     });
+  }
+
+  /** Leaves the person writing about those words. */
+  function openComment({ quote, place }: Selected, observation?: ChatDraft["observation"]): void {
+    flushSync(() => {
+      setMeaning(false);
+      change((current) => ({ ...current, quote, place, observation, comment: current.comment ?? "" }));
+    });
+    window.document.getElementById(commentBoxId)?.focus();
   }
 
   useEffect(() => {
@@ -247,7 +277,9 @@ export function DocumentChat({
     const selected = selectedIn(regionId, { kind, ...openText });
     if (!selected) return;
     change((current) =>
-      !selected.quote && !current.quote ? current : { ...current, quote: selected.quote, place: selected.place },
+      !selected.quote && !current.quote
+        ? current
+        : { ...current, quote: selected.quote, place: selected.place, observation: undefined },
     );
   });
   useEffect(() => {
@@ -261,15 +293,10 @@ export function DocumentChat({
     selectField(regionId, field);
     const selected = selectedIn(regionId, { kind, ...openText });
     if (!selected?.place) {
-      notify.error("Esa frase es muy larga para comentarla entera. Elegí las palabras en el texto.");
+      notify.error(LONG_PHRASE);
       return;
     }
-    const { quote, place } = selected;
-    flushSync(() => {
-      setMeaning(false);
-      change((current) => ({ ...current, quote, place, comment: current.comment ?? "" }));
-    });
-    window.document.getElementById(commentBoxId)?.focus();
+    openComment(selected);
   });
   useEffect(() => {
     const listen = (event: Event) => onCommentField((event as CustomEvent<string>).detail);
@@ -325,19 +352,61 @@ export function DocumentChat({
     hadSelection.current = selected;
   }, [selected]);
 
-  /** Sends a message about what is selected: what the person wrote, or one of the usual requests. */
-  async function send(text: string): Promise<void> {
-    if (!provider || pending) return;
+  /**
+   * Sends a message about what is selected: what the person wrote, or one of the usual requests.
+   *
+   * @param before what has to be done first. The message does not go without it.
+   * @param elsewhere it also asks for something out of the selection, which is then only what the message talks about.
+   * @returns whether Reloop has it.
+   */
+  async function send(text: string, before?: () => Promise<unknown>, elsewhere = false): Promise<boolean> {
+    if (!provider || pending) return false;
     const { quote, place, attempt } = draft;
     const same = attempt?.text === text && attempt.quote === quote;
     const sending = { id: same ? attempt.id : newContentId(), text, quote };
     change((current) => ({ ...current, attempt: sending }));
-    const about = { ...(quote ? { quote } : {}), ...(quote && place ? { place } : {}) };
-    if (await run("send", () => actions.send({ id: sending.id, text, provider, ...about }))) {
-      // also when the person changed of document meanwhile
-      saveDraft({ kind, id }, withoutSent(readDraft({ kind, id })));
-      change(withoutSent);
-    }
+    const about = { ...(quote ? { quote } : {}), ...(quote && place && !elsewhere ? { place } : {}) };
+    const sent = await run("send", async () => {
+      await before?.();
+      await actions.send({ id: sending.id, text, provider, ...about });
+    });
+    // also when the person changed of document meanwhile
+    if (sent) change(withoutSent);
+    return sent;
+  }
+
+  const selection = draft.quote && draft.place ? { field: draft.place.field, quote: draft.quote } : undefined;
+
+  /** Sends the instructions the person chose, once what they want to keep as it is cannot be lost. */
+  async function sendInstructions(): Promise<void> {
+    const instructions = draft.instructions ?? [];
+    const chosen = chosenOf(instructions);
+    const left = instructions.filter((one) => !chosen.includes(one) && one.text.trim());
+    const read = chosen.map(({ text }) => readInstruction(kind, content, text, selection));
+    const locks = read.flatMap((instruction) => instruction.locks);
+    const protectFirst = async () => {
+      await actions.settled?.();
+      // the ones that are already there stay as they are
+      for (const lock of locks) await protections.add.mutateAsync({ id: newContentId(), mode: "words", ...lock });
+    };
+    const elsewhere = read.some(({ keep, fields }) => !keep && fields.some((field) => field !== selection?.field));
+    const text = instructionsMessage(chosen.map((one) => one.text));
+    if (!(await send(text, locks.length ? protectFirst : undefined, elsewhere)) || !left.length) return;
+    notify.undoable(left.length === 1 ? "Quedó 1 sin mandar." : `Quedaron ${left.length} sin mandar.`, () =>
+      change((current) => ({ ...current, instructions: [...(current.instructions ?? []), ...left] })),
+    );
+  }
+
+  /** The list as a single text again, after what was in the box. */
+  function joinInstructions(): void {
+    flushSync(() =>
+      change((current) => ({
+        ...current,
+        text: [current.text, ...(current.instructions ?? []).map(({ text }) => text)].filter(Boolean).join("\n"),
+        instructions: undefined,
+      })),
+    );
+    if (!IS_PHONE) focusBox();
   }
 
   /** Protects what is selected. The words stay selected when it could not be done. */
@@ -357,44 +426,82 @@ export function DocumentChat({
 
   /** Keeps a comment about what is selected. What was written stays when it could not be saved. */
   async function comment(text: string): Promise<void> {
-    const { quote, place } = draft;
+    const { quote, place, observation } = draft;
     if (!place || pending) return;
     const commentId = commentAttempt.current ?? newContentId();
     commentAttempt.current = commentId;
     const done = await run("comment", async () => {
       await actions.settled?.();
-      await comments.add.mutateAsync({ id: commentId, text, quote, place });
+      await comments.add.mutateAsync({
+        id: commentId,
+        text,
+        quote,
+        place,
+        ...(observation ? { observation: observation.id } : {}),
+      });
     });
     if (!done) return;
     commentAttempt.current = null;
     change((current) => ({
       ...current,
       comment: undefined,
+      observation: undefined,
       ...(current.quote === quote ? { quote: "", place: undefined } : {}),
     }));
-    notify.info("Guardaste el comentario.");
+    notify.info(observation ? "Guardaste tu respuesta a la lectura." : "Guardaste el comentario.");
   }
 
-  /** Sends some comments to Faro as one message. The same ones after a lost answer are the same message. */
-  async function resolveComments(ids: string[]): Promise<boolean> {
+  /** Sends a request that was not written in the box. The same one after a lost answer is the same message. */
+  async function ask(request: Omit<ChatMessageDraft, "id" | "provider">): Promise<boolean> {
+    if (!provider) notify.error(CHAT_TEXTS.unknown);
     if (!provider || pending) return false;
-    const key = ids.join(" ");
-    if (resolveAttempt.current?.key !== key) resolveAttempt.current = { key, id: newContentId() };
-    const { id: messageId } = resolveAttempt.current;
-    const text = ids.length === 1 ? "Resolvé este comentario." : `Resolvé estos ${ids.length} comentarios.`;
-    const sent = await run("send", () => actions.send({ id: messageId, text, provider, comments: ids }));
-    if (sent) resolveAttempt.current = null;
+    if (waiting.some(({ text, quote }) => text === request.text && quote && quote === request.quote)) {
+      notify.info("Ya se lo pediste a Faro.");
+      return false;
+    }
+    const key = JSON.stringify(request);
+    if (requestAttempt.current?.key !== key) requestAttempt.current = { key, id: newContentId() };
+    const { id: messageId } = requestAttempt.current;
+    const sent = await run("send", () => actions.send({ id: messageId, provider, ...request }));
+    if (sent) requestAttempt.current = null;
     return sent;
   }
 
-  async function askAlternatives({ text, quote, place }: LocatedComment): Promise<void> {
-    if (!provider || pending) return;
+  const onObservation = useEffectEvent(({ what, field, observation }: ObservationRequest) => {
+    const { id: found, reason, fix, quote } = observation;
+    // a card or a shot is not in the words: they are only what the message talks about
+    const inWords = observation.field === "text";
+    const words = field ? wordsIn(regionId, field, inWords ? quote : "", { kind, ...openText }) : null;
+    if (what === "answer") {
+      if (words?.place) openComment(words, { id: found, reason });
+      else notify.error(LONG_PHRASE);
+      return;
+    }
+    const request =
+      what === "change"
+        ? "Proponeme el cambio que pide esta observación de la lectura."
+        : SELECTION_REQUESTS.alternatives.replace(".", " que resuelva esta observación de la lectura.");
+    const about = inWords && words?.place ? { quote: words.quote, place: words.place } : { quote };
+    void ask({ text: `${request} ${reason} ${fix}`, ...about });
+  });
+  useEffect(() => {
+    const listen = (event: Event) => onObservation((event as CustomEvent<ObservationRequest>).detail);
+    window.addEventListener(OBSERVATION_EVENT, listen);
+    return () => window.removeEventListener(OBSERVATION_EVENT, listen);
+  }, []);
+
+  const resolveComments = (ids: string[]): Promise<boolean> =>
+    ask({
+      text: ids.length === 1 ? "Resolvé este comentario." : `Resolvé estos ${ids.length} comentarios.`,
+      comments: ids,
+    });
+
+  function askAlternatives({ text, quote, place }: LocatedComment): Promise<boolean> {
     const { name: _name, ...about } = place;
     const request = `${SELECTION_REQUESTS.alternatives} Mi comentario sobre esto: ${text}`;
-    await run("send", () => actions.send({ id: newContentId(), text: request, provider, quote, place: about }));
+    return ask({ text: request, quote, place: about });
   }
 
-  const waiting = messages && provider ? waitingMessages(messages) : [];
   // a message stays with the assistant it was sent to until the person asks the new one
   const elsewhere = waiting.filter((message) => (message.provider ?? provider) !== provider).at(-1)?.provider;
   const here = waiting.some((message) => (message.provider ?? provider) === provider);
@@ -533,11 +640,19 @@ export function DocumentChat({
           <p className="mb-1.5 flex items-center gap-1 text-[13px] text-muted-foreground">
             <span className="shrink-0 text-foreground">{selectedName(kind, draft)}</span>
             <span className="min-w-0 truncate">«{draft.quote}»</span>
+            {onListen ? (
+              <IconButton
+                label="Escuchar el fragmento elegido"
+                size="icon-xs"
+                icon={<Volume2 className="size-3" />}
+                onClick={() => onListen(draft)}
+              />
+            ) : null}
             <IconButton
               label="Quitar el fragmento elegido"
               size="icon-xs"
               icon={<X className="size-3" />}
-              onClick={() => change((current) => ({ ...current, quote: "", place: undefined }))}
+              onClick={() => change((current) => ({ ...current, quote: "", place: undefined, observation: undefined }))}
             />
           </p>
         ) : null}
@@ -550,15 +665,15 @@ export function DocumentChat({
         ) : draft.quote && draft.place && draft.comment !== undefined ? (
           <CommentForm
             id={commentBoxId}
-            label="¿Qué cambiarías?"
+            label={draft.observation ? `Tu respuesta a «${draft.observation.reason}»` : "¿Qué cambiarías?"}
             value={draft.comment}
             onChange={(text) => change((current) => ({ ...current, comment: text }))}
-            save="Guardar comentario"
+            save={draft.observation ? "Guardar respuesta" : "Guardar comentario"}
             saving={pending === "comment"}
             onSave={(text) => void comment(text)}
-            onCancel={() => change((current) => ({ ...current, comment: undefined }))}
+            onCancel={() => change((current) => ({ ...current, comment: undefined, observation: undefined }))}
           />
-        ) : draft.quote && draft.place ? (
+        ) : draft.quote && draft.place && !draft.instructions ? (
           <SelectionActions
             kind={kind}
             disabled={!provider || pending !== null}
@@ -568,19 +683,39 @@ export function DocumentChat({
             onProtect={(mode) => (mode === "words" ? void protect(mode) : setMeaning(true))}
           />
         ) : null}
-        <DictatedBox
-          value={draft.text}
-          onChange={(text) => change((current) => ({ ...current, text }))}
-          sending={pending === "send"}
-          blocked={!provider || pending !== null}
-          onSend={() => void send(draft.text)}
-          texts={MESSAGE_TEXTS}
-          controlKey={controlKey}
-          boxId={boxId}
-          autoFocus={autoFocus && !IS_PHONE}
-          compact
-          boxClassName="max-h-[calc(var(--visible-height,100svh)*0.25)] min-h-9"
-        />
+        {draft.instructions ? (
+          <InstructionList
+            kind={kind}
+            content={content}
+            selected={selection}
+            instructions={draft.instructions}
+            sending={pending === "send"}
+            blocked={!provider || pending !== null}
+            onChange={(instructions) => change((current) => ({ ...current, instructions }))}
+            onSend={() => void sendInstructions()}
+            onJoin={joinInstructions}
+          />
+        ) : (
+          <DictatedBox
+            value={draft.text}
+            onChange={(text) => change((current) => ({ ...current, text }))}
+            sending={pending === "send"}
+            blocked={!provider || pending !== null}
+            onSend={() => void send(draft.text)}
+            texts={MESSAGE_TEXTS}
+            controlKey={controlKey}
+            boxId={boxId}
+            autoFocus={autoFocus && !IS_PHONE}
+            compact
+            offer={
+              <SplitOffer
+                text={draft.text}
+                onSplit={(instructions) => change((current) => ({ ...current, text: "", instructions }))}
+              />
+            }
+            boxClassName="max-h-[calc(var(--visible-height,100svh)*0.25)] min-h-9"
+          />
+        )}
       </section>
     </>
   );

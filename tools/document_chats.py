@@ -26,7 +26,10 @@ REPLACE_GUIDE = """\
   --leave <id> "<por qué lo dejás o qué te falta saber>". El texto reemplaza exactamente las palabras comentadas. Si varios
   piden lo mismo sobre las mismas palabras, juntalos: --resolve <id>,<id> "…". Si se contradicen, no elijas por tu cuenta:
   dejá los que no puedas cumplir y explicá el conflicto. Si las palabras ya no están, usá --leave.
-· Si sobre el fragmento pide una crítica o te hace una pregunta, contestá en --message, sin cambios.
+· Si sobre el fragmento pide una crítica o te hace una pregunta, contestá en --message, sin cambios. Es tu opinión en la
+  conversación: no cuenta como lectura independiente, no aprueba el texto ni levanta un error que encontró una lectura.
+· Si pide el cambio de una observación de la lectura, resolvé el motivo aunque uses otras palabras que las sugeridas. Si el
+  motivo no se sostiene, decilo en --message y no propongas nada.
 """
 
 
@@ -150,6 +153,8 @@ def print_comments(ids, kind, document_id):
             continue
         where = comment["place"]["name"] if comment["field"] else f"{comment['place']['name']} de V{comment['revision']}"
         print(f"    {comment_id} · {where} · «{comment['quote']}»: {comment['text']}")
+        if comment.get("observation"):
+            print(f"      Le contesta a una lectura que dijo: {comment['observation']['reason']}")
         for answer in comment["replies"]:
             print(f"      {AUTHOR_LABELS[answer['author']]}: {answer['text']}")
         if not comment["field"]:

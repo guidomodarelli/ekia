@@ -61,7 +61,7 @@ import {
 } from "../storage/revisions.ts";
 import { changeScript, savedAt, scriptKey } from "../storage/script-documents.ts";
 import { addProtection, readProtections, refuseLocked, removeProtection, unlock } from "../storage/protections.ts";
-import { readingsLost } from "../storage/script-verdicts.ts";
+import { observationOf, readingsLost } from "../storage/script-verdicts.ts";
 import { episodeExists } from "../storage/series.ts";
 import { figuresOf } from "../storage/version-figures.ts";
 import { changeMark, checkedMark, readMarks } from "../storage/version-marks.ts";
@@ -428,7 +428,12 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const { kind, document, at } = await liveDocument(c);
     const talked = { kind, id: document.id, content: contentOf(kind, document), stamp: versionStamp(kind, document) };
     const version = async () => (await confirmRevision(c.env, kind, document, at)).number;
-    await addComment(c.env, talked, objectOrEmpty(c.req.valid("json")), signatureOf(c.req).author, version);
+    const sent = objectOrEmpty(c.req.valid("json"));
+    const answered =
+      sent.observation === undefined
+        ? undefined
+        : await observationOf(c.env, "partes" in document ? document : null, sent.observation);
+    await addComment(c.env, talked, sent, signatureOf(c.req).author, answered, version);
     return sendJson(c, await notedOn(c.env, kind, document));
   })
   .post("/api/history/:kind/:id/comments/:comment/replies", jsonBody<{ id: string; text: string }>(), async (c) => {
@@ -460,8 +465,9 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const { kind, document } = await liveDocument(c);
     const { id } = document;
     const named = c.req.param("number");
-    const content = named === "now" ? contentOf(kind, document) : (await namedRevision(c.env, kind, id, named)).content;
-    return sendJson(c, await figuresOf(c.env, kind, id, content));
+    const revision = named === "now" ? null : await namedRevision(c.env, kind, id, named);
+    const content = revision?.content ?? { ...document };
+    return sendJson(c, await figuresOf(c.env, kind, id, content, revision?.number));
   })
   .get("/api/history/:kind/:id/:number", async (c) => {
     const { kind, document } = await liveDocument(c);

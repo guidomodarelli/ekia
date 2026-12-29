@@ -24,6 +24,7 @@ class RecordingIntegrationTests(unittest.TestCase):
     def test_local_vocabulary_signals_and_progress_survive_the_round_trip(self):
         script_id = "20261221-090000"
         script = {
+            "estado": "por grabar",
             "titulo": "Clientes", "gancho": "¿Qué hacés con esa consulta?",
             "ganchos_extra": ["Usá una agenda de clientes."],
             "lineas": ["Abrí el <em>fichero</em> y guardá el nombre."],

@@ -20,6 +20,7 @@ import {
 } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { deleteCandidates } from "./candidates.ts";
+import { deleteOpeningNotes } from "./opening-notes.ts";
 import { deleteComments } from "./document-comments.ts";
 import { deletePreferences } from "./preference-store.ts";
 import { deleteProtections, refuseWriteOver } from "./protections.ts";
@@ -249,4 +250,5 @@ export async function deleteHistory(env: Bindings, kind: DocumentKind, id: strin
   await deleteComments(env, kind, id);
   await deleteMarks(env, kind, id);
   await deletePreferences(env, kind, id);
+  if (kind === "scripts") await deleteOpeningNotes(env, id);
 }

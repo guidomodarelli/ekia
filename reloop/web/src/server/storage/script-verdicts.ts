@@ -10,6 +10,7 @@ import {
   VERDICT_DECISIONS,
   isApproved,
   type FirstImpression,
+  type FoundObservation,
   type ReadingNotes,
   type ReadingObservation,
   type ScriptVerdict,
@@ -38,6 +39,7 @@ const MAX_CRITERIA = 20;
 const CRITERION = /^[a-z][a-z-]{0,39}$/i;
 const PLACE = /^(?:G|B[1-9]\d*|C|D)$/;
 const LOST_VERSION = "El texto que se leyó no quedó en el historial. Volvé a leer la versión de ahora.";
+const LOST_OBSERVATION = "Esa observación ya no está. Actualizá la página.";
 const ANOTHER_VERSION = "Ese dictamen es de otra versión. Volvé a leer la apertura con su desarrollo y su cierre.";
 
 /** A short name for a content: the same one gives the same name. */
@@ -115,23 +117,24 @@ export async function readText(
   env: Bindings,
   script: Script,
   body: unknown,
-): Promise<{ versions: ScriptVersion[]; revision: RevisionSummary | null }> {
+): Promise<{ versions: ScriptVersion[]; revision: RevisionSummary | null; lines: number }> {
   const live = await versionsOf(script);
   const named = isPlainObject(body) && Array.isArray(body.versions) ? body.versions.filter(isPlainObject) : [];
   const hasAll = (versions: readonly ScriptVersion[]) =>
     named.every((sent) => versions.some(({ id, opening }) => id === sent.id && opening === sent.opening));
-  if (hasAll(live)) return { versions: live, revision: null };
+  if (hasAll(live)) return { versions: live, revision: null, lines: script.partes.length };
   for (const summary of await listRevisions(env, "scripts", script.id)) {
     const revision = await readRevision(env, "scripts", script.id, summary.number);
     if (!revision) continue;
-    const versions = await versionsOf(withContent("scripts", script, revision.content));
-    if (hasAll(versions)) return { versions, revision: summary };
+    const previous = withContent("scripts", script, revision.content);
+    const versions = await versionsOf(previous);
+    if (hasAll(versions)) return { versions, revision: summary, lines: previous.partes.length };
   }
-  return { versions: live, revision: null };
+  return { versions: live, revision: null, lines: script.partes.length };
 }
 
 /** What is not the same as when that version was read. What one of the two sides does not know is not compared. */
-function changesSince(
+export function changesSince(
   verdict: ScriptVerdict,
   read: ScriptVersion,
   version: ScriptVersion,
@@ -169,6 +172,20 @@ function sourceOf(script: Script, opening: number): string | undefined {
   return basis.references[place];
 }
 
+/** What a verdict found in an opening it read, with what every version shares. */
+const foundIn = ({ id, observations }: ScriptVerdict, { opening }: ScriptVersion): FoundObservation[] =>
+  observations
+    .map((sent, index) => ({ ...sent, id: `${id}-${index}` }))
+    .filter((found) => (found.opening ?? opening) === opening);
+
+/** Only a current observation can receive a new answer. Opening numbers follow any reordering. */
+export async function observationOf(env: Bindings, script: Script | null, id: unknown): Promise<FoundObservation> {
+  if (!script) return fail(409, LOST_OBSERVATION);
+  const { versions } = await verdictsOf(env, script);
+  const found = versions.flatMap(({ verdict }) => verdict?.observations ?? []);
+  return found.find((one) => one.id === id) ?? fail(409, LOST_OBSERVATION);
+}
+
 const PART_OF_CHANGE: Partial<Record<ReadingChange, string>> = { opening: "hook", body: "body", closing: "closing" };
 
 /** What the page shows when a script is opened: which versions were read as they are now, and with what result. */
@@ -193,6 +210,7 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
           newest.find((verdict) => ancestorOf(verdict, version));
         if (!last) return { ...version, signals, verdict: null, stale: null, unchecked: [] };
         const read = ancestorOf(last, version)!;
+        const observations = foundIn(last, read);
         const changed = changesSince(last, read, version, script, pace);
         const unchecked = protections.filter(
           ({ mode, part, at }) =>
@@ -200,7 +218,7 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
         );
         if (changed.length) {
           const { at, revision, decision, score, missing, pace: paceThen } = last;
-          const stale: StaleReading = { at, revision, decision, score, missing, pace: paceThen, changed };
+          const stale: StaleReading = { at, revision, decision, score, missing, pace: paceThen, changed, observations };
           return { ...version, signals, verdict: null, stale, unchecked };
         }
         // the person can change the order of the openings after the reading
@@ -214,9 +232,8 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
           verdict: {
             ...verdict,
             impression: impressions[opening] ?? null,
-            observations: verdict.observations
-              .filter((sent) => (sent.opening ?? opening) === opening)
-              .map((sent) => (sent.opening ? { ...sent, opening: version.opening } : sent)),
+            preferred: last.versions.length > 1 && last.best === opening,
+            observations: observations.map((sent) => (sent.opening ? { ...sent, opening: version.opening } : sent)),
           },
         };
       }),
@@ -299,7 +316,7 @@ export function readAtOf(body: unknown): string | null {
 }
 
 /** The verdict as it was sent, over the versions of the text it read. @throws a 400 for a wrong field, a 409 for another version. */
-export function checkedVerdict(body: unknown, versions: readonly ScriptVersion[]): UnsavedVerdict {
+export function checkedVerdict(body: unknown, versions: readonly ScriptVersion[], lines: number): UnsavedVerdict {
   const sent = isPlainObject(body) ? body : {};
   const decision = VERDICT_DECISIONS.find((known) => known === sent.decision);
   const { fingerprint, score, best } = sent;
@@ -325,6 +342,8 @@ export function checkedVerdict(body: unknown, versions: readonly ScriptVersion[]
   if (best !== null && !read.some(({ opening }) => opening === best))
     return fail(400, "La mejor apertura tiene que ser una de las que se leyeron.");
   const notes = checkedNotes(sent, read);
+  if (notes.observations.some(({ at }) => at.startsWith("B") && Number(at.slice(1)) > lines))
+    return fail(400, "La línea de la observación no existe en la versión que se leyó.");
   if ((score === null) !== notes.missing.length > 0)
     return fail(400, "Hay nota solo cuando se juzgaron todos los criterios. Si falta alguno, la nota queda en null.");
   if (isApproved(decision) && (notes.missing.length || notes.observations.some(({ kind }) => kind === "error")))

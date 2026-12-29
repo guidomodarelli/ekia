@@ -15,7 +15,15 @@
  * person types. A folded hook stays in the page for the same reason. What is unfolded lives in the page, so a new version
  * does not close it.
  */
-import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { flushSync } from "react-dom";
 import { cn } from "cn";
 import { useNavigate } from "@tanstack/react-router";
@@ -56,9 +64,9 @@ import { ReadingTime, ScriptDurations } from "./script-durations.tsx";
 import { ScriptCuts } from "./script-cuts.tsx";
 import { ScriptDecisions, type ScriptDecisionEdit, type ScriptDecisionValues } from "./script-decisions.tsx";
 import { PassageNotes } from "./passage-notes.tsx";
-import type { PassagePlace } from "./reading-notes.ts";
+import { fieldAt, type PassagePlace, type VersionAsk } from "./reading-notes.ts";
 import { VersionVerdict } from "./version-verdict.tsx";
-import { CHAT_FIELD_ATTRIBUTE } from "../../document-chat/selection-place.ts";
+import { CHAT_FIELD_ATTRIBUTE, showWords } from "../../document-chat/selection-place.ts";
 import { AskClaudeButton } from "./ask-claude-button.tsx";
 import { descriptionRequest, promisesResources, resourceRequest } from "./recording-model.ts";
 import {
@@ -115,8 +123,8 @@ export interface ScriptEditorEvents {
   onUnsavedChange: (unsaved: boolean) => void;
   /** Gives the page what waits for the saves already on their way. */
   settledRef: RefObject<(() => Promise<unknown>) | null>;
-  /** Opens the versions, once everything on screen is saved. */
-  onVersions: () => void;
+  /** Opens the versions, once everything on screen is saved. From a reading, on the version it read. */
+  onVersions: (asked?: VersionAsk) => void;
   /** «Borrar guion». */
   onDelete: () => void;
   /** The selected tab or the visibility of the extra hooks or closings changed. */
@@ -210,6 +218,7 @@ export function ScriptEditor({
   versionsLabel,
   unfolded,
   onUnfold,
+  listen,
 }: {
   script: Script;
   wordsPerSecond: number;
@@ -218,6 +227,8 @@ export function ScriptEditor({
   /** Which version it is («V6»), on the button that opens them. */
   versionsLabel: string;
   unfolded: ScriptUnfolded;
+  /** «Escuchar», among the actions. */
+  listen?: ReactNode;
 } & ScriptEditorEvents) {
   const projectDialogs = useProjectDialogs();
   const navigate = useNavigate();
@@ -252,6 +263,7 @@ export function ScriptEditor({
   const [afterSave, setAfterSave] = useState<{
     action: "guide" | "description" | "read" | "versions";
     failures: number;
+    asked?: VersionAsk;
   } | null>(null);
   const [status, setStatus] = useState<ScriptStatus>(script.estado ?? SCRIPT_STATE.ready);
   const [reviewed, setReviewed] = useState(script);
@@ -273,10 +285,14 @@ export function ScriptEditor({
   const variantFilled = variantTexts.map(Boolean);
   const [shownPassage, setShownPassage] = useState<PassagePlace | null>(null);
   const passageJump = { place: shownPassage, arrived: () => setShownPassage(null) };
-  function showPassage(place: PassagePlace): void {
+  function showPassage(place: PassagePlace, quote: string): void {
     if (place.at === "D") onUnfold({ details: true, panel: "description" });
+    const field = fieldAt(place);
+    if (field) showWords(SCRIPT_SECTION_ID, field, quote, { before: "", after: "" });
     setShownPassage(place);
   }
+  const showVersion = (asked: VersionAsk) =>
+    setAfterSave({ action: "versions", failures: saving.current.failures, asked });
   const [reading, setReading] = useState<ReadingScript | null>(null);
   /** «Movimiento de cámara» open: the lines as they were on screen and the phrase and shot it opened on. */
   const [camera, setCamera] = useState<{ lines: CameraLine[]; start: string } | null>(null);
@@ -593,7 +609,7 @@ export function ScriptEditor({
 
   useEffect(() => {
     if (!afterSave) return;
-    const { action, failures } = afterSave;
+    const { action, failures, asked } = afterSave;
     let cancelled = false;
 
     async function runWhenSaved() {
@@ -640,7 +656,7 @@ export function ScriptEditor({
           setAfterSave(null);
           if (action === "versions") {
             if (refusedFields.current.size) notify.error("Revisá los cambios sin guardar antes de ver las versiones.");
-            else openVersions();
+            else openVersions(asked);
           } else if (action === "read") openReading();
           else if (action === "description") requestDescription();
           else
@@ -1032,6 +1048,7 @@ export function ScriptEditor({
       </ScriptAside>
       <ScriptActions
         spoken={!shortText}
+        listen={listen}
         recorded={recorded}
         hasProject={projectId !== null}
         online={online}
@@ -1085,6 +1102,7 @@ export function ScriptEditor({
                 opening={1}
                 unsaved={sharedTextUnsaved || hookUnsaved}
                 onShow={showPassage}
+                onVersion={showVersion}
               />
               <PhraseWithCamera
                 phraseName="el gancho"
@@ -1151,6 +1169,7 @@ export function ScriptEditor({
                         {!empty ? (
                           <VersionVerdict
                             onShow={showPassage}
+                            onVersion={showVersion}
                             script={reviewed}
                             opening={number}
                             unsaved={

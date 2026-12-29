@@ -32,7 +32,8 @@ export interface DictationOptions {
 
 /** What the person is told when dictating fails. */
 export const DICTATION_MESSAGES = {
-  microphoneDenied: "Permití el micrófono para dictar",
+  microphoneDenied: "No hay permiso para usar el micrófono. Activalo en el navegador o escribilo.",
+  noMicrophone: "No encontré un micrófono. Conectá uno o escribilo.",
   noMicrophoneWithoutHttps: "Sin HTTPS no hay micrófono: dictá con el micrófono del teclado",
   notUnderstood: "No se entendió: probá de nuevo",
   transcribeFailed: "No se pudo transcribir lo que dictaste. Probá de nuevo o escribilo.",
@@ -45,12 +46,18 @@ export type DictationHint = "listening" | "holding" | "transcribing" | null;
 export interface Dictation {
   recording(): boolean;
   hint(): DictationHint;
-  /** Calls `listener` after every change of `recording` or `hint`; answers how to stop. */
+  /** Calls `listener` after every change of `recording`, `hint` or `starting`; answers how to stop. */
   subscribe(listener: () => void): () => void;
   /** The microphone button and a tap of ⌃: starts (`holding` while ⌃ is held), or stops if it was dictating. */
   toggle(holding?: boolean): Promise<void>;
-  /** Stops if it is dictating. */
+  /** Stops if it is dictating. While the browser still asks for the microphone, it never opens. */
   stop(): void;
+  /** Leaves the text as it was before dictating and throws the audio away, also while it is being transcribed. */
+  cancel(): void;
+  /** Whether the browser is asking for the microphone. */
+  starting(): boolean;
+  /** Whether the last dictation left text. */
+  wrote(): boolean;
   /** Replaces what it uses from the page (a React component hands over the ones of its last render). */
   setOptions(options: DictationOptions): void;
 }
@@ -72,6 +79,8 @@ type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 const RECORDING_TYPES = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"];
 /** How often the recorder hands over audio. */
 const RECORDING_SLICE_MS = 500;
+/** How long the browser has to hand over its last result. One that never says it ended does not block the microphone. */
+const LAST_RESULT_WAIT_MS = 4000;
 
 function speechRecognition(): SpeechRecognitionConstructor | null {
   const host = window as unknown as {
@@ -80,6 +89,12 @@ function speechRecognition(): SpeechRecognitionConstructor | null {
   };
   return host.SpeechRecognition ?? host.webkitSpeechRecognition ?? null;
 }
+
+/** Where the audio goes in this browser, as the person reads it. */
+export const dictationDestination = (): string =>
+  speechRecognition()
+    ? "El audio va al servicio de voz de tu navegador. Si no escribe nada, Reloop lo pasa a texto con Cloudflare. Reloop no lo guarda."
+    : "Reloop pasa el audio a texto con Cloudflare y no lo guarda.";
 
 /**
  * Creates the page's dictation.
@@ -106,9 +121,11 @@ export function createDictation(options: DictationOptions): Dictation {
   let recognition: SpeechRecognitionLike | null = null;
   let recorder: MediaRecorder | null = null;
   let active = false;
+  let wroteText = false;
+  /** The dictation going on, from asking for the microphone to its last word. A cancelled one is not this one. */
+  let session: { target: DictationTarget; before: string; asking: boolean } | null = null;
 
-  const stop = (): void => {
-    if (!active) return;
+  const stopListening = (): void => {
     active = false;
     try {
       recognition?.stop();
@@ -118,22 +135,57 @@ export function createDictation(options: DictationOptions): Dictation {
     if (recorder && recorder.state !== "inactive") recorder.stop();
   };
 
+  const cancel = (): void => {
+    if (!session) return;
+    const { target, before, asking } = session;
+    session = null;
+    if (active) stopListening();
+    if (!asking) target.write(before);
+    wroteText = false;
+    setHint(null);
+  };
+
+  const stop = (): void => {
+    if (session?.asking) cancel();
+    else if (active) stopListening();
+  };
+
   const toggle = async (holding = false): Promise<void> => {
-    if (active) return stop();
-    if (current.canStart && !current.canStart()) return;
+    if (active || session?.asking) return stop();
+    // the last one is still being written
+    if (session || (current.canStart && !current.canStart())) return;
     const target = current.target();
+    const before = target.read();
+    const own = { target, before, asking: true };
+    const cancelled = (): boolean => session !== own;
+    session = own;
+    wroteText = false;
     current.onStart();
+    changed();
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch (microphoneError) {
       console.warn("dictation:toggle el navegador no dio el micrófono", microphoneError);
+      if (cancelled()) return;
+      session = null;
+      changed();
+      const missing = microphoneError instanceof DOMException && microphoneError.name === "NotFoundError";
       current.notify(
-        window.isSecureContext ? DICTATION_MESSAGES.microphoneDenied : DICTATION_MESSAGES.noMicrophoneWithoutHttps,
+        !window.isSecureContext
+          ? DICTATION_MESSAGES.noMicrophoneWithoutHttps
+          : missing
+            ? DICTATION_MESSAGES.noMicrophone
+            : DICTATION_MESSAGES.microphoneDenied,
       );
       return;
     }
-    const base = target.read() ? target.read().replace(/\s*$/, " ") : "";
+    if (cancelled()) {
+      for (const track of stream.getTracks()) track.stop();
+      return;
+    }
+    own.asking = false;
+    const base = before ? before.replace(/\s*$/, " ") : "";
     active = true;
     setRecording(true);
     setHint(holding ? "holding" : "listening");
@@ -155,6 +207,7 @@ export function createDictation(options: DictationOptions): Dictation {
         live.continuous = true;
         live.interimResults = true;
         live.onresult = (event) => {
+          if (cancelled()) return;
           let said = "";
           for (let index = 0; index < event.results.length; index++)
             said += event.results[index]?.[0]?.transcript ?? "";
@@ -166,7 +219,7 @@ export function createDictation(options: DictationOptions): Dictation {
           ended = resolve;
         });
         live.onend = () => {
-          if (!active) return ended?.();
+          if (!active || cancelled()) return ended?.();
           try {
             live.start(); // iOS stops it after a pause: it keeps listening while the dictation is on
           } catch (restartError) {
@@ -193,22 +246,30 @@ export function createDictation(options: DictationOptions): Dictation {
     activeRecorder.onstop = async () => {
       for (const track of stream.getTracks()) track.stop();
       setRecording(false);
-      const finish = (): void => {
+      if (cancelled()) return;
+      const finish = (wrote: boolean): void => {
+        session = null;
+        wroteText = wrote;
         setHint(null);
         target.focus?.();
       };
-      if (listenedLive) await recognitionEnded; // without live recognition there is nothing to wait for
-      if (saidLive.trim()) return finish();
+      if (listenedLive)
+        await Promise.race([recognitionEnded, new Promise((resolve) => setTimeout(resolve, LAST_RESULT_WAIT_MS))]);
+      if (cancelled()) return;
+      if (saidLive.trim()) return finish(true);
       setHint("transcribing");
+      let text = "";
       try {
-        const text = await current.transcribe(new Blob(chunks, { type: activeRecorder.mimeType || "audio/webm" }));
+        text = await current.transcribe(new Blob(chunks, { type: activeRecorder.mimeType || "audio/webm" }));
+        if (cancelled()) return;
         if (text) target.write((base + text).trimStart());
         else current.notify(DICTATION_MESSAGES.notUnderstood);
       } catch (transcribeError) {
         console.warn("dictation:onstop Reloop no transcribió el audio (POST /api/dictate)", transcribeError);
+        if (cancelled()) return;
         current.notify(DICTATION_MESSAGES.transcribeFailed);
       }
-      finish();
+      finish(!!text);
     };
     activeRecorder.start(RECORDING_SLICE_MS);
   };
@@ -224,14 +285,17 @@ export function createDictation(options: DictationOptions): Dictation {
     },
     toggle,
     stop,
+    cancel,
+    starting: () => !!session?.asking,
+    wrote: () => wroteText,
     setOptions: (next) => {
       current = next;
     },
   };
 }
 
-/** Holding ⌃ longer than this dictates while it is held; a shorter tap opens or closes the microphone. */
-export const CONTROL_HOLD_MS = 300;
+/** Holding ⌃ or the microphone button longer than this dictates while it is held; a shorter tap opens or closes it. */
+export const DICTATION_HOLD_MS = 300;
 
 /**
  * ⌃ Control alone: a tap opens or closes the microphone; holding it dictates while it is held. Used with another key
@@ -245,7 +309,6 @@ export function listenToControlKey(dictation: Dictation): () => void {
   let combined = false;
   let holdTimer = 0;
   let holding = false;
-  let stopWhenStarted = false;
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key === "Control") {
@@ -257,13 +320,8 @@ export function listenToControlKey(dictation: Dictation): () => void {
         holdTimer = window.setTimeout(() => {
           if (!pressedAt || combined) return;
           holding = true;
-          void dictation.toggle(true).then(() => {
-            if (stopWhenStarted) {
-              stopWhenStarted = false;
-              dictation.stop();
-            }
-          });
-        }, CONTROL_HOLD_MS);
+          void dictation.toggle(true);
+        }, DICTATION_HOLD_MS);
       return;
     }
     if (pressedAt) {
@@ -273,13 +331,12 @@ export function listenToControlKey(dictation: Dictation): () => void {
   };
   const onKeyUp = (event: KeyboardEvent): void => {
     if (event.key !== "Control") return;
-    const quick = Date.now() - pressedAt < CONTROL_HOLD_MS;
+    const quick = Date.now() - pressedAt < DICTATION_HOLD_MS;
     clearTimeout(holdTimer);
     pressedAt = 0;
     if (holding) {
       holding = false;
-      if (dictation.recording()) dictation.stop();
-      else stopWhenStarted = true;
+      dictation.stop();
       return;
     }
     if (quick && !combined) {
