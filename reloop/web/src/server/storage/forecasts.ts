@@ -179,6 +179,12 @@ async function foundBefore(env: Bindings, { script, version, reading }: Forecast
   return verdict?.observations.filter((observation) => (observation.opening ?? opening) === opening) ?? [];
 }
 
+/** When the file of the last forecast was first seen, if there had been another one before. */
+function cutSince(history: readonly Forecast[]): string | null {
+  const other = history.findIndex(({ file }) => file.etag !== history[0]!.file.etag);
+  return other < 0 ? null : history[other - 1]!.at;
+}
+
 /**
  * Where each phrase of the last forecast is heard in the file as it is now. It has no numbers: those belong to the
  * publication of this video, and another cut of the same script has its own.
@@ -194,13 +200,14 @@ export async function readMoments(env: Bindings, vid: string): Promise<VideoMome
   const stretches = tx?.segments ?? [];
   const seconds = meta?.duration ?? null;
   const transcript = stretches.length ? "done" : tx?.status === "working" ? "working" : "missing";
-  if (!last) return { forecast: null, moments: [], transcript, replaced: false, seconds };
+  if (!last) return { forecast: null, moments: [], transcript, replaced: false, cutSince: null, seconds };
   const { id, at, retrospective, hypothesis, script, opening } = last;
   return {
     forecast: { id, at, retrospective, hypothesis, script, opening },
     moments: momentsOf(last, await foundBefore(env, last), stretches),
     transcript,
     replaced: file?.etag !== last.file.etag,
+    cutSince: cutSince(history),
     seconds,
   };
 }

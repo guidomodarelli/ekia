@@ -52,6 +52,7 @@ const data: VideoMoments = {
   ],
   transcript: "done",
   replaced: false,
+  cutSince: null,
   seconds: 10,
 };
 const curve = [90, null, 80, null, null, null, null, null, null, 40];
@@ -67,8 +68,10 @@ afterEach(async () => {
   await server.stop();
 });
 
-async function open(measured?: (number | null)[]) {
-  const component = () => <AttentionMap vid={VID} {...(measured ? { curve: measured } : {})} origin="Instagram" />;
+async function open(measured?: (number | null)[], savedAt = "2026-12-21T15:00:00.000Z") {
+  const component = () => (
+    <AttentionMap vid={VID} {...(measured ? { curve: measured } : {})} origin="Instagram" savedAt={savedAt} />
+  );
   const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -121,7 +124,7 @@ it("opens a phrase with the keyboard, with its frame, what was expected and what
     `/raw/${VID}#t=6.00`,
   );
   expect(detail.getByRole("link", { name: "Probar otra apertura" }).getAttribute("href")).toContain(
-    "/preproduction#/g/20261229-100000",
+    "/preproduction#/g/20261229-100000/hooks",
   );
   expect(
     (await rowOf("Compará la hora.")).getAllByText(/Bajó 40 puntos/),
@@ -143,6 +146,17 @@ it("shows no measurement for a video without one or for another file", async () 
   await screen.findByText(/El archivo cambió después de la previsión/);
   expect(bands(), `ERROR: otro corte heredó la retención. ${guide}`).toEqual(["risk"]);
   expect(screen.queryByText(/Bajó 40 puntos/)).toBeNull();
+});
+
+it("does not lend the numbers of an earlier file to the one that replaced it", async () => {
+  routes[path] = { status: 200, body: { ...data, cutSince: "2026-12-22T15:00:00.000Z" } };
+  await open(curve);
+  await screen.findByText(/El archivo cambió después de guardar estos números/);
+  expect(bands(), `ERROR: un corte nuevo heredó la retención del anterior. ${guide}`).toEqual(["risk"]);
+  cleanup();
+  await open(curve, "2026-12-23T15:00:00.000Z");
+  await screen.findByRole("button", { name: "Compará la hora." });
+  expect(bands(), `ERROR: los números de este corte no se ven. ${guide}`).toEqual(["risk", "retention"]);
 });
 
 it("says that a forecast was written after the numbers, and what is missing", async () => {

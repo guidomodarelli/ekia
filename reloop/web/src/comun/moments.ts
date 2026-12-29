@@ -45,8 +45,14 @@ export interface VideoMoments {
   transcript: "done" | "working" | "missing";
   /** The file changed after the forecast: its numbers and its phrases may not be of the same cut. */
   replaced: boolean;
+  /** The first forecast of the file that is there now, when an earlier one was of another file. */
+  cutSince: string | null;
   seconds: number | null;
 }
+
+/** Whether numbers saved that day may be of another cut than the one whose phrases these are. */
+export const ofAnotherCut = ({ replaced, cutSince }: Pick<VideoMoments, "replaced" | "cutSince">, savedAt: string) =>
+  replaced || (cutSince !== null && savedAt < cutSince);
 
 /** Fewer matching words than this is another phrase that shares some. One of one or two words is only found whole. */
 const ENOUGH = 0.6;

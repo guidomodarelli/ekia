@@ -2,7 +2,13 @@
 /** Each phrase of the script at the second it is really heard, over the real server and a real bucket. */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { Forecast } from "../../web/src/comun/forecasts.ts";
-import { momentsOf, retentionAround, type Moment, type VideoMoments } from "../../web/src/comun/moments.ts";
+import {
+  momentsOf,
+  ofAnotherCut,
+  retentionAround,
+  type Moment,
+  type VideoMoments,
+} from "../../web/src/comun/moments.ts";
 import type { ScriptVerdicts } from "../../web/src/comun/script-verdicts.ts";
 import type { Script } from "../../web/src/server/storage/preproduction.ts";
 import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
@@ -249,6 +255,16 @@ it("reads the moments of each cut from its own voice and with what was known tha
     [false, "done"],
     [false, "done"],
   ]);
+  // a cut nobody published takes nothing from its brothers, and asking for it changes nothing in them
+  const values = { platform: "instagram", retentionBySecond: [90, null, null, null, 40] };
+  expect((await server.json("PUT", "/api/outcomes/" + long, { json: { revision: 0, values } }))[0]).toBe(200);
+  const unpublished = await addCut([said(HOOK, 0, 2), said(LINES[1]!, 3, 5)]);
+  expect(await momentsAt(unpublished)).toMatchObject({ forecast: null, moments: [] });
+  const [, numbers] = await server.json<{ history: object[] }>("GET", "/api/outcomes/" + unpublished);
+  expect(numbers.history, `ERROR: un corte inédito heredó números. ${guide}`).toEqual([]);
+  expect(await momentsAt(long), `ERROR: mirar otro corte cambió el publicado. ${guide}`).toEqual(cuts[0]);
+  const [, kept] = await server.json<{ history: object[] }>("GET", "/api/forecasts/" + long);
+  expect(kept.history, `ERROR: la previsión quedó repetida. ${guide}`).toHaveLength(1);
 });
 
 it("says that the forecast came afterwards when its numbers had been read before", async () => {
@@ -274,6 +290,17 @@ it("says what is missing instead of guessing", async () => {
   ]);
   await server.bucket.put(`v/${silent}`, "another cut");
   expect((await momentsAt(silent)).replaced, `ERROR: otro archivo pasa por el de la previsión. ${guide}`).toBe(true);
+  // another forecast is of the new file, and the numbers saved before it are not
+  const [, renewed] = await expected(silent, script);
+  const changed = await momentsAt(silent);
+  expect([changed.replaced, changed.cutSince]).toEqual([false, renewed.at]);
+  const [first] = (await server.json<{ history: Forecast[] }>("GET", "/api/forecasts/" + silent))[1].history.slice(1);
+  expect(ofAnotherCut(changed, first!.at), `ERROR: un corte hereda números de otro. ${guide}`).toBe(true);
+  expect(ofAnotherCut(changed, renewed.at)).toBe(false);
+  // one more of the same file does not move the day it changed
+  const again = { script: script.id, editado_base: script.editado, opening: 1, hypothesis: "Otra.", seen: false };
+  expect((await server.json("POST", "/api/forecasts/" + silent, { json: again }))[0]).toBe(200);
+  expect((await momentsAt(silent)).cutSince).toBe(renewed.at);
   const timed = await addVideo(server);
   const [, own] = await server.json<Script>("PUT", scriptPath, {
     json: { ...body(LINES[1]!), ritmo: 1, editado_base: script.editado },
