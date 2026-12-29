@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   chosenPicks,
   incomingChanges,
+  optionPicks,
   placedPicks,
   waitingPhrase,
   type IncomingChange,
@@ -229,4 +230,15 @@ describe("Sumar una propuesta a un texto que cambió", () => {
     const result = applyPicks(open, source, [{ list: "openings", from: 0, place: { before: 0 } }, ...picks]);
     expect(result.lists.openings!.map(({ text }) => text)).toEqual([WORDS.C, WORDS.B, WORDS.A]);
   });
+});
+
+it("keeps the explicit place of an extra opening when combining options", () => {
+  const original = textOf("openings", spelled("AB"));
+  const proposal = textOf("openings", spelled("BCA"));
+  const changes = incomingChanges(comparePieces(original, proposal), original, proposal, original);
+  const choices = Object.fromEntries(changes.map(({ key }) => [key, true]));
+  const waiting = changes.find((change) => !change.picks && change.waiting)!;
+  expect(optionPicks(original, proposal, choices, {})).toBeNull();
+  const picks = optionPicks(original, proposal, choices, { [waiting.key]: { before: 0 } })!;
+  expect(applyPicks(original, proposal, picks).lists.openings!.map(({ text }) => text)).toEqual(spelled("BCA"));
 });

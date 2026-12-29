@@ -256,9 +256,10 @@ export function optionPicks(
   original: DocumentPieces,
   proposal: DocumentPieces,
   choices: Readonly<Record<string, boolean>>,
-): Pick[] {
+  places: Readonly<Record<string, PiecePlace>>,
+): Pick[] | null {
   const changes = incomingChanges(comparePieces(original, proposal), original, proposal, original);
-  return chosenPicks(changes, (key) => choices[key] === true, {}) ?? [];
+  return chosenPicks(changes, (key) => choices[key] === true, places);
 }
 
 /** What to bring for the chosen changes, or null while one of them waits for a place. */
