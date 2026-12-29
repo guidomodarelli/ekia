@@ -139,6 +139,29 @@ describe("Nombre, estrella y notas de una versión", () => {
 });
 
 describe("Las versiones en números", () => {
+  it("conserva la lectura histórica al cambiar el ritmo de la versión actual", async () => {
+    const id = "20261229-390099";
+    const path = `scripts/${id}`;
+    const pace = "/api/preproduction/pace";
+    await save(id);
+    try {
+      expect((await reloop.json("PUT", pace, { json: { valor: 2.7 } }))[0]).toBe(200);
+      await read(id, { pace: 2.7, score: 7 });
+      const before = await figures(path, 1);
+      expect(before.reading?.score, `ERROR: la lectura histórica cambió de versión. ${guide}`).toBe(7);
+      expect((await reloop.json("PUT", pace, { json: { valor: 3.1 } }))[0]).toBe(200);
+      const after = await figures(path, 1);
+      expect(after.seconds, `ERROR: la lectura histórica cambió de versión. ${guide}`).toBeCloseTo(before.words / 3.1);
+      expect(
+        (await figures(path, "now")).reading,
+        `ERROR: la lectura histórica cambió de versión. ${guide}`,
+      ).toBeNull();
+      expect(after.reading, `ERROR: la lectura histórica cambió de versión. ${guide}`).toEqual(before.reading);
+    } finally {
+      await reloop.json("DELETE", pace);
+    }
+  });
+
   it("cuenta cada una sobre su texto, con el mismo ritmo", async () => {
     const id = "20261229-310000";
     await save(id);
