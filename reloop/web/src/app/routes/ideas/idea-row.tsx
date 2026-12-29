@@ -22,6 +22,7 @@ import { SelectField } from "../../../ui/fields.tsx";
 import { Markdown } from "../../../ui/markdown.tsx";
 import type { Idea, IdeaDraft, IdeaStatus } from "../../api/queries/ideas.ts";
 import type { ScriptSummary } from "../../api/queries/scripts.ts";
+import { CHAT_FIELD_ATTRIBUTE } from "../../document-chat/selection-place.ts";
 import { plainTextOf } from "../preproduction/script-text.ts";
 import { IdeaFields, draftOf, fieldsOf, type IdeaFieldsValue } from "./idea-fields.tsx";
 import { IdeaMergeNotes, IdeaRelationLines } from "./idea-relations.tsx";
@@ -109,6 +110,7 @@ export function IdeaRow({
             ) : (
               <h2
                 id={titleId}
+                {...{ [CHAT_FIELD_ATTRIBUTE]: "title" }}
                 className="min-w-0 flex-1 basis-[16rem] text-[17px] leading-snug font-medium [overflow-wrap:anywhere]"
               >
                 {idea.title}
@@ -212,7 +214,7 @@ function IdeaBody({ body }: { body: string }) {
   const { preview, truncated } = bodyPreview(body);
   return (
     <div className="mt-2">
-      <div id={detailId}>
+      <div id={detailId} {...{ [CHAT_FIELD_ATTRIBUTE]: "body" }}>
         <Markdown className="text-[15px] leading-[1.6] text-foreground/85">
           {expanded || !truncated ? body : preview}
         </Markdown>
