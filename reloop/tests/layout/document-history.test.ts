@@ -111,9 +111,12 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
         expect(await line.innerText()).toBe("Abrí las dos y escribí esto a mano.");
         await expect.poll(() => opener.evaluate((button) => button === document.activeElement)).toBe(true);
 
-        // a phrase of V4 over the text of now
+        // a phrase of V4 over the text of now, after looking at the whole V4
         await page.keyboard.press("Enter");
         await comparePair(page, "4", "6");
+        await dialog.getByRole("button", { name: "Recuperar V4 entera" }).press("Enter");
+        await dialog.getByRole("button", { name: "Guardar como V10" }).waitFor();
+        await dialog.getByRole("button", { name: "Volver" }).press("Enter");
         await dialog
           .getByRole("listitem")
           .filter({ hasText: "Compará la hora de cada una." })
@@ -121,6 +124,8 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
           .press("Enter");
         // the text around it changed, so the person says where it goes
         await dialog.getByText("Elegí dónde va esta frase").waitFor();
+        // without a place there is nothing to save: that preview was of the whole version
+        expect(await dialog.getByRole("button", { name: /^Guardar como V/ }).count(), `${issue}`).toBe(0);
         await dialog.getByLabel("¿Dónde va?").selectOption({ label: "En lugar de «Mirá quién la tocó.»" });
         await dialog.getByText("Todavía no se guardó nada.").waitFor();
         await dialog.getByRole("button", { name: "Guardar como V10" }).press("Enter");
@@ -177,9 +182,16 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
       await page.goto(`${app.url}/preproduction#/g/${id}`);
       const second = page.getByRole("textbox", { name: "Línea 2", exact: true });
       await second.fill("Mirá la hora de cada archivo.");
+      // the text it was written from does not arrive at first: trying again brings it
+      const base = `**/api/history/scripts/${id}/1`;
+      await page.route(base, (route) => route.abort());
       await page.getByRole("button", { name: /^Versiones, V1/ }).press("Enter");
       const dialog = dialogOf(page);
       await dialog.getByRole("button", { name: /^Propuesta sobre V1/ }).press("Enter");
+      const again = dialog.getByRole("button", { name: "Probar de nuevo" });
+      await again.waitFor();
+      await page.unroute(base);
+      await again.press("Enter");
       await dialog.getByText("Cambiaste el texto después de esta propuesta.").waitFor();
       const mine = dialog.getByRole("listitem").filter({ hasText: "Ahora dice:" });
       await mine.getByText("Mirá la hora de cada archivo.").waitFor();

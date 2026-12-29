@@ -246,8 +246,8 @@ export function picksFor(
 }
 
 /**
- * Where a passage that a proposal adds goes in the open document: between the phrases it was written between, when they
- * are still next to each other.
+ * Where a passage that a proposal adds goes in the open document: right after the phrase it follows, when nothing was
+ * written between its two neighbours. What the proposal moves somewhere else does not count.
  *
  * @param passages the changes of the proposal over the text it started from.
  * @returns null when that part of the document changed and only a person can tell.
@@ -266,9 +266,10 @@ export function placeOfAddition(
   const next = passages.slice(position + 1).find(anchor);
   const start = previous ? partner.get(previous.from!) : -1;
   const end = next ? partner.get(next.from!) : current.length;
-  return start !== undefined && end === start + 1 && (end > 0 || !CHOSEN_FIRST.has(list) || !current.length)
-    ? { before: end }
-    : null;
+  if (start === undefined || end === undefined || end <= start) return null;
+  const leaving = new Set(passages.filter(({ kind }) => kind === "moved").map(({ from }) => partner.get(from!)));
+  for (let index = start + 1; index < end; index++) if (!leaving.has(index)) return null;
+  return start < 0 && CHOSEN_FIRST.has(list) && current.length ? null : { before: start + 1 };
 }
 
 /** What takes out of the open document a passage that a proposal removes. Empty when it is not there any more. */

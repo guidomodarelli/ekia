@@ -620,6 +620,7 @@ function Proposal({
         error={candidate.error ?? base.error ?? open.error}
         retry={() => {
           void candidate.refetch();
+          if (candidate.data) void base.refetch();
           open.retry();
         }}
       />
@@ -694,7 +695,9 @@ function RecoveryPreview({
   const cannotCombine = preview.error instanceof ApiError && preview.error.status === 400;
 
   const current = open.content && readablePieces(target.kind, open.content);
-  const result = preview.data && readablePieces(target.kind, preview.data.content);
+  // without a place there is nothing to save: what is cached is the preview of the whole version
+  const shown = picks !== null || !pending ? preview.data : undefined;
+  const result = shown && readablePieces(target.kind, shown.content);
   const diff = current && result ? comparePieces(current, result) : null;
   return (
     <>
@@ -748,9 +751,9 @@ function RecoveryPreview({
             {history.draft ? ` Lo que tenés ahora queda como V${nextNumber(history) - 1}.` : null}
             {approved ? " Si cambian las palabras, el guion vuelve a «En revisión»." : null}
           </p>
-          {preview.data?.lost.length ? (
+          {shown?.lost.length ? (
             <Notice tone="warning" title="Hay algo que ya no se puede recuperar.">
-              Queda afuera: {preview.data.lost.join(". ")}.
+              Queda afuera: {shown.lost.join(". ")}.
             </Notice>
           ) : null}
           <VersionComparison

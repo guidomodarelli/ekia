@@ -99,6 +99,27 @@ describe("Sumar una propuesta a un texto que cambió", () => {
   );
 
   it.each(["lines", "openings", "body"] as const)(
+    "sumar todo deja la propuesta aunque agregue, saque y cambie el orden a la vez (%s)",
+    (list) => {
+      const news = ["Preguntá quién la usa hoy.", "Fijate la fecha."];
+      const waiting: string[] = [];
+      for (const order of permutations("ABCD").flatMap((one) => [one, one.slice(0, 3), one.slice(0, 2)]))
+        for (let first = 0; first <= order.length; first++)
+          for (let second = first; second <= order.length; second++) {
+            const proposal = spelled(order);
+            proposal.splice(second, 0, news[1]!);
+            proposal.splice(first, 0, news[0]!);
+            const { all, byDefault } = review(list, spelled("ABCD"), proposal, spelled("ABCD"));
+            // an alternative that follows no phrase of the text asks for its place instead of guessing
+            if (!all) waiting.push(order);
+            expect({ proposal, all: all ?? proposal }).toEqual({ proposal, all: proposal });
+            expect(byDefault).not.toBeNull();
+          }
+      expect(waiting.length > 0).toBe(list === "openings");
+    },
+  );
+
+  it.each(["lines", "openings", "body"] as const)(
     "lo que viene elegido nunca pierde lo escrito a mano (%s)",
     (list) => {
       const mine = "Esto lo escribí yo recién.";

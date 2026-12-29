@@ -107,9 +107,14 @@ function move(texts: Texts, change: PassageChange, to: number, index: number): O
   const waiting = { list, from: to, leaves: index };
   const previous = passages
     .slice(0, passages.indexOf(change))
-    .filter(({ kind, from }) => kind !== "moved" && kind !== "removed" && from !== null)
+    // a phrase that leaves still marks its place, as it does for the additions
+    .filter(
+      ({ kind, from }) =>
+        from !== null && kind !== "moved" && (kind !== "removed" || indexIn(list, before, open, from) !== undefined),
+    )
     .at(-1);
-  const start = previous ? indexIn(list, before, open, previous.from!) : -1;
+  const becomesChosen = CHOSEN_FIRST.has(list) && to === 0;
+  const start = previous && !becomesChosen ? indexIn(list, before, open, previous.from!) : -1;
   if (start === undefined) return { picks: null, waiting };
   const goes: Pick = { list, from: to, place: { before: start + 1 } };
   if (CHOSEN_FIRST.has(list) && index === 0) {
