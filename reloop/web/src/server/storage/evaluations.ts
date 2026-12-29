@@ -14,11 +14,12 @@ import {
   type OtherCut,
   type SavedExperiment,
 } from "../../comun/evaluations.ts";
+import { ofAnotherCut } from "../../comun/moments.ts";
 import type { Forecast } from "../../comun/forecasts.ts";
 import { firstSavedAt, type Outcome } from "../../comun/outcomes.ts";
 import type { Bindings } from "../env.ts";
 import { fail } from "../http.ts";
-import { cutsOf, readForecasts, readMoments } from "./forecasts.ts";
+import { cutsOf, readForecasts, readMoments, REPLACES_ANOTHER } from "./forecasts.ts";
 import { readResults } from "./outcomes.ts";
 import type { Script } from "./preproduction.ts";
 import { readReference } from "./references.ts";
@@ -35,15 +36,30 @@ async function otherCutsOf(env: Bindings, vid: string, forecast: Forecast, value
   const cuts = (await cutsOf(env, script)).filter((cut) => cut.vid !== vid);
   const compared = await Promise.all(
     cuts.map(async (cut): Promise<OtherCut[]> => {
-      const [[measured], { history }] = await Promise.all([readResults(env, cut.vid), readForecasts(env, cut.vid)]);
+      const [results, { history }, file] = await Promise.all([
+        readResults(env, cut.vid),
+        readForecasts(env, cut.vid),
+        env.VIDEOS.head(`v/${cut.vid}`),
+      ]);
+      const [measured] = results;
       const [other] = history;
       // one that nobody measured has nothing to compare: it does not take the numbers of this one
-      if (!measured || !other) return [];
-      const changed = changesBetween(
+      if (!measured || !other || !file) return [];
+      if (
+        ofAnotherCut(
+          {
+            replaced: other.file.etag !== file.etag,
+            cutSince: file.customMetadata?.[REPLACES_ANOTHER] ? file.uploaded.toISOString() : null,
+          },
+          { savedAt: firstSavedAt(results, measured), capturedAt: measured.values.capturedAt },
+        )
+      )
+        return [];
+      const comparison = changesBetween(
         { values, seconds: forecast.file.seconds, forecast },
         { values: measured.values, seconds: other.file.seconds, forecast: other },
       );
-      return [{ vid: cut.vid, title: cut.title, changed }];
+      return [{ vid: cut.vid, title: cut.title, ...comparison }];
     }),
   );
   return compared.flat();
@@ -65,11 +81,15 @@ async function evaluate(
   const prediction = history.find((one) => !one.retrospective && one.file.etag === file?.etag) ?? null;
   // a risk told once the numbers were known is not one that was foreseen
   const moments = await readMoments(env, vid, prediction?.id);
-  const otherCuts = forecast ? await otherCutsOf(env, vid, forecast, measurement.values) : [];
+  const savedAt = firstSavedAt(results, measurement);
+  const otherCuts =
+    forecast && !ofAnotherCut(moments, { savedAt, capturedAt: measurement.values.capturedAt })
+      ? await otherCutsOf(env, vid, forecast, measurement.values)
+      : [];
   return {
     evaluation: evaluationOf({
       measurement,
-      firstSavedAt: firstSavedAt(results, measurement),
+      firstSavedAt: savedAt,
       reference,
       prediction,
       moments,

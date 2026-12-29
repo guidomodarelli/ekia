@@ -7,6 +7,9 @@ import {
   basedMetrics,
   bases,
   daysLive,
+  commentNames,
+  commentKinds,
+  contextFields,
   distributions,
   firstSavedAt,
   metrics,
@@ -63,6 +66,22 @@ function measurement(values: Outcome, key: Metric) {
   const reason = values.unavailable?.[key];
   if (reason) return missingReasons[reason];
   const text = show(values[key], "Sin dato");
+  if (key === "comments" && values.comments) {
+    const { commentBreakdown } = values;
+    if (!commentBreakdown) return text + " sin clasificar";
+    const parts = commentNames.flatMap((kind) => {
+      const count = commentBreakdown[kind];
+      return count === undefined ? [] : [`${commentKinds[kind]}: ${show(count)}`];
+    });
+    const unknown = values.comments - (commentBreakdown.spontaneous ?? 0) - (commentBreakdown.prompted ?? 0);
+    if (unknown) parts.push(show(unknown) + " sin clasificar");
+    return (
+      <>
+        {text}
+        <div className="text-xs font-normal text-muted-foreground">{parts.join(" · ")}</div>
+      </>
+    );
+  }
   const based = values[key] === undefined ? undefined : basedMetrics.find((name) => name === key);
   if (based) {
     const base = values.bases?.[based];
@@ -138,11 +157,14 @@ function Measurements({ values, peer }: { values: Outcome; peer: Results["compar
   });
   const length = Math.max(values.retentionBySecond?.length ?? 0, peer?.values.retentionBySecond?.length ?? 0);
   const context = contextOf(values);
+  const factors = (["publishedTime", "firstFrame", "audience", "campaign"] as const).filter(
+    (key) => peer || ((key === "publishedTime" || key === "firstFrame") && values[key]),
+  );
   return (
     <>
       {context ? <p className="text-sm text-muted-foreground wrap-anywhere">{context}</p> : null}
       <Origin values={values} />
-      <table className="mt-4 w-full table-fixed text-right text-sm tabular-nums">
+      <table className="mt-4 w-full table-fixed text-right text-sm tabular-nums [&_tr>*+*]:pl-2">
         <thead>
           <tr className="text-muted-foreground">
             <th scope="col" className="w-2/5 text-left">
@@ -156,6 +178,19 @@ function Measurements({ values, peer }: { values: Outcome; peer: Results["compar
             ) : null}
           </tr>
         </thead>
+        {factors.length ? (
+          <tbody>
+            {factors.map((key) => (
+              <tr key={key} className="border-b align-top">
+                <th scope="row" className="py-2 text-left font-normal wrap-anywhere">
+                  {contextFields[key]}
+                </th>
+                <td className="py-2 wrap-anywhere">{values[key] ?? "Sin dato"}</td>
+                {peer ? <td className="py-2 wrap-anywhere">{peer.values[key] ?? "Sin dato"}</td> : null}
+              </tr>
+            ))}
+          </tbody>
+        ) : null}
         {groups.map(({ title, rows }) => (
           <tbody key={title}>
             {groups.length > 1 ? (

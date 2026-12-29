@@ -203,13 +203,13 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         return body["vid"]
 
-    def new_video_with_file(self, title):
+    def new_video_with_file(self, title, content=b"not really a video"):
         """A video with an uploaded file (a few bytes), so it shows in the library (`/api/videos` lists `v/`)."""
         vid = self.new_video(title)
         status, opened = self.server.request("POST", f"/api/upload/open?vid={vid}&type=video/mp4")
         self.assertEqual(status, 200, opened)
         request = urllib.request.Request(f"http://127.0.0.1:{self.server.port}/api/upload/part?vid={vid}"
-                                         f"&uploadId={opened['uploadId']}&n=1", data=b"not really a video", method="PUT")
+                                         f"&uploadId={opened['uploadId']}&n=1", data=content, method="PUT")
         with urllib.request.urlopen(request, timeout=30) as response:
             part = json.loads(response.read())
         status, body = self.server.request("POST", "/api/upload/finish", {"vid": vid, "uploadId": opened["uploadId"], "parts": [part]})
@@ -1395,6 +1395,56 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual((row["id"], row["opening"]["number"], row["opening"]["emotion"]), (vid, 2, "sorpresa"), reason)
         self.assertNotIn("Otra apertura", learned.stdout, reason)
 
+    def test_favorite_and_restored_cuts_keep_separate_publications(self):
+        reason = ("ERROR: se mezclaron resultados de dos cortes. POR QUÉ: marcar una favorita o restaurar texto "
+                  "no publica un video. CÓMO: revisá forecasts, outcomes y evaluations en server/storage.")
+        script_id = "20261229-115230"
+        path = f"/api/preproduction/scripts/{script_id}"
+        history = f"/api/history/scripts/{script_id}"
+        videos = []
+
+        def cut(title, text):
+            vid = self.new_video_with_file(title, title.encode())
+            videos.append(vid)
+            self.server.request("PATCH", f"/api/meta/{vid}", {"tx": {"segments": [{"s": 0, "e": 2, "t": text}]}})
+            result = run_reloop(self, "forecast", vid, "--script-id", script_id, "--opening", "1",
+                                "--hypothesis", "Esperan ver el segundo archivo.", "--seen", "no")
+            self.assertEqual(result.returncode, 0, reason + result.stderr)
+            return json.loads(result.stdout)["revision"]
+
+        def save(text):
+            data = {"titulo": "Dos archivos", "ganchos": [{"dice": text}], "partes": [{"texto": "Mirá la fecha."}]}
+            status, _ = self.server.request("PUT", path, data)
+            self.assertEqual(status, 200, reason)
+
+        first = "Abrí la carpeta."
+        other = "¿Cuál es el correcto?"
+        save(first)
+        self.assertEqual(cut("Original", first), 1, reason)
+        original = {"publication": "original", "views": 314159, "initialRetention": 72, "inquiries": 4}
+        self.assertEqual(self.server.request("PUT", f"/api/outcomes/{videos[0]}",
+                                             {"revision": 0, "values": original})[0], 200, reason)
+        save(other)
+        self.assertEqual(cut("Favorita sin publicar", other), 2, reason)
+        status, mark = self.server.request("PUT", history + "/2/mark", {"favorite": True})
+        self.assertEqual((status, mark.get("favorite")), (200, True), reason)
+        expected = self.server.request("GET", history)[1]["version"]
+        restore = {"request": "abcdef135000", "expected": expected, "source": {"revision": 1}}
+        for _ in range(2):
+            status, answer = self.server.request("POST", history + "/apply", restore)
+            self.assertEqual((status, answer.get("revision", {}).get("number")), (200, 3), reason)
+        self.assertEqual(cut("Otro montaje", first), 3, reason)
+        self.assertEqual(self.server.request("PUT", f"/api/outcomes/{videos[2]}",
+                                             {"revision": 0, "values": {"publication": "restaurada", "views": 11}})[0],
+                         200, reason)
+        for vid, values in zip(videos, ([original], [], [{"publication": "restaurada", "views": 11}])):
+            saved = self.server.request("GET", f"/api/outcomes/{vid}")[1]["history"]
+            self.assertEqual([row["values"] for row in saved], values, reason)
+        self.assertIsNone(self.server.request("GET", f"/api/evaluations/{videos[1]}")[1]["evaluation"], reason)
+        report = json.loads(run_reloop(self, "evaluate", videos[0]).stdout)["evaluation"]
+        self.assertEqual([row["vid"] for row in report["otherCuts"]], [videos[2]], reason)
+        self.assertEqual(len(self.server.request("GET", history)[1]["revisions"]), 3, reason)
+
     def test_what_was_expected_of_a_cut_is_kept_before_its_numbers(self):
         """The command and the page share one record, and only the server says whether the numbers were known."""
         script_id = "20261229-110000"
@@ -1405,7 +1455,10 @@ class ReloopPromisesTests(unittest.TestCase):
         reason = ("ERROR: la previsión no quedó con su versión. POR QUÉ: sin ella no se sabe qué se esperaba de lo que se publicó. "
                   "CÓMO: revisá forecast en tools/reloop.py y server/storage/forecasts.ts.")
         first = run_reloop(self, "forecast", vid, "--script-id", script_id, "--hypothesis", "Siguen hasta el orden.",
-                           "--risk", "Es larga", "--quote", "Ordená los mensajes.", "--seen", "no")
+                           "--risk", "Es larga", "--quote", "Ordená los mensajes.", "--seen", "no",
+                           "--planned-first-frame", "Cinco audios", "--audience", "Docentes", "--mechanism", "Pregunta",
+                           "--promise", "Ahorrar tiempo", "--demonstration", "Dos ventanas", "--narrative", "Problema y solución",
+                           "--judgment", "Vale la pena")
         self.assertEqual(first.returncode, 0, reason + first.stderr)
         kept = json.loads(first.stdout)
         self.assertEqual((kept["opening"], kept["heard"], kept["retrospective"]), (2, 2, False), reason)
@@ -1417,6 +1470,10 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertEqual([(item["hypothesis"], item["retrospective"]) for item in shown["history"]],
                          [("Se entiende.", True), ("Siguen hasta el orden.", False)], reason)
         self.assertEqual(shown["history"][1]["risk"], {"reason": "Es larga", "quote": "Ordená los mensajes."}, reason)
+        notes = {"plannedFirstFrame": "Cinco audios", "audience": "Docentes", "mechanism": "Pregunta",
+                 "promise": "Ahorrar tiempo", "demonstration": "Dos ventanas", "narrative": "Problema y solución",
+                 "judgment": "Vale la pena"}
+        self.assertEqual({key: shown["history"][1][key] for key in notes}, notes, reason)
         self.assertNotIn("40", json.dumps(shown["history"][0]["hypothesis"]))
         for wrong in (["--hypothesis", "Sin guion"], ["--script-id", script_id, "--hypothesis", "A", "--quote", "frase sola"],
                       ["--script-id", script_id, "--hypothesis", "A", "--opening", "7"]):

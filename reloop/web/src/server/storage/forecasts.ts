@@ -4,7 +4,9 @@ import { forOpening } from "../../comun/script-interest.ts";
  * Nothing here is replaced. The server, and not who writes, says whether the numbers were already known.
  */
 import {
+  forecastFields,
   forecastLimits,
+  type ForecastNotes,
   heardOpening,
   type Forecast,
   type ForecastRisk,
@@ -104,6 +106,11 @@ export async function saveForecast(
     "Contá qué esperás que pase con este video.",
   );
   const risk = riskOf(sent.risk);
+  const notes: ForecastNotes = {};
+  for (const { key, label } of forecastFields) {
+    if (sent[key] !== undefined)
+      notes[key] = textOf(sent[key], forecastLimits.detail, label, `${label} necesita un texto.`);
+  }
   const { seen } = sent;
   if (seen !== undefined && typeof seen !== "boolean") return fail(400, "Indicá si ya viste los números.");
   if (!Number.isFinite(sent.editado_base)) return fail(400, "Falta la versión guardada del guion.");
@@ -128,6 +135,7 @@ export async function saveForecast(
   if (!version)
     return fail(400, "No pude reconocer qué apertura del guion lleva este video. Elegila antes de guardar.");
   const hook = hooks[version.opening - 1]!;
+  if (!notes.mechanism && hook.angulo) notes.mechanism = hook.angulo;
   const cut: Omit<ForecastVersion, "revision"> = {
     script: script.id,
     opening: version.opening,
@@ -141,11 +149,12 @@ export async function saveForecast(
     intent: script.intencion ?? "",
     format: script.forma ?? "",
     request: script.pedido?.tipo ?? "",
+    ...(script.pedido?.tipo === "comenta" && script.pedido.palabra ? { keyword: script.pedido.palabra } : {}),
+    ...(script.pedido?.tipo === "comenta" && script.pedido.que ? { offer: script.pedido.que } : {}),
     planned: script.segundos,
   };
   const history = object ? await object.json<Forecast[]>() : [];
-  const { script: from, version: said, opening } = cut;
-  const idAt = (place: number) => contentId({ place, hypothesis, risk, from, said, opening, heard, file: file.etag });
+  const idAt = (place: number) => contentId({ place, hypothesis, risk, cut, notes, heard, file: file.etag });
   const [last] = history;
   if (last && last.id === (await idAt(history.length - 1))) return last;
   if (!known && seen === undefined) return fail(400, "Indicá si ya viste los números de este video.");
@@ -156,6 +165,7 @@ export async function saveForecast(
     at,
     retrospective: known || seen === true,
     ...cut,
+    ...notes,
     pace,
     revision: await confirmed(),
     hypothesis,

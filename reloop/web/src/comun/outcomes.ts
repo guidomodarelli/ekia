@@ -6,6 +6,7 @@
 import { tooLong } from "./length-limits.ts";
 export const metrics = {
   views: "Reproducciones",
+  replays: "Repeticiones",
   likes: "Me gusta",
   comments: "Comentarios",
   saves: "Guardados",
@@ -24,7 +25,7 @@ export const metrics = {
 } as const;
 /** What each number is a sign of. A video with few views can still bring customers, and one that is saved a lot, none. */
 export const metricGroups = {
-  "Alcance y atención": ["views", "reach", "averageSeconds", "initialRetention", "completion"],
+  "Alcance y atención": ["views", "replays", "reach", "averageSeconds", "initialRetention", "completion"],
   Interacción: ["likes", "comments", "saves", "shares"],
   Visitas: ["profileVisits", "follows", "ctr"],
   "Acciones comerciales": ["inquiries", "conversions", "conversion", "costPerCustomer"],
@@ -48,6 +49,8 @@ export const publicationFields = {
   account: "Cuenta",
   publication: "Enlace o identificador",
   publishedAt: "Publicado el",
+  publishedTime: "Hora de publicación (hora de la cuenta)",
+  firstFrame: "Primera imagen del video",
 } as const;
 export type PublicationField = keyof typeof publicationFields;
 export const publicationNames = Object.keys(publicationFields) as PublicationField[];
@@ -104,6 +107,13 @@ export const percentages: readonly Metric[] = ["initialRetention", "completion",
 /** The percentages whose base has to be told. Retention and completion are always over the views. */
 export const basedMetrics = ["ctr", "conversion"] as const satisfies readonly Metric[];
 export type BasedMetric = (typeof basedMetrics)[number];
+/** Counts within the reported total. A missing category is unknown, never the complement of the other. */
+export type CommentKind = "spontaneous" | "prompted";
+export const commentKinds: Record<CommentKind, string> = {
+  spontaneous: "Comentarios espontáneos",
+  prompted: "Respuestas a una consigna",
+};
+export const commentNames = Object.keys(commentKinds) as CommentKind[];
 export type Outcome = Partial<Record<Exclude<ContextField, "platform" | "source" | "distribution">, string>> &
   Partial<Record<Metric, number>> & {
     platform?: keyof typeof platforms;
@@ -112,6 +122,7 @@ export type Outcome = Partial<Record<Exclude<ContextField, "platform" | "source"
     bases?: Partial<Record<BasedMetric, Base>>;
     unavailable?: Partial<Record<Metric, MissingReason>>;
     origins?: Partial<Record<OriginMetric, Origin>>;
+    commentBreakdown?: Partial<Record<CommentKind, number>>;
     currency?: string;
     retentionBySecond?: (number | null)[];
   };
@@ -203,6 +214,24 @@ export function attributedTo(data: Outcome, metric: OriginMetric): number | unde
   return data[metric] ? data.origins?.[metric]?.count : data[metric];
 }
 
+function problemOfComments({ comments, commentBreakdown }: Outcome): string | null {
+  if (commentBreakdown === undefined) return null;
+  if (comments === undefined) return "Anotá el total de comentarios antes de clasificarlos.";
+  if (
+    !commentBreakdown ||
+    typeof commentBreakdown !== "object" ||
+    Array.isArray(commentBreakdown) ||
+    !Object.keys(commentBreakdown).length ||
+    Object.entries(commentBreakdown).some(
+      ([key, count]) => !isIn(commentKinds, key) || !Number.isSafeInteger(count) || count < 0,
+    )
+  )
+    return "Revisá los comentarios. Usá cantidades enteras y no negativas.";
+  if ((commentBreakdown.spontaneous ?? 0) + (commentBreakdown.prompted ?? 0) > comments)
+    return "Los comentarios clasificados superan el total. Contá cada comentario una sola vez.";
+  return null;
+}
+
 /** Use the same limits before sending a form and before committing an API write. */
 export function validateOutcome(value: unknown): string | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return "Revisá los datos de la medición.";
@@ -215,6 +244,7 @@ export function validateOutcome(value: unknown): string | null {
     "bases",
     "unavailable",
     "origins",
+    "commentBreakdown",
   ]);
   if (Object.keys(data).some((key) => !allowed.has(key))) return "Hay campos de medición desconocidos.";
   for (const key of contextNames) {
@@ -232,6 +262,8 @@ export function validateOutcome(value: unknown): string | null {
     return "Elegí la red, la distribución y de dónde salen los números entre las opciones.";
   for (const key of dayNames)
     if (data[key] && !validDay(data[key])) return "Revisá la fecha de «" + contextFields[key] + "».";
+  if (data.publishedTime !== undefined && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(data.publishedTime))
+    return "Revisá la hora de publicación. Usá HH:mm en el horario de la cuenta.";
   const { from, to, publishedAt, capturedAt } = data;
   if (from && to && to < from) return "Revisá el inicio y el fin del período.";
   if (capturedAt && [publishedAt, from, to].some((day) => day && day > capturedAt))
@@ -260,7 +292,7 @@ export function validateOutcome(value: unknown): string | null {
       curve.some((point) => point !== null && !percent(point)))
   )
     return "Revisá la retención. Usá hasta 3600 porcentajes entre 0 y 100 o un guion para un segundo sin dato.";
-  const problem = problemOfBases(data) ?? problemOfMissing(data) ?? problemOfOrigins(data);
+  const problem = problemOfBases(data) ?? problemOfMissing(data) ?? problemOfOrigins(data) ?? problemOfComments(data);
   if (problem) return problem;
   if (data.unavailable && Object.keys(data.unavailable).length) return null;
   if (!curve && !metricNames.some((key) => data[key] !== undefined)) return "Ingresá al menos un número.";
@@ -272,6 +304,7 @@ const windowNames = [
   "account",
   "publication",
   "publishedAt",
+  "publishedTime",
   "from",
   "to",
   "capturedAt",
@@ -348,8 +381,8 @@ export const publicationContext = [...publicationNames, "distribution", "campaig
  * names another network, account or link, what comes after it belongs to the other publication and does not go.
  */
 export function publicationOf(values: Outcome | undefined, read: Outcome = {}): Outcome {
-  const other = (["platform", "account", "publication"] as const).find(
-    (key) => values?.[key] && read[key] && !sameContext(key, values, read),
+  const other = (["platform", "account", "publication", "publishedAt", "publishedTime"] as const).find(
+    (key) => values?.[key] && read[key] !== undefined && !sameContext(key, values, read),
   );
   const kept = other ? publicationContext.slice(0, publicationContext.indexOf(other)) : publicationContext;
   return Object.fromEntries(kept.flatMap((key) => (values?.[key] === undefined ? [] : [[key, values[key]]])));
@@ -369,6 +402,7 @@ export function withReading(known: Outcome | undefined, read: Outcome): Outcome 
     if (read[key] !== undefined) delete unavailable[key];
     else if (read.unavailable?.[key]) delete joined[key];
   }
+  if (!read.commentBreakdown && joined.comments !== known.comments) delete joined.commentBreakdown;
   const told = { ...known.bases, ...read.bases };
   for (const key of basedMetrics) if (joined[key] === undefined) delete told[key];
   const origins = { ...known.origins, ...read.origins };

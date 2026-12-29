@@ -8,6 +8,8 @@ import { Collapsible } from "../../../ui/collapsible.tsx";
 import {
   basedMetrics,
   bases,
+  commentKinds,
+  commentNames,
   contextFields,
   contextNames,
   dayNames,
@@ -61,6 +63,12 @@ function readForm(form: HTMLFormElement, unavailable: Missing) {
   const values: Outcome = {};
   for (const key of contextNames) if (read(key)) Object.assign(values, { [key]: read(key) });
   for (const key of metricNames) if (read(key) && !unavailable[key]) values[key] = numberFrom(read(key));
+  if (values.comments) {
+    for (const kind of commentNames) {
+      const count = read("commentBreakdown." + kind);
+      if (count) values.commentBreakdown = { ...values.commentBreakdown, [kind]: numberFrom(count) };
+    }
+  }
   for (const key of basedMetrics)
     if (values[key] !== undefined && read("base." + key))
       values.bases = { ...values.bases, [key]: read("base." + key) as Base };
@@ -160,7 +168,12 @@ function MetricInput({ name, initial, hidden }: { name: Metric; initial: Outcome
   const outside = originMetrics.find((key) => key === name);
   const [some, setSome] = useState(!!initial?.[name]);
   return (
-    <div className={cn(hidden ? "hidden" : "grid min-w-0 gap-1.5", !hidden && outside && some && "col-span-2 gap-3")}>
+    <div
+      className={cn(
+        hidden ? "hidden" : "grid min-w-0 gap-1.5",
+        !hidden && (outside || name === "comments") && some && "col-span-2 gap-3",
+      )}
+    >
       <label className="grid min-w-0 gap-1.5">
         {metrics[name]}
         <TextInput
@@ -170,6 +183,23 @@ function MetricInput({ name, initial, hidden }: { name: Metric; initial: Outcome
           defaultValue={initial?.[name] === undefined ? undefined : outcomeDecimal(initial[name])}
         />
       </label>
+      {name === "comments" ? (
+        <div className={some ? "grid min-w-0 grid-cols-2 items-end gap-3" : "hidden"}>
+          {commentNames.map((kind) => (
+            <label key={kind} className="grid min-w-0 gap-1.5">
+              {commentKinds[kind]}
+              <TextInput
+                name={"commentBreakdown." + kind}
+                inputMode="numeric"
+                defaultValue={initial?.commentBreakdown?.[kind]}
+              />
+            </label>
+          ))}
+          <p className="col-span-2 text-xs text-muted-foreground">
+            Completá solo lo que sepas. El resto queda sin clasificar.
+          </p>
+        </div>
+      ) : null}
       {based ? (
         <SelectField
           className="w-full"
@@ -188,7 +218,7 @@ function ContextInputs({ names, initial }: { names: ContextField[]; initial: Out
   return (
     <div className="grid grid-cols-2 items-end gap-3">
       {names.map((key) => (
-        <label key={key} className="grid min-w-0 gap-1.5">
+        <label key={key} className={cn("grid min-w-0 gap-1.5", key === "firstFrame" && "col-span-2")}>
           {contextFields[key]}
           {lists[key] ? (
             <SelectField
@@ -200,7 +230,7 @@ function ContextInputs({ names, initial }: { names: ContextField[]; initial: Out
           ) : (
             <TextInput
               name={key}
-              type={dayNames.some((day) => day === key) ? "date" : "text"}
+              type={dayNames.some((day) => day === key) ? "date" : key === "publishedTime" ? "time" : "text"}
               defaultValue={initial?.[key]}
               className="min-w-0 w-full"
             />
@@ -256,7 +286,11 @@ function usePublicationInForm(inherited: Outcome | undefined) {
     });
     for (const { key, field } of fields) {
       // read again for each one: emptying the account changes what the link depends on
-      const written = Object.fromEntries(fields.map((item) => [item.key, item.field.value.trim()])) as Outcome;
+      const written = Object.fromEntries(
+        fields
+          .filter((item) => !emptied.current.has(item.key) || item.field.value)
+          .map((item) => [item.key, item.field.value.trim()]),
+      ) as Outcome;
       const belongs = publicationOf(inherited, written)[key] !== undefined;
       if (!belongs && inherited[key] && field.value === inherited[key] && !emptied.current.has(key)) {
         field.value = "";

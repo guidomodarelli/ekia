@@ -247,3 +247,41 @@ it("the script lists its videos and which one was published", async () => {
     `ERROR: el corte se compara con el texto anterior. ${guide}`,
   ).toBeTruthy();
 });
+
+it("conserva los detalles al plegarlos y volver a intentar un guardado", async () => {
+  const user = userEvent.setup();
+  const dialog = await openResults();
+  await user.click(await dialog.findByRole("button", { name: "Anotar qué esperás" }));
+  await dialog.findByRole("option", { name: "Gancho 2 · Hay dos iguales." });
+  await user.type(dialog.getByLabelText(/¿Qué esperás que pase/), "Siguen.");
+  const details = dialog.getByRole("button", { name: "Lectura previa del video" });
+  await user.click(details);
+  await user.type(dialog.getByLabelText("Público"), "Docentes");
+  await user.type(dialog.getByLabelText("Promesa"), "Ordenar archivos");
+  await user.click(details);
+  routes["POST " + path] = { status: 409, body: { error: "El guion cambió." } };
+  const save = dialog.getByRole("button", { name: "Guardar previsión" });
+  await user.click(save);
+  await dialog.findByText("El guion cambió.");
+  await user.click(details);
+  expect(dialog.getByLabelText("Público"), `ERROR: el reintento perdió el público. ${guide}`).toHaveProperty(
+    "value",
+    "Docentes",
+  );
+  routes["POST " + path] = ok(forecast);
+  await user.click(save);
+  await dialog.findByText(/^Previsión · anotada el/);
+  expect(
+    sent().map(({ json }) => json),
+    `ERROR: se perdieron los detalles o se enviaron campos vacíos. ${guide}`,
+  ).toEqual(
+    Array.from({ length: 2 }, () => ({
+      script: SCRIPT,
+      editado_base: 5,
+      hypothesis: "Siguen.",
+      seen: false,
+      audience: "Docentes",
+      promise: "Ordenar archivos",
+    })),
+  );
+});

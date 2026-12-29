@@ -122,6 +122,21 @@ function trashIds(body: Record<string, unknown>): string[] {
 export const preproductionRoutes = new Hono<ReloopEnv>()
   .use("/api/preproduction", onlyOnTheComputer, requireOwner)
   .use("/api/preproduction/*", onlyOnTheComputer, requireOwner)
+  // El lector independiente recibe solo lo necesario para identificar el guion y la apertura.
+  .get("/api/preproduction/forecast-options/:vid", async (c) => {
+    const vid = c.req.param("vid");
+    const scripts = await listDocuments<Script>(c.env, PRE_SCRIPTS);
+    return sendJson(
+      c,
+      scripts.sort(newestFirst).map((script) => ({
+        id: script.id,
+        titulo: script.titulo,
+        editado: script.editado,
+        recorded: scriptSummary(script).recording?.videoIds.includes(vid) ?? false,
+        openings: [script.ganchos[0], ...(script.variantes ?? [])].map(({ dice }) => dice),
+      })),
+    );
+  })
   .get("/api/preproduction", async (c) => {
     const [scripts, styles, pace] = await Promise.all([
       listDocuments<Script>(c.env, PRE_SCRIPTS),

@@ -7,7 +7,20 @@
  */
 import type { VerdictDecision } from "./script-verdicts.ts";
 
-export const forecastLimits = { hypothesis: 600, reason: 600, quote: 300 } as const;
+export const forecastLimits = { hypothesis: 600, detail: 600, reason: 600, quote: 300 } as const;
+
+/** Optional notes from the person evaluating this cut, separate from the script's independent verdict. */
+export const forecastFields = [
+  { key: "audience", label: "Público", hint: "¿A quién le sirve?" },
+  { key: "plannedFirstFrame", label: "Primer fotograma previsto", hint: "¿Qué se ve al empezar?" },
+  { key: "mechanism", label: "Mecanismo del gancho", hint: "¿Qué hace que alguien se quede?" },
+  { key: "promise", label: "Promesa", hint: "¿Qué espera conseguir?" },
+  { key: "demonstration", label: "Demostración", hint: "¿Cómo se comprueba lo prometido?" },
+  { key: "narrative", label: "Narrativa", hint: "¿Cómo avanza la historia?" },
+  { key: "judgment", label: "Valoración previa", hint: "¿Qué funciona y qué cambiarías?" },
+] as const;
+
+export type ForecastNotes = Partial<Record<(typeof forecastFields)[number]["key"], string>>;
 
 /** Where it may lose people: why, and the phrase when it is one. */
 export interface ForecastRisk {
@@ -35,11 +48,14 @@ export interface ForecastVersion {
   intent: string;
   format: string;
   request: string;
+  /** For a keyword request, the word to comment and what the viewer receives. */
+  keyword?: string;
+  offer?: string;
   /** How long it was meant to last, in seconds. 0 when nobody asked for a length. */
   planned: number;
 }
 
-export interface Forecast extends ForecastVersion {
+export interface Forecast extends ForecastVersion, ForecastNotes {
   /** The words per second its phrases were timed with. Measuring the voice again does not move what was estimated. */
   pace: number;
   id: string;
@@ -56,7 +72,7 @@ export interface Forecast extends ForecastVersion {
 }
 
 /** What the page or the kit sends. Without `opening`, it is the one heard in the video. */
-export interface ForecastRequest {
+export interface ForecastRequest extends ForecastNotes {
   script: string;
   editado_base: number;
   opening?: number;
