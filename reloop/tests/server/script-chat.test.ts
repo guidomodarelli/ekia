@@ -15,6 +15,10 @@ const ALREADY_ANSWERED = [
   { error: "Esa conversación ya está respondida o la persona canceló el pedido: no cambié nada. Mirá pending-chats." },
 ];
 
+const attribution =
+  "ERROR: se perdió o se mezcló el modelo solicitado. POR QUÉ: pertenece solo a la respuesta de esa corrida de Codex. " +
+  "CÓMO: revisá withReply en server/storage/document-chat.ts.";
+
 let reloop: TestServer;
 beforeAll(async () => {
   reloop = await startTestServer();
@@ -82,7 +86,14 @@ describe("the conversation about a script", () => {
 
   it("answers what Faro read, and what came in the middle keeps waiting", async () => {
     await say(FIRST, "aaaaaaaaaaab", "¿Y el cierre?");
-    const [, answered] = await post(FIRST, "/reply", { answers: "aaaaaaaaaaaa", message: "Sí, se entiende." });
+    const [, answered] = await post(FIRST, "/reply", {
+      answers: "aaaaaaaaaaaa",
+      message: "Sí, se entiende.",
+      requestedModel: "modelo-ajeno",
+      requestedEffort: "high",
+    });
+    expect(answered.messages.at(-1), `${attribution}`).not.toHaveProperty("requestedModel");
+    expect(answered.messages.at(-1), `${attribution}`).not.toHaveProperty("requestedEffort");
     expect(answered.messages.at(-1)).toMatchObject({ author: "claude", provider: "claude", answers: ["aaaaaaaaaaaa"] });
     expect(await pending()).toContain(FIRST);
     expect(await post(FIRST, "/reply", { answers: "aaaaaaaaaaaa", message: "De nuevo" })).toEqual(ALREADY_ANSWERED);
@@ -150,8 +161,17 @@ describe("the conversation about a script", () => {
     expect(moved!.waiting).toEqual(["f00000000001"]);
     // what already waits for the chosen one is not asked twice
     expect((await post(id, "/retry", { provider: "codex" }))[0]).toBe(409);
-    const [, answered] = await post(id, "/reply", { answers: moved!.answers, message: "De ChatGPT" });
-    expect(answered.messages.at(-1)).toMatchObject({ provider: "codex", answers: ["f00000000001"] });
+    const settings = { requestedModel: "modelo-de-prueba", requestedEffort: "medium" };
+    const [, answered] = await post(id, "/reply", { answers: moved!.answers, message: "De ChatGPT", ...settings });
+    expect(answered.messages.at(-1), `${attribution}`).toMatchObject({
+      provider: "codex",
+      answers: ["f00000000001"],
+      ...settings,
+    });
+    expect(
+      (await conversation(id)).filter((message) => message.requestedModel),
+      `${attribution}`,
+    ).toEqual([answered.messages.at(-1)]);
     expect(await chat()).toBeUndefined();
 
     // a message that joins what the other one is already answering: that answer did not read it

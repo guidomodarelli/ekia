@@ -19,7 +19,7 @@
 !/.gitignore
 !/.gitattributes
 !/.github/
-# Solo los roles de revisión del proyecto. Configuración y sesiones locales quedan afuera.
+# Roles y archivos administrados por Agent Ready. Configuración y sesiones locales quedan afuera.
 !/.codex/
 /.codex/*
 !/.codex/agents/
@@ -30,6 +30,20 @@
 !/.claude/agents/
 /.claude/agents/*
 !/.claude/agents/quality-reviewer.md
+!/.codex/agents/ui-critic.toml
+!/.codex/hooks.json
+!/.claude/agents/ui-critic.md
+!/.claude/settings.json
+!/.claude/rules/
+!/.claude/skills/
+!/.agents/
+/.agents/*
+!/.agents/agent-ready.json
+!/.agents/agent-ready.lock.json
+!/.agents/agents/
+!/.agents/rules/
+!/.agents/hooks/
+!/.agents/skills/
 !/README.md
 !/INSTALL.md
 !/.python-version
@@ -67,3 +81,14 @@ __pycache__/
 !/reloop/vite.config.ts
 !/reloop/vitest.config.ts
 !/reloop/wrangler.toml
+
+# BEGIN AGENT-READY MANAGED: common
+# Local state of agent-ready-setup on this machine, never versioned: the lock of a sync in
+# progress, the paths of the browser tools and the views Windows links without symlinks.
+.agents/.agent-ready-assets.lock/
+.agents/browser-tools.json
+.claude/.agent-ready-hard-link-views
+
+# The memory of Engram stays on the machine of the user: engram sync would write it here for Git.
+.engram/
+# END AGENT-READY MANAGED: common

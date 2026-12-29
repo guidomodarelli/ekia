@@ -20,6 +20,9 @@ const mixed =
 const covered =
   "ERROR: el chat quedó tapado o tapa lo que se edita. POR QUÉ: tiene que verse siempre, sobre el teclado, y dejar a la " +
   "vista la última línea. CÓMO: revisá app/document-chat/use-chat-dock.ts.";
+const crowded =
+  "ERROR: el chat ocupa más espacio del necesario. POR QUÉ: tiene que dejar visible el guion y su resumen. " +
+  "CÓMO: revisá la columna del chat y las acciones en app/document-chat/document-chat.tsx y components/dictated-box.tsx.";
 const resent =
   "ERROR: un mensaje se perdió, se repitió o fue a otro asistente. POR QUÉ: solo lo recibe el que la persona eligió. " +
   "CÓMO: revisá app/document-chat/document-chat.tsx y server/storage/document-chat.ts.";
@@ -41,9 +44,14 @@ const boxOf = (page: Page) => page.getByRole("textbox", { name: "Tu mensaje para
 const send = (page: Page) => chatOf(page).getByRole("button", { name: "Mandar" }).click();
 const scrollTop = (page: Page) => page.evaluate(() => Math.round(document.documentElement.scrollTop));
 
-async function addScript(page: Page, id: string, title: string): Promise<void> {
+async function addScript(page: Page, id: string, title: string, idea = ""): Promise<void> {
   const answer = await page.request.put(`${app.url}/api/preproduction/scripts/${id}`, {
-    data: { titulo: title, ganchos: [{ dice: `Gancho de ${title}.` }], partes: LINES.map((texto) => ({ texto })) },
+    data: {
+      titulo: title,
+      idea,
+      ganchos: [{ dice: `Gancho de ${title}.` }],
+      partes: LINES.map((texto) => ({ texto })),
+    },
     headers: { "x-reloop-author": "claude" },
   });
   expect(answer.status(), `${mixed}`).toBe(200);
@@ -118,15 +126,33 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
         await page.goto(`${app.url}/preproduction#/g/${first}`);
         await boxOf(page).fill("¿Se entiende el principio?");
         await send(page);
-        await chatOf(page).getByRole("button", { name: "Conversación (1)" }).click();
+        const chat = chatOf(page);
+        const cancel = chat.getByRole("button", { name: "Cancelar" });
+        await cancel.waitFor();
+        expect(await chat.getByRole("button", { name: "Mandar" }).count(), `${crowded}`).toBe(0);
+        expect(await bottomOf(cancel), `${crowded}`).toBe(await bottomOf(boxOf(page)));
+        await chat.getByRole("button", { name: "Conversación (1)" }).click();
         await page.request.post(`${app.url}/api/preproduction/scripts/${first}/chat/reply`, {
           data: { answers: (await scriptChat(page, first))[0]!.id, message: "Sí, se entiende." },
         });
         await chatOf(page).getByText("Sí, se entiende.").waitFor({ timeout: 15_000 });
 
+        await chat.getByRole("button", { name: "Plegar" }).press("Enter");
+        await boxOf(page).fill("Borrador del primero");
+        const minimize = chat.getByRole("button", { name: "Minimizar la última respuesta" });
+        const restore = chat.getByRole("button", { name: "Mostrar la última respuesta" });
+        const answer = chat.getByRole("group", { name: "Última respuesta de Faro" });
+        const height = (await chat.boundingBox())!.height;
+        await minimize.press("Enter");
+        expect(await answer.isVisible(), `${crowded}`).toBe(false);
+        expect((await chat.boundingBox())!.height, `${crowded}`).toBeLessThan(height);
+        expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Borrador del primero");
+        await restore.press("Space");
+        expect(await answer.getByText("Sí, se entiende.").isVisible(), `${mixed}`).toBe(true);
+        await chat.getByRole("button", { name: "Conversación (2)" }).click();
+
         await select(page.getByText(LINES[11]!, { exact: true }).first());
         await chatOf(page).getByText(`«${LINES[11]}»`).waitFor();
-        await boxOf(page).fill("Borrador del primero");
         // scrolls and lets the page hear it, which takes a frame
         await page.evaluate(
           () =>
@@ -156,7 +182,17 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
           expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Borrador del primero");
           await expect.poll(() => scrollTop(page), { message: mixed, timeout: 10_000 }).toBe(500);
         };
+        const path = `**/api/preproduction/scripts/${first}/chat`;
+        await page.route(path, (route) => route.fulfill({ status: 503, json: { error: "Sin conexión" } }));
         await open(first, "el primero");
+        await keepsFirst();
+        const alert = chat.getByRole("alert");
+        await expect
+          .poll(() => alert.innerText({ timeout: 1200 }), { message: mixed })
+          .toContain("La conversación puede estar desactualizada");
+        await page.unroute(path);
+        await alert.getByRole("button", { name: "Volver a intentar" }).press("Enter");
+        await alert.waitFor({ state: "hidden" });
         await keepsFirst();
         await page.reload();
         await keepsFirst();
@@ -350,9 +386,21 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
     try {
       const page = await browser.newPage({ viewport: COMPUTER });
       const id = `20261229-23${tag}000`;
-      await addScript(page, id, "con foco");
+      await addScript(page, id, "con foco", LINES.join("\n"));
       await page.goto(`${app.url}/preproduction#/g/${id}`);
       await boxOf(page).waitFor();
+      const summary = page.getByRole("complementary", { name: "Resumen del guion" });
+      const bounds = (await chatOf(page).boundingBox())!;
+      expect(bounds.x + bounds.width, `${crowded}`).toBeLessThanOrEqual((await summary.boundingBox())!.x);
+      const reuse = summary.getByRole("button", { name: "Escribir otro guion con esta idea" });
+      await page.keyboard.press("Tab");
+      await summary.evaluate((panel) => {
+        panel.scrollTop = panel.scrollHeight;
+      });
+      expect(await bottomOf(reuse), `${crowded}`).toBeGreaterThan(bounds.y);
+      const beforeFocus = await scrollTop(page);
+      await reuse.focus();
+      expect(await scrollTop(page), `${crowded}`).toBe(beforeFocus);
       await page.getByRole("textbox", { name: "Gancho", exact: true }).focus();
       const hidden: string[] = [];
       for (let step = 0; step < 60; step++) {
@@ -361,7 +409,9 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
           const chat = document.querySelector('[aria-label="Chat con Faro"]')!;
           const focused = document.activeElement!;
           if (chat.contains(focused) || !focused.closest("main")) return null;
-          return focused.getBoundingClientRect().top >= chat.getBoundingClientRect().top
+          const control = focused.getBoundingClientRect();
+          const dock = chat.getBoundingClientRect();
+          return control.top >= dock.top && control.left < dock.right && control.right > dock.left
             ? (focused.getAttribute("aria-label") ?? focused.textContent)
             : null;
         });
@@ -435,8 +485,11 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
         await expect.poll(() => target.isEnabled(), { message: resent }).toBe(true);
         await target.press("Enter");
       };
+      await boxOf(page).fill("Otro pedido");
+      expect(await chatOf(page).getByRole("button", { name: "Mandar" }).isEnabled(), `${resent}`).toBe(true);
       await press("Cancelar");
       await chatOf(page).getByText("Cancelaste este mensaje.").waitFor();
+      expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Otro pedido");
       await press("Pedírselo a ChatGPT (Codex)");
       await chatOf(page).getByRole("button", { name: "Cancelar" }).waitFor();
       expect(await scriptChat(page, id), `${resent}`).toHaveLength(1);
@@ -445,4 +498,56 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       await browser.close();
     }
   }, 90_000);
+
+  it("muestra el modelo pedido en la respuesta de Codex y aclara qué falta confirmar", async () => {
+    const browser = await engine.launch();
+    try {
+      const attribution =
+        "ERROR: Faro no distingue el modelo solicitado del efectivo. POR QUÉ: Codex no confirma cuál respondió. " +
+        "CÓMO: revisá Message en app/document-chat/document-chat.tsx.";
+      const page = await browser.newPage({ viewport: NARROW });
+      const id = `20261229-19${tag}000`;
+      await addScript(page, id, "modelo de la respuesta");
+      await choose(page, "codex");
+      const chatUrl = `${app.url}/api/preproduction/scripts/${id}/chat`;
+      const request = { id: "badecafe1234", text: "¿Se entiende?", provider: "codex" };
+      expect((await page.request.post(chatUrl, { data: request })).status(), `${resent}`).toBe(200);
+      const data = {
+        answers: request.id,
+        message: "Sí.",
+        requestedModel: "gpt-6.3-astra",
+        requestedEffort: "medium",
+      };
+      expect((await page.request.post(`${chatUrl}/reply`, { data })).status(), `${resent}`).toBe(200);
+
+      await page.goto(`${app.url}/preproduction#/g/${id}`);
+      const model = chatOf(page).getByRole("button", { name: "gpt-6.3-astra solicitado" });
+      await model.waitFor();
+      const title = chatOf(page).getByText("modelo de la respuesta", { exact: true });
+      const metadata = chatOf(page).getByText("Codex", { exact: true });
+      await expect.poll(() => metadata.isVisible(), { message: crowded }).toBe(true);
+      expect(await metadata.evaluate((element) => element.scrollWidth <= element.clientWidth), `${crowded}`).toBe(true);
+      const minimize = chatOf(page).getByRole("button", { name: "Minimizar la última respuesta" });
+      const detailsBox = (await metadata.boundingBox())!;
+      expect((await minimize.boundingBox())!.height, `${crowded}`).toBeGreaterThanOrEqual(40);
+      expect((await title.boundingBox())!.width, `${crowded}`).toBeGreaterThan(0);
+      expect(detailsBox.x + detailsBox.width, `${crowded}`).toBeLessThanOrEqual((await minimize.boundingBox())!.x);
+      await model.press("Enter");
+      const details = page.getByRole("dialog", { name: "Modelo solicitado" });
+      await details.waitFor();
+      expect(await details.innerText(), `${attribution}`).toContain("Esfuerzo solicitado: medium.");
+      expect(await details.innerText(), `${attribution}`).toContain("Codex no confirmó qué modelo respondió.");
+      expect(await chatOf(page).evaluate((chat) => chat.scrollWidth <= chat.clientWidth), `${crowded}`).toBe(true);
+      await page.keyboard.press("Escape");
+      await details.waitFor({ state: "hidden" });
+      await page.setViewportSize(COMPUTER);
+      await expect.poll(async () => (await title.boundingBox())?.width, { message: crowded }).toBeLessThanOrEqual(1);
+      await chatOf(page).getByRole("button", { name: "Conversación (2)" }).click();
+      expect(await model.count(), `${attribution}`).toBe(1);
+      await model.click();
+      await details.waitFor();
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
 });

@@ -48,7 +48,7 @@ import { SparklesIcon } from "./preproduction-icons.tsx";
 import { ReadingMode, type ReadingScript } from "./reading/reading-mode.tsx";
 import { hasLocalWorkspace } from "../../lib/device.ts";
 import { RelatedPieces } from "../production/related-pieces.tsx";
-import { ScriptActions } from "./script-actions.tsx";
+import { ScriptActions, ScriptVersions } from "./script-actions.tsx";
 import { isShortText } from "../../../server/storage/short-text.ts";
 import { CopyableText } from "./copyable-text.tsx";
 import { usePostDescription } from "./use-post-description.ts";
@@ -937,13 +937,46 @@ export function ScriptEditor({
     <section
       id={SCRIPT_SECTION_ID}
       aria-label="Guion abierto"
-      className="xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[auto_auto_1fr] xl:gap-x-10"
+      className="xl:grid xl:grid-cols-[minmax(0,1fr)_var(--summary-width)] xl:grid-rows-[auto_1fr] xl:gap-x-(--summary-gap)"
     >
-      <h1
-        className={cn("m-0 display-title text-3xl leading-[1.1] [overflow-wrap:anywhere] sm:text-4xl", KEY_WORDS)}
-        dangerouslySetInnerHTML={{ __html: scriptHtml(script.titulo) || "Tu guion" }}
-      />
+      <header className="flex flex-col items-start gap-3 xl:flex-row xl:justify-between xl:gap-5">
+        <h1
+          className={cn(
+            "m-0 min-w-0 display-title text-3xl leading-[1.1] [overflow-wrap:anywhere] sm:text-4xl",
+            KEY_WORDS,
+          )}
+          dangerouslySetInnerHTML={{ __html: scriptHtml(script.titulo) || "Tu guion" }}
+        />
+        <ScriptActions
+          spoken={!shortText}
+          recorded={recorded}
+          hasProject={projectId !== null}
+          online={online}
+          onRead={() => setAfterSave({ action: "read", failures: saving.current.failures })}
+          verifyingReading={afterSave?.action === "read"}
+          onRecord={() => setAfterSave({ action: "guide", failures: saving.current.failures })}
+          preparingRecording={afterSave !== null || shareResources.uploading}
+          onCopy={() => void copyScript()}
+          reviewing={reviewing}
+          changingStatus={changingStatus || moving}
+          onToggleReview={() => changeStatus(reviewing ? SCRIPT_STATE.ready : SCRIPT_STATE.review)}
+          onToggleRecorded={() => changeStatus(recorded ? SCRIPT_STATE.ready : SCRIPT_STATE.recorded)}
+          onAnotherVersion={() => askClaude(anotherVersionRequest(script.titulo))}
+          onScale={openScale}
+          onDelete={onDelete}
+          related={
+            hasLocalWorkspace() ? { resource: "script:" + script.id, open: () => setRelatedOpen(true) } : undefined
+          }
+        />
+      </header>
       <ScriptAside
+        versions={
+          <ScriptVersions
+            label={versionsLabel}
+            disabled={!online || changingStatus || moving || afterSave?.action === "versions"}
+            open={() => setAfterSave({ action: "versions", failures: saving.current.failures })}
+          />
+        }
         status={status}
         intencion={decisions.intencion}
         forma={decisions.forma}
@@ -1012,7 +1045,7 @@ export function ScriptEditor({
             <ScriptCuts scriptId={script.id} editado={reviewed.editado} />
             {script.idea ? (
               <div className="mt-4">
-                <h3 className="m-0 text-sm font-medium">Tu idea</h3>
+                <h2 className="m-0 text-sm font-medium">Tu idea</h2>
                 <p className="mt-1.5 mb-3 text-sm leading-normal whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
                   {script.idea}
                 </p>
@@ -1030,32 +1063,6 @@ export function ScriptEditor({
           </div>
         </ScriptTabs>
       </ScriptAside>
-      <ScriptActions
-        spoken={!shortText}
-        recorded={recorded}
-        hasProject={projectId !== null}
-        online={online}
-        onRead={() => setAfterSave({ action: "read", failures: saving.current.failures })}
-        verifyingReading={afterSave?.action === "read"}
-        onRecord={() => setAfterSave({ action: "guide", failures: saving.current.failures })}
-        preparingRecording={afterSave !== null || shareResources.uploading}
-        onCopy={() => void copyScript()}
-        reviewing={reviewing}
-        changingStatus={changingStatus || moving}
-        onToggleReview={() => changeStatus(reviewing ? SCRIPT_STATE.ready : SCRIPT_STATE.review)}
-        onToggleRecorded={() => changeStatus(recorded ? SCRIPT_STATE.ready : SCRIPT_STATE.recorded)}
-        onAnotherVersion={() => askClaude(anotherVersionRequest(script.titulo))}
-        onScale={openScale}
-        onDelete={onDelete}
-        versions={{
-          label: versionsLabel,
-          opening: afterSave?.action === "versions",
-          open: () => setAfterSave({ action: "versions", failures: saving.current.failures }),
-        }}
-        related={
-          hasLocalWorkspace() ? { resource: "script:" + script.id, open: () => setRelatedOpen(true) } : undefined
-        }
-      />
       {relatedOpen ? <RelatedPieces resource={"script:" + script.id} close={() => setRelatedOpen(false)} /> : null}
       <div className="min-w-0">
         {hasLocalWorkspace() ? (

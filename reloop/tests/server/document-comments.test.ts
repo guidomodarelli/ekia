@@ -198,25 +198,41 @@ const proposalOf = async (id: string, [status, { messages, error }]: [number, Re
   return ok<Candidate>("GET", `${pathOf(id)}/candidates/${messages.at(-1)!.proposal}`);
 };
 
+async function substitutionBatch(body: string[], changes: [line: number, quote: string, text: string][]) {
+  const id = await newScript(body);
+  const resolve = [];
+  const comments: string[] = [];
+  for (const [index, quote, text] of changes) {
+    const selection = await chosen(
+      id,
+      `body-${index + 1}`,
+      body[index]!,
+      quote,
+      body.filter((line) => line.includes(quote)).length === 1,
+    );
+    const sent = { id: newId(), text: "Cambiá el nombre.", ...selection };
+    await ok("POST", `${pathOf(id)}/comments`, sent);
+    resolve.push({ comments: [sent.id], text });
+    comments.push(sent.id);
+  }
+  const message = await ask(id, comments);
+  const proposal = await proposalOf(id, await answer(id, message, { resolve }));
+  return { id, comments, proposal };
+}
+
 describe("a batch of comments", () => {
   it.each([
     { picked: 0, texts: ["archivo", "documento"] },
     { picked: 1, texts: ["archivo", "documento"] },
     { picked: 0, texts: ["archivo", "archivo"] },
     { picked: 1, texts: ["archivo", "archivo"] },
+    { picked: 1, texts: ["archivo", "archivo nuevo"] },
   ])("resolves only replacement $picked when two phrases share the quote ($texts)", async ({ picked, texts }) => {
     const body = ["Abrí la planilla.", "Cerrá la planilla."];
-    const id = await newScript(body);
-    const comments: string[] = [];
-    for (const [index, line] of body.entries()) {
-      const selection = await chosen(id, `body-${index + 1}`, line, "planilla", false);
-      const sent = { id: newId(), text: "Cambiá el nombre.", ...selection };
-      await ok("POST", `${pathOf(id)}/comments`, sent);
-      comments.push(sent.id);
-    }
-    const resolve = comments.map((one, index) => ({ comments: [one], text: texts[index] }));
-    const message = await ask(id, comments);
-    const proposal = await proposalOf(id, await answer(id, message, { resolve }));
+    const { id, comments, proposal } = await substitutionBatch(
+      body,
+      texts.map((text, index) => [index, "planilla", text]),
+    );
     const applied = await apply(id, { candidate: proposal.id }, { picks: [over(picked)] });
     expect((await read(id)).partes.map(({ texto }) => texto)).toEqual(
       body.map((line, index) => (index === picked ? line.replace("planilla", texts[index]!) : line)),
@@ -229,29 +245,28 @@ describe("a batch of comments", () => {
     expect((await commentsOf(id)).filter(({ resolved }) => resolved)).toEqual([]);
   });
 
+  it("resolves both when two accepted phrases trade their words", async () => {
+    const body = ["Abrí la planilla.", "Cerrá el archivo."];
+    const { id, proposal } = await substitutionBatch(body, [
+      [0, "la planilla", "el archivo"],
+      [1, "el archivo", "la planilla"],
+    ]);
+    expect((await apply(id, { candidate: proposal.id })).comments).toEqual({ resolved: 2, left: 0 });
+    await apply(id, { revision: 1 });
+    expect((await commentsOf(id)).filter(({ resolved }) => resolved)).toEqual([]);
+  });
+
   it("keeps a repeated substitution with the other edit on its line", async () => {
     const body = ["Abrí la planilla.", "Cerrá la planilla."];
-    const id = await newScript(body);
-    const resolve = [];
-    for (const [index, quote, text] of [
+    const { id, comments, proposal } = await substitutionBatch(body, [
       [0, "planilla", "archivo"],
       [1, "planilla", "archivo"],
       [0, "Abrí", "Buscá"],
-    ] as const) {
-      const selection = await chosen(id, `body-${index + 1}`, body[index]!, quote, quote !== "planilla");
-      const sent = { id: newId(), text: "Cambiá el nombre.", ...selection };
-      await ok("POST", `${pathOf(id)}/comments`, sent);
-      resolve.push({ comments: [sent.id], text });
-    }
-    const message = await ask(
-      id,
-      resolve.flatMap((change) => change.comments),
-    );
-    const proposal = await proposalOf(id, await answer(id, message, { resolve }));
+    ]);
     const applied = await apply(id, { candidate: proposal.id }, { picks: [over(0)] });
     expect(applied.comments).toEqual({ resolved: 2, left: 1 });
     const after = await commentsOf(id);
-    expect(byId(after, resolve[1]!.comments[0]!).resolved).toBeUndefined();
+    expect(byId(after, comments[1]!).resolved).toBeUndefined();
   });
 
   it("resolves only what goes into the text and leaves the rest open with its reason", async () => {

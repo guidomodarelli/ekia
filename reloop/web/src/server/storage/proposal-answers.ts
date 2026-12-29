@@ -354,22 +354,21 @@ async function proposeForComments(
         ({ place: other }) => other.field.id === field.id && start <= other.from && other.to <= end,
       );
       const alone = together.length === changes.length ? content : withTexts(kind, base, together);
-      const count = (words: string) => timesThere(kind, alone, { part, quote: words });
-      // With identical substitutions the counts alone cannot say which phrase was taken.
-      const repeated = changes.some(
-        (other) =>
-          other.quote === quote &&
-          other.text === text &&
-          partOf(other.place.field.id) === part &&
-          !together.includes(other),
-      );
+      const count = (words: string, inText = alone) => timesThere(kind, inText, { part, quote: words });
+      // Another passage may add the same words, or take away the ones this change adds.
+      // In that case use the surrounding phrase to tell which replacement went in.
+      let from = quote;
       let to = text;
-      if (repeated) {
+      if (alone !== content && (count(text) !== count(text, content) || count(quote) < count(quote, content))) {
         const written = textFields(kind, alone).find((item) => item.id === field.id)!.text;
-        const phrase = written.slice(start, end + written.length - field.text.length).trim();
-        to = kind === "scripts" ? visibleText(phrase) : phrase;
+        const phrase = (value: string) => {
+          const words = value.slice(start, end + value.length - field.text.length).trim();
+          return kind === "scripts" ? visibleText(words) : words;
+        };
+        from = phrase(field.text);
+        to = phrase(written);
       }
-      return { comments, change: { part, from: quote, to, left: count(quote), there: count(to) } };
+      return { comments, change: { part, from, to, left: count(from), there: count(to) } };
     });
   return await propose(
     env,
