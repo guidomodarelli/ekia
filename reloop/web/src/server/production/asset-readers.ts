@@ -13,7 +13,7 @@ import { readSeries } from "../storage/series.ts";
 import { readStory } from "../storage/stories.ts";
 import { readPiece } from "../storage/studio.ts";
 import { getMeta } from "../storage/video-meta.ts";
-import { publicationKey } from "./publications.ts";
+import { isMeasuredLast, isOut, publicationKey } from "./publication-state.ts";
 
 const studioStages = {
   revisar: "review",
@@ -68,12 +68,10 @@ export async function readAsset(
         extras.has("outcomes/" + id + ".json") ? readResults(env, id) : [],
       ]);
       const stage = video.status ? videoStages[video.status] : "edit";
-      // The network's numbers exist only once it is out there. What the person marked by hand after them wins.
-      const isMeasuredLast = !!result && (!mark || result.savedAt > mark.updatedAt);
-      const inferred = isMeasuredLast
+      const inferred = isMeasuredLast(mark, result)
         ? { publication: { published: true, revision: mark?.revision ?? 0, updatedAt: result.savedAt } }
         : {};
-      const published = isMeasuredLast || !!mark?.published;
+      const published = isOut(mark, result);
       return {
         ...base,
         ...publication,

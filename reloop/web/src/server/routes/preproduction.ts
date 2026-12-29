@@ -51,6 +51,7 @@ import {
   refuseHeavyFile,
   storeScriptFile,
 } from "../storage/script-files.ts";
+import { cutsOf } from "../storage/forecasts.ts";
 import { checkedVerdict, deleteVerdicts, saveVerdict, verdictsOf, versionsOf } from "../storage/script-verdicts.ts";
 import type { VerdictRequest } from "../../comun/script-verdicts.ts";
 import type { SignalsRequest } from "../../comun/script-signals.ts";
@@ -203,6 +204,12 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     // an image never runs as a page (a PDF does not take a sandbox: Chrome's viewer refuses it)
     if (file.tipo.startsWith("image/")) headers["content-security-policy"] = "default-src 'none'; sandbox";
     return c.body(stored.body as never, 200, headers);
+  })
+  // the videos that came out of it, and which one was published
+  .get("/api/preproduction/scripts/:id/cuts", async (c) => {
+    const script = await readDocument<Script>(c.env, keyOf("scripts", scriptIdOf(c)));
+    if (!script) fail(404, MISSING_SCRIPT);
+    return sendJson(c, await cutsOf(c.env, script));
   })
   // the independent readings: which version each verdict belongs to
   .get("/api/preproduction/scripts/:id/verdicts", async (c) => {

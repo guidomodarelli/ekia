@@ -21,6 +21,7 @@ import { canResume, type Job } from "../../../comun/production/jobs.ts";
 import { hasLocalWorkspace } from "../../lib/device.ts";
 import { JobPanel } from "../../routes/production/job-panel.tsx";
 import { CaptureDrop, CapturePreview, useCaptureReading } from "./outcome-capture.tsx";
+import { ForecastSection } from "./forecast-section.tsx";
 import { OutcomeForm } from "./outcome-form.tsx";
 import { OutcomeView } from "./outcome-view.tsx";
 
@@ -74,6 +75,7 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
   });
   const [edit, setEdit] = useState<Draft | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [forecastDirty, setForecastDirty] = useState(false);
   const [issue, setIssue] = useState("");
   const [dismissed, setDismissed] = useState("");
   const current = query.data?.history[0];
@@ -123,17 +125,19 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
       setEdit(null);
       setIssue("");
       void query.refetch();
+      // from now on what is written says it came after the numbers
+      void cache.invalidateQueries({ queryKey: ["video", vid, "forecasts"] });
     },
     onError: (error) => {
       setIssue(reasonForPerson(error));
       if (error instanceof ApiError && error.status === 409) void query.refetch();
     },
   });
-  useLeaveGuard({ settled: () => Promise.resolve(), hasUnsavedWork: () => dirty || save.isPending });
+  useLeaveGuard({ settled: () => Promise.resolve(), hasUnsavedWork: () => dirty || forecastDirty || save.isPending });
   async function leave(cancel = false) {
     if (save.isPending) return;
     if (
-      dirty &&
+      (dirty || (forecastDirty && !cancel)) &&
       !(await confirm({
         title: "¿Descartar los cambios?",
         description: "Los datos que editaste todavía no se guardaron.",
@@ -180,6 +184,7 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
   );
   const content = (
     <>
+      <ForecastSection vid={vid} onDirty={setForecastDirty} />
       {query.isPending ? <p role="status">Leyendo resultados…</p> : null}
       {query.isError ? (
         <ApiErrorNotice
