@@ -289,7 +289,9 @@ export function DocumentComments({
         <Button variant="ghost" size="sm" className="shrink-0 text-xs">
           <MessageSquare aria-hidden />
           <span>
-            <span className="max-[480px]:sr-only">Comentarios</span> ({open.length})
+            <span aria-live="polite" aria-atomic="true">
+              <span className="max-[480px]:sr-only">Comentarios</span> ({open.length})
+            </span>
           </span>
         </Button>
       </PopoverTrigger>

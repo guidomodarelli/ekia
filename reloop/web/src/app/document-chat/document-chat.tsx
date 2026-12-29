@@ -553,7 +553,7 @@ export function DocumentChat({
       observation: undefined,
       ...(current.quote === quote ? { quote: "", place: undefined } : {}),
     }));
-    notify.info(observation ? "Guardaste tu respuesta a la lectura." : "Guardaste el comentario.");
+    if (observation) notify.info("Guardaste tu respuesta a la lectura.");
   }
 
   /** Sends a request that was not written in the box. The same one after a lost answer is the same message. */

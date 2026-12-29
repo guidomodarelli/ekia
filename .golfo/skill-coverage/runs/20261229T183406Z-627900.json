@@ -1,0 +1,128 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/document-comments",
+    "commit": "8cbc4f2b01ae9fa4cbf372e3d073fb61b6d84013",
+    "fingerprint": "sha256:0ffaab1dfc7222ec98c4c56ec2683dc970db44698321af1145ffbcbd499415ab",
+    "uncommittedFiles": [],
+    "fileCount": 184,
+    "inputCount": 194
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T18:34:06.268Z",
+      "source": "attested",
+      "summary": "La lista confirma el guardado sin tapar el control. Cancelar recupera el foco y se resuelve solo la frase elegida."
+    },
+    {
+      "command": "cd reloop && node node_modules/vitest/vitest.mjs run --maxWorkers=1 tests/comun/document-comments.test.ts",
+      "durationMs": 1916,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "8e56cb1b15377c6b0d92ef946dc5b93d8271098c969637db68a357d96caa9422",
+      "recordedAt": "2026-12-29T18:34:08.269Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T18:34:08.443Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 320 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T18:34:08.836Z",
+  "result": "verified",
+  "runId": "20261229T183406Z-627900",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "9 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/document-history-dialog.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/option-bar.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/place-field.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/proposal-picks.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/proposal-review.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/document-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/proposal-answers.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/dialog.tsx#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/history/document-history-dialog.tsx (whole file)",
+      "reloop/web/src/app/history/option-bar.tsx (whole file)",
+      "reloop/web/src/app/history/place-field.tsx (whole file)",
+      "reloop/web/src/app/history/proposal-picks.ts (whole file)",
+      "reloop/web/src/app/history/proposal-review.tsx (whole file)",
+      "reloop/web/src/comun/document-chat.ts (whole file)",
+      "reloop/web/src/server/storage/document-chat.ts (whole file)",
+      "reloop/web/src/server/storage/proposal-answers.ts (whole file)",
+      "reloop/web/src/ui/dialog.tsx (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "La lista confirma el guardado sin tapar el control. Cancelar recupera el foco y se resuelve solo la frase elegida.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T18:34:06.183Z",
+  "unitId": "documents.versions"
+}
