@@ -3,9 +3,9 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/outcome-observations",
-      "commit": "f23e349fc483365dfd00f09281a635cd77f1bbe3",
+      "commit": "131ebf42a2f8929b9f88b9350f6088a6a797ab1e",
       "files": {
-        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "f2f3b7f60c158106",
+        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "9116d34daa8ded0c",
         "reloop/web/src/ui/dialog.tsx": "48ac5dbdf879d1de",
         "reloop/web/src/comun/outcomes.ts": "7b52865a86b5b056",
         "reloop/web/src/app/lib/local-day.ts": "47e8c0f3a4ed9060",
@@ -164,9 +164,9 @@
         "reloop/web/src/app/routes/preproduction/script-panel-model.ts": "defa96039a566f57",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:c2403ed7c267bb9f314a1907dde5abeed97027f394d1e6bbdb6e89c2bdb8be23",
+      "fingerprint": "sha256:78f45b1978187b82785075343bd804b68f684b4947bbedbcc010046a4ca4bbfb",
       "inputs": {
-        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "f2f3b7f60c158106",
+        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*": "9116d34daa8ded0c",
         "pkg:lucide-react": "c9f8c585b62b74c0",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
@@ -342,25 +342,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T08:39:24.276Z",
+        "recordedAt": "2026-12-29T08:45:22.626Z",
         "source": "attested",
-        "summary": "Mediciones por publicación y ventana, motivo de cada número que falta, base de los porcentajes y lecturas repetidas."
+        "summary": "Una medición sin día de lectura no se mezcla con una captura."
       },
       {
-        "command": "cd reloop && node_modules/.bin/vitest run tests/server/outcomes.test.ts tests/app/outcome-capture.test.tsx tests/layout/outcomes.test.ts",
-        "durationMs": 7486,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/app/outcome-capture.test.tsx tests/layout/outcomes.test.ts",
+        "durationMs": 7396,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "000b007bc7da6fcbee430ea0a2db6d6beae768fd3040f76896987530bf5b9d6d",
-        "recordedAt": "2026-12-29T08:39:31.822Z",
+        "outputSha256": "22bb2bb42fb4e4e8f81fa72421a685e85b923e7cdde158f44acf761bb1e59b62",
+        "recordedAt": "2026-12-29T08:45:30.082Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T08:39:31.883Z",
+        "recordedAt": "2026-12-29T08:45:30.141Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -371,16 +371,23 @@
     "pendingChecks": [
       "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
     ],
-    "recordedAt": "2026-12-29T08:39:31.993Z",
+    "recordedAt": "2026-12-29T08:45:30.245Z",
     "result": "partial",
-    "runId": "20261229T083924Z-b91b30",
+    "runId": "20261229T084522Z-3d3d62",
     "scope": {
       "decision": "full",
       "reasons": [
-        "no previous coverage: the whole unit is analyzed"
+        "previous run was partial and there is no verified coverage: only a full analysis can accredit the unit"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
+          "reason": "code modified"
+        }
+      ],
       "suggestedScope": [
+        "pending from the previous run: a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis",
         "whole unit video.outcomes"
       ]
     },
@@ -399,8 +406,8 @@
       "name": "ui-simplification",
       "version": "2.0.0"
     },
-    "summary": "Mediciones por publicación y ventana, motivo de cada número que falta, base de los porcentajes y lecturas repetidas.",
-    "report": "runs/20261229T083924Z-b91b30.json"
+    "summary": "Una medición sin día de lectura no se mezcla con una captura.",
+    "report": "runs/20261229T084522Z-3d3d62.json"
   },
   "schemaVersion": 1,
   "skill": "ui-simplification",

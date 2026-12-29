@@ -1,0 +1,83 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/outcome-observations",
+    "commit": "131ebf42a2f8929b9f88b9350f6088a6a797ab1e",
+    "fingerprint": "sha256:78f45b1978187b82785075343bd804b68f684b4947bbedbcc010046a4ca4bbfb",
+    "uncommittedFiles": [],
+    "fileCount": 158,
+    "inputCount": 169
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T08:45:22.626Z",
+      "source": "attested",
+      "summary": "Una medición sin día de lectura no se mezcla con una captura."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/app/outcome-capture.test.tsx tests/layout/outcomes.test.ts",
+      "durationMs": 7396,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "22bb2bb42fb4e4e8f81fa72421a685e85b923e7cdde158f44acf761bb1e59b62",
+      "recordedAt": "2026-12-29T08:45:30.082Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T08:45:30.141Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [
+    "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
+  ],
+  "recordedAt": "2026-12-29T08:45:30.245Z",
+  "result": "partial",
+  "runId": "20261229T084522Z-3d3d62",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "previous run was partial and there is no verified coverage: only a full analysis can accredit the unit"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis",
+      "whole unit video.outcomes"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Una medición sin día de lectura no se mezcla con una captura.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T08:45:22.567Z",
+  "unitId": "video.outcomes"
+}
