@@ -197,6 +197,8 @@ def claude_bin():
 def claude_environment(extra=None):
     """Clean environment for Claude: its own login (the «Autorizar» one), never another session's or a loose key."""
     env = {k: v for k, v in os.environ.items() if not (k.startswith("CLAUDE") or k.startswith("ANTHROPIC"))}
+    for key in watcher_codex.TOOL_ENV:
+        env.pop(key, None)
     env.setdefault("HOME", HOME)
     if not env.get("USER"):
         import getpass
@@ -810,6 +812,10 @@ def run_assistant(f, prompt, task, prog=None):
                     continue
             if isinstance(ev, dict) and ev.get("type") == "result":
                 res.update(ev)
+                if turn and turn.model_mismatch:
+                    if p.poll() is None:
+                        kill_claude_tree(p)
+                    return
             if production:
                 production.read_event(ev)
             for step in steps_of(ev):
@@ -852,8 +858,8 @@ def run_assistant(f, prompt, task, prog=None):
     seconds = round(time.time() - t0)
     errf.seek(0)
     err = errf.read().decode("utf-8", "replace")
-    if turn and (not res or p.returncode):
-        res = {"is_error": True, "result": "Codex no pudo completar el pedido. Revisá la sesión y la versión de Codex CLI."}
+    if turn and not turn.model_mismatch and (not res or p.returncode):
+        res = {"is_error": True, "result": watcher_codex.TURN_ERROR}
     elif not res:
         res = {"is_error": True, "result": err[-500:] or "Claude no respondió."}
     os.makedirs(JOBS_DIR, exist_ok=True)

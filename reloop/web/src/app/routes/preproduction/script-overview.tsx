@@ -25,6 +25,7 @@ interface IntentAndShape {
 /** Keeps the current status visible and collapses the reference material only when it cannot sit beside the script. */
 export function ScriptAside({
   status,
+  versions,
   intencion,
   forma,
   idea,
@@ -33,6 +34,7 @@ export function ScriptAside({
   setExpanded,
 }: IntentAndShape & {
   status: ScriptState;
+  versions: ReactNode;
   idea: string;
   children: ReactNode;
   expanded: boolean;
@@ -42,10 +44,11 @@ export function ScriptAside({
   return (
     <aside
       aria-label="Resumen del guion"
-      className="mt-2 min-w-0 self-start text-sm text-muted-foreground xl:sticky xl:top-[calc(61px+1rem)] xl:col-start-2 xl:row-span-3 xl:row-start-1 xl:-mt-4 xl:max-h-[calc(100svh-11rem)] xl:overflow-y-auto xl:border-l xl:border-border xl:pl-6"
+      className="mt-2 min-w-0 self-start text-sm text-muted-foreground xl:sticky xl:top-[calc(61px+1rem)] xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:-mt-4 xl:max-h-[calc(100svh-61px-2rem)] xl:overflow-y-auto xl:border-l xl:border-border xl:pl-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-1">
         <ScriptStatusBadge state={status} />
+        {versions}
         <Button
           variant="ghost"
           size="sm"

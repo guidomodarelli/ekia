@@ -1,9 +1,11 @@
 """How a conversation about an idea or a script reads in the terminal. The rules live in reloop/web/src/comun/document-chat.ts."""
 
 import json
+import os
 import sys
 
 import reloop
+from watcher_codex import EFFORT_ENV, MODEL_ENV
 
 # How a selected fragment is changed. Both guides (preproduction.py and ideas.py) print it.
 REPLACE_GUIDE = """\
@@ -21,6 +23,19 @@ REPLACE_GUIDE = """\
 · Si pide otra variante de una opción, mandá una sola --alternative. Se suma a las que ya tiene y no reemplaza ninguna.
 · Si sobre el fragmento pide una crítica o te hace una pregunta, contestá en --message, sin cambios.
 """
+
+
+def reply_payload(answers, message, replace, keeps, breaks, alternative, version):
+    """El modelo y el esfuerzo son los pedidos por Faro para esta corrida, si los informó."""
+    sent = {"answers": answers, "message": message, **replacements(replace),
+            **protection_claims(keeps, breaks), **alternatives(alternative)}
+    if version is not None:
+        sent["version"] = version
+    if model := os.environ.get(MODEL_ENV, "").strip():
+        sent["requestedModel"] = model
+        if effort := os.environ.get(EFFORT_ENV, "").strip():
+            sent["requestedEffort"] = effort
+    return sent
 
 
 def add_replace_option(command):

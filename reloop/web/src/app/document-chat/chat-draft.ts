@@ -16,6 +16,8 @@ export interface ChatDraft {
   place?: Selected["place"];
   /** The conversation was unfolded. */
   unfolded: boolean;
+  /** Hiding one answer must not hide the next one. */
+  minimizedAnswer?: string | undefined;
   /** The last send, to repeat it as the same message when its answer was lost. */
   attempt?: { id: string; text: string; quote: string } | undefined;
 }
