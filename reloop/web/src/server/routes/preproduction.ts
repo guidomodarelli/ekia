@@ -21,7 +21,7 @@ import {
 } from "../http.ts";
 import { onlyOnTheComputer, requireOwner } from "../middleware.ts";
 import { signatureOf, confirmRevision, deleteHistory } from "../storage/revisions.ts";
-import { startIdeaForScript } from "../storage/ideas.ts";
+import { missingScriptIdea, readIdeas, startIdeaForScript } from "../storage/ideas.ts";
 import { episodeExists } from "../storage/series.ts";
 import {
   PRE_SCRIPTS,
@@ -298,7 +298,9 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     // an earlier save is not checked again: the idea may have been deleted since)
     const sentIdea =
       kind === "scripts" && isPlainObject(body) && typeof body.idea_id === "string" ? body.idea_id.trim() : "";
-    if (sentIdea) await startIdeaForScript(c.env, sentIdea, new Date().toISOString());
+    if (sentIdea && !(await readIdeas(c.env)).some((idea) => idea.id === sentIdea)) {
+      fail(404, missingScriptIdea(sentIdea));
+    }
     if (checkedStyle) {
       await writeDocument(c.env, key, checkedStyle);
       return sendJson(c, checkedStyle);
@@ -306,6 +308,18 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     const saved = await changeScript(c.env, id, (current) => newScript(body, id, current), signature);
     // what Claude sends is a whole version; what the page saves by itself is still the person's draft
     if (signature.author === "claude") await confirmRevision(c.env, "scripts", saved, savedAt(saved));
+    // Un rechazo al reintentar la escritura no debe marcar una idea como empezada.
+    if (sentIdea) {
+      try {
+        await startIdeaForScript(c.env, sentIdea, new Date().toISOString());
+      } catch (error) {
+        console.error("preproduction:startIdeaForScript falló después de guardar el guion", error);
+        return sendJson(c, {
+          ...saved,
+          aviso_idea: "El guion se guardó, pero no se pudo actualizar la idea. Verificá su estado en Ideas.",
+        });
+      }
+    }
     return sendJson(c, saved);
   })
   // 28/11/2026: a script goes to the trash as it does from the page (restored with /api/preproduction/restore); a style is deleted

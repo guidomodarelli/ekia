@@ -671,6 +671,11 @@ const changedWords = (previous: Script, script: Script) => wordsOf(previous) !==
 /** Valida el estado antes de modificar la idea y en cada reintento sobre el último guion guardado. */
 export function checkAssistantSave(previous: Script | null, script: Script): void {
   if (script.estado === SCRIPT_STATE.review) return;
+  // Una corrección puede dejar pendientes tomas ya hechas. Eso exige otra revisión.
+  if (previous && previous.estado !== SCRIPT_STATE.review && changedWords(previous, script)) {
+    script.estado = SCRIPT_STATE.review;
+    return;
+  }
   if (
     !previous ||
     previous.estado === SCRIPT_STATE.review ||
@@ -678,7 +683,6 @@ export function checkAssistantSave(previous: Script | null, script: Script): voi
   ) {
     return fail(409, "Solo la persona puede pasar el guion a Por grabar. Guardalo en revisión.");
   }
-  if (changedWords(previous, script)) script.estado = SCRIPT_STATE.review;
 }
 
 /**
