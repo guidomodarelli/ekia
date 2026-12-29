@@ -31,11 +31,16 @@ export async function appendResult(
   const history = object ? await object.json<Revision[]>() : [];
   const known = history.find((entry) => sameWindow(entry.values, values));
   // without the day it was read, only a retry of that same save is known to be the same reading
+  // telling one measurement again with the day of another is a change, although the numbers are the same
+  const corrected = corrects ?? readBefore(history, captures)?.revision;
+  const correctsAnother = corrects !== undefined && known && corrects !== known.revision && corrects !== known.corrects;
   const repeated =
-    known && sameOutcome(known.values, values) && Boolean(values.capturedAt || revision === known.revision - 1);
+    !correctsAnother &&
+    known &&
+    sameOutcome(known.values, values) &&
+    Boolean(values.capturedAt || revision === known.revision - 1);
   if (repeated && (!job || known.job === job)) return known;
   if ((history[0]?.revision ?? 0) !== revision) fail(409, conflict);
-  const corrected = corrects ?? readBefore(history, captures)?.revision;
   if (corrected !== undefined && !history.some((item) => item.revision === corrected))
     fail(400, "La medición que querés corregir ya no está. Volvé a abrir los resultados.");
   // the files go with the measurement: reading one of them again finds it, also after a correction by hand

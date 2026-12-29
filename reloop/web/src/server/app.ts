@@ -18,6 +18,7 @@ import { fileRoutes } from "./routes/files.ts";
 import { historyRoutes } from "./routes/history.ts";
 import { ideasRoutes } from "./routes/ideas.ts";
 import { libraryRoutes } from "./routes/library.ts";
+import { evaluationRoutes } from "./routes/evaluations.ts";
 import { forecastRoutes } from "./routes/forecasts.ts";
 import { outcomeRoutes } from "./routes/outcomes.ts";
 import { pageRoutes } from "./routes/pages.ts";
@@ -56,6 +57,7 @@ const api = new Hono<ReloopEnv>()
   .route("/", libraryRoutes)
   .route("/", outcomeRoutes)
   .route("/", forecastRoutes)
+  .route("/", evaluationRoutes)
   .route("/", comparisonRoutes)
   .route("/", reviewRoutes)
   .route("/", pausesRoutes)

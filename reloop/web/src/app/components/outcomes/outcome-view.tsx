@@ -290,7 +290,8 @@ export function OutcomeView({
           when={{ savedAt: firstSavedAt(results.history, entry), capturedAt: entry.values.capturedAt }}
         />
       </div>
-      {latest ? children : null}
+      {/* out of sight, but what is being written there stays */}
+      <div hidden={!latest}>{children}</div>
     </>
   );
 }

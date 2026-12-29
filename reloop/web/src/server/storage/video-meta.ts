@@ -7,6 +7,7 @@ import type { Bindings } from "../env.ts";
 import { ApiFailure } from "../http.ts";
 import { deleteComparisons } from "./comparisons.ts";
 import { withinLimit } from "./document-text.ts";
+import { evaluationsKey } from "./evaluations.ts";
 import { forecastsKey } from "./forecasts.ts";
 import { deleteCaptures } from "./outcome-captures.ts";
 import { outcomesKey } from "./outcomes.ts";
@@ -367,6 +368,7 @@ export async function deleteForever(env: Bindings, vids: readonly string[]): Pro
         pausesKey(vid),
         outcomesKey(vid),
         forecastsKey(vid),
+        evaluationsKey(vid),
       ]),
     ),
   );

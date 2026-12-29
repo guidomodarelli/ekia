@@ -29,6 +29,9 @@
   python reloop.py reference <id>
       Compara la última medición de un video con la mediana de los propios que se pueden comparar (misma red, cuenta,
       distribución, propósito y formato, medidos con parecidos días publicados), en JSON. Con menos de 5 dice qué falta.
+  python reloop.py evaluate <id> [--topic opening|development|reach|sales] [--variable "…"] [--control "…"] [--signal "…"]
+      Qué enseña un video medido, en JSON: lo medido, hasta dónde alcanza, qué otra cosa puede ser y la próxima prueba.
+      Con --topic anota esa prueba.
   python reloop.py pauses list <id> [--json]
   python reloop.py pauses mark <id> <id_pausa> ok|keep|shorten --author claude [--needs-review] [--note "…"]
   python reloop.py pauses sync [<id> ...]
@@ -775,6 +778,27 @@ def reference(link):
     print(json.dumps(answer, ensure_ascii=False, indent=2))
 
 
+def evaluate(link, topic=None, **changes):
+    """Show what a measured video teaches, or keep the next test. What is not written comes from the one it proposes."""
+    ensure_running()
+    path = f"/api/evaluations/{video_id_of(link)}"
+    answer = request("GET", path)
+    evaluation = answer["evaluation"]
+    if not evaluation:
+        sys.exit("Ese video todavía no tiene números: cargalos en «Resultados»")
+    changes = {name: text for name, text in changes.items() if text}
+    if not topic:
+        if changes:
+            sys.exit("Indicá de qué conclusión sale la prueba: --topic opening, development, reach o sales")
+        print(json.dumps(answer, ensure_ascii=False, indent=2))
+        return
+    finding = next((one for one in evaluation["findings"] if one["topic"] == topic), None)
+    if not finding:
+        sys.exit("Este video no tiene esa conclusión: «sales» es solo para los guiones hechos para vender")
+    body = {**finding["experiment"], **changes, "topic": topic, "revision": evaluation["revision"]}
+    print(json.dumps(request("POST", path, body), ensure_ascii=False, indent=2))
+
+
 def wait_for_status(statuses, from_now=True, interval=10):
     """Watches Reloop until a video moves to one of those statuses (for example «redo») and prints it.
 
@@ -1096,6 +1120,13 @@ def build_parser():
                                help="la carpeta del proyecto o los .pauses.json de cut.py: Reloop muestra cada pausa para marcarla")
     upload_parser.add_argument("--scenes", metavar="BORRADOR",
                                help="el draft.json del que salió el video: Reloop muestra qué se ve en cada frase")
+    evaluate_parser = commands.add_parser("evaluate", allow_abbrev=False,
+                                          help="qué enseña un video medido y qué probar después (con --topic, anota la prueba)")
+    evaluate_parser.add_argument("video", help="id o link del video")
+    evaluate_parser.add_argument("--topic", choices=("opening", "development", "reach", "sales"), help="de qué conclusión sale la prueba que anotás")
+    evaluate_parser.add_argument("--variable", metavar="TEXTO", help="lo único que cambia (si falta, lo que propone Reloop)")
+    evaluate_parser.add_argument("--control", metavar="TEXTO", help="lo que queda igual")
+    evaluate_parser.add_argument("--signal", metavar="TEXTO", help="qué número se mira")
     reference_parser = commands.add_parser("reference", allow_abbrev=False,
                                            help="compara un video medido con la mediana de los propios comparables")
     reference_parser.add_argument("video", help="id o link del video")
@@ -1189,6 +1220,8 @@ def main(argv):
         return pauses_cmd(options)
     elif command == "scenes":
         scenes_cmd(options)
+    elif command == "evaluate":
+        evaluate(options.video, options.topic, variable=options.variable, control=options.control, signal=options.signal)
     elif command == "reference":
         reference(options.video)
     elif command == "forecast":
