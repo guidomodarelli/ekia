@@ -28,7 +28,7 @@ import reloop_build
 import update
 
 PROGRAM = "install.py"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 DESCRIPTION = "Instala el kit en esta compu (Linux x86_64)"
 EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_CANCELLED = 0, 1, 2, 130
 
@@ -46,8 +46,9 @@ UV_SOURCE = Source(f"https://github.com/astral-sh/uv/releases/download/{UV_VERSI
 # The ffmpeg 8.0.1 that static-ffmpeg downloads, at a fixed commit (the package follows `main`)
 FFMPEG_SOURCE = Source("https://github.com/zackees/ffmpeg_bins/raw/df95abcb0ce6efff710dda5ef28a2f6f1dc21493/v8.0/linux.zip",
                        "ca75b05e887c7a97676632f673031875847be83daa9794298fed9cef8cac14ad")
+# sherpa-onnx/asr-models, asset 939750547 (25/12/2026). The upstream URL is reused.
 MODEL_SOURCE = Source(f"https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/{ff.MODEL_NAME}.tar.bz2",
-                      "1495e91b59d7fc53ddca91f3431758ec99f8fa253fdb0e1e851be0f72b14b0f9")
+                      "45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d")
 ARIAL_BLACK_SOURCE = Source("https://downloads.sourceforge.net/project/corefonts/the%20fonts/final/arialb32.exe",
                             "a425f0ffb6a1a5ede5b979ed6177f4f4f4fdef6ae7c302a7b7720ef332fec0a8")
 ARIAL_BLACK_FILE = "ariblk.ttf"
@@ -55,7 +56,9 @@ WORK_REPO = "git@github.com:guidomodarelli/slate.git"
 
 MODEL_SAMPLE = os.path.join("test_wavs", "es.wav")   # «No preguntes qué puede hacer tu país por ti…»
 MODEL_SAMPLE_WORD = "país"
-MODEL_FILES = ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt", MODEL_SAMPLE)
+MODEL_WEIGHTS = "encoder.int8.weights"
+MODEL_WEIGHTS_BYTES = 610_897_920
+MODEL_FILES = ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt", MODEL_SAMPLE, MODEL_WEIGHTS)
 REQUIREMENT_FILES = ("tools/requirements.txt", "tools/tests/requirements.txt", "brand/requirements.txt")
 WORK_FOLDER_NAME = "Editar con IA"
 WORK_SUBFOLDERS = ("1 References", "2 Raw", "3 Edited")
@@ -234,11 +237,35 @@ def program_step(title, source, destination, version_command, version, staging):
     return Step(title, missing, apply)
 
 
+def incomplete_model_files(folder):
+    """Check the weights on resume too, when the original archive may no longer be available."""
+    incomplete = []
+    for name in MODEL_FILES:
+        path = os.path.join(folder, name)
+        if not os.path.isfile(path):
+            incomplete.append(name)
+            continue
+        size = os.path.getsize(path)
+        if not size or (name == MODEL_WEIGHTS and size != MODEL_WEIGHTS_BYTES):
+            incomplete.append(name)
+    return incomplete
+
+
+def install_model(source, staging, destination, on_progress):
+    unpacked = unpack(download(source, staging, on_progress), os.path.join(staging, "unpacked"))
+    incomplete = incomplete_model_files(unpacked)
+    if incomplete:
+        raise InstallError(f"No instalé Parakeet. El paquete está incompleto ({', '.join(incomplete)}). "
+                           "Revisá la distribución de sherpa-onnx.")
+    publish_folder(unpacked, destination, staging)
+
+
 class Installation:
     """What a computer needs to use the kit, as a list of steps in the order they depend on each other."""
 
     def __init__(self, work_folder):
         self.kit = ff.KIT_DIR
+        self.verified_transcript = None
         self.link = os.path.join(os.path.expanduser("~"), "ekia")   # slate looks for the kit only here
         self.work_folder = work_folder
         self.staging = os.path.join(self.kit, STAGING_FOLDER)
@@ -263,7 +290,8 @@ class Installation:
             program_step("Node", node_source, os.path.join(self.kit, "node"), [ff.node(), "--version"], f"v{node}", self.staging),
             Step("Bun", self.bun_missing, self.install_bun),
             Step("ffmpeg y ffprobe", self.ffmpeg_missing, self.install_ffmpeg),
-            Step("Modelo de transcripción", self.model_missing, self.install_model),
+            Step("Modelo de transcripción", self.model_missing,
+                 lambda progress: install_model(MODEL_SOURCE, self.staging, ff.MODEL_DIR, progress)),
             Step("Dependencias de Reloop", self.reloop_missing, self.install_reloop),
             Step("Motor 3D", self.motion_missing, self.install_motion),
             Step("Carpeta de trabajo", self.work_folder_missing, self.install_work_folder),
@@ -324,12 +352,26 @@ class Installation:
             publish_file(os.path.join(unpacked, name), os.path.join(ff.BIN, name), 0o755)
 
     def model_missing(self):
-        absent = [name for name in MODEL_FILES if not os.path.isfile(os.path.join(ff.MODEL_DIR, name))]
-        return f"falta {', '.join(absent)}" if absent else None
+        self.verified_transcript = None
+        incomplete = incomplete_model_files(ff.MODEL_DIR)
+        # A working encoder may have embedded weights. Probe it before replacing it.
+        if incomplete == [MODEL_WEIGHTS] and not os.path.exists(os.path.join(ff.MODEL_DIR, MODEL_WEIGHTS)):
+            with tempfile.TemporaryDirectory(prefix="ekia-check-") as folder:
+                if output_of(self.transcription_command(folder)):
+                    text = self.sample_text(folder)
+                    if MODEL_SAMPLE_WORD in text:
+                        self.verified_transcript = text
+                        return None
+        return f"modelo incompleto ({', '.join(incomplete)})" if incomplete else None
 
-    def install_model(self, on_progress):
-        unpacked = unpack(download(MODEL_SOURCE, self.staging, on_progress), os.path.join(self.staging, "unpacked"))
-        publish_folder(unpacked, ff.MODEL_DIR, self.staging)
+    def transcription_command(self, folder):
+        return [self.python, os.path.join(ff.TOOLS_DIR, "transcribe.py"), os.path.join(ff.MODEL_DIR, MODEL_SAMPLE),
+                "--output", folder]
+
+    @staticmethod
+    def sample_text(folder):
+        with open(os.path.join(folder, "es.txt"), encoding="utf-8") as handle:
+            return handle.read().strip()
 
     def reloop_missing(self):
         """The versions in package.json are exact, so each installed package is compared with its own."""
@@ -432,12 +474,12 @@ class Installation:
         """Uses what was installed: transcribes the model's sample and compiles Reloop, both in a temporary folder (joining clips
         at 60 fps is how the ffmpeg step checks itself)."""
         with tempfile.TemporaryDirectory(prefix="ekia-verify-") as folder:
-            run_command([self.python, os.path.join(ff.TOOLS_DIR, "transcribe.py"), os.path.join(ff.MODEL_DIR, MODEL_SAMPLE),
-                         "--output", folder], "transcribir el audio de prueba")
-            with open(os.path.join(folder, "es.txt"), encoding="utf-8") as handle:
-                text = handle.read().strip()
-            if MODEL_SAMPLE_WORD not in text:
-                raise InstallError(f"la transcripción de prueba salió mal: «{text}»")
+            text = self.verified_transcript
+            if text is None:
+                run_command(self.transcription_command(folder), "transcribir el audio de prueba")
+                text = self.sample_text(folder)
+                if MODEL_SAMPLE_WORD not in text:
+                    raise InstallError(f"la transcripción de prueba salió mal: «{text}»")
             yield f"Transcribe: «{text}»"
             try:
                 reloop_build.compile_reloop(ff.RELOOP_WEB, os.path.join(folder, "dist"))
