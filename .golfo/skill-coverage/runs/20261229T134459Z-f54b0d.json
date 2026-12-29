@@ -1,0 +1,182 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/script-options",
+    "commit": "78d6b258e16825dcaa975af84439427a66d20cd2",
+    "fingerprint": "sha256:1e0a6dc7c8a662f403a5dd572833c3a3ae9c75ea39d4b4b9f08467c355474cb9",
+    "uncommittedFiles": [],
+    "fileCount": 171,
+    "inputCount": 181
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T13:44:59.492Z",
+      "source": "attested",
+      "summary": "Opciones numeradas de a una, favorita con vuelta atrás, otra variante y combinación de partes sin tocar el texto"
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/server/proposal-options.test.ts tests/layout/script-options.test.ts",
+      "durationMs": 7849,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "5bd3e0684be83f33dc9383af9e91d7306627b4e1f851b0aebd1d55f679d006ed",
+      "recordedAt": "2026-12-29T13:45:07.432Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T13:45:07.495Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T13:45:07.610Z",
+  "result": "verified",
+  "runId": "20261229T134459Z-f54b0d",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "18 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/document-history-dialog.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/history-model.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/history/option-bar.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/proposal-picks.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/proposal-review.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/version-marks.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-pieces.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/revisions.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/history.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/ideas.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/script-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/apply-content.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/candidates.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/document-chat.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/proposal-answers.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/proposal-options.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/proposals.ts#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/history/document-history-dialog.tsx (whole file)",
+      "reloop/web/src/app/history/history-model.ts (whole file)",
+      "reloop/web/src/app/history/option-bar.tsx (whole file)",
+      "reloop/web/src/app/history/proposal-picks.ts (whole file)",
+      "reloop/web/src/app/history/proposal-review.tsx (whole file)",
+      "reloop/web/src/app/history/version-marks.tsx (whole file)",
+      "reloop/web/src/comun/document-chat.ts (whole file)",
+      "reloop/web/src/comun/document-pieces.ts (whole file)",
+      "reloop/web/src/comun/revisions.ts (whole file)",
+      "reloop/web/src/server/routes/history.ts (whole file)",
+      "reloop/web/src/server/routes/ideas.ts (whole file)",
+      "reloop/web/src/server/routes/script-chat.ts (whole file)",
+      "reloop/web/src/server/storage/apply-content.ts (whole file)",
+      "reloop/web/src/server/storage/candidates.ts (whole file)",
+      "reloop/web/src/server/storage/document-chat.ts (whole file)",
+      "reloop/web/src/server/storage/proposal-answers.ts (whole file)",
+      "reloop/web/src/server/storage/proposal-options.ts (whole file)",
+      "reloop/web/src/server/storage/proposals.ts (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Opciones numeradas de a una, favorita con vuelta atrás, otra variante y combinación de partes sin tocar el texto",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T13:44:59.397Z",
+  "unitId": "documents.versions"
+}

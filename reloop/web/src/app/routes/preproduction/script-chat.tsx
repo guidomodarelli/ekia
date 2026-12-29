@@ -1,14 +1,42 @@
 /** The chat about the open script. Talking does not change the script or make a version. */
 import { useEffect, type RefObject } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { providerOf } from "../../../comun/assistant-provider.ts";
+import { newContentId } from "../../../comun/content-id.ts";
 import type { ChatMessage } from "../../../comun/document-chat.ts";
 import type { RevisionContent } from "../../../comun/revisions.ts";
+import { notify } from "../../../ui/toaster.tsx";
+import { reasonForPerson } from "../../components/api-error-notice.tsx";
+import { useAttentiveResponse } from "../../components/claude-attentive-dock.tsx";
 import { useApi } from "../../api/api-context.tsx";
 import { scriptChatKey, scriptChatQuery } from "../../api/queries/document-chat.ts";
 import { historyKeys } from "../../history/history-queries.ts";
-import { DocumentChat, type ChatProposals } from "../../document-chat/document-chat.tsx";
+import { CHAT_TEXTS, DocumentChat, type ChatProposals } from "../../document-chat/document-chat.tsx";
 import type { TimeLimit } from "../../document-chat/protected-texts.tsx";
 import { SCRIPT_SECTION_ID } from "./script-editor.tsx";
+
+/** Asks Faro in the chat of the script for another take on a proposal. Answers whether it was sent. */
+export function useAskScriptVariant(id: string | null) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const response = useAttentiveResponse();
+  return async (text: string, variantOf: string): Promise<boolean> => {
+    if (!id || !response) {
+      notify.error(CHAT_TEXTS.unknown);
+      return false;
+    }
+    try {
+      const json = { id: newContentId(), text, variantOf, provider: providerOf(response) };
+      const { messages } = await api.call(api.rpc.api.preproduction.scripts[":id"].chat.$post({ param: { id }, json }));
+      await queryClient.cancelQueries({ queryKey: scriptChatKey(id) });
+      queryClient.setQueryData(scriptChatKey(id), messages);
+      return true;
+    } catch (sendError) {
+      notify.error(`No se pudo mandar el mensaje: ${reasonForPerson(sendError)}`);
+      return false;
+    }
+  };
+}
 
 export function ScriptChat({
   id,

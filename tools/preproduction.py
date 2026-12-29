@@ -1505,8 +1505,8 @@ def pending_chats():
         print(f"\n=== {chat['id']}")
         show(chat["id"])
         show_protected(chat["id"])
-        print(f"\nLa conversación (contestala con --answers {chat['answers']}):")
-        document_chats.print_conversation(chat["messages"], chat["waiting"])
+        print(f"\nLa conversación (contestala con --answers {chat['answers']}, --version {chat['version']}):")
+        document_chats.print_conversation(chat["messages"], chat["waiting"], "scripts", chat["id"])
     if waiting:
         print()
         print(CHAT_GUIDE, end="")
@@ -1577,10 +1577,12 @@ def show_protected(gid, seconds=None):
                  "Contáselo con estos números y no propongas el recorte. Puede desbloquear algo o aceptar más tiempo.")
 
 
-def reply(gid, answers, message, replace=None, keeps=None, breaks=None):
+def reply(gid, answers, message, replace=None, keeps=None, breaks=None, alternative=None, version=None):
     reloop.ensure_running()
     reloop.request("POST", f"/api/preproduction/scripts/{gid}/chat/reply", {"answers": answers, "message": message, **document_chats.replacements(replace),
-                                                                            **document_chats.protection_claims(keeps, breaks)})
+                                                                            **document_chats.protection_claims(keeps, breaks),
+                                                                            **document_chats.alternatives(alternative),
+                                                                            **({"version": version} if version else {})})
     print("✔ Respondiste sobre el guion")
 
 
@@ -1624,6 +1626,8 @@ if __name__ == "__main__":
     s.add_argument("--answers", required=True, metavar="MENSAJE", help="el último mensaje que leíste (lo muestra pending-chats)")
     s.add_argument("--message", required=True, help="tu respuesta para la persona")
     document_chats.add_replace_option(s)
+    document_chats.add_alternative_option(s)
+    s.add_argument("--version", help="el texto del que partiste (lo muestra pending-chats). Va con --alternative")
     document_chats.add_protection_options(s)
     s = commands.add_parser("protected", allow_abbrev=False, help="qué protegió la persona y si entra en un tiempo")
     s.add_argument("id")
@@ -1682,7 +1686,7 @@ if __name__ == "__main__":
     elif a.command == "pending-chats":
         pending_chats()
     elif a.command == "reply":
-        reply(a.id, a.answers, a.message, a.replace, a.keeps, a.breaks)
+        reply(a.id, a.answers, a.message, a.replace, a.keeps, a.breaks, a.alternative, a.version)
     elif a.command == "protected":
         reloop.ensure_running()
         show_protected(a.id, a.seconds)

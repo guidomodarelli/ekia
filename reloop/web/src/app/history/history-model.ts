@@ -1,13 +1,15 @@
 /** What the versions of an idea or a script say on the page: names, dates, values and the words as they are read. */
 import type { PassageChange } from "../../comun/document-diff.ts";
 import { piecesOf, type DocumentPieces, type PieceList } from "../../comun/document-pieces.ts";
-import type {
-  DocumentHistory,
-  DocumentKind,
-  RevisionAuthor,
-  RevisionContent,
-  RevisionOrigin,
-  RevisionSource,
+import {
+  setOf,
+  type DocumentHistory,
+  type DocumentKind,
+  type NumberedCandidate,
+  type RevisionAuthor,
+  type RevisionContent,
+  type RevisionOrigin,
+  type RevisionSource,
 } from "../../comun/revisions.ts";
 import type { VersionMark } from "../../comun/version-marks.ts";
 import { CHANNEL_NAMES, COMPONENT_NAMES, directionFieldName } from "../../comun/scenes.ts";
@@ -129,12 +131,20 @@ export function previousOf(history: DocumentHistory, version: VersionRef): Versi
 export const nextNumber = (history: DocumentHistory) =>
   (history.revisions[0]?.number ?? 0) + (history.draft ? 1 : 0) + 1;
 
-/** The proposals without a decision. Undefined while they are being asked for: an old list would call a new one decided. */
+/** «Opción 2 · Directo al dato», or the version it starts from when it is the only one of its request. */
+export const optionTitle = ({ number, of, base, option }: NumberedCandidate) =>
+  of > 1
+    ? [`Opción ${number}`, option?.approach].filter(Boolean).join(" · ")
+    : (option?.approach ?? `Propuesta sobre V${base}`);
+
+/** The proposals without a decision, with the name of their set: an answer with several opens on the ones that are left. Undefined while they are being asked for: an old list would call a new one decided. */
 export function pendingProposals(query: {
   data: DocumentHistory | undefined;
   isFetching: boolean;
 }): ReadonlySet<string> | undefined {
-  return query.data && !query.isFetching ? new Set(query.data.candidates.map(({ id }) => id)) : undefined;
+  return query.data && !query.isFetching
+    ? new Set(query.data.candidates.flatMap((one) => [one.id, setOf(one)]))
+    : undefined;
 }
 
 /** What the button that opens the versions says. */

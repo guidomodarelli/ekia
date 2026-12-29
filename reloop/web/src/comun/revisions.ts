@@ -73,13 +73,43 @@ export interface CandidateDecision {
   revision?: number;
 }
 
+/** Several takes on one request are a set, named after its first one. One alone is the set of itself. */
+export interface CandidateOption {
+  set: string;
+  /** Its place among the ones that came in the same answer. */
+  order: number;
+  /** What makes it different, in a few words. */
+  approach: string;
+}
+
+export const MAX_OPTIONS_PER_ANSWER = 5;
+export const MAX_APPROACH_LENGTH = 60;
+
 export interface CandidateSummary {
   id: string;
+  option?: CandidateOption;
+  /** The person wants to find it again. It decides nothing. */
+  favorite?: boolean;
   /** The revision it was written from. */
   base: number;
   author: RevisionAuthor;
   at: string;
   decision?: CandidateDecision;
+}
+
+/** Its number in its set. Deciding about one or asking for another never moves it. */
+export interface NumberedCandidate extends CandidateSummary {
+  number: number;
+  /** How many there are in its set, also the decided ones. */
+  of: number;
+}
+
+export const setOf = ({ id, option }: { id: string; option?: CandidateOption }): string => option?.set ?? id;
+
+/** What `POST /api/history/:kind/:id/candidates/combine` takes: which parts of each proposal make a new one. */
+export interface CombineRequest {
+  id: string;
+  parts: { candidate: string; picks: Pick[] }[];
 }
 
 /** A proposal over a revision. */
@@ -104,7 +134,7 @@ export interface DocumentHistory {
   /** Newest first, with what the person wrote about each one. */
   revisions: (RevisionSummary & { mark?: VersionMark })[];
   /** Newest first, only the ones waiting for a decision. */
-  candidates: CandidateSummary[];
+  candidates: NumberedCandidate[];
   /** What the person does not want to lose, oldest first. */
   protections: Protection[];
 }

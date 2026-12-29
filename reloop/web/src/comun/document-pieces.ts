@@ -150,26 +150,39 @@ export class PickError extends Error {
 
 const within = (index: number, length: number) => Number.isInteger(index) && index >= 0 && index < length;
 
+/** Pieces to bring from one version. */
+export interface PickedPart {
+  source: DocumentPieces;
+  picks: readonly Pick[];
+}
+
+/** Brings some pieces of `source` to `current` ({@link combineParts}). */
+export const applyPicks = (current: DocumentPieces, source: DocumentPieces, picks: readonly Pick[]): DocumentPieces =>
+  combineParts(current, [{ source, picks }]);
+
 /**
- * Brings some pieces of `source` to `current`. What nobody picked stays as it was.
+ * Brings pieces of one or more versions to `current`. What nobody picked stays as it was.
  *
- * @throws a {@link PickError} for a piece or a place that does not exist, or two picks over the same passage.
+ * @throws a {@link PickError} for a piece or a place that does not exist, or two picks over the same passage or datum.
  */
-export function applyPicks(current: DocumentPieces, source: DocumentPieces, picks: readonly Pick[]): DocumentPieces {
+export function combineParts(current: DocumentPieces, parts: readonly PickedPart[]): DocumentPieces {
   const fields = { ...current.fields };
   const lists = { ...current.lists };
-  for (const pick of picks) {
+  const picks = parts.flatMap(({ source, picks: chosen }) => chosen.map((pick) => ({ pick, source })));
+  const settled = new Set<string>();
+  for (const { pick, source } of picks) {
     if (!("field" in pick)) continue;
+    if (settled.has(pick.field)) throw new PickError("Elegiste dos cambios sobre el mismo dato. Dejá uno.");
+    settled.add(pick.field);
     if (!Object.hasOwn(source.fields, pick.field) && !Object.hasOwn(current.fields, pick.field))
       throw new PickError("Ese dato no está en ninguna de las dos versiones.");
     if (Object.hasOwn(source.fields, pick.field)) fields[pick.field] = source.fields[pick.field];
     else delete fields[pick.field];
   }
-  const touched = new Set(picks.flatMap((pick) => ("list" in pick ? [pick.list] : [])));
+  const touched = new Set(picks.flatMap(({ pick }) => ("list" in pick ? [pick.list] : [])));
   for (const list of touched) {
     const own = current.lists[list];
-    const other = source.lists[list];
-    if (!own || !other) throw new PickError("Esa parte no está en el documento.");
+    if (!own) throw new PickError("Esa parte no está en el documento.");
     const prose = PROSE.has(list);
     // each slot holds what goes before the passage and the passage itself, so no place moves while others are applied
     const slots = [...own, null].map((piece) => ({ before: [] as Piece[], piece, taken: false }));
@@ -179,8 +192,10 @@ export function applyPicks(current: DocumentPieces, source: DocumentPieces, pick
       slot.taken = true;
       return slot;
     };
-    for (const pick of picks) {
+    for (const { pick, source } of picks) {
       if (!("list" in pick) || pick.list !== list) continue;
+      const other = source.lists[list];
+      if (!other) throw new PickError("Esa parte no está en el documento.");
       if ("remove" in pick) {
         take(pick.remove).piece = null;
         continue;

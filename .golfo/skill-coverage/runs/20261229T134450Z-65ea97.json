@@ -1,0 +1,181 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/script-options",
+    "commit": "78d6b258e16825dcaa975af84439427a66d20cd2",
+    "fingerprint": "sha256:1e0a6dc7c8a662f403a5dd572833c3a3ae9c75ea39d4b4b9f08467c355474cb9",
+    "uncommittedFiles": [],
+    "fileCount": 171,
+    "inputCount": 181
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T13:44:50.176Z",
+      "source": "attested",
+      "summary": "Opciones numeradas de a una, favorita con vuelta atrás, otra variante y combinación de partes sin tocar el texto"
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/server/proposal-options.test.ts tests/layout/script-options.test.ts",
+      "durationMs": 8745,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "83a4d1758700e645d642130d2bb407ce0f42d18c154499f13aee8fbcdb021497",
+      "recordedAt": "2026-12-29T13:44:59.018Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T13:44:59.099Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T13:44:59.245Z",
+  "result": "verified",
+  "runId": "20261229T134450Z-65ea97",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "18 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/document-history-dialog.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/history-model.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/history/option-bar.tsx#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/proposal-picks.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/proposal-review.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/history/version-marks.tsx#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-chat.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-pieces.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/revisions.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/history.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/ideas.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/script-chat.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/apply-content.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/candidates.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/document-chat.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/proposal-answers.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/proposal-options.ts#*",
+        "reason": "new visible or interactive code"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/proposals.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/history/document-history-dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/history-model.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/option-bar.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/proposal-picks.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/proposal-review.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/app/history/version-marks.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/document-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/document-pieces.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/revisions.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/history.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/ideas.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/script-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/apply-content.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/candidates.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/document-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/proposal-answers.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/proposal-options.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/proposals.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Opciones numeradas de a una, favorita con vuelta atrás, otra variante y combinación de partes sin tocar el texto",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T13:44:50.068Z",
+  "unitId": "documents.versions"
+}

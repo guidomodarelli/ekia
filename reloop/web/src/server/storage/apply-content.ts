@@ -4,7 +4,7 @@
  * approves: a script that was ready to record goes back to review when its words change.
  */
 import { picksFor } from "../../comun/document-diff.ts";
-import { applyPicks, contentFrom, PickError, piecesOf, type Pick } from "../../comun/document-pieces.ts";
+import { combineParts, contentFrom, PickError, piecesOf, type Pick } from "../../comun/document-pieces.ts";
 import type { ApplyPreview, DocumentKind, PendingPlace, RevisionContent } from "../../comun/revisions.ts";
 import { fail } from "../http.ts";
 import { visibleText } from "./document-text.ts";
@@ -41,19 +41,30 @@ export function mergeContent(
   source: RevisionContent,
   picks: readonly Pick[] | undefined,
 ): RevisionContent {
-  if (!picks) return source;
+  return picks ? combineContent(kind, current, [{ source, picks }]) : source;
+}
+
+/** The content with parts of one or more texts. @throws a 422 with the places to choose, or a 400 when they clash. */
+export function combineContent(
+  kind: DocumentKind,
+  current: RevisionContent,
+  parts: readonly { source: RevisionContent; picks: readonly Pick[] }[],
+): RevisionContent {
   const open = piecesOf(kind, current);
-  const other = piecesOf(kind, source);
   const pending: PendingPlace[] = [];
-  const placed = picks.flatMap((pick): Pick[] => {
-    if (!("from" in pick) || pick.place) return [pick];
-    const settled = picksFor(pick.list, other.lists[pick.list] ?? [], open.lists[pick.list] ?? [], pick.from, false);
-    if (!settled) pending.push({ list: pick.list, from: pick.from });
-    return settled ?? [pick];
+  const placed = parts.map(({ source, picks }) => {
+    const other = piecesOf(kind, source);
+    const settledPicks = picks.flatMap((pick): Pick[] => {
+      if (!("from" in pick) || pick.place) return [pick];
+      const settled = picksFor(pick.list, other.lists[pick.list] ?? [], open.lists[pick.list] ?? [], pick.from, false);
+      if (!settled) pending.push({ list: pick.list, from: pick.from });
+      return settled ?? [pick];
+    });
+    return { source: other, picks: settledPicks };
   });
   if (pending.length) fail(422, CHOOSE_PLACE, { places: pending });
   try {
-    return withinLimits(kind, contentFrom(kind, applyPicks(open, other, placed)));
+    return withinLimits(kind, contentFrom(kind, combineParts(open, placed)));
   } catch (caughtError) {
     if (caughtError instanceof PickError) fail(400, caughtError.message);
     throw caughtError;

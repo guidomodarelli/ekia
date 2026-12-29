@@ -73,7 +73,7 @@ import {
   VISIBLE_REFRESH_DELAY_MS,
 } from "./preproduction-constants.ts";
 import { useReadingPosition } from "../../document-chat/use-reading-position.ts";
-import { ScriptChat } from "./script-chat.tsx";
+import { ScriptChat, useAskScriptVariant } from "./script-chat.tsx";
 import { SCRIPT_VERSIONS_ID } from "./script-actions.tsx";
 import { MicrophoneIcon } from "./preproduction-icons.tsx";
 import { isIntent, isShape, type ScriptIntent, type ScriptShape } from "./script-intent-model.ts";
@@ -349,6 +349,8 @@ function ScriptWorkspace() {
       if (id && !busy) openScript(id);
     },
   });
+
+  const askVariant = useAskScriptVariant(openId);
 
   // Another script (or none) in the address: the one on screen goes away until the new one arrives.
   const onAddressChange = useEffectEvent((id: string | null) => {
@@ -792,6 +794,7 @@ function ScriptWorkspace() {
             void queryClient.invalidateQueries({ queryKey: scriptKeys.list });
           }}
           onAsk={aboutScript.send}
+          onVariant={askVariant}
         />
       ) : null}
       {selecting ? (

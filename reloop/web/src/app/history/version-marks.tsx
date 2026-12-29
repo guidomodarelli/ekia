@@ -72,18 +72,19 @@ export function useChangeMark(target: HistoryTarget) {
   });
 }
 
+/** @param props `name` with its article: «la V3», «la opción 2». */
 export function FavoriteToggle({
-  number,
+  name,
   favorite,
   onChange,
 }: {
-  number: number;
+  name: string;
   favorite: boolean;
   onChange: (favorite: boolean) => void;
 }) {
   return (
     <IconToggle
-      label={favorite ? `Sacar la V${number} de favoritas` : `Marcar la V${number} como favorita`}
+      label={favorite ? `Sacar ${name} de favoritas` : `Marcar ${name} como favorita`}
       icon={<Star aria-hidden="true" className={favorite ? "fill-current" : undefined} />}
       size="sm"
       pressed={favorite}

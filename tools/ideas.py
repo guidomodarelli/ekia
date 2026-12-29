@@ -245,7 +245,7 @@ def pending_chats():
         print(idea["body"] or "(sin texto)")
         document_chats.print_protections(protections_of(idea["id"]), "ideas")
         print(f"La conversación (contestala con --answers {idea['answers']}):")
-        document_chats.print_conversation(idea["messages"], idea["waiting"])
+        document_chats.print_conversation(idea["messages"], idea["waiting"], "ideas", idea["id"])
     print(f"\nEn Reloop: {link()}")
     if waiting:
         print()
@@ -255,12 +255,13 @@ def pending_chats():
         print(ORGANIZE_GUIDE, end="")
 
 
-def reply(idea_id, answers, message, title, body, tags, replace=None, version=None, keeps=None, breaks=None):
+def reply(idea_id, answers, message, title, body, tags, replace=None, version=None, keeps=None, breaks=None,
+          alternative=None):
     reloop.ensure_running()
     sent = {"answers": answers, "message": message, **{field: value for field, value in (("title", title), ("body", body), ("tags", tags),
                                                                                      ("version", version))
                                    if value is not None}, **document_chats.replacements(replace),
-            **document_chats.protection_claims(keeps, breaks)}
+            **document_chats.protection_claims(keeps, breaks), **document_chats.alternatives(alternative)}
     idea = reloop.request("POST", f"{IDEAS_PATH}/{idea_id}/reply", sent)
     proposed = " y tu cambio espera que lo acepte" if idea["messages"][-1].get("proposal") else ""
     print(f"✔ Respondiste sobre «{idea['title']}»{proposed}")
@@ -370,8 +371,9 @@ def build_parser():
     command.add_argument("--answers", required=True, metavar="MENSAJE", help="el último mensaje que leíste (lo muestra pending-chats)")
     command.add_argument("--message", required=True, help="tu respuesta para la persona: qué le proponés o qué le preguntás")
     document_chats.add_replace_option(command)
+    document_chats.add_alternative_option(command)
     document_chats.add_protection_options(command)
-    command.add_argument("--version", help="el texto del que partiste (lo muestra pending-chats). Va con --title, --body o --tag")
+    command.add_argument("--version", help="el texto del que partiste (lo muestra pending-chats). Va con --title, --body, --tag o --alternative")
     command.add_argument("--title", help="el título nuevo (si cambia)")
     command.add_argument("--body", help="el detalle nuevo, entero (si cambia)")
     command.add_argument("--tag", action="append", help="reemplaza todas las etiquetas (repetilo para varias)")
@@ -400,7 +402,8 @@ def main(argv=None):
     elif args.command == "pending-chats":
         pending_chats()
     elif args.command == "reply":
-        reply(args.id, args.answers, args.message, args.title, args.body, args.tag, args.replace, args.version, args.keeps, args.breaks)
+        reply(args.id, args.answers, args.message, args.title, args.body, args.tag, args.replace, args.version, args.keeps, args.breaks,
+              args.alternative)
     elif args.command == "show":
         show(args.id)
     elif args.command == "status":

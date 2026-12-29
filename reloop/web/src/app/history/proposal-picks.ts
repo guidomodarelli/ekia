@@ -4,6 +4,7 @@
  */
 import {
   canonical,
+  comparePieces,
   matchPassages,
   placeOfAddition,
   removalOf,
@@ -248,6 +249,17 @@ export function placedPicks({ list, from, leaves }: WaitingPhrase, place: PieceP
     ("over" in place && place.over === leaves) ||
     (CHOSEN_FIRST.has(list) && leaves === 0 && !opensWith(list, [...others, goes]));
   return [...(stays ? [] : [{ list, remove: leaves }]), goes];
+}
+
+/** What an option puts in the text it was written from, with only the chosen changes. */
+export function optionPicks(
+  original: DocumentPieces,
+  proposal: DocumentPieces,
+  choices: Readonly<Record<string, boolean>>,
+  places: Readonly<Record<string, PiecePlace>>,
+): Pick[] | null {
+  const changes = incomingChanges(comparePieces(original, proposal), original, proposal, original);
+  return chosenPicks(changes, (key) => choices[key] === true, places);
 }
 
 /** What to bring for the chosen changes, or null while one of them waits for a place. */

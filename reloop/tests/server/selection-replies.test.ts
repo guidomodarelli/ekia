@@ -7,7 +7,7 @@ import type { Candidate, DocumentHistory } from "../../web/src/comun/revisions.t
 import type { Bindings } from "../../web/src/server/env.ts";
 import type { Idea } from "../../web/src/server/storage/ideas.ts";
 import type { Script } from "../../web/src/server/storage/preproduction.ts";
-import { answerWithProposal } from "../../web/src/server/storage/proposals.ts";
+import { answerWithProposal } from "../../web/src/server/storage/proposal-answers.ts";
 import { startTestServer, type TestServer } from "./server-harness.ts";
 
 let reloop: TestServer;

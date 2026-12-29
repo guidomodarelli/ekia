@@ -1,5 +1,10 @@
 """How a conversation about an idea or a script reads in the terminal. The rules live in reloop/web/src/comun/document-chat.ts."""
 
+import json
+import sys
+
+import reloop
+
 # How a selected fragment is changed. Both guides (preproduction.py and ideas.py) print it.
 REPLACE_GUIDE = """\
 · Si eligió un fragmento, el cambio es solo de ese fragmento. Pasá cómo queda con --replace <mensaje> "<texto nuevo>":
@@ -9,13 +14,38 @@ REPLACE_GUIDE = """\
   todo. De cada condición, decí cómo se sigue cumpliendo con --keeps <id> "…". No se quita una protección por tu cuenta.
 · Si el pedido contradice una protección, explicá el conflicto en --message y no lo resuelvas en silencio: contestá sin
   propuesta o proponé el cambio aparte con --breaks <id>. La persona decide si la desbloquea.
-· Si sobre el fragmento pide alternativas, una crítica o te hace una pregunta, contestá en --message, sin --replace.
+· Si pide alternativas, mandá hasta cinco con --alternative "<enfoque>" <archivo.json>, una por enfoque y bien distintas
+  entre sí. Reloop las muestra de a una, numeradas, y puede combinar partes de varias. El archivo trae solo lo que cambia,
+  entero: {"partes": […]} o {"ganchos": […]} en un guion, {"body": "…"} en una idea, siempre con el --version que figura
+  arriba. Si eligió un fragmento, va {"replace": [{"message": "<mensaje>", "text": "…"}]}. También admite "keeps" y "breaks".
+· Si pide otra variante de una opción, mandá una sola --alternative. Se suma a las que ya tiene y no reemplaza ninguna.
+· Si sobre el fragmento pide una crítica o te hace una pregunta, contestá en --message, sin cambios.
 """
 
 
 def add_replace_option(command):
     command.add_argument("--replace", nargs=2, action="append", metavar=("MENSAJE", "TEXTO"),
                          help="propone otro texto para el fragmento que eligió ese mensaje (repetilo para varios)")
+
+
+def add_alternative_option(command):
+    command.add_argument("--alternative", nargs=2, action="append", metavar=("ENFOQUE", "ARCHIVO"),
+                         help="una opción entera, con su enfoque y un JSON con lo que cambia (repetilo para varias)")
+
+
+def alternatives(sent):
+    """What the reply sends for `--alternative`: nothing when there is none. Exits 1 when a file cannot be read."""
+    options = []
+    for approach, path in sent or []:
+        try:
+            with open(path, encoding="utf-8") as file:
+                change = json.load(file)
+        except (OSError, ValueError) as error:
+            sys.exit(f"✗ No pude leer la alternativa «{approach}» ({path}): {error}")
+        if not isinstance(change, dict):
+            sys.exit(f"✗ La alternativa «{approach}» ({path}) tiene que ser un objeto JSON con lo que cambia.")
+        options.append({**change, "approach": approach})
+    return {"alternatives": options} if options else {}
 
 
 def add_protection_options(command):
@@ -55,7 +85,15 @@ def replacements(replace):
 AUTHOR_LABELS = {"person": "La persona", "claude": "Vos (Faro)"}
 
 
-def print_conversation(messages, waiting):
+def print_option(kind, document_id, candidate_id):
+    """The option the person wants another take on. It may be gone with its document."""
+    option = reloop.request("GET", f"/api/history/{kind}/{document_id}/candidates/{candidate_id}")
+    name = (option.get("option") or {}).get("approach")
+    print(f"    Quiere otra variante de esta opción{f' («{name}»)' if name else ''}:")
+    print("    " + json.dumps(option["content"], ensure_ascii=False))
+
+
+def print_conversation(messages, waiting, kind, document_id):
     for message in messages:
         note = " (lo canceló, no lo respondas)" if message.get("cancelled") else (
             " (espera respuesta)" if message["id"] in waiting else "")
@@ -64,5 +102,7 @@ def print_conversation(messages, waiting):
             place = message.get("place")
             where = f" ({place['name']}, mensaje {message['id']})" if place else ""
             print(f"    Había elegido este fragmento{where}: «{message['quote']}»")
+        if message.get("variantOf") and message["id"] in waiting:
+            print_option(kind, document_id, message["variantOf"])
         if message.get("proposal"):
             print("    Le propusiste un cambio.")
