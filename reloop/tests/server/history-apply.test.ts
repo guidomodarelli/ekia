@@ -404,6 +404,18 @@ describe("Propuestas y escrituras cruzadas", () => {
     expect((await reloop.bucket.list({ prefix: `history/candidates/ideas/${idea.id}/` })).objects).toEqual([]);
   });
 
+  it("da por ordenada una idea dictada cuando se acepta una propuesta con título", async () => {
+    const [, raw] = await reloop.json<Idea>("POST", "/api/ideas", { json: { raw: "lo de las planillas" } });
+    expect(raw.organizedAt).toBeNull();
+    const path = `ideas/${raw.id}`;
+    const { id: candidate } = await propose(path, { title: "Dos planillas", body: "Con la hora." });
+    const [status, answer] = await apply(path, await requestFor(path, { candidate }));
+    expect([status, answer.document]).toEqual([
+      200,
+      expect.objectContaining({ title: "Dos planillas", raw: raw.raw, organizedAt: expect.any(String) }),
+    ]);
+  });
+
   it("vuelve a revisión si solo cambian los cierres alternativos", async () => {
     const id = nextId();
     await save(id, { cierres_extra: ["¿Cierre viejo?"] });

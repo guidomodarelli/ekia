@@ -66,6 +66,8 @@ export function ideaWithContent(idea: Idea, content: RevisionContent, now: strin
     body: body ?? "",
     tags: tags ?? [],
     links: links ?? [],
+    // its first title organizes it, as when it is written by hand
+    organizedAt: idea.organizedAt ?? (title ? now : null),
     updatedAt: now,
   };
 }
