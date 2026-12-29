@@ -60,6 +60,7 @@ const checkedId = (sent: unknown): string =>
 /**
  * Adds a comment about some words of the text of now. The same one sent twice stays once.
  *
+ * @param observation what a reading found, when the comment answers it.
  * @param version gives the version with that text. It is asked for last: a refused comment leaves none behind.
  * @throws a 409 when the words are not there any more.
  */
@@ -68,6 +69,7 @@ export async function addComment(
   document: TalkedDocument & { id: string },
   sent: Record<string, unknown>,
   author: RevisionAuthor,
+  observation: DocumentComment["observation"],
   version: () => Promise<number>,
 ): Promise<DocumentComment[]> {
   const { kind, id: documentId } = document;
@@ -81,7 +83,8 @@ export async function addComment(
   if (quote.length > MAX_QUOTE_LENGTH) return fail(400, LONG_QUOTE);
   const place = settledPlace(document, quote, sent.place);
   const at = new Date().toISOString();
-  const comment = { id, author, text, at, quote, place, revision: await version(), replies: [] };
+  const about = observation ? { observation } : {};
+  const comment = { id, author, text, at, quote, place, revision: await version(), replies: [], ...about };
   return await changeComments(env, kind, documentId, (comments) =>
     comments.some((one) => one.id === id) ? comments : [...comments, comment],
   );

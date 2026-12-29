@@ -33,6 +33,11 @@ export interface ReadingObservation {
   fix: string;
 }
 
+/** An observation with its name inside its script: whoever answers it says which one. */
+export interface FoundObservation extends ReadingObservation {
+  id: string;
+}
+
 /** What an opening said to someone before they knew the rest. */
 export interface FirstImpression {
   understood: string;
@@ -96,6 +101,8 @@ export interface StaleReading extends Pick<
   "at" | "revision" | "decision" | "score" | "missing" | "pace"
 > {
   changed: ReadingChange[];
+  /** What it found, with the places of the version it read. */
+  observations: FoundObservation[];
 }
 
 export interface ScriptVerdict extends ReadingNotes {
@@ -126,7 +133,14 @@ export interface ScriptVerdict extends ReadingNotes {
 
 export interface ScriptVersionStatus extends ScriptVersion {
   /** The last verdict over this exact version, its audience, sources and pace, or null when nobody read it like that. */
-  verdict: (Omit<ScriptVerdict, "versions" | "impressions"> & { impression: FirstImpression | null }) | null;
+  verdict:
+    | (Omit<ScriptVerdict, "versions" | "impressions" | "observations"> & {
+        impression: FirstImpression | null;
+        observations: FoundObservation[];
+        /** The reader compared several openings and would keep this one. */
+        preferred: boolean;
+      })
+    | null;
   /** Without a verdict, the last reading of this opening and what changed since. */
   stale: StaleReading | null;
   /** Protected ideas the last reading did not have in front: written later, or over a part that changed. */

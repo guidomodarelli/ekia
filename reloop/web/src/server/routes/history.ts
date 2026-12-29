@@ -61,7 +61,7 @@ import {
 } from "../storage/revisions.ts";
 import { changeScript, savedAt, scriptKey } from "../storage/script-documents.ts";
 import { addProtection, readProtections, refuseLocked, removeProtection, unlock } from "../storage/protections.ts";
-import { readingsLost } from "../storage/script-verdicts.ts";
+import { observationOf, readingsLost } from "../storage/script-verdicts.ts";
 import { episodeExists } from "../storage/series.ts";
 import { figuresOf } from "../storage/version-figures.ts";
 import { changeMark, checkedMark, readMarks } from "../storage/version-marks.ts";
@@ -428,7 +428,10 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const { kind, document, at } = await liveDocument(c);
     const talked = { kind, id: document.id, content: contentOf(kind, document), stamp: versionStamp(kind, document) };
     const version = async () => (await confirmRevision(c.env, kind, document, at)).number;
-    await addComment(c.env, talked, objectOrEmpty(c.req.valid("json")), signatureOf(c.req).author, version);
+    const sent = objectOrEmpty(c.req.valid("json"));
+    const found = sent.observation === undefined ? null : await observationOf(c.env, document.id, sent.observation);
+    const answered = found ? { id: found.id, reason: found.reason } : undefined;
+    await addComment(c.env, talked, sent, signatureOf(c.req).author, answered, version);
     return sendJson(c, await notedOn(c.env, kind, document));
   })
   .post("/api/history/:kind/:id/comments/:comment/replies", jsonBody<{ id: string; text: string }>(), async (c) => {

@@ -10,6 +10,7 @@ import {
   VERDICT_DECISIONS,
   isApproved,
   type FirstImpression,
+  type FoundObservation,
   type ReadingNotes,
   type ReadingObservation,
   type ScriptVerdict,
@@ -38,6 +39,7 @@ const MAX_CRITERIA = 20;
 const CRITERION = /^[a-z][a-z-]{0,39}$/i;
 const PLACE = /^(?:G|B[1-9]\d*|C|D)$/;
 const LOST_VERSION = "El texto que se leyó no quedó en el historial. Volvé a leer la versión de ahora.";
+const LOST_OBSERVATION = "Esa observación ya no está. Actualizá la página.";
 const ANOTHER_VERSION = "Ese dictamen es de otra versión. Volvé a leer la apertura con su desarrollo y su cierre.";
 
 /** A short name for a content: the same one gives the same name. */
@@ -169,6 +171,20 @@ function sourceOf(script: Script, opening: number): string | undefined {
   return basis.references[place];
 }
 
+/** What a verdict found in an opening it read, with what every version shares. */
+const foundIn = ({ id, observations }: ScriptVerdict, { opening }: ScriptVersion): FoundObservation[] =>
+  observations
+    .map((sent, index) => ({ ...sent, id: `${id}-${index}` }))
+    .filter((found) => (found.opening ?? opening) === opening);
+
+/** What a reading of that script found, by its id. @throws a 409 when none of them said it. */
+export async function observationOf(env: Bindings, script: string, id: unknown): Promise<FoundObservation> {
+  const found = (await listVerdicts(env, script)).flatMap((verdict) =>
+    verdict.versions.flatMap((version) => foundIn(verdict, version)),
+  );
+  return found.find((one) => one.id === id) ?? fail(409, LOST_OBSERVATION);
+}
+
 const PART_OF_CHANGE: Partial<Record<ReadingChange, string>> = { opening: "hook", body: "body", closing: "closing" };
 
 /** What the page shows when a script is opened: which versions were read as they are now, and with what result. */
@@ -193,6 +209,7 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
           newest.find((verdict) => ancestorOf(verdict, version));
         if (!last) return { ...version, signals, verdict: null, stale: null, unchecked: [] };
         const read = ancestorOf(last, version)!;
+        const observations = foundIn(last, read);
         const changed = changesSince(last, read, version, script, pace);
         const unchecked = protections.filter(
           ({ mode, part, at }) =>
@@ -200,7 +217,7 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
         );
         if (changed.length) {
           const { at, revision, decision, score, missing, pace: paceThen } = last;
-          const stale: StaleReading = { at, revision, decision, score, missing, pace: paceThen, changed };
+          const stale: StaleReading = { at, revision, decision, score, missing, pace: paceThen, changed, observations };
           return { ...version, signals, verdict: null, stale, unchecked };
         }
         // the person can change the order of the openings after the reading
@@ -214,9 +231,8 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
           verdict: {
             ...verdict,
             impression: impressions[opening] ?? null,
-            observations: verdict.observations
-              .filter((sent) => (sent.opening ?? opening) === opening)
-              .map((sent) => (sent.opening ? { ...sent, opening: version.opening } : sent)),
+            preferred: last.versions.length > 1 && last.best === opening,
+            observations: observations.map((sent) => (sent.opening ? { ...sent, opening: version.opening } : sent)),
           },
         };
       }),
