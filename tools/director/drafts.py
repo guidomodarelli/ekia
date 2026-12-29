@@ -12,7 +12,7 @@ from editorial.review_copies import MODES_FIELD, review_modes
 from update import sha256_of
 from .animations import reserve_animations
 from .assembly import check_music
-from .concepts import CASES, SCENES, resolve, scene_notices, screen_catalog, with_scenes
+from .concepts import CASES, SCENES, resolve, scene_notices, screen_catalog, source_notices, with_scenes
 from .direction import direct
 from .library import ASSETS, INDEX, index_assets, load_assets
 from .perception import observe
@@ -265,7 +265,7 @@ def read_draft(workspace, path):
         direction["inserts"] = with_scenes(direction["inserts"], resolved)
     direction.update({CASES: cases, SCENES: resolved})
     context["catalog"] = [*context["catalog"], *screen_catalog(resolved)]
-    context["warnings"].extend(scene_notices(resolved, catalog))
+    context["warnings"].extend([*scene_notices(resolved, catalog), *source_notices(resolved, cases)])
     _validate_draft(draft)
     audience = context["preferences"].get("audience", {})
     roles = {}

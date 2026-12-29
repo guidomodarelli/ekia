@@ -4,7 +4,8 @@ The voice can list categories while the picture shows a case. The transcript is 
 find its time. Each value is written once, in its case, so the comment, the form and the closing cannot disagree.
 """
 from editorial.audience import normalized
-from .screens import COMPONENTS, SCREEN, describe, resolve_screen
+from .screen_records import COPIES
+from .screens import COMPONENTS, SCREEN, describe, resolve_screen, written_values
 from editorial.timing import CHANGED, KEPT, MIN_SCREEN_MS, REFERENCE_MS, UNRESOLVED, pause_ms
 
 CASES = "cases"
@@ -201,6 +202,28 @@ def screen_catalog(scenes):
     """The screens of the draft as resources of its catalog, next to the approved ones."""
     return [{"id": scene["insert"], "kind": SCREEN, "family": scene["entity"], "description": describe(scene[SCREEN])}
             for scene in scenes if SCREEN in scene]
+
+
+def _read(scene, cases):
+    """What is read of a case during a scene: its own letters, or what an approved picture is said to show."""
+    fields = written_values(scene[SCREEN]) if SCREEN in scene else {value["field"] for value in scene["shows"]}
+    return {normalized(cases[scene["case"]]["values"][field]) for field in fields}
+
+
+def source_notices(scenes, cases):
+    """A form or a calendar copies what someone asked for. Say which data nobody read before."""
+    read = {}
+    for scene in scenes:
+        if "case" not in scene:
+            continue
+        known = read.setdefault(scene["entity"], set())
+        if SCREEN in scene and scene["component"] in COPIES:
+            unknown = [cases[scene["case"]]["values"][field] for field in sorted(written_values(scene[SCREEN]))
+                       if normalized(cases[scene["case"]]["values"][field]) not in known]
+            if unknown:
+                yield (f"[{scene['start']:.1f} s] {', '.join(unknown)} aparece en la pantalla sin haberse leído antes. Mostrá "
+                       "primero de dónde sale, por ejemplo el mensaje que lo pide.")
+        known |= _read(scene, cases)
 
 
 def scene_notices(scenes, catalog):

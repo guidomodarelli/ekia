@@ -1,4 +1,4 @@
-"""Draw a comment, a message, a reply, a notice or a post from the data of its case.
+"""Draw a comment, a message, a reply, a notice, a post or a record from the data of its case.
 
 Everything on the screen is text the draft wrote, so another channel, name or value is another draft and never another
 picture. What does not fit is refused with what to shorten: nothing is cut, covered or left out.
@@ -6,6 +6,7 @@ picture. What does not fit is refused with what to shorten: nothing is cut, cove
 from PIL import Image, ImageDraw, ImageOps
 
 from editorial.b_roll import MATTE
+from .screen_records import RECORDS, lay_record, record_texts, resolve_record
 from .screen_text import (BODY_SIZES, GAP, MAX_HEIGHT, NAME_SIZE, NOTE_SIZE, PADDING, SHARPNESS, SOFT, WIDTH, Sheet, TooBig,
                           drawable, filled, font, plain)
 
@@ -13,11 +14,12 @@ SCREEN = "screen"
 CHANNELS = {"instagram": ("Instagram", "#C2185B"), "whatsapp": ("WhatsApp", "#0B7A55"), "tiktok": ("TikTok", "#111820"),
             "facebook": ("Facebook", "#1259C3"), "email": ("Correo", "#7A3E00"), "web": ("Sitio web", "#4338CA")}
 STATES = {"published": "Publicado", "pending": "Pendiente", "answered": "Respondido", "draft": "Borrador", "sent": "Enviado",
-          "delivered": "Entregado", "read": "Leído", "received": "Recibido", "unread": "Sin leer"}
+          "delivered": "Entregado", "read": "Leído", "received": "Recibido", "unread": "Sin leer",
+          "ready": "Listo", "confirmed": "Confirmado"}
 # The first state is the usual one, for a draft that does not say it.
 COMPONENTS = {"comment": ("published", "pending", "answered"), "reply": ("published", "pending"),
               "message": ("received", "unread", "pending", "sent", "delivered", "read"), "notice": ("unread", "read"),
-              "post": ("published", "draft")}
+              "post": ("published", "draft"), **RECORDS}
 OWN_MESSAGE = {"pending", "sent", "delivered", "read"}
 FIELDS = {"name", "avatar", "channel", "text", "state", "quoted", "image"}
 
@@ -43,15 +45,31 @@ def resolve_screen(label, component, screen, case, shows, catalog):
     """The texts with their data, once they are known to fit. @raises ValueError with what to correct."""
     if component not in COMPONENTS:
         raise ValueError(f"{label} describe una pantalla. En component va {', '.join(COMPONENTS)}.")
-    if not isinstance(screen, dict) or set(screen) - FIELDS:
+    if not isinstance(screen, dict) or component not in RECORDS and set(screen) - FIELDS:
         raise ValueError(f"{label} admite en screen {', '.join(sorted(FIELDS))}.")
     if case is None:
         raise ValueError(f"{label} necesita en case de quién es lo que se lee en la pantalla.")
     states = COMPONENTS[component]
-    resolved = {"component": component, "name": filled(screen.get("name"), case, f"{label}, name"),
+    state = _option(screen.get("state", states[0]), states, f"{label}, state de {component}")
+    if component in RECORDS:
+        resolved = {"component": component, "state": state, "image": None, **resolve_record(label, component, screen, case)}
+    else:
+        resolved = _resolve_message(label, component, screen, state, case, catalog)
+    written = written_values(resolved)
+    unseen = [name for name in shows if name not in written]
+    if unseen:
+        raise ValueError(f"{label} nombra {', '.join(unseen)} y la pantalla no lo escribe. Sumá {{{unseen[0]}}} en screen.")
+    try:
+        compose(resolved)
+    except ValueError as error:
+        raise ValueError(f"{label}: {error}") from error
+    return resolved
+
+
+def _resolve_message(label, component, screen, state, case, catalog):
+    resolved = {"component": component, "state": state, "name": filled(screen.get("name"), case, f"{label}, name"),
                 "text": filled(screen.get("text"), case, f"{label}, text"),
                 "channel": _option(screen.get("channel"), CHANNELS, f"{label}, channel"),
-                "state": _option(screen.get("state", states[0]), states, f"{label}, state de {component}"),
                 "avatar": _picture(screen.get("avatar"), catalog, f"{label}, avatar"),
                 "image": _picture(screen.get("image"), catalog, f"{label}, image"), "quoted": None}
     if resolved["image"] and component != "post":
@@ -61,24 +79,27 @@ def resolve_screen(label, component, screen, case, shows, catalog):
         if component not in ("reply", "message") or not isinstance(quoted, dict) or set(quoted) != {"name", "text"}:
             raise ValueError(f"{label} necesita en quoted el name y el text de lo que se responde. Es de reply y message.")
         resolved["quoted"] = {key: filled(quoted[key], case, f"{label}, quoted.{key}") for key in ("name", "text")}
-    written = {name for _, name in _texts(resolved)}
-    unseen = [name for name in shows if name not in written]
-    if unseen:
-        raise ValueError(f"{label} nombra {', '.join(unseen)} y la pantalla no lo escribe. Sumá {{{unseen[0]}}} en text.")
-    try:
-        compose(resolved)
-    except ValueError as error:
-        raise ValueError(f"{label}: {error}") from error
     return resolved
 
 
 def _texts(screen):
+    if screen["component"] in RECORDS:
+        return [piece for text in record_texts(screen) for piece in text]
     quoted = screen["quoted"] or {}
     return [piece for text in (screen["name"], screen["text"], quoted.get("name", []), quoted.get("text", [])) for piece in text]
 
 
+def written_values(screen):
+    """The names of the case data that are read on the screen."""
+    return {name for _, name in _texts(screen) if name is not None}
+
+
 def describe(screen):
     """One line for the catalog of the draft and the report."""
+    if screen["component"] in RECORDS:
+        parts = [*(f"{plain(name)}: {plain(value)}" for name, value in screen["fields"]),
+                 *(plain(text) for text in (screen["text"], screen["total"], screen.get("day", []), screen.get("date_text", []), screen.get("time", [])) if text)]
+        return f"{plain(screen['name'])}, {STATES[screen['state']].lower()} · {', '.join(parts)}"
     return f"{CHANNELS[screen['channel']][0]}, {STATES[screen['state']].lower()} · {plain(screen['name'])}: {plain(screen['text'])}"
 
 
@@ -119,6 +140,10 @@ def _bubble(sheet, screen, size):
 
 def _layout(screen, size):
     sheet = Sheet()
+    if screen["component"] in RECORDS:
+        lay_record(sheet, screen, size, STATES[screen["state"]])
+        sheet.height += PADDING
+        return sheet
     inner = WIDTH - 2 * PADDING
     if screen["component"] == "reply":
         _quote(sheet, screen["quoted"], PADDING, inner)
