@@ -263,7 +263,13 @@ export function mountAttentiveDock(doc: Document, store: AttentiveStore, options
     toggle.setAttribute("aria-expanded", "false");
     if (focusButton) toggle.focus();
   }
-  toggle.addEventListener("click", () => (isOpen() ? close() : open()));
+  toggle.addEventListener("click", (event) => {
+    if (isOpen()) return close();
+    open();
+    // The panel precedes the trigger in the tab order. Enter and Space should take the user inside.
+    if (event.detail === 0 && !providers.hidden)
+      choices.find((choice) => choice.checked)?.focus({ preventScroll: true });
+  });
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === "Escape") hideTooltip();
     if (event.key === "Escape" && isOpen()) close(true);

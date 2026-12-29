@@ -85,9 +85,19 @@ it("elegir el asistente con teclado conserva la posición, el contraste y el foc
   await page.goto(app.url + "/preproduction#/all");
   const bar = page.locator("[data-atento-barra]");
   const panel = page.getByRole("region", { name: "Faro", exact: true });
-  await page.locator("[data-atento-abrir]").click();
+  const trigger = page.locator("[data-atento-abrir]");
+  await trigger.waitFor();
+  await trigger.press("Enter");
   const codex = panel.getByRole("radio", { name: "ChatGPT" });
   await codex.waitFor();
+  const keyboard =
+    "ERROR: el foco queda fuera de Faro. POR QUÉ: Tab salta el selector. CÓMO: al abrir con teclado enfocá la opción activa en attentive-dock/view.ts.";
+  expect(await panel.locator("input:checked").evaluate((node) => node === document.activeElement), `${keyboard}`).toBe(
+    true,
+  );
+  await page.keyboard.press("Escape");
+  expect(await trigger.evaluate((node) => node === document.activeElement), `${keyboard}`).toBe(true);
+  await trigger.click();
   await page.evaluate(() => document.fonts.ready);
   const placement = async () => ({
     panel: await panel.boundingBox(),

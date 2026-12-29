@@ -8,7 +8,7 @@
  */
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ChevronDown, GitCompare, Info, MessageCircle, Minus, RotateCcw, Sparkles, Square, X } from "lucide-react";
+import { ChevronDown, ChevronUp, GitCompare, Info, MessageCircle, RotateCcw, Sparkles, Square, X } from "lucide-react";
 import { cn } from "cn";
 import { SEAT_ATTRIBUTE } from "../../attentive-dock/install.ts";
 import { ASSISTANT_PROVIDERS, providerOf, type AssistantProvider } from "../../comun/assistant-provider.ts";
@@ -168,7 +168,7 @@ function Message({
       <p
         className={cn(
           "mt-1 text-[14.5px] leading-[1.5] whitespace-pre-wrap [overflow-wrap:anywhere]",
-          short && "clear-both line-clamp-3",
+          short && "line-clamp-3",
           message.cancelled && "text-muted-foreground",
         )}
       >
@@ -481,7 +481,28 @@ export function DocumentChat({
             }}
           />
           <ProtectedTexts kind={kind} protections={protections} content={content} />
-          <span aria-hidden className="shrink-0" {...{ [SEAT_ATTRIBUTE]: "" }} />
+          {count && !minimized ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="shrink-0 gap-1 px-1 text-xs max-sm:h-10"
+              aria-expanded={draft.unfolded}
+              onClick={() => change((current) => ({ ...current, unfolded: !current.unfolded }))}
+            >
+              <MessageCircle aria-hidden />
+              {draft.unfolded ? (
+                lastAnswer ? (
+                  "Última respuesta"
+                ) : (
+                  "Plegar"
+                )
+              ) : (
+                <span>
+                  <span className="max-[420px]:sr-only">Ver conversación</span> ({count})
+                </span>
+              )}
+            </Button>
+          ) : null}
           {lastAnswer ? (
             <IconButton
               label={
@@ -491,7 +512,7 @@ export function DocumentChat({
                     ? "Minimizar la conversación"
                     : "Minimizar la última respuesta"
               }
-              icon={minimized ? <Square /> : <Minus />}
+              icon={minimized ? <ChevronUp /> : <ChevronDown />}
               size="icon-sm"
               className="max-sm:size-10"
               aria-expanded={!minimized}
@@ -505,22 +526,7 @@ export function DocumentChat({
               }
             />
           ) : count ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="shrink-0 text-xs max-sm:h-10"
-              aria-expanded={draft.unfolded}
-              onClick={() => change((current) => ({ ...current, unfolded: !current.unfolded }))}
-            >
-              {draft.unfolded ? <ChevronDown aria-hidden /> : <MessageCircle aria-hidden />}
-              {draft.unfolded ? (
-                "Plegar"
-              ) : (
-                <span>
-                  <span className="max-[420px]:sr-only">Conversación</span> ({count})
-                </span>
-              )}
-            </Button>
+            <span aria-hidden className="size-8 shrink-0 max-sm:size-10" />
           ) : null}
           {onClose ? (
             <IconButton label="Cerrar el chat" size="icon-sm" icon={<X className="size-4" />} onClick={onClose} />
@@ -529,24 +535,12 @@ export function DocumentChat({
 
         {lastAnswer || (draft.unfolded && count) ? (
           <div id={`${boxId}-answer`} hidden={minimized} className="mt-1 mb-2.5 flow-root">
-            {lastAnswer ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="float-right ml-2 h-7 text-xs text-muted-foreground max-sm:h-10"
-                aria-expanded={draft.unfolded}
-                onClick={() => change((current) => ({ ...current, unfolded: !current.unfolded }))}
-              >
-                {draft.unfolded ? <ChevronDown aria-hidden /> : <MessageCircle aria-hidden />}
-                {draft.unfolded ? "Última respuesta" : `Ver conversación (${count})`}
-              </Button>
-            ) : null}
             {draft.unfolded ? (
               <ol
                 ref={scroller}
                 aria-label="Conversación con Faro"
                 tabIndex={0}
-                className="clear-both mt-1 flex max-h-[calc(var(--visible-height,100svh)*0.4)] flex-col gap-4 overflow-y-auto overscroll-contain"
+                className="mt-1 flex max-h-[calc(var(--visible-height,100svh)*0.4)] flex-col gap-4 overflow-y-auto overscroll-contain"
               >
                 {messages?.map((message) => (
                   <li key={message.id}>
@@ -563,7 +557,23 @@ export function DocumentChat({
         ) : null}
 
         <div role="status" className="text-[13.5px] leading-snug text-muted-foreground">
-          {status ? <p className="mb-1.5">{status}</p> : null}
+          {status || waiting.length ? (
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <p>{status}</p>
+              {waiting.length ? (
+                <Button
+                  size="sm"
+                  className="shrink-0 max-sm:h-10"
+                  variant="ghost"
+                  disabled={pending !== null}
+                  onClick={() => void run("cancel", actions.cancel)}
+                >
+                  <Square className="size-3 fill-current" aria-hidden />
+                  {pending === "cancel" ? "Cancelando…" : "Cancelar"}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {limit ? <ProtectedTimeNotice protections={protections.protections} content={content} limit={limit} /> : null}
           {!provider ? <p className="mb-1.5">{CHAT_TEXTS.unknown}</p> : null}
           {messages === undefined && !loadError ? <p className="mb-1.5">Trayendo la conversación…</p> : null}
@@ -648,22 +658,11 @@ export function DocumentChat({
           sending={pending === "send"}
           blocked={!provider || pending !== null}
           onSend={() => void send(draft.text)}
-          cancelAction={
-            waiting.length ? (
-              <IconButton
-                label={pending === "cancel" ? "Cancelando…" : "Cancelar"}
-                icon={<Square className="size-3 fill-current" />}
-                variant="outline"
-                disabled={pending !== null}
-                onClick={() => void run("cancel", actions.cancel)}
-              />
-            ) : null
-          }
           texts={compact ? { ...MESSAGE_TEXTS, placeholder: "Tu mensaje…" } : MESSAGE_TEXTS}
           controlKey={controlKey}
           boxId={boxId}
           autoFocus={autoFocus && !IS_PHONE}
-          compact
+          leading={<span aria-hidden className="h-10 w-[4.5rem] shrink-0" {...{ [SEAT_ATTRIBUTE]: "" }} />}
           boxClassName="max-h-[calc(var(--visible-height,100svh)*0.25)]"
         />
       </section>

@@ -121,6 +121,10 @@ export const DOCK_CSS = `
   #${DOCK_ROOT_ID}{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 24px)}
   #${DOCK_ROOT_ID} .fa-panel{position:relative;left:calc(var(--fa-right,12px) - 12px);width:calc(100vw - 24px);max-height:calc(100svh - 96px)}
 }
+body:has([data-attentive-seat]) #${DOCK_ROOT_ID} .fa-barra{padding:0;background:transparent;box-shadow:none}
+body:has([data-attentive-seat]) #${DOCK_ROOT_ID} .fa-btn{min-height:2.5rem;width:4.5rem;justify-content:center}
+body:has([data-attentive-seat]) #${DOCK_ROOT_ID} .fa-tip{left:0;right:auto}
+body:has([data-attentive-seat]) #${DOCK_ROOT_ID} :is(.fa-panel,.fa-msg){position:relative;left:max(0px,calc(100% + var(--fa-right,0px) - 100vw + 12px))}
 @media (prefers-reduced-motion:reduce){
   #${DOCK_ROOT_ID} .fa-luz{-webkit-animation:none!important;animation:none!important}
   #${DOCK_ROOT_ID}[data-busy=true] .fa-luz{box-shadow:0 0 0 3px color-mix(in oklab,var(--fa-luz) 45%,transparent)}
