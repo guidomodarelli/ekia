@@ -6,7 +6,7 @@
  * - A **revision** is confirmed: numbered, with its base, and never written again.
  */
 import type { AddressedComments, LocatedComment } from "./document-comments.ts";
-import type { ReadingChange } from "./script-verdicts.ts";
+import type { ReadingBasis, ReadingChange } from "./script-verdicts.ts";
 import type { MeaningCheck, Protection } from "./protections.ts";
 import type { VersionMark } from "./version-marks.ts";
 import type { Pick, PieceList } from "./document-pieces.ts";
@@ -60,6 +60,8 @@ export interface RevisionSummary {
 export type RevisionContent = Record<string, unknown>;
 
 export interface Revision extends RevisionSummary {
+  /** Used to place late readings, never copied into the live document on restore. */
+  readingBasis?: ReadingBasis & { openings: string[] };
   document: { kind: DocumentKind; id: string };
   content: RevisionContent;
 }

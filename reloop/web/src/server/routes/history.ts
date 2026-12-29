@@ -466,7 +466,7 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const { id } = document;
     const named = c.req.param("number");
     const revision = named === "now" ? null : await namedRevision(c.env, kind, id, named);
-    const content = revision?.content ?? { ...document };
+    const content = revision ? { ...revision.content, readingBasis: revision.readingBasis } : { ...document };
     return sendJson(c, await figuresOf(c.env, kind, id, content, revision?.number));
   })
   .get("/api/history/:kind/:id/:number", async (c) => {

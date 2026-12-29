@@ -122,13 +122,19 @@ export async function readText(
   const named = isPlainObject(body) && Array.isArray(body.versions) ? body.versions.filter(isPlainObject) : [];
   const hasAll = (versions: readonly ScriptVersion[]) =>
     named.every((sent) => versions.some(({ id, opening }) => id === sent.id && opening === sent.opening));
-  if (hasAll(live)) return { versions: live, revision: null, lines: script.partes.length };
+  const basis = isPlainObject(body) ? readingBasisOf(body.basis) : undefined;
+  const matches = (known: Script["readingBasis"]) =>
+    !basis ||
+    (known?.audience === basis.audience && JSON.stringify(known.references) === JSON.stringify(basis.references));
+  const sameWords = hasAll(live);
+  if (sameWords && matches(script.readingBasis)) return { versions: live, revision: null, lines: script.partes.length };
   for (const summary of await listRevisions(env, "scripts", script.id)) {
     const revision = await readRevision(env, "scripts", script.id, summary.number);
     if (!revision) continue;
     const previous = withContent("scripts", script, revision.content);
     const versions = await versionsOf(previous);
-    if (hasAll(versions)) return { versions, revision: summary, lines: previous.partes.length };
+    if (hasAll(versions) && (!sameWords || matches(revision.readingBasis)))
+      return { versions, revision: summary, lines: previous.partes.length };
   }
   return { versions: live, revision: null, lines: script.partes.length };
 }
