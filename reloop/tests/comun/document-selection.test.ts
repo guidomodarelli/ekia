@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   aroundOf,
   findPlace,
+  placesIn,
   readWords,
   readingOf,
   replacedText,
@@ -20,7 +21,9 @@ function select(kind: DocumentKind, content: RevisionContent, field: string, quo
   const words = readWords(quote);
   let from = text.indexOf(words);
   for (let skipped = 0; skipped < nth; skipped++) from = text.indexOf(words, from + 1);
-  return { field, ...aroundOf(text, from, words.length), version: NOW };
+  const around = aroundOf(text, from, words.length);
+  const equal = textFields(kind, content).flatMap((known) => placesIn(readingOf(kind, known.text).text, words, around));
+  return { field, ...around, version: NOW, alone: equal.length === 1 };
 }
 /** The document with the selected words replaced, or null when they cannot be placed. */
 function replace(
@@ -99,5 +102,27 @@ describe("the place of the selected words", () => {
     const place = select("scripts", twice, "body-2", "Pará.");
     expect(findPlace("scripts", twice, "Pará.", place, NOW)?.field.id).toBe("body-2");
     expect(findPlace("scripts", twice, "Pará.", place, LATER)).toBeNull();
+  });
+
+  it("never takes the phrase that is left when the selected one of two is gone", () => {
+    const twice = { ...script, partes: [{ texto: "Pará." }, { texto: "Pará." }] };
+    const place = select("scripts", twice, "body-2", "Pará.");
+    const left = { ...script, partes: [{ texto: "Pará." }] };
+    expect(findPlace("scripts", left, "Pará.", place, LATER)).toBeNull();
+    // on the very text it was selected on there is only one
+    expect(findPlace("scripts", left, "Pará.", select("scripts", left, "body-1", "Pará."), LATER)?.alone).toBe(true);
+  });
+
+  it.each([
+    ["Antes ~~viejo final~~ después.", "Antes viejo", "Nuevo~~ final~~ después."],
+    ["Antes ~~viejo final~~ después.", "final después", "Antes ~~viejo nuevo~~."],
+    ["Antes ~~viejo~~ después.", "Antes viejo", "Nuevo después."],
+    ["Antes **viejo** después.", "Antes viejo", "Nuevo después."],
+    ["Antes [viejo](https://x.test) después.", "Antes viejo", "Nuevo después."],
+    ["Antes ~viejo final~ después.", "Antes viejo", "Nuevo~ final~ después."],
+  ])("keeps the marks of what stays and none around nothing: %s", (body, quote, expected) => {
+    const idea = { title: "Idea", body };
+    const words = expected.includes("nuevo") ? "nuevo" : "Nuevo";
+    expect(replace("ideas", idea, quote, select("ideas", idea, "body", quote), words)!.body).toBe(expected);
   });
 });

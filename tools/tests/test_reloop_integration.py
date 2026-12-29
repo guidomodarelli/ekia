@@ -2138,7 +2138,8 @@ class ReloopRawIdeasTests(unittest.TestCase):
                                                            "partes": [{"texto": "Compará con tu comprobante."}]})
         self.assertEqual(status, 200, script)
         before = self.server.request("GET", path)
-        place = {"field": "body-1", "before": "Comparácon", "after": ".", "version": str(before[1]["editado"])}
+        place = {"field": "body-1", "before": "Comparácon", "after": ".", "version": str(before[1]["editado"]),
+                 "alone": True}
         status, sent = self.server.request("POST", f"{path}/chat", {"id": message, "text": "Acortalo", "provider": "claude",
                                                                     "quote": "tu comprobante", "place": place})
         self.assertEqual(status, 200, sent)

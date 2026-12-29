@@ -62,6 +62,7 @@ export interface TalkedDocument {
 const isSelectedPlace = (value: unknown): value is SelectedPlace =>
   isPlainObject(value) &&
   [value.field, value.before, value.after, value.version].every((part) => typeof part === "string") &&
+  typeof value.alone === "boolean" &&
   [value.before, value.after].every((part) => (part as string).length <= AROUND);
 
 /** The place of the selected words in the text of now. @throws a 409 when they are not there, so nobody edits others. */
@@ -69,7 +70,7 @@ function settledPlace({ kind, content, stamp }: TalkedDocument, quote: string, s
   if (!isSelectedPlace(sent)) return fail(400, NOT_A_PLACE);
   const found = findPlace(kind, content, quote, sent, stamp) ?? fail(409, LOST_PLACE);
   const { before, after } = sent;
-  return { field: found.field.id, name: found.field.name, before, after, version: stamp };
+  return { field: found.field.id, name: found.field.name, before, after, version: stamp, alone: found.alone };
 }
 
 /**

@@ -16,6 +16,8 @@ export interface SelectedPlace {
   after: string;
   /** The text it was selected on ({@link versionStamp}). */
   version: string;
+  /** No other phrase had the same words between the same ones. Two of them cannot be told apart once the text changes. */
+  alone: boolean;
 }
 
 /** A place in the document of now: a slice of the stored text of a field. */
@@ -140,21 +142,36 @@ export const aroundOf = (text: string, from: number, length: number) => ({
 });
 
 /** Every place of a text that has those words between the same ones. */
-function placesIn(reading: Reading, words: string, { before, after }: Pick<SelectedPlace, "before" | "after">) {
+export function placesIn(text: string, words: string, { before, after }: Pick<SelectedPlace, "before" | "after">) {
   const found: number[] = [];
-  for (let from = reading.text.indexOf(words); from >= 0; from = reading.text.indexOf(words, from + 1)) {
-    const around = aroundOf(reading.text, from, words.length);
+  for (let from = text.indexOf(words); from >= 0; from = text.indexOf(words, from + 1)) {
+    const around = aroundOf(text, from, words.length);
     if (around.before === before && around.after === after) found.push(from);
   }
   return found;
 }
 
+/** Every place of the document of now that could be the selected words. */
+function placesOf(kind: DocumentKind, content: RevisionContent, quote: string, place: SelectedPlace): FoundPlace[] {
+  const words = readWords(quote);
+  if (!words) return [];
+  return textFields(kind, content).flatMap((field) => {
+    const reading = readingOf(kind, field.text);
+    return placesIn(reading.text, words, place).map((from): FoundPlace => {
+      const last = reading.at[from + words.length - 1]!;
+      const entity = kind === "scripts" ? /^&(?:amp|lt|gt|quot|#39);/.exec(field.text.slice(last)) : null;
+      return { field, from: reading.at[from]!, to: last + (entity?.[0].length ?? 1) };
+    });
+  });
+}
+
 /**
- * Where the selected words are now.
+ * Where the selected words are now, and whether they are the only ones.
  *
  * @param quote the words, as they were selected.
  * @param stamp the document of now ({@link versionStamp}).
- * @returns the place, or null when they are not there any more or more than one place could be theirs.
+ * @returns the place, or null when they are not there any more or another phrase could be taken for them: of two equal
+ *   ones, the one that is left may not be the selected one.
  */
 export function findPlace(
   kind: DocumentKind,
@@ -162,21 +179,14 @@ export function findPlace(
   quote: string,
   place: SelectedPlace,
   stamp: string,
-): FoundPlace | null {
-  const words = readWords(quote);
-  if (!words) return null;
-  const found = textFields(kind, content).flatMap((field) => {
-    const reading = readingOf(kind, field.text);
-    return placesIn(reading, words, place).map((from): FoundPlace => {
-      const last = reading.at[from + words.length - 1]!;
-      const entity = kind === "scripts" ? /^&(?:amp|lt|gt|quot|#39);/.exec(field.text.slice(last)) : null;
-      return { field, from: reading.at[from]!, to: last + (entity?.[0].length ?? 1) };
-    });
-  });
-  if (found.length === 1) return found[0]!;
+): (FoundPlace & { alone: boolean }) | null {
+  const found = placesOf(kind, content, quote, place);
+  const alone = found.length === 1;
+  const same = place.version === stamp;
+  if (!same && !place.alone) return null;
   // the same phrase twice: only the text it was selected on says which one it was
-  const own = place.version === stamp ? found.filter(({ field }) => field.id === place.field) : [];
-  return own.length === 1 ? own[0]! : null;
+  const own = alone || !same ? found : found.filter(({ field }) => field.id === place.field);
+  return own.length === 1 ? { ...own[0]!, alone } : null;
 }
 
 /** Tells one text of the document from another: it changes with every save. */
@@ -184,10 +194,10 @@ export const versionStamp = (kind: DocumentKind, document: { editado?: number; d
   kind === "scripts" ? String(document.editado ?? "") : (document.draft?.id ?? "");
 
 const SCRIPT_PAIRS = /<\/?em>/g;
-const MARKDOWN_PAIRS = /\[[ xX]\]|\[|\]\([^)\s]*\)|\*\*|__|(?<=\S)[*_`]|[*_`](?=\S)/g;
+const MARKDOWN_PAIRS = /\[[ xX]\]|\[|\]\([^)\s]*\)|\*\*|__|~~|(?<=\S)[*_`~]|[*_`~](?=\S)/g;
 
 /** The marks of a slice that open or close outside it. They go after the new words, so the rest keeps its own. */
-function marksLeft(kind: DocumentKind, slice: string): string {
+function marksLeft(kind: DocumentKind, slice: string): { closing: string[]; opening: string[] } {
   const closing: string[] = [];
   const opening: string[] = [];
   for (const [mark] of slice.matchAll(kind === "scripts" ? SCRIPT_PAIRS : MARKDOWN_PAIRS)) {
@@ -200,12 +210,28 @@ function marksLeft(kind: DocumentKind, slice: string): string {
     if (paired >= 0) opening.splice(paired, 1);
     else (closes ? closing : opening).push(mark);
   }
-  return [...closing, ...opening].join("");
+  return { closing, opening };
+}
+
+/** What closes a mark, when the text starts with it. */
+function closedAt(mark: string, text: string): string | undefined {
+  if (mark === "[") return /^\]\([^)\s]*\)/.exec(text)?.[0];
+  const close = mark === "<em>" ? "</em>" : mark;
+  return text.startsWith(close) ? close : undefined;
 }
 
 /** The stored text of the field with other words in that place, and nothing else changed. */
 export function replacedText(kind: DocumentKind, { field, from, to }: FoundPlace, words: string): string {
   const written =
     kind === "scripts" ? words.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;") : words;
-  return field.text.slice(0, from) + written + marksLeft(kind, field.text.slice(from, to)) + field.text.slice(to);
+  const { closing, opening } = marksLeft(kind, field.text.slice(from, to));
+  let rest = field.text.slice(to);
+  // marks that opened inside and close right after have no words left: both go
+  for (let mark = opening.at(-1); mark; mark = opening.at(-1)) {
+    const close = closedAt(mark, rest);
+    if (!close) break;
+    opening.pop();
+    rest = rest.slice(close.length);
+  }
+  return field.text.slice(0, from) + written + closing.join("") + opening.join("") + rest;
 }

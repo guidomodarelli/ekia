@@ -1,6 +1,13 @@
 /** What the person selected in the document on screen: the words and, when they are part of one text, their place. */
 import { MAX_QUOTE_LENGTH } from "../../comun/document-chat.ts";
-import { aroundOf, readWords, readingOf, textName, type SelectedPlace } from "../../comun/document-selection.ts";
+import {
+  aroundOf,
+  placesIn,
+  readWords,
+  readingOf,
+  textName,
+  type SelectedPlace,
+} from "../../comun/document-selection.ts";
 import type { DocumentKind } from "../../comun/revisions.ts";
 
 /** Marks the element that shows a text of the document, with its id (`textFields`). */
@@ -31,7 +38,12 @@ function wordsUntil(field: HTMLElement, range: Range): string {
   return readWords(before.toString());
 }
 
-function placeOf(range: Range, quote: string, { kind, stamp, stored }: OpenText): SelectedPlace | undefined {
+function placeOf(
+  region: HTMLElement,
+  range: Range,
+  quote: string,
+  { kind, stamp, stored }: OpenText,
+): SelectedPlace | undefined {
   const field = fieldOf(range.startContainer);
   // a triple click ends at the start of the next element: what counts is whose words are selected
   if (!field) return undefined;
@@ -39,12 +51,18 @@ function placeOf(range: Range, quote: string, { kind, stamp, stored }: OpenText)
   const shown = readWords(field.textContent ?? "");
   const from = wordsUntil(field, range).length;
   if (!words || words !== readWords(quote) || shown.slice(from, from + words.length) !== words) return undefined;
-  const id = field.getAttribute(CHAT_FIELD_ATTRIBUTE)!;
-  const source = stored?.[id];
-  const text = source === undefined ? shown : readingOf(kind, source).text;
+  const textOf = (element: Element) => {
+    const source = stored?.[element.getAttribute(CHAT_FIELD_ATTRIBUTE)!];
+    return source === undefined ? readWords(element.textContent ?? "") : readingOf(kind, source).text;
+  };
+  const text = textOf(field);
   // the page shows something the document does not have there: it is only what the message talks about
   if (!text.startsWith(shown)) return undefined;
-  return { field: id, ...aroundOf(text, from, words.length), version: stamp };
+  const around = aroundOf(text, from, words.length);
+  const equal = [...region.querySelectorAll(`[${CHAT_FIELD_ATTRIBUTE}]`)].flatMap((element) =>
+    placesIn(textOf(element), words, around),
+  );
+  return { field: field.getAttribute(CHAT_FIELD_ATTRIBUTE)!, ...around, version: stamp, alone: equal.length === 1 };
 }
 
 /** What is selected inside the region, or null when the selection is somewhere else. */
@@ -54,7 +72,7 @@ export function selectedIn(regionId: string, open: OpenText): Selected | null {
   if (!selection || !region?.contains(selection.anchorNode) || !region.contains(selection.focusNode)) return null;
   const quote = String(selection).replace(/\s+/g, " ").trim();
   if (!quote || !selection.rangeCount) return { quote: "" };
-  const place = quote.length <= MAX_QUOTE_LENGTH ? placeOf(selection.getRangeAt(0), quote, open) : undefined;
+  const place = quote.length <= MAX_QUOTE_LENGTH ? placeOf(region, selection.getRangeAt(0), quote, open) : undefined;
   return { quote: quote.slice(0, MAX_QUOTE_LENGTH), place };
 }
 

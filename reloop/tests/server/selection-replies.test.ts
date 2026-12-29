@@ -45,6 +45,7 @@ const about = (script: Script, id: string, extra: object = {}) => ({
     before: "Compará",
     after: "yelnombre.",
     version: versionStamp("scripts", script),
+    alone: true,
     ...extra,
   },
 });
@@ -125,6 +126,17 @@ describe("a change of the selected words of a script", () => {
     expect((await reply(script.id, "aaaaaaaaaa04", {}))[0]).toBe(200);
   });
 
+  it("does not change the equal phrase that is left when the selected one goes away", async () => {
+    const script = await newScript("Pará.", "Pará.");
+    // whoever sends it says it is the only one: the server looks at the text it has
+    const place = { field: "body-2", before: "", after: "" };
+    await ok("POST", chatOf(script.id), { ...about(script, "aaaaaaaaaa10", place), quote: "Pará." });
+    await edit(script.id, { partes: ["Pará."] });
+    const replace = [{ message: "aaaaaaaaaa10", text: "Seguí." }];
+    expect((await reply(script.id, "aaaaaaaaaa10", { replace }))[0]).toBe(409);
+    expect((await historyOf("scripts", script.id)).candidates).toEqual([]);
+  });
+
   it("only takes changes that a message asked for", async () => {
     const script = await newScript(...TEXTS);
     await ok("POST", chatOf(script.id), { id: "aaaaaaaaaa06", text: "¿Se entiende?", provider: "claude" });
@@ -146,7 +158,7 @@ describe("a change of the selected words of a script", () => {
 
   it("rejects a place that is not one", async () => {
     const script = await newScript(...TEXTS);
-    for (const extra of [{ before: 3 }, { after: "x".repeat(41) }, { version: null }])
+    for (const extra of [{ before: 3 }, { after: "x".repeat(41) }, { version: null }, { alone: undefined }])
       expect(
         (await reloop.json("POST", chatOf(script.id), { json: about(script, "aaaaaaaaaa08", extra) }))[0],
         `${JSON.stringify(extra)}`,
@@ -161,7 +173,13 @@ describe("a change of the selected words of an idea", () => {
       body: "## Gancho\n\nCome **papas** fritas.",
     });
     const chat = `/api/ideas/${idea.id}`;
-    const place = { field: "body", before: "GanchoCome", after: "fritas.", version: versionStamp("ideas", idea) };
+    const place = {
+      field: "body",
+      before: "GanchoCome",
+      after: "fritas.",
+      version: versionStamp("ideas", idea),
+      alone: true,
+    };
     const message = { id: "aaaaaaaaaa09", text: "Más concreto", provider: "claude", quote: "papas", place };
     await ok("POST", `${chat}/messages`, message);
     const answer = { answers: message.id, message: "Listo." };
