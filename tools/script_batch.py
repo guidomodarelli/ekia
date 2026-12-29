@@ -74,6 +74,8 @@ def check_batch(path, save, is_id):
 def save_batch(path, save, is_id):
     """Save what passes and say which ones are approved, which are drafts and which stayed out. True when all went in."""
     pieces, folder = read_batch(path, is_id)
+    # An earlier PUT may have failed before its id became visible to the server.
+    reserved_ids = {piece["id"] for piece in pieces if "id" in piece}
     console, groups = Console(sys.stdout), {"ok": [], "warn": [], "error": []}
     for number, piece in enumerate(pieces, 1):
         console.write()
@@ -81,10 +83,11 @@ def save_batch(path, save, is_id):
 
         def keep_id(script_id, piece=piece):
             if piece.get("id") != script_id:
+                reserved_ids.add(script_id)
                 piece["id"] = script_id
                 write_batch(path, pieces)
 
-        saved, problem = _attempt(save, piece, folder, False, on_id=keep_id)
+        saved, problem = _attempt(save, piece, folder, False, on_id=keep_id, reserved_ids=reserved_ids)
         if problem:
             groups["error"].append(f"{piece['script']} · {problem}")
             continue

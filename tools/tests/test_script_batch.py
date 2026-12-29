@@ -36,7 +36,7 @@ def test_a_wrong_batch_saves_nothing(tmp_path, pieces, reason):
 def test_a_piece_that_fails_does_not_stop_the_others_and_keeps_no_id(tmp_path, capsys):
     decisions = {"a.json": "candidate", "c.json": "blocked", "d.json": None}
 
-    def save(path, script_id, review_path, check_only, on_id):
+    def save(path, script_id, review_path, check_only, on_id, reserved_ids):
         name = path.rsplit("/", 1)[-1]
         if name == "b.json":
             raise SystemExit("Falta el cierre")
@@ -58,7 +58,7 @@ def test_a_piece_that_fails_does_not_stop_the_others_and_keeps_no_id(tmp_path, c
 def test_a_batch_cut_after_the_script_was_sent_repeats_on_the_same_id(tmp_path):
     received = []
 
-    def save(path, script_id, review_path, check_only, on_id):
+    def save(path, script_id, review_path, check_only, on_id, reserved_ids):
         on_id(script_id or f"2026-{len(received)}")
         received.append(script_id or f"2026-{len(received)}")
         if len(received) == 2:
