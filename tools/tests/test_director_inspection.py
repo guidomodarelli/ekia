@@ -103,6 +103,7 @@ def test_visual_inspection_uses_actual_frames_and_only_warns_on_uncorroborated_o
           f"Se ignoró o se trató como hecho la sugerencia del modelo sobre {category}.")
     check(len(viewer.calls) == 1 and messages, "Se omitió la pasada visual o su avance.")
     role, prompt, images = viewer.calls[0]
+    check("contraprueba" in role, "La pasada visual no pide comprobar el defecto por cuenta propia.")
     check(len(images) == 1 and images[0].startswith(b"\xff\xd8"), "El revisor no recibió el JPEG del MP4.")
     for private in (str(video), "Private description", "Hidden plan", WORDS[0]["word"]):
         check(private not in role + prompt, "El modelo leyó datos del proyecto antes de mirar el resultado.")

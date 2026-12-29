@@ -2,6 +2,12 @@
 
 El director trabaja con las palabras y los tiempos del **corte que se va a renderizar**. Recibe por separado lo observado en la imagen y lo medido en la voz. La observación se hace antes de seleccionar los recursos visuales. Si alguien compara una dificultad con una puerta cerrada, esa puerta puede servir para explicarla aunque la cámara solo muestre a la persona.
 
+## Revisión con criterio propio
+
+Cada comprobación parte de la frase, el recurso o el corte exacto. Tratá las propuestas de otro modelo como hipótesis. Antes de ver sus notas, buscá lo que podría invalidar tu decisión y contrastalo con la fuente. Al integrar, conservá la observación que resiste esa prueba, aunque sea minoritaria. Identificá el instante y la evidencia que te hizo rectificar. Si faltan el plano o la escucha, dejá el punto pendiente. Usá los controles y salidas existentes.
+
+En ideas y guiones, probá qué gana la persona al seguir los pasos, si hablaría así y dónde se cumple la apertura. En el corte comprobá una unión de voz y el cierre, la pausa para entender, las palabras bajo música o efectos y qué se alcanza a leer durante el movimiento. Sin una primera reacción limpia, una valoración favorable del guion espera una lectura independiente.
+
 ## Del mensaje al montaje
 
 1. **Historia y apertura.** El modelo recibe una síntesis del relato, la escena, el ritmo de habla, el propósito y las preferencias. Para que el título acompañe lo primero que se escucha, las citas elegibles salen de la primera oración y de las que terminan en los primeros cuatro segundos de voz. Se reúnen las partes de una oración separadas por una pausa. Si una oración larga introduce una afirmación con una fórmula como «aprendí que», puede usarse la afirmación completa con su negación o condición. Se admite un demostrativo al final de una oración completa como «No esperaba descubrir esto.». Se excluyen conectores sueltos, promesas explícitas y pedidos de interacción. Cuando falta una cita breve, una consulta separada recibe la apertura hablada y el pedido de la pieza. El título conserva el idioma de la voz salvo un pedido expreso de cambio. El resumen técnico se escribe en español. Sin voz, la escena y el pedido orientan la apertura.

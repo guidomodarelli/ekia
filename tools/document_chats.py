@@ -32,4 +32,4 @@ def print_conversation(messages, waiting):
             where = f" ({place['name']}, mensaje {message['id']})" if place else ""
             print(f"    Había elegido este fragmento{where}: «{message['quote']}»")
         if message.get("proposal"):
-            print("    Le propusiste un cambio del fragmento.")
+            print("    Le propusiste un cambio.")
