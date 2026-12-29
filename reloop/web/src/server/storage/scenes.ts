@@ -103,11 +103,13 @@ export function cleanTimes(sent: unknown, { scenes }: Direction): SceneTimes[] {
       ![found.start, found.end, found.said].every(isSeconds) ||
       !isPlainObject(found.at) ||
       !Object.values(found.at).every(isSeconds) ||
+      typeof found.rhythm !== "string" ||
+      !found.rhythm.trim() ||
       typeof found.look !== "string"
     )
       return fail(400, `Faltan los tiempos de la escena «${link}».`);
-    const { start, end, said, at, look } = found as unknown as SceneTimes;
-    return { link, start, end, said, at, look };
+    const { start, end, said, at, rhythm, look } = found as unknown as SceneTimes;
+    return { link, start, end, said, at, rhythm, look };
   });
 }
 
@@ -129,7 +131,12 @@ export async function filmOf(board: SceneBoard): Promise<Record<string, FilmedSc
     const link = linkOf(scene);
     const times = timesOf(board, link);
     if (!times) continue;
-    film[link] = { start: times.start, said: times.said, key: await digestOf(basisOf(board, scene, times)) };
+    film[link] = {
+      start: times.start,
+      said: times.said,
+      rhythm: times.rhythm,
+      key: await digestOf(basisOf(board, scene, times)),
+    };
   }
   return film;
 }
@@ -150,7 +157,7 @@ async function viewOf(board: SceneBoard, scene: Scene): Promise<SceneView> {
     preview: last ? { key: last.key, changed: changedParts(last.basis, basis) } : null,
     heard: film ? { from: film.start, to: film.said } : null,
     outOfVideo: board.shown === "render" && film?.key !== key,
-    otherVoice: !!times && (film?.start !== times.start || film.said !== times.said),
+    otherVoice: !!times && (film?.start !== times.start || film.said !== times.said || film.rhythm !== times.rhythm),
   };
 }
 

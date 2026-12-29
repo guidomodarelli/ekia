@@ -88,6 +88,24 @@ def test_the_look_follows_what_surrounds_the_scene_and_not_its_data_nor_a_moved_
     assert looks(scene(), note(), hook=("Otro título",)) != before, diagnostic("Otro título no cambió nada.", None, FIX)
 
 
+def test_word_timing_changes_only_the_preview_of_the_phrase_that_was_spoken_differently(piece):  # noqa: F811
+    folder, _, write = piece
+
+    def times(words):
+        return times_of(read_draft(folder, write(scene(shows={}), note(), words=words)))
+
+    words = spoken()
+    before, independent = times(words)
+    # Same phrase, same endpoints. The first preview now shows the second word instead of the first.
+    words[0]["end"] = 0.14
+    words[1]["start"] = 0.15
+    after, unchanged = times(words)
+    assert before != after, diagnostic("La vista sigue vigente con otro subtítulo.", after, FIX)
+    assert before["look"] == after["look"], diagnostic("Cambió el tiempo, no el estilo.", after, FIX)
+    assert independent == unchanged, diagnostic("Cambió otra frase.", unchanged, FIX)
+    assert times(spoken()) == [before, independent], diagnostic("No se recuperó el ritmo original.", before, FIX)
+
+
 def test_the_upload_says_whether_the_video_is_the_cut_or_the_final(piece):  # noqa: F811
     folder, project, write = piece
     path = write(scene())
