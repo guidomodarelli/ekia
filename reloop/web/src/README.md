@@ -223,7 +223,7 @@ Convenciones:
   - Faro contesta con `reply … --replace <mensaje> "<texto>"`. Eso crea una propuesta que cambia solo ese fragmento
     (`server/storage/proposals.ts`), y «Ver el cambio» la abre en «Versiones» para aceptarla o descartarla.
   - «Más» también protege lo elegido (`comun/protections.ts`, `server/storage/protections.ts`). **Palabras** quedan
-    exactas y las comprueba Reloop, sin mirar marcas ni espacios y aunque cambien de renglón dentro de su parte. **La
+    exactas y las comprueba Reloop, sin mirar marcas ni cuántos espacios hay y aunque cambien de renglón dentro de su parte. **La
     idea** es una condición escrita. Reloop no la juzga: Faro dice cómo se cumple y la persona lo lee antes de guardar.
   - Una propuesta, una combinación o una versión recuperada que pierde palabras protegidas no entra (423) hasta que la
     persona las desbloquea en la vista previa (`history/protected-review.tsx`). Claude tampoco puede pisarlas al guardar

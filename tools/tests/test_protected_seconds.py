@@ -26,6 +26,13 @@ class ProtectedSecondsTests(unittest.TestCase):
                 self.assertEqual(seconds("uno dos tres cuatro", *quotes), 3,
                                  "ERROR: las palabras compartidas cuentan dos veces. CÓMO: uní los tramos que se pisan.")
 
+    def test_a_longer_word_or_figure_is_not_the_protected_one(self):
+        for quote, text, times in (("15", "150 y 15.000 y 2,15", 0), ("15", "15. Y <em>15</em>, o 15", 3), ("no", "nos mano", 0),
+                                   ("no va", "una nova", 0), ("nova", "eso no va", 0), ("15", "<em>15</em>0", 0)):
+            with self.subTest(quote=quote, text=text):
+                self.assertEqual(seconds(text, quote), times * len(quote.split()),
+                                 "ERROR: cuenta otra palabra o cifra. CÓMO: exigí palabras enteras en protected_seconds.")
+
     def test_what_is_not_there_takes_no_time(self):
         self.assertEqual(seconds("uno dos", "cinco"), 0, "ERROR: cuenta palabras que el guion no dice. CÓMO: buscalas antes.")
 

@@ -7,7 +7,7 @@
  *
  * They belong to the document and not to its text: they are not in its history and going back does not bring them.
  */
-import { readingOf, readWords, syntaxOf, textFields } from "./document-selection.ts";
+import { readingOf, syntaxOf, textFields, wordRanges } from "./document-selection.ts";
 import type { DocumentKind, RevisionContent } from "./revisions.ts";
 
 export const PROTECTION_MODES = ["words", "meaning"] as const;
@@ -60,12 +60,11 @@ export const partName = (kind: DocumentKind, part: string): string =>
 /** What the protection keeps, as the person reads it. */
 export const protectedText = ({ condition, quote }: Protection): string => condition ?? `«${quote}»`;
 
-/** How many times its words are in their part of the document, without looking at marks nor spaces. */
+/** How many times its words are, whole and in that order, in their part of the document. Marks do not count. */
 export function timesThere(kind: DocumentKind, content: RevisionContent, { part, quote }: Protection): number {
-  const words = readWords(quote);
   return textFields(kind, content)
     .filter(({ id }) => partOf(id) === part)
-    .reduce((count, { id, text }) => count + readingOf(syntaxOf(kind, id), text).text.split(words).length - 1, 0);
+    .reduce((count, { id, text }) => count + wordRanges(readingOf(syntaxOf(kind, id), text), quote).length, 0);
 }
 
 /** The protected words a change would lose. What was already missing is not lost again. */
@@ -80,15 +79,6 @@ export const wordsLost = (
       protection.mode === "words" && timesThere(kind, after, protection) < timesThere(kind, before, protection),
   );
 
-/** Every place of a reading with those words. */
-function rangesOf(read: string, words: string): { from: number; to: number }[] {
-  const ranges: { from: number; to: number }[] = [];
-  if (!words) return ranges;
-  for (let from = read.indexOf(words); from >= 0; from = read.indexOf(words, from + words.length))
-    ranges.push({ from, to: from + words.length });
-  return ranges;
-}
-
 /**
  * How many protected words are said in the longest version: one opening with the body and the main closing. The rest of
  * the script can be cut as much as needed, and it still takes at least the time of these words.
@@ -100,10 +90,8 @@ export function protectedWordCount(
 ): number {
   const words = protections.filter(({ mode }) => mode === "words");
   const inField = (id: string, text: string) => {
-    const { text: read, at } = readingOf("script", text);
-    const found = words
-      .filter(({ part }) => part === partOf(id))
-      .flatMap(({ quote }) => rangesOf(read, readWords(quote)));
+    const reading = readingOf("script", text);
+    const found = words.filter(({ part }) => part === partOf(id)).flatMap(({ quote }) => wordRanges(reading, quote));
     found.sort((first, second) => first.from - second.from);
     // words that two protections share are said once
     const said: { from: number; to: number }[] = [];
@@ -113,7 +101,8 @@ export function protectedWordCount(
       else said.push({ ...range });
     }
     return said.reduce(
-      (count, { from, to }) => count + countWords(text.slice(at[from], at[to - 1]! + 1).replaceAll(/<[^>]*>/g, "")),
+      (count, { from, to }) =>
+        count + countWords(text.slice(reading.at[from], reading.at[to - 1]! + 1).replaceAll(/<[^>]*>/g, "")),
       0,
     );
   };
