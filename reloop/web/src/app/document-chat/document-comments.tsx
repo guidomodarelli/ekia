@@ -51,7 +51,7 @@ export function useComments(target: HistoryTarget, lastAnswer: string | undefine
     onSuccess: async (answer) => {
       await settled(answer);
       // the first comment about a text keeps it as a version
-      await queryClient.invalidateQueries({ queryKey: historyKeys.list(target) });
+      void queryClient.invalidateQueries({ queryKey: historyKeys.list(target) });
     },
   });
   const reply = useMutation({
