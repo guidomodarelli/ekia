@@ -246,26 +246,25 @@ def _timeline(clauses, catalog, approved, decisions):
     """Each shot with its moment. How the subject passes from one to the next is decided here, never by the renderer."""
     inserts = []
     previous_index = None
-    replaced = None  # the picture of a first object, while the voice talks about a second one
+    replaced = False  # the voice talks about a second object and the last picture is of the first
     for index, identifier in sorted(approved.items()):
         clause = clauses[index]
         start = clause.start
         following = previous_index == index - 1
         pause = pause_ms(clauses[previous_index].end, start) if following else None
         same = following and _same_subject(catalog[inserts[-1]["id"]], catalog[identifier])
-        if following and identifier == inserts[-1]["id"] and (
-                replaced == identifier or _brings_another(clause.text, catalog[identifier])):
-            # The voice brings a second one and the only picture is the first: the person stays on screen.
+        if following and (replaced and same or
+                          identifier == inserts[-1]["id"] and _brings_another(clause.text, catalog[identifier])):
+            # The voice brings a second one and the pictures are of the first: the person stays on screen.
             decisions.append({"start": start, "id": identifier, "continuity": UNRESOLVED, "pause_ms": pause})
-            replaced = identifier
+            replaced = True
             previous_index = index
             continue
-        replaced = None
         if following:
             decisions.append({"start": start, "id": identifier, "pause_ms": pause,
                               "continuity": KEPT if same and pause < REFERENCE_MS else CHANGED})
         # A breath in the middle of the same subject is time to read it. Anything else goes back to the person.
-        if following and pause < (REFERENCE_MS if same else MIN_SCREEN_MS):
+        if following and not replaced and pause < (REFERENCE_MS if same else MIN_SCREEN_MS):
             previous = inserts[-1]
             if previous["id"] == identifier:
                 item = catalog[identifier]
@@ -282,6 +281,7 @@ def _timeline(clauses, catalog, approved, decisions):
         inserts.append({"id": identifier, "start": start, "end": clause.end,
                         "reason": "Mostrar " + catalog[identifier]["description"]})
         previous_index = index
+        replaced = False
     return inserts
 
 

@@ -111,12 +111,11 @@ def _quoted(scene):
 
 def _check_same_values(scenes, cases):
     """The car of the question is the car of the form. Two different cars are welcome when the draft says so."""
-    first = {}
-    for scene in scenes:
-        if "case" in scene:
-            first.setdefault(scene["case"], scene)
     latest = {}  # what was last said of each subject: a declared change replaces what came before it
-    for name, scene in first.items():
+    for scene in scenes:
+        if "case" not in scene:
+            continue
+        name = scene["case"]
         case = cases[name]
         subject = _entity(case)
         for known, fields in latest.items():
