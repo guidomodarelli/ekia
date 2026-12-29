@@ -72,6 +72,7 @@ function newUser() {
   return user;
 }
 
+const hooksFold = () => screen.findByRole("button", { name: /^(Otro gancho|Otros \d ganchos|Sumar más ganchos)$/ });
 const titleOf = (name: string) => screen.findByRole("heading", { level: 1, name });
 const savesOf = (id: string) =>
   reloop.requests
@@ -222,6 +223,19 @@ describe("Guiones: el guion primero", () => {
       expect(await titleOf("El segundo")).toBeTruthy();
       act(() => router.history.back());
       expect(await screen.findByRole("list", { name: "Tus guiones" })).toBeTruthy();
+    });
+
+    it("opens with its other hooks in sight only when the address asks for them", async () => {
+      mountAt(`/preproduction#/g/${FIRST_ID}/hooks`);
+      await titleOf("El primero");
+      expect(
+        (await hooksFold()).getAttribute("aria-expanded"),
+        "ERROR: «Probar otra apertura» no muestra dónde escribirla. POR QUÉ: la que se publicó no se toca. CÓMO: revisá script-view.ts.",
+      ).toBe("true");
+      cleanup();
+      mountAt(`/preproduction#/g/${FIRST_ID}`);
+      await titleOf("El primero");
+      expect((await hooksFold()).getAttribute("aria-expanded")).toBe("false");
     });
 
     it("«Nuevo guion» goes to the composer, ready to type", async () => {

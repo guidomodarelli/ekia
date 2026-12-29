@@ -1,0 +1,212 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/stale-checks",
+    "commit": "02f894b8d7f720d16dbfb874dfa605854fbed16b",
+    "fingerprint": "sha256:cab12bb83b43b24d3a294478486f46e165dffe02f9e1fb53df0790d1ec195405",
+    "uncommittedFiles": [],
+    "fileCount": 120,
+    "inputCount": 128
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T14:40:55.474Z",
+      "source": "attested",
+      "summary": "Si cambia algo que la lectura dio por cierto, el guion vuelve a borrador, dice qué cambió y qué volver a mirar, y conserva el resultado anterior. La vista previa lo avisa antes de guardar."
+    },
+    {
+      "command": "cd reloop && node_modules/.bin/vitest run tests/server/script-verdicts.test.ts tests/layout/script-verdicts.test.ts",
+      "durationMs": 39935,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "0f05933243e0e786593c32694aa917979dbd64161ea6fcbb9a1c496449f87e3d",
+      "recordedAt": "2026-12-29T14:41:35.704Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-29T14:41:35.905Z",
+      "source": "attested",
+      "summary": "Recorrido con teclado a 375 y 1280 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-29T14:41:36.331Z",
+  "result": "verified",
+  "runId": "20261229T144055Z-260f8c",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "23 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/api/queries/scripts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-selection.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/forecasts.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/outcomes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/protections.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/references.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/app.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/asset-readers.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/catalog.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/production/publication-state.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/production/publications.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/routes/forecasts.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/history.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/outcomes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/preproduction.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/forecasts.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/outcome-captures.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/outcomes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/protections.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/server/storage/references.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/video-meta.ts#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/api/queries/scripts.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file)",
+      "reloop/web/src/comun/document-selection.ts (whole file)",
+      "reloop/web/src/comun/forecasts.ts (whole file)",
+      "reloop/web/src/comun/outcomes.ts (whole file)",
+      "reloop/web/src/comun/protections.ts (whole file)",
+      "reloop/web/src/comun/references.ts (whole file)",
+      "reloop/web/src/server/app.ts (whole file)",
+      "reloop/web/src/server/production/asset-readers.ts (whole file)",
+      "reloop/web/src/server/production/catalog.ts (whole file)",
+      "reloop/web/src/server/production/publication-state.ts (whole file)",
+      "reloop/web/src/server/production/publications.ts (whole file)",
+      "reloop/web/src/server/routes/forecasts.ts (whole file)",
+      "reloop/web/src/server/routes/history.ts (whole file)",
+      "reloop/web/src/server/routes/outcomes.ts (whole file)",
+      "reloop/web/src/server/routes/preproduction.ts (whole file)",
+      "reloop/web/src/server/storage/forecasts.ts (whole file)",
+      "reloop/web/src/server/storage/outcome-captures.ts (whole file)",
+      "reloop/web/src/server/storage/outcomes.ts (whole file)",
+      "reloop/web/src/server/storage/protections.ts (whole file)",
+      "reloop/web/src/server/storage/references.ts (whole file)",
+      "reloop/web/src/server/storage/script-verdicts.ts (whole file)",
+      "reloop/web/src/server/storage/video-meta.ts (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Si cambia algo que la lectura dio por cierto, el guion vuelve a borrador, dice qué cambió y qué volver a mirar, y conserva el resultado anterior. La vista previa lo avisa antes de guardar.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-29T14:40:55.272Z",
+  "unitId": "scripts.verdicts"
+}

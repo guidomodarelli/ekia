@@ -1,4 +1,5 @@
 """Run private workspace checks on the exact recording candidates, before any upload."""
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -90,6 +91,36 @@ def reading_verdict(report, review):
             **reading_notes(reading)}
 
 
+def _hash(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def _proofs_used(opening):
+    """Which proof answers each promise of an opening. Two proofs can stay the same and trade places."""
+    later = opening.get("next") if isinstance(opening.get("next"), list) else []
+    return [link.get("answer") for link in [opening, *later] if isinstance(link, dict)]
+
+
+def _written_at(path):
+    """When the review was last written: what someone protected later was not in front of the reader."""
+    return datetime.fromtimestamp(Path(path).stat().st_mtime, timezone.utc).isoformat()
+
+
+def reading_basis(audience, review):
+    """Tell apart another audience or other sources without saying which. None when there is no review to compare.
+
+    @param audience: the one the script is for, already read from its local profile. The name of a profile says nothing
+        about what changed inside it.
+    """
+    if not isinstance(review, dict):
+        return None
+    openings = review.get("openings") if isinstance(review.get("openings"), list) else []
+    shared, *own = [[owner.get(key) for key in ("proofs", "claims")] + _proofs_used(owner)
+                    for owner in [review, *(opening for opening in openings if isinstance(opening, dict))]]
+    return {"audience": _hash([audience, *(review.get(key) for key in ("viewer", "scope", "subniche"))]),
+            "references": [_hash([shared, sources]) for sources in own]}
+
+
 def verify_script(work_folder, script, openings, pace, notices, review_path, check_only):
     """Check in memory, never reload the script from disk or append the review to the request body.
 
@@ -111,7 +142,9 @@ def verify_script(work_folder, script, openings, pace, notices, review_path, che
         raise ScriptReviewError(f"✗ Guion sin guardar. Corregí la revisión local y repetí con --check y --review.\n{message}")
     try:
         verdict = reading_verdict(report, review)
-    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        if verdict:
+            verdict["readAt"] = _written_at(review_path)
+    except (AttributeError, KeyError, OSError, TypeError, ValueError) as error:
         raise ScriptReviewError(f"✗ No lo guardé. La lectura que devolvió {VERIFIER} está incompleta. {SETUP_HINT}") from error
     console = Console()
     for warning in report["warnings"]:

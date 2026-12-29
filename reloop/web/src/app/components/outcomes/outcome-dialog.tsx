@@ -9,7 +9,7 @@ import {
   type Results,
   type Revision,
 } from "../../../comun/outcomes.ts";
-import { localDay } from "../../lib/local-day.ts";
+import { localDay } from "../../../comun/local-day.ts";
 import { Button } from "../../../ui/button.tsx";
 import { ResponsivePanel } from "../../../ui/dialog.tsx";
 import { useConfirm } from "../../../ui/confirm-dialog.tsx";
@@ -22,6 +22,7 @@ import { hasLocalWorkspace } from "../../lib/device.ts";
 import { JobPanel } from "../../routes/production/job-panel.tsx";
 import { CaptureDrop, CapturePreview, useCaptureReading } from "./outcome-capture.tsx";
 import { ForecastSection } from "./forecast-section.tsx";
+import { AttentionMap } from "./attention-map.tsx";
 import { OutcomeForm } from "./outcome-form.tsx";
 import { OutcomeView } from "./outcome-view.tsx";
 import { ReferenceSection } from "./reference-section.tsx";
@@ -127,7 +128,9 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
       setIssue("");
       void query.refetch();
       // from now on what is written says it came after the numbers
+      // and the day these were read can show that what was there came afterwards too
       void cache.invalidateQueries({ queryKey: ["video", vid, "forecasts"] });
+      void cache.invalidateQueries({ queryKey: ["scripts", "cuts"] });
     },
     onError: (error) => {
       setIssue(reasonForPerson(error));
@@ -197,6 +200,7 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
       {query.data && !reading.loading ? (
         draft || !current ? (
           <div className="grid gap-4">
+            {current ? null : <AttentionMap vid={vid} />}
             {current || draft?.job ? null : gathering}
             <OutcomeForm
               key={draft?.job ?? "manual"}
@@ -233,7 +237,7 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
               {draft && conflict ? (
                 <div className="space-y-2">
                   <p>Otra persona guardó estos resultados. Tus cambios siguen en el formulario.</p>
-                  <OutcomeView results={query.data} current={current} />
+                  <OutcomeView vid={vid} results={query.data} current={current} />
                   <Button
                     variant="outline"
                     onClick={() => {
@@ -249,7 +253,7 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
           </div>
         ) : (
           <>
-            <OutcomeView results={query.data} current={current}>
+            <OutcomeView vid={vid} results={query.data} current={current}>
               <ReferenceSection vid={vid} revision={current.revision} values={current.values} />
             </OutcomeView>
             {gathering}

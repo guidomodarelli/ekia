@@ -11,7 +11,7 @@ from director.screens import COMPONENTS, compose, describe, draw, resolve_screen
 from test_director_screens import boxes, written
 
 FIX = "Revisá tools/director/screen_records.py."
-VALUES = {"nombre": "Cliente de ejemplo", "motivo": "Consulta por un turno", "dia": "jueves", "hora": "16 h",
+VALUES = {"nombre": "Cliente de ejemplo", "motivo": "Consulta por un turno", "dia": "jueves", "hora": "16 h", "fecha": "31/12/2026", "otra": "2026-12-30",
           "base": "$ 45.000", "extra": "$ 5.500,50", "total": "$ 50.500,50"}
 FORM = {"name": "Pedido de turno", "fields": [{"label": "Nombre", "value": "{nombre}"}, {"label": "Día", "value": "{dia}"},
                                              {"label": "Hora", "value": "{hora}"}]}
@@ -29,7 +29,7 @@ def test_every_state_is_read_and_drawn_apart():
 
 
 def test_what_the_report_keeps_draws_the_same_screen():
-    for component, changes in (("form", {}), ("quote", {}), ("calendar", {"date": "2026-12-31"}), ("document", {})):
+    for component, changes in (("form", {}), ("quote", {}), ("calendar", {"date": "{fecha}"}), ("document", {})):
         screen = record(component, **changes)
         kept = json.loads(json.dumps(screen))
         assert draw(kept, {}).tobytes() == draw(screen, {}).tobytes(), diagnostic(
@@ -55,7 +55,7 @@ def test_the_appointment_is_under_its_day(weekday):
 
 @pytest.mark.parametrize("time, hour, minute", [
     ("{hora}", 16, 0), ("16:30", 16, 30), ("a las 4 de la tarde", 16, 0), ("9 h", 9, 0), ("a las 6 de la mañana", 6, 0),
-    ("0:15", 0, 15), ("23 h", 23, 0), ("8 p. m.", 20, 0), ("12 h", 12, 0)])
+    ("0:15", 0, 15), ("23 h", 23, 0), ("8 p. m.", 20, 0), ("12 h", 12, 0), ("12 a. m.", 0, 0), ("12am", 0, 0), ("12 de la noche", 0, 0), ("4pm", 16, 0), ("12:15 p. m.", 12, 15)])
 def test_the_appointment_starts_at_its_hour(time, hour, minute):
     screen = record("calendar", time=time)
     sheet = compose(screen)
@@ -66,16 +66,17 @@ def test_the_appointment_starts_at_its_hour(time, hour, minute):
 
 
 def test_a_date_adds_the_numbers_of_its_week():
-    sheet = compose(record("calendar", date="2026-12-31"))
+    sheet = compose(record("calendar", date="{fecha}"))
     text = written(sheet)
     assert "diciembre de 2026" in text and "2829303112 3".replace(" ", "") in text.replace(" ", ""), diagnostic(
         f"La semana se lee «{text}».", "El turno caería en otra fecha.", FIX)
 
 
 @pytest.mark.parametrize("component, change, reason", [
-    ("calendar", {"date": "2026-12-30"}, "el 30 de diciembre de 2026 es miércoles"), ("calendar", {"date": "31/12"}, "2027-03-18"),
+    ("calendar", {"date": "{otra}"}, "el 30 de diciembre de 2026 es miércoles"), ("calendar", {"date": "31/12"}, "dato del caso"),
     ("calendar", {"day": "mañana"}, "día de la semana"), ("calendar", {"day": "jueves o viernes"}, "día de la semana"),
     ("calendar", {"time": "a las 4"}, "a la mañana o a la tarde"), ("calendar", {"time": "a la siesta"}, "hora en números"),
+    ("calendar", {"time": "16 am"}, "mezcla"), ("calendar", {"time": "16:3"}, "hora en números"), ("calendar", {"time": "16:30:45"}, "hora en números"),
     ("calendar", {"time": "25 h"}, "hora en números"), ("calendar", {"time": "16:75"}, "hora en números"),
     ("quote", {"total": "$ 50.000"}, "suma otra cosa"), ("quote", {"total": None}, "total"),
     ("quote", {"fields": []}, "label y value"), ("form", {"fields": [{"label": "", "value": "{dia}"}]}, "label distinto"),
@@ -137,3 +138,29 @@ def test_what_a_form_copies_has_to_be_read_before():
     notice, = source_notices(scenes(FILLED), CASES)
     assert all(VALUES[name] in notice for name in ("nombre", "dia", "hora")), diagnostic(
         "No avisó qué datos salieron de la nada.", "El formulario se completaría solo.", "Revisá source_notices.")
+
+
+def test_the_calendar_cannot_move_the_same_appointment_to_another_thursday():
+    case = {"values": {**VALUES, "fecha": "18/03/2027"}}
+    screen = {**CALENDAR, "date": "{fecha}"}
+    original = resolve_screen("scenes[2]", "calendar", screen, case, {}, {})
+    assert original["date"] == "2027-03-18" and "fecha" in written_values(original), diagnostic(
+        "Se perdió la fecha del caso.", "El calendario mostraría otra semana.", FIX)
+    with pytest.raises(ValueError, match="dato del caso"):
+        resolve_screen("scenes[2]", "calendar", {**screen, "date": "2027-03-25"}, case, {}, {})
+    assert resolve_screen("scenes[2]", "calendar", screen, case, {}, {}) == original, diagnostic(
+        "No se recuperó el turno.", "Cambiaría el día al reintentar.", FIX)
+
+
+def test_a_space_between_thousands_does_not_hide_a_wrong_quote():
+    fields = [{"label": "Trabajo", "value": "$ 31 000"}, {"label": "Material", "value": "$ 15.000"}]
+    with pytest.raises(ValueError, match="suma otra cosa"):
+        record("quote", fields=fields, total="$ 45.000")
+    assert record("quote", fields=fields, total="$ 46.000")["total"], diagnostic(
+        "Falta el total correcto.", "No se puede leer el precio.", FIX)
+
+
+def test_the_calendar_highlights_the_date_from_the_case():
+    screen = record("calendar", date="{fecha}")
+    assert draw(screen, {}, {"fecha": 1}).tobytes() != draw(screen, {}).tobytes(), diagnostic(
+        "La fecha del turno no se ilumina.", "La voz señalaría un día sin indicarlo en el calendario.", FIX)

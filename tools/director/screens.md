@@ -55,7 +55,7 @@ Un comentario, un mensaje, un formulario o un calendario se escriben en `draft.j
 | `text` | `document` | Lo que dice el documento. |
 | `total` | `quote` | El total. |
 | `day` y `time` | `calendar` | El día de la semana y la hora, como «jueves» y «16 h». |
-| `date` | `calendar`, opcional | La fecha, como `2027-03-18`. Agrega los números de esa semana. |
+| `date` | `calendar`, opcional | Usá el mismo campo del caso que en la consulta, por ejemplo `{fecha}` con valor `18/03/2027` o `2027-03-18`. Si falta el año, omití `date` para mostrar solo el día semanal. |
 
 ```json
 {
@@ -69,8 +69,8 @@ Las etiquetas del formulario se ven siempre, aunque la voz diga la misma palabra
 
 EKIA comprueba lo que se contradice y detiene la edición en estos casos.
 
-- La fecha cae en otro día de la semana.
-- La hora puede ser a la mañana o a la tarde, como «a las 4».
+- La fecha no viene del caso o cae en otro día de la semana.
+- La hora puede ser a la mañana o a la tarde, como «a las 4», o tiene minutos incompletos como «16:3». Usá «16:03».
 - Las líneas de una cotización no suman el total. Se comprueba cuando todas son importes en la misma moneda.
 
 Un formulario y un calendario copian lo que alguien pidió. Si muestran un dato del caso que no se leyó antes en el video, el borrador avisa. Mostrá primero el mensaje que lo pide.

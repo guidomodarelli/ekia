@@ -5,6 +5,7 @@
  * - A **candidate** is a whole proposal that starts from a revision and waits for a decision. It changes nothing.
  * - A **revision** is confirmed: numbered, with its base, and never written again.
  */
+import type { ReadingChange } from "./script-verdicts.ts";
 import type { MeaningCheck, Protection } from "./protections.ts";
 import type { Pick, PieceList } from "./document-pieces.ts";
 
@@ -138,4 +139,6 @@ export interface ProtectedPreview extends ApplyPreview {
   broken: Protection[];
   /** The conditions Reloop cannot check by itself. */
   meanings: MeaningCheck[];
+  /** The openings that go back to a draft because their last reading was about another text. */
+  unread: { opening: number; changed: ReadingChange[] }[];
 }

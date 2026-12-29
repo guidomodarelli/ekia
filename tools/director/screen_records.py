@@ -2,7 +2,7 @@
 
 A label is always drawn, also when the voice says the same word: without it nobody knows what the value is.
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 import re
 
@@ -19,11 +19,10 @@ RECORD_FIELDS = {"form": {"name", "state", "fields"}, "document": {"name", "stat
 
 WEEKDAYS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 MONTHS = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
-CLOCK = re.compile(r"\b(\d{1,2})(?:[:.](\d{2}))?\b")
-AFTERNOON = re.compile(r"\b(?:tarde|noche|p\.? ?m\b)", re.I)
-MORNING = re.compile(r"\b(?:mañana|madrugada|a\.? ?m\b)", re.I)
+CLOCK = re.compile(r"(?:a (?:la|las) )?(\d{1,2})(?:[:.](\d{2}))?\s*(?:h(?:oras?)?\.?)?"
+                   r"\s*(?:(?P<period>[ap])\.?\s?m\.?|(?:de la )?(?P<part>mañana|madrugada|tarde|noche))?", re.I)
 FIRST_CLEAR_HOUR = 7   # «a las 4» can be two different hours, and «a las 9» rarely is
-AMOUNT = re.compile(r"(?P<minus>[-−]?)\s*(?P<symbol>[^\d\s,.\-−]*)\s*(?P<figure>\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?)")
+AMOUNT = re.compile(r"(?P<minus>[-−]?)\s*(?P<symbol>[^\d\s,.\-−]*)\s*(?P<figure>\d{1,3}(?:[. \u00a0\u202f]\d{3})+(?:,\d+)?|\d+(?:,\d+)?)")
 LINE, INPUT, ACCENT, EVENT = "#D5DAE1", "#F4F6F9", "#1D4ED8", "#DCE7FF"
 HOUR_HEIGHT, HOURS_WIDTH = 96, 110
 
@@ -38,35 +37,43 @@ def _day(pieces, label):
 
 def _time(pieces, label):
     text = plain(pieces)
-    match = CLOCK.search(text)
-    hour, minute = (int(match[1]), int(match[2] or 0)) if match else (24, 0)
-    if hour < 12 and AFTERNOON.search(text):
-        hour += 12
-    elif hour < FIRST_CLEAR_HOUR and ":" not in text and not MORNING.search(text):
-        raise ValueError(f"{label} dice «{text}» en time, y puede ser a la mañana o a la tarde. Escribila como 16 h.")
-    if hour > 23 or minute > 59:
+    match = CLOCK.fullmatch(text.strip())
+    if not match or int(match[1]) > 23 or int(match[2] or 0) > 59:
         raise ValueError(f"{label} necesita en time una hora en números, como 16 h o 16:30.")
+    hour, minute = int(match[1]), int(match[2] or 0)
+    period = (match["period"] or match["part"] or "").lower()
+    if period:
+        if not 1 <= hour <= 12:
+            raise ValueError(f"{label} mezcla una hora de 24 horas con una de 12. Corregí time.")
+        after_noon = period in ("p", "tarde") or (period == "noche" and hour != 12)
+        hour = hour % 12 + (12 if after_noon else 0)
+    elif hour < FIRST_CLEAR_HOUR and ":" not in text:
+        raise ValueError(f"{label} dice «{text}» en time, y puede ser a la mañana o a la tarde. Escribila como 16 h.")
     return hour, minute
 
 
-def _date(value, weekday, label):
+def _date(value, case, weekday, label):
     if value is None:
-        return None
+        return None, []
+    pieces = filled(value, case, f"{label}, date")
+    if len(pieces) != 1 or pieces[0][1] is None:
+        raise ValueError(f"{label} necesita en date un dato del caso como {{fecha}}.")
+    text = plain(pieces)
     try:
-        chosen = date.fromisoformat(value)
-    except (TypeError, ValueError):
-        raise ValueError(f"{label} necesita en date una fecha como 2027-03-18.") from None
+        chosen = datetime.strptime(text, "%d/%m/%Y").date() if "/" in text else date.fromisoformat(text)
+    except ValueError:
+        raise ValueError(f"{label} necesita en date una fecha completa como 18/03/2027.") from None
     if chosen.weekday() != weekday:
         raise ValueError(f"{label} dice {WEEKDAYS[weekday]}, y el {chosen.day} de {MONTHS[chosen.month - 1]} de {chosen.year} es "
                          f"{WEEKDAYS[chosen.weekday()]}. Corregí day o date.")
-    return value
+    return chosen.isoformat(), pieces
 
 
 def _amount(pieces):
     match = AMOUNT.fullmatch(plain(pieces).strip())
     if match is None:
         return None
-    figure = Decimal(match["figure"].replace(".", "").replace(",", "."))
+    figure = Decimal("".join(match["figure"].split()).replace(".", "").replace(",", "."))
     return match["symbol"], -figure if match["minus"] else figure
 
 
@@ -98,8 +105,9 @@ def resolve_record(label, component, screen, case):
     if component == "calendar":
         day, time = (filled(screen.get(key), case, f"{label}, {key}") for key in ("day", "time"))
         weekday = _day(day, label)
+        chosen, date_text = _date(screen.get("date"), case, weekday, label)
         return {**resolved, "day": day, "time": time, "weekday": weekday, "clock": _time(time, label),
-                "date": _date(screen.get("date"), weekday, label)}
+                "date": chosen, "date_text": date_text}
     if component != "document" or "fields" in screen:
         resolved["fields"] = _fields(screen.get("fields"), case, label)
     if component == "document":
@@ -112,7 +120,7 @@ def resolve_record(label, component, screen, case):
 
 def record_texts(screen):
     pairs = [text for field in screen["fields"] for text in field]
-    return [screen["name"], screen["text"], *pairs, screen["total"], screen.get("day", []), screen.get("time", [])]
+    return [screen["name"], screen["text"], *pairs, screen["total"], screen.get("day", []), screen.get("time", []), screen.get("date_text", [])]
 
 
 def _title(sheet, screen, state):
@@ -155,6 +163,9 @@ def _week(sheet, screen):
         if chosen:
             sheet.shapes.append(("box", (left + 3, sheet.height, left + column - 3, sheet.height + height), ACCENT, 16))
         rows = [name[:3]]
+        if chosen and today:
+            bottom = sheet.height + height
+            sheet.marks.append((screen["date_text"][0][1], (left + column * .2, bottom - 12, left + column * .8, bottom - 5)))
         if today:
             rows.append(str((today + timedelta(days=index - screen["weekday"])).day))
         for row, text in enumerate(rows):

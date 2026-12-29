@@ -13,6 +13,7 @@ import {
 } from "../../comun/forecasts.ts";
 import { replaces } from "../../comun/outcomes.ts";
 import { tooLong } from "../../comun/length-limits.ts";
+import { momentsOf, type VideoMoments } from "../../comun/moments.ts";
 import type { Publication } from "../../comun/production/catalog.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
@@ -20,7 +21,9 @@ import { isOut, publicationKey } from "../production/publication-state.ts";
 import { readResults } from "./outcomes.ts";
 import { hasCaptures } from "./outcome-captures.ts";
 import type { Script } from "./preproduction.ts";
-import { contentId, verdictsOf, versionsOf } from "./script-verdicts.ts";
+import { visibleText } from "./document-text.ts";
+import { paceOf } from "./speaking-pace.ts";
+import { contentId, listVerdicts, verdictsOf, versionsOf } from "./script-verdicts.ts";
 import { getMeta, listObjects, type Transcription } from "./video-meta.ts";
 
 const FORECASTS = "forecasts/";
@@ -107,11 +110,12 @@ export async function saveForecast(
   // dated before looking for the numbers: one that says it knew none is older than any measurement
   const object = await env.VIDEOS.get(forecastsKey(vid));
   const at = new Date().toISOString();
-  const [meta, file, { known }, { versions }] = await Promise.all([
+  const [meta, file, { known }, { versions }, pace] = await Promise.all([
     getMeta(env, vid),
     env.VIDEOS.head(`v/${vid}`),
     publicationOf(env, vid),
     verdictsOf(env, script),
+    paceOf(env, script),
   ]);
   if (!file) return fail(404, "Ese video todavía no terminó de subirse.");
   const hooks = [script.ganchos[0], ...(script.variantes ?? [])];
@@ -151,6 +155,7 @@ export async function saveForecast(
     at,
     retrospective: known || seen === true,
     ...cut,
+    pace,
     revision: await confirmed(),
     hypothesis,
     ...(risk ? { risk } : {}),
@@ -164,6 +169,54 @@ export async function saveForecast(
     customMetadata: { script: script.id },
   });
   return written ? entry : fail(409, CONFLICT);
+}
+
+/** What the reading of that day found in the version of a forecast. A later reading was not known then. */
+async function foundBefore(env: Bindings, { script, version, reading }: Forecast) {
+  if (!reading) return [];
+  const verdicts = await listVerdicts(env, script);
+  const verdict = verdicts.find(({ at, versions }) => at === reading.at && versions.some(({ id }) => id === version));
+  const opening = verdict?.versions.find(({ id }) => id === version)?.opening;
+  return verdict?.observations.filter((observation) => (observation.opening ?? opening) === opening) ?? [];
+}
+
+/** The mark of a file that was uploaded over another one, with the numbers and the forecasts of the earlier one kept. */
+export const REPLACES_ANOTHER = "replaces";
+
+/** The texts of a forecast as somebody says them: a script keeps its `&` written with its name. */
+const asRead = (forecast: Forecast): Forecast => ({
+  ...forecast,
+  hook: visibleText(forecast.hook),
+  lines: forecast.lines.map(visibleText),
+  closing: visibleText(forecast.closing),
+});
+
+/**
+ * Where each phrase of the last forecast is heard in the file as it is now. It has no numbers: those belong to the
+ * publication of this video, and another cut of the same script has its own.
+ */
+export async function readMoments(env: Bindings, vid: string): Promise<VideoMoments> {
+  const [{ history }, meta, file] = await Promise.all([
+    readForecasts(env, vid),
+    getMeta(env, vid),
+    env.VIDEOS.head(`v/${vid}`),
+  ]);
+  const [last] = history;
+  const tx = meta?.tx;
+  const stretches = tx?.segments ?? [];
+  const seconds = meta?.duration ?? null;
+  const transcript = stretches.length ? "done" : tx?.status === "working" ? "working" : "missing";
+  const cutSince = file?.customMetadata?.[REPLACES_ANOTHER] ? file.uploaded.toISOString() : null;
+  if (!last) return { forecast: null, moments: [], transcript, replaced: false, cutSince, seconds };
+  const { id, at, retrospective, hypothesis, script, opening } = last;
+  return {
+    forecast: { id, at, retrospective, hypothesis, script, opening },
+    moments: momentsOf(asRead(last), await foundBefore(env, last), stretches),
+    transcript,
+    replaced: file?.etag !== last.file.etag,
+    cutSince,
+    seconds,
+  };
 }
 
 /** The cuts whose last forecast says they come from this script, the newest first. One in the trash is not shown. */

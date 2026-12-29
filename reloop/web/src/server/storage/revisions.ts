@@ -35,6 +35,7 @@ const OUTSIDE_THE_TEXT: Record<DocumentKind, ReadonlySet<string>> = {
     "estado",
     "recording",
     "reviewTerms",
+    "readingBasis",
     "phraseReviews",
     "creado",
     "editado",
@@ -75,6 +76,17 @@ export function contentOf(kind: DocumentKind, document: object): RevisionContent
     Object.entries(document).filter(([field, value]) => value !== undefined && !OUTSIDE_THE_TEXT[kind].has(field)),
   );
 }
+
+/** A document with the whole text of another moment. What it did not have then is not there either. */
+export const withContent = <Document extends object>(
+  kind: DocumentKind,
+  document: Document,
+  content: RevisionContent,
+): Document =>
+  ({
+    ...Object.fromEntries(Object.entries(document).filter(([field]) => OUTSIDE_THE_TEXT[kind].has(field))),
+    ...content,
+  }) as Document;
 
 const folderOf = (kind: DocumentKind, id: string) => `${REVISIONS}${kind}/${id}/`;
 const revisionKey = (kind: DocumentKind, id: string, number: number) =>

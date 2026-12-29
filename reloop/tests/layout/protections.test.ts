@@ -120,6 +120,25 @@ describe.each(Object.entries(BROWSERS))("Lo protegido en %s", (name, engine) => 
         { id: meaning, mode: "meaning", field: "body-1", quote: "la hora", condition: "Que son tres señales" },
       ])
         expect((await page.request.post(`${history}/protections`, { data })).status(), `${issue}`).toBe(200);
+      const readings = `${app.url}/api/preproduction/scripts/${id}/verdicts`;
+      const { versions: read } = await (await page.request.get(readings)).json();
+      const reading = await page.request.post(readings, {
+        data: {
+          versions: read.map((version: { opening: number; id: string }) => ({
+            opening: version.opening,
+            id: version.id,
+          })),
+          impressions: { 1: { understood: "Hay dos.", expects: "Cuál.", leave: "Si tarda." } },
+          observations: [],
+          blind: true,
+          missing: [],
+          fingerprint: id,
+          decision: "candidate",
+          score: 8,
+          best: 1,
+        },
+      });
+      expect(reading.status(), `${issue}`).toBe(200);
       const proposed = await page.request.post(`${history}/candidates`, {
         data: {
           ganchos: [{ dice: "¿Cuál va?" }],
@@ -139,6 +158,8 @@ describe.each(Object.entries(BROWSERS))("Lo protegido en %s", (name, engine) => 
       await versions.getByRole("button", { name: "Ver cómo queda" }).click();
       await versions.getByText("Este cambio toca algo que protegiste.").waitFor();
       await versions.getByText("Faro dice: No toqué el desarrollo.").waitFor();
+      await versions.getByText("Vuelve a ser un borrador hasta que alguien lo lea.").waitFor();
+      await versions.getByText(/^Gancho: cambió el gancho\. Hay que volver a mirar/).waitFor();
       const save = versions.getByRole("button", { name: /^Guardar como/ });
       expect(await save.isDisabled(), `${issue}`).toBe(true);
       if (SHOT) await page.screenshot({ path: `${SHOT}/protect-preview-${name}.png` });

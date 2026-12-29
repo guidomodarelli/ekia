@@ -99,7 +99,7 @@ def describe(screen):
     """One line for the catalog of the draft and the report."""
     if screen["component"] in RECORDS:
         parts = [*(f"{plain(name)}: {plain(value)}" for name, value in screen["fields"]),
-                 *(plain(text) for text in (screen["text"], screen["total"], screen.get("day", []), screen.get("time", [])) if text)]
+                 *(plain(text) for text in (screen["text"], screen["total"], screen.get("day", []), screen.get("date_text", []), screen.get("time", [])) if text)]
         return f"{plain(screen['name'])}, {STATES[screen['state']].lower()} · {', '.join(parts)}"
     return f"{CHANNELS[screen['channel']][0]}, {STATES[screen['state']].lower()} · {plain(screen['name'])}: {plain(screen['text'])}"
 
