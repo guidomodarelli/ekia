@@ -98,4 +98,45 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
     },
     90_000,
   );
+
+  it("mientras llega el dictamen no mueve el texto, y si falla se puede volver a pedir", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+      const id = `20261229-22${name === "chromium" ? "0" : "1"}000`;
+      const path = `${app.url}/api/preproduction/scripts/${id}`;
+      const saved = await page.request.put(path, {
+        data: { titulo: "Un gancho", ganchos: [{ dice: "Mirá la hora." }], partes: [{ texto: "Compará." }] },
+        headers: { "x-reloop-author": "claude" },
+      });
+      expect(saved.status(), `${issue}`).toBe(200);
+      const gate: { open?: () => void } = {};
+      const held = new Promise<void>((resolve) => (gate.open = resolve));
+      await page.route("**/verdicts", async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto(`${app.url}/preproduction#/g/${id}`);
+      const hook = page.getByRole("textbox", { name: "Gancho", exact: true });
+      await hook.waitFor();
+      const top = async () => Math.round((await hook.boundingBox())!.y);
+      const before = await top();
+      expect(await texts(page), `${issue}`).toEqual([]);
+      gate.open?.();
+      await page.getByText(UNREAD).waitFor();
+      expect(await top(), "ERROR: el dictamen empujó el texto al llegar.").toBe(before);
+
+      await page.unroute("**/verdicts");
+      await page.route("**/verdicts", (route) => route.fulfill({ status: 500, body: "{}" }));
+      await page.reload();
+      const retry = page.getByRole("button", { name: "Volver a intentar" });
+      await retry.waitFor({ timeout: 30_000 });
+      expect(await texts(page), `${issue}`).toEqual([]);
+      await page.unroute("**/verdicts");
+      await retry.press("Enter");
+      await page.getByText(UNREAD).waitFor();
+    } finally {
+      await browser.close();
+    }
+  }, 90_000);
 });

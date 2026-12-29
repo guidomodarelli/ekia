@@ -18,6 +18,7 @@ const DECISION_LABELS: Record<VerdictDecision, string> = {
 };
 const score = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
 
+const LINE = "m-0 text-xs leading-5 text-muted-foreground";
 const UNREAD = "Borrador · nadie leyó esta versión";
 
 function verdictText({ verdict }: ScriptVersionStatus): string {
@@ -39,9 +40,16 @@ export function VersionVerdict({ script, opening, unsaved }: { script: Script; o
         </Button>
       </p>
     );
+  // its place is kept while it comes, so the phrase below does not move
+  if (verdicts.isPending)
+    return (
+      <p className={LINE} aria-hidden="true">
+        &nbsp;
+      </p>
+    );
   const version = verdicts.data?.versions.find((known) => known.opening === opening);
   if (!version) return null;
   // the line stays while the person writes: a text nobody read yet is a draft
   const current = verdicts.data?.editado === script.editado && !unsaved;
-  return <p className="m-0 text-xs leading-5 text-muted-foreground">{current ? verdictText(version) : UNREAD}</p>;
+  return <p className={LINE}>{current ? verdictText(version) : UNREAD}</p>;
 }
