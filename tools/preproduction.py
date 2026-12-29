@@ -62,7 +62,7 @@ guion.json (lo escribe Claude). Usá el formato de la página Guiones con una ap
 }
 «En revisión» permite votar y comentar cada frase en Reloop. Conservá el
 estado al corregir el mismo guion. Si omitís «estado», el reemplazo mantiene
-el anterior y un guion nuevo queda «por grabar».
+el anterior y un guion nuevo queda «en revisión».
 Los textos llevan solo <em> para la palabra clave.
 Ningún texto se corta: uno que pasa su límite frena el guardado y dice cuál es, cuánto tiene y cuánto se admite (hasta 80
 caracteres el título, 4000 la idea, 30 «palabra» y 200 «que»; el ángulo de un gancho extra, hasta 40).
@@ -1591,7 +1591,7 @@ if __name__ == "__main__":
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMANDO")
     s = commands.add_parser("pace", help="mide tu ritmo de habla"); s.add_argument("files", nargs="*")
     s = commands.add_parser("save", allow_abbrev=False, help="revisa y guarda un guion en Reloop",
-                            description='Para revisar cada frase en Reloop incluí "estado": "en revisión" en el JSON.')
+                            description='Sin estado, un guion nuevo queda en revisión y un reemplazo conserva el estado anterior.')
     s.add_argument("file"); s.add_argument("--id"); s.add_argument("--open", action="store_true", help="abrirlo en Reloop")
     add_review_options(s)
     s = commands.add_parser("batch", allow_abbrev=False, formatter_class=CommandHelp, help="revisa y guarda varios guiones",

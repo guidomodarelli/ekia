@@ -878,7 +878,7 @@ class ReloopPromisesTests(unittest.TestCase):
             self.assertIn(text, bundle, f"ERROR: la app compilada no trae «{text}». CÓMO: revisá web/src/app/routes/preproduction.")
 
         script = {"titulo": "Guion de la app", "ganchos": [{"dice": "Arranco fuerte"}], "partes": [{"texto": "Una línea"}],
-                  "cierre": "¿Y vos?", "segundos": 30}
+                  "cierre": "¿Y vos?", "segundos": 30, "estado": "por grabar"}
         status, created = self.server.request("PUT", f"/api/preproduction/scripts/{SCRIPT_ID}", script)
         self.assertEqual(status, 200, created)
         status, listed = self.server.request("GET", "/api/preproduction")
@@ -989,6 +989,8 @@ class ReloopPromisesTests(unittest.TestCase):
         self.assertIn("27 palabras ≈ 0:10 a tu ritmo", saved.stdout)
         self.assertNotIn("⚠", saved.stdout)
         _, stored = self.server.request("GET", f"/api/preproduction/scripts/{script_id}")
+        self.assertEqual(stored["estado"], "en revisión", "ERROR: el alta quedó habilitada para grabar. "
+                         "POR QUÉ: guardar sin estado no expresa una decisión. CÓMO: revisá save y scriptState.")
         self.assertEqual(([part["texto"] for part in stored["partes"]], stored["cierre"]),
                          ([explanation], "¿Qué harías vos?"), stored)
 

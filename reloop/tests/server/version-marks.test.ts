@@ -214,3 +214,20 @@ describe("Dos evaluaciones", () => {
     expect(compareScores(unknown, unknown)).toEqual({ comparable: false, reason: "rubric" });
   });
 });
+
+it("conserva la lectura de cada público cuando las dos versiones tienen idéntica locución", async () => {
+  const id = "20261229-143040";
+  const path = "scripts/" + id;
+  await save(id, { readingBasis: audience("a") });
+  await read(id, { fingerprint: "prueba-a", basis: audience("a"), rubric: "Reglas-A", score: 5 });
+  await save(id, { titulo: "Una repetición", readingBasis: audience("b") });
+  const pending = await figures(path, 2);
+  expect((await figures(path, "now")).reading).toBeNull();
+  await read(id, { fingerprint: "prueba-b", basis: audience("b"), rubric: "Reglas-B", score: 9 });
+  const first = await figures(path, 1);
+  const second = await figures(path, 2);
+  expect(pending.reading).toBeNull();
+  expect(first.reading).toMatchObject({ score: 5, rubric: "Reglas-A" });
+  expect(second.reading).toMatchObject({ score: 9, rubric: "Reglas-B" });
+  expect(compareScores(first.reading, second.reading)).toEqual({ comparable: false, reason: "rubric" });
+});
