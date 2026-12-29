@@ -200,6 +200,14 @@ describe.each(Object.entries(BROWSERS))("Los pedidos sobre un fragmento en %s", 
 
       await chatOf(page).getByRole("button", { name: "Quitar el fragmento elegido" }).click();
       await requests(page).waitFor({ state: "detached" });
+      const inBox = () => boxOf(page).evaluate((box) => box === document.activeElement);
+      await expect.poll(inBox, { message: issue }).toBe(true);
+
+      await select(page.getByRole("textbox", { name: "Línea 1" }), "la hora");
+      await ask(page, "Mejorar").focus();
+      await page.keyboard.press("Enter");
+      await requests(page).waitFor({ state: "detached" });
+      await expect.poll(inBox, { message: issue }).toBe(true);
     } finally {
       await browser.close();
     }

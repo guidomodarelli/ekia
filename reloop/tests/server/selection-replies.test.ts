@@ -1,11 +1,13 @@
 // @vitest-environment node
 /** Asking for a change of the selected words: Faro's answer is a proposal of those words, and nothing else can change. */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "../../web/src/comun/document-chat.ts";
-import { versionStamp } from "../../web/src/comun/document-selection.ts";
+import { aroundOf, readWords, versionStamp } from "../../web/src/comun/document-selection.ts";
 import type { Candidate, DocumentHistory } from "../../web/src/comun/revisions.ts";
+import type { Bindings } from "../../web/src/server/env.ts";
 import type { Idea } from "../../web/src/server/storage/ideas.ts";
 import type { Script } from "../../web/src/server/storage/preproduction.ts";
+import { answerWithProposal } from "../../web/src/server/storage/proposals.ts";
 import { startTestServer, type TestServer } from "./server-harness.ts";
 
 let reloop: TestServer;
@@ -135,6 +137,39 @@ describe("a change of the selected words of a script", () => {
     const replace = [{ message: "aaaaaaaaaa10", text: "Seguí." }];
     expect((await reply(script.id, "aaaaaaaaaa10", { replace }))[0]).toBe(409);
     expect((await historyOf("scripts", script.id)).candidates).toEqual([]);
+  });
+
+  it("asks to select again when the same words are twice in one phrase, with the same ones around", async () => {
+    const phrase = "Compará la hora de las dos planillas antes de mandar. ";
+    const script = await newScript(TEXTS[0]!, phrase.repeat(4).trim());
+    const text = readWords(phrase.repeat(4));
+    const around = aroundOf(text, text.indexOf("lahora", readWords(phrase).length + 10), "lahora".length);
+    expect(await reloop.json("POST", chatOf(script.id), { json: about(script, "aaaaaaaaaa11", around) })).toEqual([
+      409,
+      { error: LOST },
+    ]);
+  });
+
+  it("leaves no proposal of an answer that was not kept", async () => {
+    const script = await newScript(...TEXTS);
+    await ok("POST", chatOf(script.id), about(script, "aaaaaaaaaa12"));
+    const { messages } = await ok<{ messages: ChatMessage[] }>("GET", chatOf(script.id));
+    const sent = {
+      answers: "aaaaaaaaaa12",
+      message: "Listo.",
+      replace: [{ message: "aaaaaaaaaa12", text: "el horario" }],
+    };
+    const live = { kind: "scripts" as const, document: script, at: new Date().toISOString() };
+    const write = vi.fn<(proposal: string | undefined) => Promise<never>>(() =>
+      Promise.reject(new Error("sin conexión")),
+    );
+    await expect(
+      answerWithProposal({ VIDEOS: reloop.bucket } as Bindings, live, messages, sent, "claude", write),
+    ).rejects.toThrow("sin conexión");
+    const id = expect.stringMatching(/^[\w-]+$/);
+    expect(write, "la propuesta existía cuando falló la escritura").toHaveBeenCalledWith(id);
+    const { candidates } = await historyOf("scripts", script.id);
+    expect(candidates.filter(({ decision }) => decision?.result !== "discarded")).toEqual([]);
   });
 
   it("only takes changes that a message asked for", async () => {
