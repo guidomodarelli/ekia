@@ -1186,15 +1186,16 @@ def test_a_template_reference_expires_at_a_pause_before_an_unrelated_caption():
           "Una mención anterior autorizó cambios de estado ajenos a una frase posterior a la pausa.")
 
 
-def test_a_template_does_not_restart_without_a_change_of_state():
+@pytest.mark.parametrize(("pause", "end"), [(.5, 4.5), (.8, 1.5)])
+def test_a_template_does_not_restart_without_a_change_of_state(pause, end):
     words = transcript("Mostré el mapa. El mapa. El mapa.")
     for index, word in enumerate(words):
-        offset = (index >= 3) * .5 + (index >= 5) * .5
+        offset = (index >= 3) * pause + (index >= 5) * pause
         word.update(start=word["start"] + offset, end=word["end"] + offset)
     proposed = ["map"] * 3
     plan = direct(SequencePeer(proposed, proposed), words, words[-1]["end"], observations={},
                   catalog=[asset("map", "Mapa de rutas.", "map", "template")], preferences={}, orientation="vertical")
-    check([(item["id"], item["start"], item["end"]) for item in plan["inserts"]] == [("map", 0, 1.5)],
+    check([(item["id"], item["start"], item["end"]) for item in plan["inserts"]] == [("map", 0, end)],
           "Se reinició una animación entre pausas sin que cambiara su estado.")
 
 

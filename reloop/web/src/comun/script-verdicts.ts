@@ -100,7 +100,10 @@ export interface StaleReading extends Pick<
 
 export interface ScriptVerdict extends ReadingNotes {
   id: string;
+  /** When it arrived. */
   at: string;
+  /** When it was read. What was protected later was not in front of the reader. */
+  readAt: string;
   /** The revision of the history that was read. */
   revision: number;
   /** What the check of the work folder signed: the script with its profile, audience, evidence and pace. */
@@ -150,6 +153,8 @@ export interface KeptVerdict extends ScriptVerdict {
 export interface VerdictRequest extends ReadingNotes {
   fingerprint: string;
   evidence?: string | null;
+  /** When the review was written. Without it, a late one counts from when its text was saved. */
+  readAt?: string;
   pace?: number | null;
   basis?: ReadingBasis;
   decision: VerdictDecision;
