@@ -87,6 +87,22 @@ def test_another_car_never_reuses_the_picture_of_the_first(pause):
         "«Otra vez» se tomó por otro auto.", "La imagen se corta sin motivo.", FIX)
 
 
+@pytest.mark.parametrize("second, kept", [
+    ("Le agregás otro dato.", True), ("Sumás otra foto.", True), ("Le ponés otra fecha.", True),
+    ("Mirá otra consulta.", False), ("Este otro es nuevo.", False), ("Ahora mirá otro pedido.", False),
+    ("Le agregás otro dato de otra consulta.", False),
+])
+def test_one_more_detail_is_not_another_query(second, kept):
+    query = [asset("open", "Consulta abierta.", "consulta"), asset("filed", "Consulta pasada a la ficha.", "consulta")]
+    shown = directed(spoken("Abrís la consulta.", second, 100), query, ["open", "open"])["inserts"]
+    assert len(shown) == 1 and (shown[0]["end"] > 1.5) is kept, diagnostic(
+        f"«{second}» se leyó al revés.", "Se corta la misma consulta o se muestra la que no es.", FIX)
+    message = [{**query[0], "description": "Mensaje recibido."}, {**query[1], "description": "Mensaje respondido."}]
+    shown = directed(spoken("Abrís el mensaje.", "Llega otro mensaje.", 100), message, ["open", "open"])["inserts"]
+    assert [item["end"] for item in shown] == [1.5], diagnostic(
+        "El segundo mensaje usó la imagen del primero.", "Parecería el mismo.", FIX)
+
+
 def test_a_pronoun_with_two_possible_cars_stays_on_the_person():
     cars = [asset("red", "Coupé estacionada.", "coupe"), asset("red2", "Coupé en marcha.", "coupe"),
             asset("blue", "Camioneta estacionada.", "camioneta"), asset("blue2", "Camioneta en marcha.", "camioneta")]
@@ -164,6 +180,22 @@ def test_only_a_declared_difference_is_accepted(ours, theirs, accepted):
     else:
         with pytest.raises(ValueError, match="año es 2020"):
             followed("y la pasás a la ficha", 450, case="ficha", cases=cases)
+
+
+@pytest.mark.parametrize("last, accepted", [("completa", True), ("vacía", False), ("enviada", False)])
+def test_a_later_scene_follows_the_last_declared_change(last, accepted):
+    phrases = ("abrís la ficha", "la completás", "y la guardás")
+    words = transcript(" ".join(phrases))
+    states = [{"values": {"estado": "vacía"}}, {"values": {"estado": "completa"}, "changes": ["estado"]},
+              {"values": {"estado": last, "año": "2020"}}]
+    cases = {str(index): {**CAR, "entity": "la ficha", **state} for index, state in enumerate(states)}
+    scenes = [scene(phrase, "ficha", str(index)) for index, phrase in enumerate(phrases)]
+    if accepted:
+        assert len(resolve(cases, scenes, words, words[-1]["end"], CATALOG)) == 3, diagnostic(
+            "Se pidió declarar otra vez un cambio ya declarado.", "La historia no se podría contar en tres escenas.", FIX)
+    else:
+        with pytest.raises(ValueError, match="estado es completa en «la completás»"):
+            resolve(cases, scenes, words, words[-1]["end"], CATALOG)
 
 
 @pytest.mark.parametrize("fields", [{"entity": ""}, {"entity": 3}, {"changes": "año"}, {"changes": ["precio"]}])

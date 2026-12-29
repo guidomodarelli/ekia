@@ -48,7 +48,7 @@ Usá el mismo `case` en las dos y los valores no pueden diferir. Si la consulta 
 | --- | --- |
 | Es el mismo auto y un dato quedó mal | Corregí el valor. |
 | Son dos autos que se comparan | Un `entity` distinto, como `"el A3"` y `"el Gol"`. |
-| Es el mismo y el dato cambia en la historia, como un estado | El mismo `entity`, y el dato en `changes` del segundo. |
+| Es el mismo y el dato cambia en la historia, como un estado | El mismo `entity`, y el dato en `changes` del segundo. Las escenas que siguen se comparan con el último valor. |
 
 Cada escena devuelve su `entity` y `continuity`, con la pausa y si el tema se conservó, cambió o quedó sin resolver. Entre dos escenas del mismo auto, el primer plano se estira para cubrir una pausa menor a 0,70 s. Una escena sin `case` queda sin resolver.
 

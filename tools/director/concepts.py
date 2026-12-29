@@ -124,22 +124,24 @@ def _check_same_values(scenes, cases):
     for scene in scenes:
         if "case" in scene:
             first.setdefault(scene["case"], scene)
+    latest = {}  # what was last said of each subject: a declared change replaces what came before it
     for name, scene in first.items():
-        for other, earlier in first.items():
-            if other == name:
-                break
-            case, previous = cases[name], cases[other]
-            declared = _entity(case) and _entity(previous)
-            if declared and _entity(case) != _entity(previous):
+        case = cases[name]
+        subject = _entity(case)
+        for known, fields in latest.items():
+            declared = subject and known[0]
+            if declared and subject != known[0]:
                 continue
             for field, value in case["values"].items():
-                before = previous["values"].get(field, value)
+                before, earlier = fields.get(field, (value, None))
                 if normalized(before) == normalized(value) or declared and field in case.get("changes", []):
                     continue
                 raise ValueError(
                     f"{field} es {before} en {_quoted(earlier)} y {value} en {_quoted(scene)}. Si es lo mismo, corregilo. "
                     "Si son dos distintos, poné un entity diferente en cada caso. Si el dato cambia en la historia, "
                     "usá el mismo entity y sumalo a changes.")
+        latest.setdefault((subject, None if subject else name), {}).update(
+            {field: (value, scene) for field, value in case["values"].items()})
 
 
 def _follow(scenes, cases, catalog):
