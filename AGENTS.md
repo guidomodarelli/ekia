@@ -12,7 +12,7 @@ Reglas para los agentes (Claude, Codex) que trabajan en el kit ekia y en Reloop.
 
 ## Tareas en GitHub
 
-Seguí el [flujo por etapas](.github/quality/workflow.md) para épicas, tareas y subtareas. Confirmá Ready y dependencias antes de implementar. Registrá por ID la evidencia de la versión, el responsable y la acción siguiente. Además de tu propia revisión, exigí que otra persona o agente siga la [revisión independiente](.github/quality/reviewer.md) y repita los controles. Solo pasá a Done y cerrá con todos los requisitos, pruebas, entregas hijas e integración aprobados. Ante un cierre prematuro, reabrí y documentá el motivo. Si cambia la entrega, repetí las verificaciones afectadas. Conservá la información privada en su entorno.
+Seguí el [flujo por etapas](.github/quality/workflow.md) para épicas, tareas y subtareas. Confirmá Ready y dependencias antes de implementar. Registrá por ID la evidencia de la versión, el responsable y la acción siguiente. Además de tu propia revisión, exigí que otra persona o agente siga la [revisión independiente](.github/quality/reviewer.md) y repita los controles. Solo pasá a Done y cerrá con todos los requisitos, pruebas, entregas hijas e integración aprobados. Una tarea cerrada no se reabre, salvo que lo pida la persona responsable. Corregí un error del registro con un comentario. Si falla lo entregado o falta cumplir un requisito, creá una tarea nueva y enlazala. Las tareas que dependen de la cerrada siguen como están. Si cambia una entrega abierta, repetí solo las verificaciones afectadas. Conservá la información privada en su entorno.
 
 ## Orquestación con subagentes
 
