@@ -1,6 +1,7 @@
 /**
  * Where the signals of a script live (`comun/script-signals.ts` says what they are): one object for each version,
- * `preproduction/signals/<script>/<version>.json`. Checking that version again replaces only its own list.
+ * `preproduction/signals/<script>/<version>.json`. Checking that version again replaces only its own. Two openings
+ * with the same words are one version, so inside there is a list for each opening.
  */
 import type { ScriptSignal } from "../../comun/script-signals.ts";
 import type { ScriptVersion } from "../../comun/script-verdicts.ts";
@@ -31,7 +32,7 @@ export function checkedSignals(body: unknown, script: Script, versions: readonly
     if (!Array.isArray(signals) || signals.length > MAX_SIGNALS)
       return fail(400, `Se pueden guardar hasta ${MAX_SIGNALS} señales por apertura.`);
     return {
-      id: version.id,
+      ...version,
       signals: signals.map((signal: unknown): ScriptSignal => {
         const { at, quote, reason, effect, alternative, against } = isPlainObject(signal) ? signal : {};
         if (
@@ -44,7 +45,7 @@ export function checkedSignals(body: unknown, script: Script, versions: readonly
         )
           return fail(400, "Cada señal necesita lugar, frase, motivo, efecto y alternativa.");
         if (against === undefined) return { at, quote, reason, effect, alternative };
-        const compared = versions.find((known) => known.id === against && known !== version);
+        const compared = versions.find((known) => known.id === against && known.opening < version.opening);
         if (!compared) return fail(409, OLDER_VERSION);
         return { at, quote, reason, effect, alternative, against: compared.id };
       }),
@@ -52,9 +53,15 @@ export function checkedSignals(body: unknown, script: Script, versions: readonly
   });
 }
 
-export async function saveSignals(env: Bindings, script: string, checked: { id: string; signals: ScriptSignal[] }[]) {
-  for (const { id, signals } of checked)
-    await env.VIDEOS.put(keyOf(script, id), JSON.stringify(signals), {
+export async function saveSignals(
+  env: Bindings,
+  script: string,
+  checked: (ScriptVersion & { signals: ScriptSignal[] })[],
+) {
+  const versions = new Map<string, Record<number, ScriptSignal[]>>();
+  for (const { id, opening, signals } of checked) versions.set(id, { ...versions.get(id), [opening]: signals });
+  for (const [id, openings] of versions)
+    await env.VIDEOS.put(keyOf(script, id), JSON.stringify(openings), {
       httpMetadata: { contentType: "application/json" },
     });
 }
@@ -63,12 +70,18 @@ export async function saveSignals(env: Bindings, script: string, checked: { id: 
 export async function signalsOf(
   env: Bindings,
   script: string,
-  version: string,
+  { id: version, opening }: ScriptVersion,
   live: readonly ScriptVersion[],
 ): Promise<ScriptSignal[]> {
   const stored = await env.VIDEOS.get(keyOf(script, version));
-  const signals = stored ? await stored.json<ScriptSignal[]>() : [];
-  return signals.filter(({ against }) => !against || live.some(({ id }) => id === against));
+  if (!stored) return [];
+  const openings = await stored.json<Record<number, ScriptSignal[]>>();
+  // the person can change the order of the openings
+  const signals = openings[opening] ?? Object.values(openings)[0] ?? [];
+  // a comparison names an earlier opening
+  return signals.filter(
+    ({ against }) => !against || live.some((other) => other.id === against && other.opening < opening),
+  );
 }
 
 /** With the script gone for good, its signals too. */

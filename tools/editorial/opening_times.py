@@ -43,8 +43,19 @@ def _token(word):
     return normalized(word).replace(" ", "")
 
 
-def _measured(words, take):
-    """Place each written word where the voice says it. A word the take skips has no time."""
+def _said_until(blocks, written, following, spoken):
+    """How many words the voice says before the body. The last ones may be others than the written ones."""
+    last = max((block for block in blocks if block.size), key=lambda block: block.b)
+    after = last.b + last.size
+    changed = written - last.a - last.size
+    for position in range(after, after + changed + EXTRA_WORDS + 1):
+        if following and spoken[position:position + len(following)] == following:
+            return position
+    return min(after + changed, len(spoken))
+
+
+def _measured(words, following, take):
+    """Place each written word where the voice says it, and where the opening ends. A word the take skips has no time."""
     said = [(word, _token(word["word"])) for word in take if _token(word["word"])]
     wanted = [_token(word) for word in words]
     best, best_size = None, 0
@@ -65,7 +76,9 @@ def _measured(words, take):
         for offset in range(size):
             word = said[start + spoken + offset][0]
             places[written + offset] = (word["start"] - zero, word["end"] - zero)
-    return places, [(word["word"].strip(), word["end"] - zero) for word, _ in said[start:]]
+    end = start + _said_until(blocks, len(wanted), [_token(word) for word in following[:EXTRA_WORDS]],
+                              [token for _, token in said[start:]])
+    return places, said[end - 1][0]["end"] - zero, [(word["word"].strip(), word["end"] - zero) for word, _ in said[start:]]
 
 
 def _find(words, phrase):
@@ -87,12 +100,12 @@ def opening_times(script, opening, pace, value=None, take=None):
         everything = [word for spoken, _ in blocks for word in spoken]
         places = {position: (position / pace, (position + 1) / pace) for position in range(len(words))}
         heard = [(word, (position + 1) / pace) for position, word in enumerate(everything)]
+        seconds = len(words) / pace
     else:
-        measured = _measured(words, take)
+        measured = _measured(words, [word for spoken, _ in blocks[1:] for word in spoken], take)
         if measured is None:
             raise OpeningTimesError("La toma no dice esta apertura. Elegí la que corresponde o medí sin --take.")
-        places, heard = measured
-    seconds = max(end for _, end in places.values())
+        places, seconds, heard = measured
     pictures = [(0, blocks[0][1])]
     begin = seconds
     for position, (spoken, picture) in enumerate(blocks[1:], 1):

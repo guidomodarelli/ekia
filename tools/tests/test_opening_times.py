@@ -89,6 +89,25 @@ def test_a_take_with_a_changed_word_still_matches_and_a_skipped_proposal_has_no_
     assert started["value"] == {"quote": "en un cuaderno", "at": None}, MIXED
 
 
+def test_a_take_does_not_place_the_later_lines_with_the_estimated_pace():
+    body = " ".join(part["texto"] for part in SCRIPT["partes"])
+    take = spoken(f"¿Dónde quedó la hora? {body}", each=1.0)
+    moments = opening_times(SCRIPT, SCRIPT["variantes"][0], PACE, take=take)["moments"]
+    assert [moment["card"] for moment in moments] == ["¿Dónde?", "¿Dónde?", "Detalles"], MIXED
+    quick = opening_times(SCRIPT, SCRIPT["variantes"][0], PACE, take=spoken(f"¿Dónde quedó la hora? {body}"))["moments"]
+    assert [moment["card"] for moment in quick] == ["Detalles", "Detalles", "Detalles"], MIXED
+
+
+def test_a_changed_ending_still_belongs_to_the_opening():
+    said = LONG.rsplit(" ", 1)[0]
+    body = " ".join(part["texto"] for part in SCRIPT["partes"])
+    whole = first(take=spoken(f"{LONG} {body}"))["seconds"]
+    assert first(take=spoken(f"{said} ayer {body}"))["seconds"] == whole, SHOWN
+    assert first(take=spoken(f"{said} ayer"))["seconds"] == whole, SHOWN
+    assert first(take=spoken(f"{LONG} ayer nomás {body}"))["seconds"] == whole + 0.5, SHOWN
+    assert first(take=spoken(f"{said} {body}"))["seconds"] == whole - 0.25, SHOWN
+
+
 @pytest.mark.parametrize("take", [[], spoken("Hoy la lluvia no paró en todo el día y salimos igual.")])
 def test_a_take_of_something_else_is_refused_instead_of_estimated(take):
     with pytest.raises(OpeningTimesError, match="La toma no dice esta apertura"):

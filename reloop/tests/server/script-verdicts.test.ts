@@ -148,14 +148,17 @@ describe("Dictámenes de un guion", () => {
     const id = "20261229-200510";
     await save(id);
     await send(id, await requestOver(id));
-    const stored = async () => (await reloop.bucket.list({ prefix: `preproduction/verdicts/${id}/` })).objects.length;
-    expect(await stored()).toBe(1);
+    await sendSignals(id, []);
+    const count = async (kind: string) =>
+      (await reloop.bucket.list({ prefix: `preproduction/${kind}/${id}/` })).objects.length;
+    const stored = async () => [await count("verdicts"), await count("signals")];
+    expect(await stored()).toEqual([1, 2]);
     await reloop.json("POST", "/api/preproduction/delete", { json: { ids: [id] } });
     const trashKey = `preproduction/trash/${id}.json`;
     const trashed = await (await reloop.bucket.get(trashKey))!.json<object>();
     await reloop.bucket.put(trashKey, JSON.stringify({ ...trashed, borrado: Date.now() / 1000 - 8 * 86400 }));
     await reloop.json("POST", "/api/preproduction/delete", { json: { ids: ["20261229-200511"] } });
-    expect(await stored()).toBe(0);
+    expect(await stored()).toEqual([0, 0]);
   });
 
   it("rechaza la huella de una apertura para otra que nadie leyó, también junto a la leída", async () => {
@@ -272,6 +275,21 @@ describe("Señales de un guion", () => {
     // compared with itself or with something that is not there
     for (const against of [versions[1]!.id, "0".repeat(64), 1])
       expect((await sendSignals(id, [], only([{ ...twin, against }])))[0]).toBe(409);
+  });
+
+  it("con dos aperturas idénticas, solo la última se compara", async () => {
+    const id = "20261229-130300";
+    await save(id, { variantes: [...script.variantes, ...script.variantes] });
+    const { versions } = await verdictsOf(id);
+    expect(versions[2]!.id).toBe(versions[1]!.id);
+    const twin = { ...signal, at: "G", quote: "Una frase igual.", against: versions[1]!.id };
+    const sent = versions.map(({ opening, id: version }) => ({
+      opening,
+      id: version,
+      signals: opening === 3 ? [twin] : [signal],
+    }));
+    expect((await sendSignals(id, [], { versions: sent }))[0]).toBe(200);
+    expect(quotes(await verdictsOf(id))).toEqual([[signal.quote], [signal.quote], [twin.quote]]);
   });
 
   it("rechaza otra versión y una señal incompleta sin guardar nada", async () => {
