@@ -4,6 +4,7 @@
  * The times come from the voice of the file, never from the script: a line that was meant for second 8 and is heard at
  * second 5 belongs to second 5. What was estimated stays next to it. A phrase nobody can find has no time at all.
  */
+import { localDay } from "./local-day.ts";
 import type { Forecast } from "./forecasts.ts";
 import type { ObservationKind, ReadingObservation } from "./script-verdicts.ts";
 
@@ -45,14 +46,22 @@ export interface VideoMoments {
   transcript: "done" | "working" | "missing";
   /** The file changed after the forecast: its numbers and its phrases may not be of the same cut. */
   replaced: boolean;
-  /** The first forecast of the file that is there now, when an earlier one was of another file. */
+  /** When the file that is there now was uploaded, if it took the place of another one. */
   cutSince: string | null;
   seconds: number | null;
 }
 
-/** Whether numbers saved that day may be of another cut than the one whose phrases these are. */
-export const ofAnotherCut = ({ replaced, cutSince }: Pick<VideoMoments, "replaced" | "cutSince">, savedAt: string) =>
-  replaced || (cutSince !== null && savedAt < cutSince);
+/** When some numbers were first saved, and the day they were read in the network if it is known. */
+export interface MeasuredWhen {
+  savedAt: string;
+  capturedAt?: string | undefined;
+}
+
+/** Whether those numbers may be of another cut than the one whose phrases these are: they were read before this file. */
+export const ofAnotherCut = (
+  { replaced, cutSince }: Pick<VideoMoments, "replaced" | "cutSince">,
+  { savedAt, capturedAt }: MeasuredWhen,
+) => replaced || (cutSince !== null && (savedAt < cutSince || (!!capturedAt && capturedAt < localDay(cutSince))));
 
 /** Fewer matching words than this is another phrase that shares some. One of one or two words is only found whole. */
 const ENOUGH = 0.6;
@@ -60,7 +69,8 @@ const ENOUGH = 0.6;
 const SLACK = 1.3;
 /** Fewer unknown words than this are a filler or a badly heard word, not something that was added. */
 const MIN_ADDED = 4;
-const SENTENCES = /[^.!?…]+[.!?…]*/g;
+/** A dot inside «1.500», «10.30» or «Node.js» ends nothing. */
+const SENTENCES = /\S.*?(?:[.!?…]+["»”’)]*(?=\s|$)|$)/g;
 
 const plain = (text: string) =>
   text

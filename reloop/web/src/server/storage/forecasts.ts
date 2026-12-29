@@ -180,11 +180,8 @@ async function foundBefore(env: Bindings, { script, version, reading }: Forecast
   return verdict?.observations.filter((observation) => (observation.opening ?? opening) === opening) ?? [];
 }
 
-/** When the file of the last forecast was first seen, if there had been another one before. */
-function cutSince(history: readonly Forecast[]): string | null {
-  const other = history.findIndex(({ file }) => file.etag !== history[0]!.file.etag);
-  return other < 0 ? null : history[other - 1]!.at;
-}
+/** The mark of a file that was uploaded over another one, with the numbers and the forecasts of the earlier one kept. */
+export const REPLACES_ANOTHER = "replaces";
 
 /** The texts of a forecast as somebody says them: a script keeps its `&` written with its name. */
 const asRead = (forecast: Forecast): Forecast => ({
@@ -209,14 +206,15 @@ export async function readMoments(env: Bindings, vid: string): Promise<VideoMome
   const stretches = tx?.segments ?? [];
   const seconds = meta?.duration ?? null;
   const transcript = stretches.length ? "done" : tx?.status === "working" ? "working" : "missing";
-  if (!last) return { forecast: null, moments: [], transcript, replaced: false, cutSince: null, seconds };
+  const cutSince = file?.customMetadata?.[REPLACES_ANOTHER] ? file.uploaded.toISOString() : null;
+  if (!last) return { forecast: null, moments: [], transcript, replaced: false, cutSince, seconds };
   const { id, at, retrospective, hypothesis, script, opening } = last;
   return {
     forecast: { id, at, retrospective, hypothesis, script, opening },
     moments: momentsOf(asRead(last), await foundBefore(env, last), stretches),
     transcript,
     replaced: file?.etag !== last.file.etag,
-    cutSince: cutSince(history),
+    cutSince,
     seconds,
   };
 }

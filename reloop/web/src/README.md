@@ -325,7 +325,7 @@ Muestra en qué segundo del video se dice cada frase del guion, qué riesgo se h
 - **Tiempo real.** Una frase prevista a los 8 segundos que quedó a los 5 aparece a los 5, con su estimación al lado. Con «≈», el segundo se calcula dentro de un tramo de la transcripción. Lo que se cortó dice «No está en el video» y lo que se improvisó, «No está en el guion».
 - **Dos bandas.** «Riesgo editorial previsto» es una opinión y «Retención observada» es lo que midió la red. Se puede ocultar cada una. La tabla de abajo dice lo mismo y se recorre con el teclado.
 - **Medición por intervalos.** Se muestran los segundos medidos antes y después de la frase, nunca uno intermedio. Si abarcan más que la frase, lo aclara.
-- **Números de otro corte.** Un video sin medir muestra solo la lectura editorial. Si el archivo cambió (`replaced`), o cambió después de guardar esa medición (`cutSince`), la retención no se muestra.
+- **Números de otro corte.** Un video sin medir muestra solo la lectura editorial. Si el archivo cambió (`replaced`), o la medición se leyó antes de subir el archivo que está ahora (`cutSince`), la retención no se muestra.
 - **Detalle.** Al elegir una frase se ven su cuadro, lo que esperabas, lo medido y otras explicaciones posibles. «Probar otra apertura» abre el guion con los otros ganchos desplegados (`#/g/<id>/hooks`). La nueva se escribe aparte. El gancho publicado y su previsión no cambian.
 
 ### Contra tus propios videos

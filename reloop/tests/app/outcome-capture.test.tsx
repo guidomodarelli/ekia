@@ -389,7 +389,7 @@ it("tells a corrected measurement and a percentage without its base", async () =
   expect(dialog.getByText("2 sin base indicada")).toBeTruthy();
 });
 
-it("does not take a corrected measurement for one of the file that came later", async () => {
+function answerWithMoments(cutSince: string | null) {
   const phrase = {
     place: "G",
     text: "¿Cuál es la última?",
@@ -403,9 +403,13 @@ it("does not take a corrected measurement for one of the file that came later", 
     moments: [phrase],
     transcript: "done",
     replaced: false,
-    cutSince: forecast.at,
+    cutSince,
     seconds: 4,
   });
+}
+
+it("does not take a corrected measurement for one of the file that came later", async () => {
+  answerWithMoments("2026-12-22T09:00:00.000Z");
   const values = { retentionBySecond: [90, 80, 70, 60] };
   const first = { revision: 1, savedAt: "2026-12-21T09:00:00.000Z", values };
   const later = { revision: 2, savedAt: "2026-12-23T09:00:00.000Z", values: { ...values, views: 9 }, corrects: 1 };
@@ -413,8 +417,45 @@ it("does not take a corrected measurement for one of the file that came later", 
   const dialog = await openResults();
   await userEvent.click(await dialog.findByRole("button", { name: "Frase por frase" }));
   expect(
-    await dialog.findByText(/El archivo cambió después de guardar estos números/),
+    await dialog.findByText(/El archivo cambió después de leer estos números/),
     `ERROR: al corregir una medición, su curva pasó al corte nuevo. ${guide}`,
+  ).toBeTruthy();
+});
+
+it("keeps out a measurement read before the file that is there now, whenever it was saved", async () => {
+  answerWithMoments("2026-12-22T15:00:00.000Z");
+  const values = { retentionBySecond: [90, 80, 70, 60], capturedAt: "2026-12-04" };
+  routes["GET " + path] = ok({
+    history: [{ revision: 1, savedAt: "2026-12-23T15:00:00.000Z", values }],
+    comparable: [],
+  });
+  const dialog = await openResults();
+  await userEvent.click(await dialog.findByRole("button", { name: "Frase por frase" }));
+  expect(
+    await dialog.findByText(/El archivo cambió después de leer estos números/),
+    `ERROR: se mostró la curva de otro corte. ${guide}`,
+  ).toBeTruthy();
+});
+
+const measuredAs = (revision: number, retentionBySecond: number[]) => ({
+  revision,
+  savedAt: `2026-12-2${revision}T15:00:00.000Z`,
+  values: { retentionBySecond, capturedAt: `2026-12-2${revision}` },
+});
+
+it("shows phrase by phrase the curve of the measurement that was chosen", async () => {
+  answerWithMoments(null);
+  routes["GET " + path] = ok({
+    history: [measuredAs(2, [90, 80, 70, 60]), measuredAs(1, [90, 50, 40, 30])],
+    comparable: [],
+  });
+  const dialog = await openResults();
+  await userEvent.click(await dialog.findByRole("button", { name: "Frase por frase" }));
+  await dialog.findByText(/Bajó 20 puntos: de 90 %/);
+  await userEvent.selectOptions(dialog.getByLabelText("Historial"), "1");
+  expect(
+    await dialog.findByText(/Bajó 50 puntos: de 90 %/),
+    `ERROR: la curva es de otra medición. ${guide}`,
   ).toBeTruthy();
 });
 

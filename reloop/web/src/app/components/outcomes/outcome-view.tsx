@@ -287,7 +287,7 @@ export function OutcomeView({
           vid={vid}
           curve={entry.values.retentionBySecond}
           origin={contextOf(entry.values)}
-          savedAt={firstSavedAt(results.history, entry)}
+          when={{ savedAt: firstSavedAt(results.history, entry), capturedAt: entry.values.capturedAt }}
         />
       </div>
       {latest ? children : null}

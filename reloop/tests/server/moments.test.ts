@@ -9,10 +9,11 @@ import {
   type Moment,
   type VideoMoments,
 } from "../../web/src/comun/moments.ts";
+import { localDay } from "../../web/src/comun/local-day.ts";
 import { firstSavedAt, type Revision } from "../../web/src/comun/outcomes.ts";
 import type { ScriptVerdicts } from "../../web/src/comun/script-verdicts.ts";
 import type { Script } from "../../web/src/server/storage/preproduction.ts";
-import { addVideo, startTestServer, type TestServer } from "./server-harness.ts";
+import { addVideo, replaceFile, startTestServer, type TestServer } from "./server-harness.ts";
 
 const guide = "POR QUÉ: la curva y la frase tienen que ser del mismo segundo. CÓMO: revisá web/src/comun/moments.ts.";
 const HOOK = "¿Cuál es la última planilla?";
@@ -328,6 +329,42 @@ it("says that the forecast came afterwards when its numbers had been read before
   expect((await momentsAt(vid)).forecast!.retrospective, `ERROR: pasó por previsión. ${guide}`).toBe(true);
 });
 
+it("knows that numbers are of an earlier file, also when nothing was expected of it", async () => {
+  const [, script] = await server.json<Script>("GET", scriptPath);
+  const vid = await addCut([said(HOOK, 0, 2)]);
+  const measure = async (revision: number, values: object) => {
+    const [status, saved] = await server.json<Revision>("PUT", "/api/outcomes/" + vid, { json: { revision, values } });
+    expect(status).toBe(200);
+    return { savedAt: saved.savedAt, capturedAt: saved.values.capturedAt };
+  };
+  const before = await measure(0, { views: 9 });
+  expect((await momentsAt(vid)).cutSince, `ERROR: el primer archivo pasó por reemplazo. ${guide}`).toBeNull();
+  await replaceFile(server, vid, "another cut");
+  expect((await expected(vid, script))[0]).toBe(200);
+  const now = await momentsAt(vid);
+  expect(now.replaced).toBe(false);
+  expect(ofAnotherCut(now, before), `ERROR: un corte hereda números de otro. ${guide}`).toBe(true);
+  // saved today, but read in the network before this file was uploaded
+  const late = await measure(1, { views: 12, capturedAt: "2026-12-04" });
+  expect(ofAnotherCut(now, late), `ERROR: se miró cuándo se guardó, no cuándo se leyó. ${guide}`).toBe(true);
+  const own = await measure(2, { views: 15, capturedAt: localDay(now.cutSince!) });
+  expect(ofAnotherCut(now, own), `ERROR: se ocultó la medición de este corte. ${guide}`).toBe(false);
+  expect(ofAnotherCut(now, await measure(3, { views: 16 }))).toBe(false);
+});
+
+it("does not split a phrase at a dot inside a number, an hour or a name", () => {
+  const lines = ["Gastás $1.500 por mes. Abrís Node.js a las 10.30.", "¿Seguro? Sí… «Listo.» Otra"];
+  const written = momentsOf({ ...forecast, lines }, [], []).map(({ text }) => text);
+  expect(written.slice(1, -1), `ERROR: una frase quedó partida. ${guide}`).toEqual([
+    "Gastás $1.500 por mes.",
+    "Abrís Node.js a las 10.30.",
+    "¿Seguro?",
+    "Sí…",
+    "«Listo.»",
+    "Otra",
+  ]);
+});
+
 it("says what is missing instead of guessing", async () => {
   const silent = await addVideo(server);
   expect(await momentsAt(silent)).toMatchObject({ forecast: null, moments: [], transcript: "missing" });
@@ -339,19 +376,12 @@ it("says what is missing instead of guessing", async () => {
     true,
     "missing",
   ]);
-  await server.bucket.put(`v/${silent}`, "another cut");
+  await replaceFile(server, silent, "another cut");
   expect((await momentsAt(silent)).replaced, `ERROR: otro archivo pasa por el de la previsión. ${guide}`).toBe(true);
-  // another forecast is of the new file, and the numbers saved before it are not
-  const [, renewed] = await expected(silent, script);
-  const changed = await momentsAt(silent);
-  expect([changed.replaced, changed.cutSince]).toEqual([false, renewed.at]);
-  const [first] = (await server.json<{ history: Forecast[] }>("GET", "/api/forecasts/" + silent))[1].history.slice(1);
-  expect(ofAnotherCut(changed, first!.at), `ERROR: un corte hereda números de otro. ${guide}`).toBe(true);
-  expect(ofAnotherCut(changed, renewed.at)).toBe(false);
-  // one more of the same file does not move the day it changed
-  const again = { script: script.id, editado_base: script.editado, opening: 1, hypothesis: "Otra.", seen: false };
-  expect((await server.json("POST", "/api/forecasts/" + silent, { json: again }))[0]).toBe(200);
-  expect((await momentsAt(silent)).cutSince).toBe(renewed.at);
+  // another forecast is of the new file, and does not move the day it changed
+  const { cutSince } = await momentsAt(silent);
+  expect((await expected(silent, script))[0]).toBe(200);
+  expect(await momentsAt(silent)).toMatchObject({ replaced: false, cutSince });
   const timed = await addVideo(server);
   const [, own] = await server.json<Script>("PUT", scriptPath, {
     json: { ...body(LINES[1]!), ritmo: 1, editado_base: script.editado },

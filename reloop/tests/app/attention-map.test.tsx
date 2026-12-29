@@ -70,7 +70,7 @@ afterEach(async () => {
 
 async function open(measured?: (number | null)[], savedAt = "2026-12-21T15:00:00.000Z") {
   const component = () => (
-    <AttentionMap vid={VID} {...(measured ? { curve: measured } : {})} origin="Instagram" savedAt={savedAt} />
+    <AttentionMap vid={VID} {...(measured ? { curve: measured } : {})} origin="Instagram" when={{ savedAt }} />
   );
   const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
   render(
@@ -151,7 +151,7 @@ it("shows no measurement for a video without one or for another file", async () 
 it("does not lend the numbers of an earlier file to the one that replaced it", async () => {
   routes[path] = { status: 200, body: { ...data, cutSince: "2026-12-22T15:00:00.000Z" } };
   await open(curve);
-  await screen.findByText(/El archivo cambió después de guardar estos números/);
+  await screen.findByText(/El archivo cambió después de leer estos números/);
   expect(bands(), `ERROR: un corte nuevo heredó la retención del anterior. ${guide}`).toEqual(["risk"]);
   cleanup();
   await open(curve, "2026-12-23T15:00:00.000Z");

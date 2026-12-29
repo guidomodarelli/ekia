@@ -9,7 +9,7 @@ import {
   type Results,
   type Revision,
 } from "../../../comun/outcomes.ts";
-import { localDay } from "../../lib/local-day.ts";
+import { localDay } from "../../../comun/local-day.ts";
 import { Button } from "../../../ui/button.tsx";
 import { ResponsivePanel } from "../../../ui/dialog.tsx";
 import { useConfirm } from "../../../ui/confirm-dialog.tsx";
