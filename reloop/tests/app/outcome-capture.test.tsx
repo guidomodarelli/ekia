@@ -157,24 +157,83 @@ it("shows only what Claude read, next to the capture, and saves what the person 
   expect(await dialog.findByText("Resultados guardados. El video ya cuenta como publicado.")).toBeTruthy();
   expect(server.requests.find((sent) => sent.method === "PUT")!.json, `ERROR: se guardó otra cosa. ${guide}`).toEqual({
     revision: 0,
-    values: { views: 1200, likes: 90 },
+    values: { views: 1200, likes: 90, capturedAt: "2026-12-21", source: "capture" },
     job: JOB,
   });
   expect(dialog.queryByLabelText("Reproducciones"), `ERROR: volvió a pedir la confirmación. ${guide}`).toBeNull();
 });
 
-it("keeps the numbers of the last measurement that the capture does not show", async () => {
+it.each([
+  ["the same day", { capturedAt: "2026-12-21" }, "3"],
+  ["another day", { capturedAt: "2026-12-19" }, ""],
+  ["a day nobody wrote, saved that same day", {}, ""],
+])("keeps the numbers the capture does not show only if they were read on %s", async (_day, known, inquiries) => {
   reading("completed", { metrics: { views: 1500 } });
-  routes["GET " + path] = ok({
-    history: [{ revision: 1, savedAt: "2026-12-20T11:00:00.000Z", values: { views: 1200, inquiries: 3 } }],
-    comparable: [],
-  });
+  const values = { ...known, views: 1200, inquiries: 3, platform: "tiktok", account: "cuenta de ejemplo" };
+  const savedAt = "2026-12-21T09:00:00.000Z";
+  routes["GET " + path] = ok({ history: [{ revision: 1, savedAt, values }], comparable: [] });
   const dialog = await openResults();
-  expect(((await dialog.findByLabelText("Reproducciones")) as HTMLInputElement).value).toBe("1500");
-  expect((dialog.getByLabelText("Consultas") as HTMLInputElement).value, `ERROR: se perdió un número. ${guide}`).toBe(
-    "3",
-  );
+  const read = async (label: string) => ((await dialog.findByLabelText(label)) as HTMLInputElement).value;
+  expect(await read("Reproducciones")).toBe("1500");
+  expect([await read("Red"), await read("Cuenta")]).toEqual(["tiktok", "cuenta de ejemplo"]);
+  expect(await read("Consultas"), `ERROR: un número viejo pasó por uno de hoy, o se perdió. ${guide}`).toBe(inquiries);
 });
+
+it("another measurement starts from the publication, and says why a number is missing", async () => {
+  const known = {
+    platform: "instagram",
+    account: "cuenta de ejemplo",
+    publishedAt: "2026-12-01",
+    capturedAt: "2026-12-04",
+    source: "typed",
+    views: 900,
+    reach: 0,
+    unavailable: { shares: "noAccess" },
+  };
+  const entry = { revision: 1, savedAt: "2026-12-04T11:00:00.000Z", values: known };
+  routes["GET " + path] = ok({ history: [entry], comparable: [] });
+  routes["PUT " + path] = (request) =>
+    ok({ ...(request.json as object), revision: 2, savedAt: "2026-12-29T11:00:00.000Z" });
+  const dialog = await openResults();
+  const cells = async () =>
+    within(await dialog.findByRole("table"))
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => row.textContent);
+  expect(await cells(), `ERROR: se confundió cero con un dato que falta. ${guide}`).toEqual([
+    "Reproducciones900",
+    "CompartidosSin permiso para verlo",
+    "Cuentas alcanzadas0",
+  ]);
+  expect(dialog.getByText("Instagram · cuenta de ejemplo · 3 días publicado")).toBeTruthy();
+  await userEvent.click(dialog.getByRole("button", { name: "Cargar otra medición" }));
+  const views = (await dialog.findByLabelText("Reproducciones")) as HTMLInputElement;
+  expect(views.value, `ERROR: arrastró un número de otra fecha. ${guide}`).toBe("");
+  await userEvent.type(views, "1500");
+  await userEvent.click(dialog.getByRole("button", { name: "Más campos" }));
+  await userEvent.selectOptions(dialog.getByLabelText("¿La red no te muestra alguno?"), "Cuentas alcanzadas");
+  await userEvent.selectOptions(dialog.getByLabelText("Cuentas alcanzadas"), "Muy pocos datos");
+  await userEvent.type(dialog.getByLabelText("CTR (%)"), "2");
+  await userEvent.selectOptions(dialog.getByLabelText("Sobre qué se calcula CTR (%)"), "Sobre impresiones");
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await dialog.findByText("Resultados guardados. El video ya cuenta como publicado.");
+  const sent = server.requests.find(({ method }) => method === "PUT")!.json as { values: { capturedAt: string } };
+  expect(sent, `ERROR: la medición nueva perdió su significado. ${guide}`).toEqual({
+    revision: 1,
+    values: {
+      platform: "instagram",
+      account: "cuenta de ejemplo",
+      publishedAt: "2026-12-01",
+      capturedAt: sent.values.capturedAt,
+      source: "typed",
+      views: 1500,
+      ctr: 2,
+      bases: { ctr: "impressions" },
+      unavailable: { reach: "smallSample" },
+    },
+  });
+  expect(sent.values.capturedAt > "2026-12-04").toBe(true);
+}, 15_000);
 
 it("shows the other measurement when someone saved while Claude's numbers were waiting untouched", async () => {
   reading("completed", { metrics: { views: 1200 } });
@@ -197,4 +256,94 @@ it("offers another capture when the reading failed or was cancelled", async () =
   const dialog = await openResults();
   expect(await dialog.findByText("La captura no se lee.")).toBeTruthy();
   expect(dialog.getByLabelText(/Subí una captura/), `ERROR: no hay cómo seguir. ${guide}`).toBeTruthy();
+});
+
+const PUBLICATION = {
+  platform: "instagram",
+  account: "cuenta de ejemplo",
+  publication: "https://example.com/reel/1",
+  publishedAt: "2026-12-01",
+};
+const measured = (values: object, extra: object = {}) => ({
+  revision: 1,
+  savedAt: "2026-12-04T11:00:00.000Z",
+  values: { ...PUBLICATION, capturedAt: "2026-12-04", source: "capture", views: 900, ...values },
+  ...extra,
+});
+const sentResult = () =>
+  server.requests.find(({ method, path: sent }) => method === "PUT" && sent === path)!.json as {
+    values: Record<string, unknown>;
+    corrects?: number;
+  };
+
+it("another network does not take the link nor the dates of the last one, and going back brings them again", async () => {
+  routes["GET " + path] = ok({ history: [measured({})], comparable: [] });
+  routes["PUT " + path] = (request) =>
+    ok({ ...(request.json as object), revision: 2, savedAt: "2026-12-29T11:00:00.000Z" });
+  const dialog = await openResults();
+  await userEvent.click(await dialog.findByRole("button", { name: "Cargar otra medición" }));
+  const field = (label: string) => dialog.getByLabelText(label) as HTMLInputElement;
+  const publication = () => ["Cuenta", "Enlace o identificador", "Publicado el"].map((label) => field(label).value);
+  const known = [PUBLICATION.account, PUBLICATION.publication, PUBLICATION.publishedAt];
+  const network = await dialog.findByLabelText("Red");
+  await userEvent.selectOptions(network, "TikTok");
+  expect(publication(), `ERROR: quedaron datos de otra publicación. ${guide}`).toEqual(["", "", ""]);
+  expect(dialog.getByText(/Es otra publicación/)).toBeTruthy();
+  await userEvent.selectOptions(network, "Instagram");
+  expect(publication(), `ERROR: se perdió la publicación al volver. ${guide}`).toEqual(known);
+  expect(dialog.queryByText(/Es otra publicación/)).toBeNull();
+
+  await userEvent.selectOptions(network, "TikTok");
+  // the same name in the other network, written by the person, stays
+  await userEvent.type(field("Cuenta"), PUBLICATION.account);
+  await userEvent.type(field("Reproducciones"), "50");
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await dialog.findByText(/Resultados guardados/);
+  expect(sentResult().values, `ERROR: se guardó con la publicación de otra red. ${guide}`).toEqual({
+    platform: "tiktok",
+    account: PUBLICATION.account,
+    capturedAt: expect.any(String),
+    source: "typed",
+    views: 50,
+  });
+}, 15_000);
+
+it("correcting the account keeps the link and the dates, and says which measurement it corrects", async () => {
+  routes["GET " + path] = ok({ history: [measured({})], comparable: [] });
+  routes["PUT " + path] = (request) =>
+    ok({ ...(request.json as object), revision: 2, savedAt: "2026-12-29T11:00:00.000Z" });
+  const dialog = await openResults();
+  await userEvent.click(await dialog.findByRole("button", { name: "Corregir la última" }));
+  await userEvent.type(await dialog.findByLabelText("Cuenta"), " bis");
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await dialog.findByText(/Resultados guardados/);
+  expect(sentResult(), `ERROR: corregir la cuenta perdió la publicación. ${guide}`).toMatchObject({
+    corrects: 1,
+    values: { ...PUBLICATION, account: PUBLICATION.account + " bis", capturedAt: "2026-12-04" },
+  });
+}, 15_000);
+
+it("a capture already confirmed keeps its day when it is sent again", async () => {
+  reading("completed", { metrics: { views: 900 } });
+  routes["GET " + path] = ok({ history: [measured({}, { captures: [CAPTURE] })], comparable: [] });
+  routes["PUT " + path] = (request) => ok({ ...measured({}), ...(request.json as object), revision: 1 });
+  const dialog = await openResults();
+  expect(await dialog.findByText(/Ya habías cargado esta captura/)).toBeTruthy();
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await dialog.findByText(/Resultados guardados/);
+  expect(sentResult(), `ERROR: la misma captura quedó con otra fecha. ${guide}`).toMatchObject({
+    corrects: 1,
+    values: { capturedAt: "2026-12-04", views: 900 },
+  });
+});
+
+it("tells a corrected measurement and a percentage without its base", async () => {
+  const later = { ...measured({ capturedAt: "2026-12-03", ctr: 2 }), revision: 2, corrects: 1 };
+  routes["GET " + path] = ok({ history: [later, measured({})], comparable: [] });
+  const dialog = await openResults();
+  const labels = within(await dialog.findByLabelText("Historial"))
+    .getAllByRole("option")
+    .map((option) => option.textContent!.includes("corregida después"));
+  expect(labels, `ERROR: una corrección parece otra medición. ${guide}`).toEqual([false, true]);
+  expect(dialog.getByText("2 sin base indicada")).toBeTruthy();
 });

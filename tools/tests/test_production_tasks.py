@@ -178,8 +178,14 @@ class ReadCaptureTest(unittest.TestCase):
         report = self.finish({"event": "complete", "message": "Listo", "outputs": [], "metrics": {"views": 1200, "averageSeconds": 7.5}})
         self.assertEqual(report.get("metrics"), {"views": 1200, "averageSeconds": 7.5}, f"ERROR: se perdieron los números. {self.GUIDE}")
 
+    def test_where_the_numbers_come_from_and_why_one_is_missing_reach_reloop(self):
+        metrics = {"platform": "instagram", "publishedAt": "2026-12-01", "comments": 0, "ctr": 2, "bases": {"ctr": "impressions"},
+                   "unavailable": {"reach": "noAccess"}, "source": "export"}
+        report = self.finish({"event": "complete", "message": "Listo", "outputs": [], "metrics": metrics})
+        self.assertEqual(report.get("metrics"), metrics, f"ERROR: se perdió qué significa cada número. {self.GUIDE}")
+
     def test_numbers_that_are_not_numbers_fail_with_a_readable_reason(self):
-        for metrics in ([1200], {"views": "1.200"}, {"views": True}):
+        for metrics in ([1200], {"views": "1.200"}, {"views": True}, {"unavailable": {"reach": 1}}, {"bases": "views"}):
             with self.subTest(metrics=metrics):
                 report = self.finish({"event": "complete", "message": "Listo", "outputs": [], "metrics": metrics})
                 self.assertEqual((report["event"], report["message"]), ("fail", production_jobs.BAD_REPLY),
@@ -192,7 +198,8 @@ class ReadCaptureTest(unittest.TestCase):
         self.assertIn("/api/outcomes/0123456789/captures/" + "a" * 32, prompt, f"ERROR: Claude no recibe la captura. {self.GUIDE}")
         with open(OUTCOMES_FILE, encoding="utf-8") as source:
             names = re.search(r"metrics = \{(.*?)\n\}", source.read(), re.S).group(1)
-        for name in re.findall(r"^\s*(\w+):", names, re.M):
+        for name in [*re.findall(r"^\s*(\w+):", names, re.M), "unavailable", "noAccess", "notApplicable", "smallSample", "bases",
+                     "publishedAt", "platform", "source"]:
             self.assertIn(name, prompt, f"ERROR: Claude no sabe que puede informar {name}. {self.GUIDE}")
 
 

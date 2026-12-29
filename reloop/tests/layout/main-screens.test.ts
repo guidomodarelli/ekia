@@ -395,7 +395,7 @@ it("conserva las métricas al girar el teléfono con Resultados abierto", async 
   onTestFinished(() => context.close());
   await page.getByRole("button", { name: "Resultados" }).click();
   const dialog = page.getByRole("dialog", { name: "Resultados" });
-  const views = dialog.getByLabel("Reproducciones");
+  const views = dialog.getByLabel("Reproducciones", { exact: true });
   await views.fill("730");
   await page.setViewportSize({ width: 844, height: 390 });
   await page.evaluate(
