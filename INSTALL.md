@@ -36,6 +36,8 @@ El [director audiovisual](tools/director/usage.md) usa el Python del kit y la ca
 
 Si se corta (internet, Ctrl+C), corré el mismo comando: sigue desde el paso que faltaba.
 
+Si `--check` indica que el modelo está incompleto, volvé a correr `python3 tools/install.py`. El instalador comprueba el SHA-256 del [paquete oficial de Parakeet](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models) y revisa los archivos antes de reemplazar el modelo. La distribución del 25/12/2026 incluye `encoder.int8.weights` junto a `encoder.int8.onnx`. Si el encoder que ya tenés transcribe con los pesos integrados, lo conserva.
+
 ## Qué instala y dónde
 
 | Qué | Dónde |
