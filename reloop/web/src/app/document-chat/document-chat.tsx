@@ -412,7 +412,6 @@ export function DocumentChat({
       comment: undefined,
       ...(current.quote === quote ? { quote: "", place: undefined } : {}),
     }));
-    notify.info("Guardaste el comentario.");
   }
 
   /** Sends some comments to Faro as one message. The same ones after a lost answer are the same message. */
