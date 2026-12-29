@@ -11,6 +11,7 @@ from director.concepts import resolve, scene_notices, screen_catalog, with_scene
 from director.delivery import prepare_job
 from director.drafts import read_draft
 from director.scenes import materialize
+from director.screen_records import RECORDS
 from director.screen_text import BODY_SIZES, MAX_HEIGHT, NOTE_SIZE, PADDING, WIDTH, measure
 from director.screens import COMPONENTS, HIGHLIGHT, MARK, STATES, compose, draw, frames, resolve_screen
 from editorial.geometry import FPS
@@ -22,6 +23,7 @@ QUESTION = "¡Hola! Soy Íñigo Núñez. ¿Cuánto sale el seguro de un {marca} 
 SCREEN = {"name": "Cliente de ejemplo", "channel": "instagram", "text": QUESTION}
 VALUES = {"values": {**CASE["values"], "precio": "$ 1.250.000", "hora": "16 h"}}
 LONG_NAME = "Maximiliano Fernández-Etchegoyen de la Santísima Trinidad y Asociados"
+MESSAGES = [component for component in COMPONENTS if component not in RECORDS]
 PICTURES = {"foto": {"id": "foto", "kind": "image", "description": "Una foto"}, "clip": {"id": "clip", "kind": "video"}}
 
 
@@ -50,7 +52,7 @@ def test_a_comment_is_read_whole_with_its_accents_and_signs():
         "Las letras quedaron más chicas que el mínimo.", "No se leería en el celular.", FIX)
 
 
-@pytest.mark.parametrize("component", COMPONENTS)
+@pytest.mark.parametrize("component", MESSAGES)
 def test_a_long_name_and_text_never_cover_each_other_or_leave_the_screen(component):
     quoted = {"quoted": {"name": LONG_NAME, "text": "¿Y el {modelo}?"}} if component == "reply" else {}
     sheet = compose(screen(component, name=LONG_NAME, text="¿Sale {precio} por un {marca} {modelo} {año} a las {hora}?", **quoted))
@@ -106,9 +108,9 @@ def test_a_value_the_voice_names_has_to_be_written():
 
 def test_every_component_has_its_states_and_another_channel_is_another_picture():
     pictures = {}
-    for component, states in COMPONENTS.items():
+    for component in MESSAGES:
         quoted = {"quoted": {"name": "Ana", "text": "¿Y?"}} if component == "reply" else {}
-        for state in states:
+        for state in COMPONENTS[component]:
             drawn = screen(component, state=state, **quoted)
             assert STATES[state] in written(compose(drawn)), diagnostic("No se ve el estado.", "Un mensaje leído parecería nuevo.", FIX)
             pictures[component, state] = draw(drawn, {}).tobytes()

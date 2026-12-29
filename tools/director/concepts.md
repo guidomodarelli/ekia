@@ -71,7 +71,8 @@ Los tiempos salen de la voz. Si preparás otro corte con las mismas frases, EKIA
 | Necesitás | Pedí | Cómo |
 | --- | --- | --- |
 | Un comentario, un mensaje, una respuesta, un aviso o una publicación | `comment`, `message`, `reply`, `notice` o `post` | Escribí el contenido en `screen`. Ver [las pantallas](screens.md). |
-| Un formulario, un documento o un calendario con sus datos | Una imagen o un video propio que ya los muestre | Sumá la carpeta con `--assets` al preparar el borrador y usá su `id`. Ver [la biblioteca](library.md). |
+| Un formulario, un documento, una cotización o un turno | `form`, `document`, `quote` o `calendar` | Escribí los datos en `screen`. Ver [las pantallas](screens.md). |
+| Otra pantalla con sus datos | Una imagen o un video propio que ya los muestre | Sumá la carpeta con `--assets` al preparar el borrador y usá su `id`. Ver [la biblioteca](library.md). |
 | Un objeto que cambia de estado, sin texto | Una plantilla 3D | Con `--graphics 3d` o `auto`. Ver [las plantillas](scenes.md). No admite `shows`. |
 | Destacar la palabra que se está diciendo | Una marca en `cues` | Ver [la guía de edición](../editorial/plan.md). |
 | El comentario al que responde el video, desde el primer segundo | `--comment "…"` | Necesita el estilo kinético. |
