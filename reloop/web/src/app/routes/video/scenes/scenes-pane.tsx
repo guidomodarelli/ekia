@@ -226,14 +226,14 @@ function TrialReview({
 }) {
   const preview = useSceneImpact(board.id, { version: board.version, link, ...trial });
   const client = useQueryClient();
-  const save = useRef<HTMLButtonElement>(null);
+  const action = useRef<HTMLButtonElement>(null);
   const retrying = useRef(false);
   useEffect(() => {
-    if (retrying.current && !preview.isFetching && save.current) {
+    if (retrying.current && !preview.isFetching && action.current) {
       retrying.current = false;
-      if (document.activeElement === document.body) save.current.focus();
+      if (document.activeElement === document.body) action.current.focus();
     }
-  }, [preview.isFetching, preview.isSuccess]);
+  }, [preview.isFetching, preview.isSuccess, preview.errorUpdatedAt]);
   const conflict = preview.error instanceof ApiError && preview.error.status === 409;
   const cancel = (
     <Button variant="outline" size="sm" disabled={change.isPending} onClick={close}>
@@ -246,6 +246,7 @@ function TrialReview({
         <ApiErrorNotice
           title="No se pudo comprobar el cambio."
           error={preview.error}
+          retryRef={action}
           onRetry={() => {
             retrying.current = true;
             void (conflict
@@ -262,7 +263,7 @@ function TrialReview({
           <div className="flex flex-wrap gap-1.5">
             <Button
               size="sm"
-              ref={save}
+              ref={action}
               className="w-fit"
               disabled={change.isPending}
               onClick={() => change.mutate({ link, ...trial }, { onSuccess: close })}

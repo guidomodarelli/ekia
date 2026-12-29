@@ -174,10 +174,24 @@ describe.each(Object.entries(BROWSERS))("Escenas en %s", (name, engine) => {
       await channel.focus();
       await focused(`Canal de «${NAMED}»`);
       const before = await board();
-      await page.route("**/api/scenes/*/impact", (route) => route.abort(), { times: 1 });
+      await page.route(
+        "**/api/scenes/*/impact",
+        async (route) => {
+          await row(NAMED).getByText("Comprobando las vistas…").waitFor();
+          await route.abort();
+        },
+        { times: 2 },
+      );
       await channel.selectOption({ label: "WhatsApp" });
       const retry = row(NAMED).getByRole("button", { name: "Probar de nuevo" });
       await retry.focus();
+      const failure = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/impact"));
+      await page.keyboard.press("Enter");
+      await failure;
+      await page.unroute("**/api/scenes/*/impact");
+      await expect
+        .poll(() => retry.evaluate((button) => button === document.activeElement), { message: issue })
+        .toBe(true);
       await page.keyboard.press("Enter");
       const trial = row(NAMED).getByRole("region", { name: "Antes de guardar" });
       await trial.getByText(/Hay que actualizar la vista/).waitFor({ timeout: 4000 });

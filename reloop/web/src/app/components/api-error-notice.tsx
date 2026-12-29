@@ -1,4 +1,5 @@
 /** How a failed API call reaches the person: what could not be done and what Reloop said, in an `alert`. */
+import type { Ref } from "react";
 import { Button } from "../../ui/button.tsx";
 import { Notice } from "../../ui/notice.tsx";
 import { ApiError } from "../api/api-client.ts";
@@ -34,14 +35,24 @@ export function reasonForPerson(error: unknown): string {
  * @param props the title, the error and, optionally, a «Probar de nuevo» action.
  * @returns the notice.
  */
-export function ApiErrorNotice({ title, error, onRetry }: { title: string; error: unknown; onRetry?: () => void }) {
+export function ApiErrorNotice({
+  title,
+  error,
+  onRetry,
+  retryRef,
+}: {
+  title: string;
+  error: unknown;
+  onRetry?: () => void;
+  retryRef?: Ref<HTMLButtonElement>;
+}) {
   return (
     <Notice
       tone="error"
       title={title}
       action={
         onRetry ? (
-          <Button variant="default" size="sm" onClick={onRetry}>
+          <Button ref={retryRef} variant="default" size="sm" onClick={onRetry}>
             Probar de nuevo
           </Button>
         ) : null
