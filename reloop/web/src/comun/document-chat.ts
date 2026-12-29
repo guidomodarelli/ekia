@@ -9,6 +9,8 @@ import type { SelectedPlace } from "./document-selection.ts";
 
 export interface ChatMessage {
   id: string;
+  /** Omitted for the initial conversation of this document. */
+  thread?: string;
   /** `claude` is Faro, whichever assistant it uses. */
   author: "person" | "claude";
   text: string;
@@ -51,6 +53,8 @@ export interface ChatPlace extends SelectedPlace {
 /** What the page sends. Its id makes a retry after a lost answer the same message. */
 export interface ChatMessageDraft {
   id: string;
+  /** Omitted for the initial conversation of this document. */
+  thread?: string;
   text: string;
   mode?: ChatMode;
   quote?: string;
@@ -65,11 +69,28 @@ export interface ChatMessageDraft {
 /** How much of a selection goes with a message. */
 export const MAX_QUOTE_LENGTH = 600;
 
+/**
+ * Selects one conversation in document order, including cancelled and answered messages.
+ *
+ * @param messages - The document's complete conversation history.
+ * @param thread - The selected conversation, omitted for the initial one.
+ * @returns Messages from that conversation only.
+ */
+export function threadMessages(messages: readonly ChatMessage[], thread?: string): ChatMessage[] {
+  return messages.filter((message) => message.thread === thread);
+}
+
 /** Messages no answer settled, oldest first, also the cancelled ones. */
 export function unanswered(messages: readonly ChatMessage[]): ChatMessage[] {
   const settled = new Set(messages.flatMap(({ answers }) => answers ?? []));
-  const settledBefore = messages.map(({ author, answers }) => author === "claude" && !answers).lastIndexOf(true);
-  return messages.filter(({ id, author }, index) => author === "person" && index > settledBefore && !settled.has(id));
+  const settledBefore = new Map<string | undefined, number>();
+  messages.forEach(({ author, answers, thread }, index) => {
+    if (author === "claude" && !answers) settledBefore.set(thread, index);
+  });
+  return messages.filter(
+    ({ id, author, thread }, index) =>
+      author === "person" && index > (settledBefore.get(thread) ?? -1) && !settled.has(id),
+  );
 }
 
 /** What Faro still has to answer, whichever assistant it was sent to. */

@@ -2200,6 +2200,42 @@ class ReloopRawIdeasTests(unittest.TestCase):
         finally:
             self.server.request("PUT", "/api/watch", {"enabled": False})
 
+    def test_pending_chats_hands_one_thread_at_a_time_to_faro(self):
+        status, idea = self.server.request("POST", "/api/ideas", {"title": "La hora", "body": "Compará la hora."})
+        self.assertEqual(status, 200, idea)
+        script_id = "20261229-131503"
+        chat = f"/api/preproduction/scripts/{script_id}"
+        status, script = self.server.request("PUT", chat, {"titulo": "La hora", "ganchos": [{"dice": "Mirá la hora."}],
+                                                         "partes": [{"texto": "Compará con tu comprobante."}]})
+        self.assertEqual(status, 200, script)
+        for tool, document, path in (("ideas.py", idea["id"], f"/api/ideas/{idea['id']}/messages"),
+                                     ("preproduction.py", script_id, f"{chat}/chat")):
+            with self.subTest(tool=tool):
+                first = {"id": "abcdef123451", "text": "¿Hablamos del jueves?", "provider": "claude"}
+                second = {"id": "abcdef123452", "text": "¿Se entiende el viernes?", "provider": "claude",
+                          "thread": "abcd1234abcd"}
+                for message in (first, second):
+                    status, sent = self.server.request("POST", path, message)
+                    self.assertEqual(status, 200, sent)
+                diagnosis = (f"ERROR: {tool} mezcla conversaciones. POR QUÉ: Faro leería otro pedido. "
+                             "CÓMO: revisá chatFor y withReply en storage/document-chat.ts.")
+                for current, other in ((first, second), (second, first)):
+                    pending = run_kit_tool(self, tool, "pending-chats")
+                    self.assertEqual(pending.returncode, 0, pending.stdout + pending.stderr)
+                    self.assertIn(current["text"], pending.stdout, diagnosis)
+                    self.assertNotIn(other["text"], pending.stdout, diagnosis)
+                    self.assertNotIn("Respuesta aislada", pending.stdout, diagnosis)
+                    replied = run_kit_tool(self, tool, "reply", document, "--answers", current["id"],
+                                           "--message", "Respuesta aislada")
+                    self.assertEqual(replied.returncode, 0, replied.stdout + replied.stderr)
+                    saved = idea_from_api(self, document) if tool == "ideas.py" else self.server.request("GET", path)[1]
+                    answer = saved["messages"][-1]
+                    self.assertEqual((answer.get("thread"), answer["answers"]), (current.get("thread"), [current["id"]]),
+                                     diagnosis)
+                late = run_kit_tool(self, tool, "reply", document, "--answers", first["id"], "--message", "Tarde")
+                self.assertNotEqual(late.returncode, 0, late.stdout)
+                self.assertIn("ya está respondida", late.stdout + late.stderr, diagnosis)
+
     def test_codex_replies_keep_the_requested_model_on_the_idea_and_script(self):
         status, idea = self.server.request("POST", "/api/ideas", {"title": "La hora", "body": "Compará la hora."})
         self.assertEqual(status, 200, idea)

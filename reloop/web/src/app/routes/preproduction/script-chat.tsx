@@ -12,6 +12,7 @@ import { useApi } from "../../api/api-context.tsx";
 import { scriptChatKey, scriptChatQuery } from "../../api/queries/document-chat.ts";
 import type { ProposalRequest } from "../../history/creative-paths.tsx";
 import { historyKeys } from "../../history/history-queries.ts";
+import { activeThread, readDraft } from "../../document-chat/chat-draft.ts";
 import { CHAT_TEXTS, DocumentChat, type ChatProposals } from "../../document-chat/document-chat.tsx";
 import type { Selected } from "../../document-chat/selection-place.ts";
 import type { TimeLimit } from "../../document-chat/protected-texts.tsx";
@@ -34,7 +35,15 @@ export function useAskScriptChat(id: string | null) {
       return false;
     }
     try {
-      const json = { id: newContentId(), text, mode: "explore" as const, ...source, provider: providerOf(response) };
+      const messagesBefore = await queryClient.ensureQueryData(scriptChatQuery(api, id));
+      const json = {
+        ...activeThread(readDraft({ kind: "scripts", id }), messagesBefore),
+        id: newContentId(),
+        text,
+        mode: "explore" as const,
+        ...source,
+        provider: providerOf(response),
+      };
       const { messages } = await api.call(api.rpc.api.preproduction.scripts[":id"].chat.$post({ param: { id }, json }));
       await queryClient.cancelQueries({ queryKey: scriptChatKey(id) });
       queryClient.setQueryData(scriptChatKey(id), messages);
@@ -120,8 +129,9 @@ export function ScriptChat({
           await changed(api.call(route.$post({ param, json })));
         },
         settled: saved,
-        cancel: () => changed(api.call(route.cancel.$post({ param }))),
-        askAgain: (provider) => changed(api.call(route.retry.$post({ param, json: { provider } }))),
+        cancel: (thread) => changed(api.call(route.cancel.$post({ param, query: thread ? { thread } : {} }))),
+        askAgain: (provider, thread) =>
+          changed(api.call(route.retry.$post({ param, query: thread ? { thread } : {}, json: { provider } }))),
         refresh: () => void conversation.refetch(),
       }}
       className="xl:mr-[calc(var(--summary-width)+var(--summary-gap))]"

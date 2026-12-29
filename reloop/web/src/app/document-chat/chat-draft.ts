@@ -2,6 +2,7 @@
  * What the person left half done in the conversation about each document, for as long as the tab lives: the text, the
  * words they had selected, whether the conversation was unfolded and where they were reading. Each document has its own.
  */
+import type { ChatMessage } from "../../comun/document-chat.ts";
 import type { ChatMode } from "../../comun/chat-modes.ts";
 import { instructionsMessage } from "../../comun/spoken-instructions.ts";
 import { chosenOf, type DraftInstruction } from "./instruction-list.tsx";
@@ -12,7 +13,15 @@ export interface ChatDocument {
   id: string;
 }
 
+/** Las respuestas tardías de Faro no cambian la conversación elegida por la persona. */
+export function activeThread(draft: ChatDraft, messages: readonly ChatMessage[] | undefined) {
+  const thread = draft.newThread ?? messages?.filter((message) => message.author === "person").at(-1)?.thread;
+  return thread ? { thread } : {};
+}
+
 export interface ChatDraft {
+  /** Hasta el primer envío se puede volver al intercambio anterior. */
+  newThread?: string | undefined;
   text: string;
   /** What they want back from the next message. Without it Faro works it out. */
   mode?: ChatMode | undefined;

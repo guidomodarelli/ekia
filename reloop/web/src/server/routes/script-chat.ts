@@ -6,6 +6,7 @@
  */
 import type { Context } from "hono";
 import { Hono } from "hono";
+import { chatThread } from "./chat-thread.ts";
 import type { AssistantProvider } from "../../comun/assistant-provider.ts";
 import { versionStamp } from "../../comun/document-selection.ts";
 import { waitingFor, type ChatMessage, type ChatMessageDraft } from "../../comun/document-chat.ts";
@@ -52,6 +53,10 @@ async function converse(
   const script = await chatScript(c);
   const document = talked(script);
   const messages = await changeScriptChat(c.env, script.id, (current) => change(current, document));
+  return conversationResult(c, messages);
+}
+
+async function conversationResult(c: Context<ReloopEnv>, messages: ChatMessage[]) {
   const provider = await currentProvider(c.env);
   if (waitingFor(messages, provider).length) await notifyWatch(c.env, null, { kind: "scriptChat", n: 1, title: "" });
   return sendJson(c, { messages });
@@ -70,10 +75,12 @@ export const scriptChatRoutes = new Hono<ReloopEnv>()
     const { value } = c.req.valid("json");
     return converse(c, (messages, document) => withPersonMessage(messages, value, new Date().toISOString(), document));
   })
-  .post("/api/preproduction/scripts/:id/chat/cancel", (c) => converse(c, withoutWaiting))
-  .post("/api/preproduction/scripts/:id/chat/retry", jsonBody<{ provider: AssistantProvider }>(), (c) => {
+  .post("/api/preproduction/scripts/:id/chat/cancel", chatThread, (c) =>
+    converse(c, (messages) => withoutWaiting(messages, c.req.valid("query").thread)),
+  )
+  .post("/api/preproduction/scripts/:id/chat/retry", chatThread, jsonBody<{ provider: AssistantProvider }>(), (c) => {
     const { value } = c.req.valid("json");
-    return converse(c, (messages) => askedAgain(messages, value));
+    return converse(c, (messages) => askedAgain(messages, value, c.req.valid("query").thread));
   })
   .post("/api/preproduction/scripts/:id/chat/reply", jsonBody<ChatReply>(), async (c) => {
     const sent = objectOrEmpty(c.req.valid("json"));
@@ -88,5 +95,5 @@ export const scriptChatRoutes = new Hono<ReloopEnv>()
       (proposal) =>
         changeScriptChat(c.env, script.id, (current) => withReply(current, sent, new Date().toISOString(), proposal)),
     );
-    return sendJson(c, { messages });
+    return conversationResult(c, messages);
   });

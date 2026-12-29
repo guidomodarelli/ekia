@@ -218,7 +218,12 @@ Convenciones:
     Si se corta la conexión, lo escrito queda y volver a mandarlo no lo repite.
   - En Guiones, conversar no cambia el guion ni crea una versión (`routes/preproduction/script-chat.tsx`,
     `tools/preproduction.py reply`). La conversación sigue al guion a la papelera y vuelve con él.
-  - Las reglas de qué espera respuesta están en `comun/document-chat.ts`.
+  - En Ideas y Guiones, «Nueva conversación» separa el contexto sin borrar los mensajes anteriores.
+    Cada mensaje lleva `thread` (12 dígitos hexadecimales), salvo en la conversación inicial.
+    `threadMessages` en `comun/document-chat.ts` selecciona los mensajes de esa conversación.
+    Cancelar y reintentar usan `?thread=…` o ninguna query para la inicial.
+    `pending-chats` entrega por documento la conversación con el pedido más antiguo para el asistente activo.
+    Al contestar, `answers` identifica el pedido y su conversación. Si queda otra pendiente, el servidor avisa a Faro.
   - Sobre la caja se elige el modo (`comun/chat-modes.ts`, `document-chat/chat-mode-line.tsx`) y se lee qué va a hacer Faro
     y sobre qué parte. Vale para el próximo mensaje. Sin elegir es Automático, que interpreta el pedido y, si no queda
     claro, pregunta con `reply … --clarify` y no propone nada.
