@@ -7,7 +7,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/publication-forecasts",
-      "commit": "1f8cc0b7133092e565dd6a85bc0f589fb60d0c17",
+      "commit": "4782212f3cd4275ef2c1243c8e1511aa7ac54244",
       "files": {
         "reloop/web/src/app/components/outcomes/outcome-dialog.tsx": "6ecc63a113318245",
         "reloop/web/src/ui/dialog.tsx": "48ac5dbdf879d1de",
@@ -380,25 +380,25 @@
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T09:43:23.450Z",
+        "recordedAt": "2026-12-29T11:55:52.330Z",
         "source": "attested",
-        "summary": "Previsión del video: carga, vacío, error con reintento, texto conservado al fallar, envío único confirmado por el servidor, análisis retrospectivo y apertura distinta"
+        "summary": "Previsión en Resultados y cortes del guion, integrada con main: carga, error con reintento, conflicto y análisis retrospectivo revisados."
       },
       {
-        "command": "cd reloop && node_modules/.bin/vitest run tests/app/forecast-section.test.tsx tests/app/outcome-capture.test.tsx",
-        "durationMs": 7777,
+        "command": "cd reloop && node_modules/.bin/vitest run tests/app/forecast-section.test.tsx tests/server/forecasts.test.ts",
+        "durationMs": 2826,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "51ba97d8de3d2e443b3569b7bc93228cf17e4d34812060b8c4e04ff5688c70df",
-        "recordedAt": "2026-12-29T09:43:31.287Z",
+        "outputSha256": "2663ad10519966e72616b8ca1688417fc893e1f0091040281cf472afc200f113",
+        "recordedAt": "2026-12-29T11:55:55.223Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T09:43:31.345Z",
+        "recordedAt": "2026-12-29T11:55:55.283Z",
         "source": "attested",
         "summary": "Recorrido con teclado a 375 y 1280 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -407,168 +407,16 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T09:43:31.452Z",
+    "recordedAt": "2026-12-29T11:55:55.395Z",
     "result": "verified",
-    "runId": "20261229T094323Z-541a17",
+    "runId": "20261229T115552Z-a8cfd7",
     "scope": {
-      "decision": "incremental",
+      "decision": "skip",
       "reasons": [
-        "25 relevant change(s) since the verified run"
+        "verified coverage is current"
       ],
-      "relevantChangesAtBegin": [
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/api/queries/scripts.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/components/outcomes/forecast-section.tsx#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/outcomes/outcome-dialog.tsx#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/preproduction/preproduction-constants.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/preproduction/reading-notes.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/preproduction/script-intent-model.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/preproduction/script-text.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/comun/forecasts.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/app.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/production/asset-readers.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/production/catalog.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/production/publication-state.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/production/publications.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/routes/forecasts.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/outcomes.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/preproduction.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/storage/forecasts.ts#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/outcome-captures.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/video-meta.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/ui/choice-menu.tsx#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/ui/popover.tsx#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/ui/reui/dropdown-menu.tsx#*",
-          "reason": "new visible or interactive code"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/ui/reui/popover.tsx#*",
-          "reason": "new visible or interactive code"
-        }
-      ],
-      "suggestedScope": [
-        "reloop/web/src/app/api/queries/scripts.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/components/outcomes/forecast-section.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/components/outcomes/outcome-dialog.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/preproduction-constants.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/reading-notes.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/script-intent-model.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/script-text.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/forecasts.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/app.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/production/asset-readers.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/production/catalog.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/production/publication-state.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/production/publications.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/routes/forecasts.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/routes/outcomes.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/routes/preproduction.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/forecasts.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/outcome-captures.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/video-meta.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/choice-menu.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/popover.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/reui/dropdown-menu.tsx (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/ui/reui/popover.tsx (whole file) — behavior of this code in every state of the unit that uses it"
-      ]
+      "relevantChangesAtBegin": [],
+      "suggestedScope": []
     },
     "skill": {
       "definitionFiles": {
@@ -584,7 +432,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "summary": "Previsión del video: carga, vacío, error con reintento, texto conservado al fallar, envío único confirmado por el servidor, análisis retrospectivo y apertura distinta",
-    "report": "runs/20261229T094323Z-541a17.json"
+    "summary": "Previsión en Resultados y cortes del guion, integrada con main: carga, error con reintento, conflicto y análisis retrospectivo revisados.",
+    "report": "runs/20261229T115552Z-a8cfd7.json"
   }
 }
