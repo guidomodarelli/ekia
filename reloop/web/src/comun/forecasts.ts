@@ -2,7 +2,8 @@
  * What somebody expected of a cut before its numbers were known, and which version of the script that cut is.
  *
  * It is written once: a later edit of the script, another forecast or the results never change it. One written when
- * the numbers were already there says so (`retrospective`), because it cannot be a prediction any more.
+ * the numbers were already there says so (`retrospective`), because it cannot be a prediction any more. So does one
+ * followed by numbers that somebody had read before it.
  */
 import type { VerdictDecision } from "./script-verdicts.ts";
 
@@ -59,7 +60,7 @@ export interface ForecastRequest {
   opening?: number;
   hypothesis: string;
   risk?: ForecastRisk;
-  /** Whether whoever writes it already saw how it did. Asked once the video is out. */
+  /** Whether whoever writes it already saw how it did. Needed until Reloop has its numbers. */
   seen?: boolean;
 }
 
@@ -86,7 +87,7 @@ export interface ScriptCut {
 
 const wordsOf = (text: string) =>
   text
-    .replace(/<[^>]*>/g, "")
+    .replace(/<[^>]*>|&(?:amp|lt|gt|quot|#39|nbsp);/g, " ")
     .toLocaleLowerCase("es")
     .normalize("NFD")
     .replace(/\p{M}/gu, "")

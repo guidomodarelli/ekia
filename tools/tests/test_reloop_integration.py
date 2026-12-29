@@ -1388,12 +1388,12 @@ class ReloopPromisesTests(unittest.TestCase):
         reason = ("ERROR: la previsión no quedó con su versión. POR QUÉ: sin ella no se sabe qué se esperaba de lo que se publicó. "
                   "CÓMO: revisá forecast en tools/reloop.py y server/storage/forecasts.ts.")
         first = run_reloop(self, "forecast", vid, "--script-id", script_id, "--hypothesis", "Siguen hasta el orden.",
-                           "--risk", "Es larga", "--quote", "Ordená los mensajes.")
+                           "--risk", "Es larga", "--quote", "Ordená los mensajes.", "--seen", "no")
         self.assertEqual(first.returncode, 0, reason + first.stderr)
         kept = json.loads(first.stdout)
         self.assertEqual((kept["opening"], kept["heard"], kept["retrospective"]), (2, 2, False), reason)
         self.server.request("PUT", f"/api/outcomes/{vid}", {"revision": 0, "values": {"views": 40}})
-        late = run_reloop(self, "forecast", vid, "--script-id", script_id, "--hypothesis", "Se entiende.", "--seen", "no")
+        late = run_reloop(self, "forecast", vid, "--script-id", script_id, "--hypothesis", "Se entiende.")
         self.assertTrue(json.loads(late.stdout)["retrospective"], reason)
         shown = json.loads(run_reloop(self, "forecast", vid).stdout)
         self.assertEqual([(item["hypothesis"], item["retrospective"]) for item in shown["history"]],

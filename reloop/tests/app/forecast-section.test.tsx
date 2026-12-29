@@ -106,9 +106,36 @@ it("writes the forecast with the script of its recording, once, and shows it", a
   await user.dblClick(dialog.getByRole("button", { name: "Guardar previsión" }));
   expect(await dialog.findByText(/^Previsión · anotada el/)).toBeTruthy();
   expect(sent().map(({ json }) => json)).toEqual([
-    { script: SCRIPT, editado_base: 5, opening: 2, hypothesis: "Siguen hasta la prueba." },
+    { script: SCRIPT, editado_base: 5, opening: 2, hypothesis: "Siguen hasta la prueba.", seen: false },
   ]);
   expect(dialog.getByText(/Gancho 2 · V3 del guion · nadie había leído esta versión/)).toBeTruthy();
+  expect(document.activeElement?.textContent, `ERROR: el teclado perdió el lugar. ${guide}`).toBe(
+    "Anotar otra previsión",
+  );
+});
+
+it("asks whether the numbers were seen although Reloop does not know that it is out, and a failed refresh loses nothing", async () => {
+  const user = userEvent.setup();
+  const dialog = await openResults();
+  await user.click(await dialog.findByRole("button", { name: "Anotar qué esperás" }));
+  const seen = dialog.getByLabelText(/viste sus números/);
+  expect(seen).toHaveProperty("value", "no");
+  const box = dialog.getByLabelText(/¿Qué esperás que pase/);
+  await user.type(box, "Siguen.");
+  await user.selectOptions(seen, "yes");
+  const asked = () => server.requests.filter((request) => request.method === "GET" && request.path === path).length;
+  const before = asked();
+  routes["GET " + path] = { status: 500, body: { error: "Falló" } };
+  window.dispatchEvent(new Event("visibilitychange"));
+  await waitFor(() => expect(asked()).toBeGreaterThan(before));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(dialog.getByLabelText(/¿Qué esperás que pase/), `ERROR: se perdió lo escrito. ${guide}`).toBe(box);
+  expect(box).toHaveProperty("value", "Siguen.");
+  routes["POST " + path] = ok({ ...forecast, retrospective: true });
+  await waitFor(() => expect(dialog.getByLabelText("Apertura")).toHaveProperty("disabled", false));
+  await user.click(dialog.getByRole("button", { name: "Guardar previsión" }));
+  await dialog.findByText(/^Análisis retrospectivo/);
+  expect(sent()[0]!.json).toMatchObject({ seen: true });
 });
 
 it("keeps what was written when it could not be saved", async () => {
@@ -168,7 +195,7 @@ it("asks whether the numbers were seen once it is out", async () => {
   await waitFor(() => expect(dialog.getByLabelText("Apertura")).toHaveProperty("disabled", false));
   await user.click(dialog.getByRole("button", { name: "Guardar previsión" }));
   expect(dialog.getByText("Indicá si ya viste los números.")).toBeTruthy();
-  await user.selectOptions(dialog.getByLabelText(/¿Viste sus números/), "yes");
+  await user.selectOptions(dialog.getByLabelText(/viste sus números/), "yes");
   await user.click(dialog.getByRole("button", { name: "Guardar previsión" }));
   expect(await dialog.findByText(/^Análisis retrospectivo/)).toBeTruthy();
   expect(sent()[0]!.json).toMatchObject({ seen: true });

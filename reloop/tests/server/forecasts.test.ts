@@ -41,7 +41,13 @@ async function addCut(says: string): Promise<string> {
 }
 const write = (vid: string, script: Script, extra: object = {}) =>
   server.json<Forecast & { error?: string }>("POST", "/api/forecasts/" + vid, {
-    json: { script: script.id, editado_base: script.editado, hypothesis: "Siguen hasta la prueba.", ...extra },
+    json: {
+      script: script.id,
+      editado_base: script.editado,
+      hypothesis: "Siguen hasta la prueba.",
+      seen: false,
+      ...extra,
+    },
   });
 const read = async (vid: string) => (await server.json<Forecasts>("GET", "/api/forecasts/" + vid))[1];
 const measure = (vid: string) =>
@@ -99,7 +105,7 @@ it("says it is an analysis afterwards when the numbers were known, whatever is s
   const script = await addScript("20261229-100100");
   const measured = await addCut(HOOKS[1]!);
   await measure(measured);
-  const [, late] = await write(measured, script, { seen: false });
+  const [, late] = await write(measured, script);
   expect(late.retrospective, `ERROR: pasó por previsión. ${guide}`).toBe(true);
   // a screenshot of the statistics is enough to know them
   const seenInFile = await addCut(HOOKS[1]!);
@@ -110,7 +116,12 @@ it("says it is an analysis afterwards when the numbers were known, whatever is s
   // out, without numbers in Reloop: only the person knows
   const out = await addCut(HOOKS[1]!);
   expect((await publish(out))[0]).toBe(200);
-  expect((await write(out, script))[0]).toBe(400);
+  const versions = async () => (await server.json<unknown[]>("GET", `/api/history/scripts/${script.id}`))[1];
+  const before = JSON.stringify(await versions());
+  expect((await write(out, script, { seen: undefined }))[0]).toBe(400);
+  expect(JSON.stringify(await versions()), `ERROR: un pedido rechazado dejó otra versión del guion. ${guide}`).toBe(
+    before,
+  );
   expect((await write(out, script, { seen: true }))[1].retrospective).toBe(true);
   expect((await write(out, script, { seen: false, hypothesis: "Otra" }))[1].retrospective).toBe(false);
   // an earlier forecast is not relabelled when the numbers come
@@ -154,6 +165,44 @@ it.each([
   const vid = await addCut(HOOKS[1]!);
   expect((await write(vid, script, extra))[0]).toBe(expected);
   expect((await read(vid)).history).toEqual([]);
+});
+
+it("going back to an earlier opening is written down, and only the last one answers itself", async () => {
+  const script = await addScript("20261229-100250");
+  const vid = await addCut("Hola a todos");
+  for (const opening of [1, 2, 1, 1]) expect((await write(vid, script, { opening }))[0]).toBe(200);
+  const { history } = await read(vid);
+  expect(
+    history.map(({ opening }) => opening),
+    `ERROR: quedó la apertura equivocada. ${guide}`,
+  ).toEqual([1, 2, 1]);
+  expect(new Set(history.map(({ id }) => id)).size).toBe(3);
+  const [, [listed]] = await server.json<ScriptCut[]>("GET", scriptPath(script.id) + "/cuts");
+  expect(listed!.opening).toBe(1);
+  // the transcript comes later: the same forecast now says what is heard
+  await server.json("PATCH", "/api/meta/" + vid, { json: { tx: { segments: [{ s: 0, e: 2, t: HOOKS[0] }] } } });
+  expect((await write(vid, script, { opening: 1 }))[1]).toMatchObject({ heard: 1, revision: 1 });
+  const [, edited] = await server.json<Script>("POST", scriptPath(script.id), { json: { cierre: "¿Y ahora?" } });
+  expect((await write(vid, edited, { opening: 1 }))[1].revision, `ERROR: apunta a otra versión. ${guide}`).toBe(2);
+});
+
+const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+it("numbers read before the forecast show that it came afterwards, without touching what was written", async () => {
+  const script = await addScript("20261229-100260");
+  const cases: [string, boolean][] = [
+    [day(-25), true],
+    [day(0), false],
+  ];
+  for (const [capturedAt, afterwards] of cases) {
+    const vid = await addCut(HOOKS[1]!);
+    const [, saved] = await write(vid, script);
+    const values = { views: 9, capturedAt };
+    expect((await server.json("PUT", "/api/outcomes/" + vid, { json: { revision: 0, values } }))[0]).toBe(200);
+    const [shown] = (await read(vid)).history;
+    expect(shown, `ERROR: ${capturedAt} se rotuló mal. ${guide}`).toEqual({ ...saved, retrospective: afterwards });
+    const kept = await (await server.bucket.get(`forecasts/${vid}.json`))!.json<Forecast[]>();
+    expect(kept).toEqual([saved]);
+  }
 });
 
 it("goes away with its video, and one in the trash is not listed", async () => {

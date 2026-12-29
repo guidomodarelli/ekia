@@ -1037,7 +1037,7 @@ def build_parser():
     forecast_parser.add_argument("--opening", type=int, metavar="N", help="qué apertura lleva (1 es la principal; si falta, la que se escucha)")
     forecast_parser.add_argument("--risk", default="", metavar="TEXTO", help="por qué puede perder gente")
     forecast_parser.add_argument("--quote", default="", metavar="FRASE", help="la frase donde puede pasar")
-    forecast_parser.add_argument("--seen", choices=("yes", "no"), help="si ya está publicado: si quien escribe vio sus números")
+    forecast_parser.add_argument("--seen", choices=("yes", "no"), help="si quien escribe ya vio sus números (obligatorio hasta que Reloop los tenga)")
     commands.add_parser("list", help="los videos con estado y comentarios")
     feedback_parser = commands.add_parser("feedback", help="baja el feedback de un video a feedback.md con imágenes")
     feedback_parser.add_argument("video", help="id o link del video")
