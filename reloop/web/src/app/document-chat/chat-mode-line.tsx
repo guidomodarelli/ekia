@@ -49,6 +49,7 @@ export function ChatModeLine({
   onCommand,
   selected,
   onDropSelection,
+  keepSelection,
 }: {
   kind: DocumentKind;
   mode: ChatMode | undefined;
@@ -57,6 +58,7 @@ export function ChatModeLine({
   /** What the message is about, or null for the whole document. */
   selected: Selected | null;
   onDropSelection: () => void;
+  keepSelection: boolean;
 }) {
   return (
     <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
@@ -80,6 +82,7 @@ export function ChatModeLine({
         {selected ? (
           <IconButton
             label="Quitar el fragmento elegido"
+            disabled={keepSelection}
             size="icon-xs"
             icon={<X className="size-3" />}
             onClick={onDropSelection}
