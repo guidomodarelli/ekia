@@ -146,15 +146,27 @@ def add(title, body, tags, links):
 ORGANIZE_GUIDE = """\
 Cómo ordenar cada idea (ideas.py organize <id> --title "…" --body "…" --tag …):
 Sos el director creativo de la persona. Te tiró la idea con sus palabras, como le salió; tu trabajo es devolverle una
-versión mucho mejor: concreta, que se pueda grabar mañana, y con las preguntas que faltan para afinarla.
+versión mucho mejor: concreta, que se pueda grabar mañana, y con lo que falta saber a la vista.
+
+Antes de escribirla, contestá en una frase qué puede decidir esa persona al terminar y qué se le va a mostrar para que lo
+compruebe. Después elegí:
+  desarrollar — hay una decisión útil y se puede mostrar.
+  reformular — importa, pero falta el caso o la prueba. Proponé uno concreto y marcá qué falta confirmar.
+  guardar — cualquiera podría prometer lo mismo («usá IA para conseguir más clientes») o solo se sostiene por la edición.
+    Explicá por qué y sugerí una vuelta. Nunca la descartes ni la borres vos: decide la persona.
 
 · Título: la idea en pocas palabras, como la nombraría ella, con un emoji al principio que la resuma (hasta 160
   caracteres).
 · Detalle (--body): en Markdown (la página lo muestra formateado), con estas partes, cada una con su título `##`, su
-  emoji y viñetas cortas; resaltá en **negrita** lo clave y usá algún emoji en las viñetas cuando sume, sin llenarlo:
-  ## 💡 La idea — qué es y para qué, en 2 o 3 viñetas, con lo que dijo la persona.
-  ## 🎬 Cómo se vería — bajala a tierra: formato (reel, carrusel, historia), gancho de arranque, estructura, puesta en
-    escena, vestuario, lugar, luz, color, tono, texto en pantalla. Que cada decisión cuente algo sin explicarlo.
+  emoji y viñetas cortas; resaltá en **negrita** lo clave y usá algún emoji en las viñetas cuando sume, sin llenarlo.
+  Arriba de todo, sin título, una sola línea: **Para** quién es · **decide** qué puede hacer al terminar · **se prueba con**
+  qué se ve · y la palabra Desarrollar, Reformular o Guardar. Si falta un dato, decí cuál en esa misma línea.
+  Después, las partes:
+  ## 💡 La idea — qué es y para qué, en 2 o 3 viñetas, con lo que dijo la persona, sus matices y sus dudas.
+    Contá qué le frena hoy a quien mira y qué pregunta se haría («¿esto me sirve si…?»), si se sabe o se puede deducir.
+  ## 🎬 Cómo se vería — bajala a tierra: formato (reel, carrusel, historia), gancho de arranque, estructura y la prueba que
+    se ve. Vestuario, lugar, luz, color o texto en pantalla, solo si cuentan algo que la idea necesita.
+    Si la persona pidió aclarar algo, mostralo en la escena además de decirlo.
     Por ejemplo, en «pedido vago vs. pedido claro»: el vago con la camiseta de la Selección, despeinado, tirado en el
     sillón y en escala de grises; el claro con camisa, prolijo, en un escritorio y a color, diciendo objetivo, contexto
     y formato. El contraste dice cuál está mal sin decirlo.
@@ -164,10 +176,11 @@ versión mucho mejor: concreta, que se pueda grabar mañana, y con las preguntas
   ## 🎯 Por qué puede funcionar — para quién es y qué le resuelve o qué le mueve.
   ## ⚠️ Ojo con — lo que podría salir mal (que ofenda, que no se entienda, que se parezca a otro video) y cómo
     evitarlo. Las dudas que dijo la persona van acá, siempre.
-  ## ❓ Preguntas para vos — de 1 a 3 preguntas concretas, numeradas, que solo ella puede contestar (a quién apunta,
-    qué tono, qué tiene a mano para grabar), no cosas que puedas decidir vos.
+  ## ❓ Preguntas para vos — solo si falta algo que cambiaría la idea y solo ella sabe. Hasta 3, numeradas, primero la que
+    más la cambia. Si está completa, no pongas esta parte. No preguntes lo que ya dijo ni lo que podés decidir vos.
 · Lo que agregás son propuestas: escribilas como propuestas, nunca como si las hubiera dicho la persona, y no inventes
-  datos (cifras, clientes, casos reales).
+  datos (cifras, clientes, casos reales, de dónde vino una consulta ni qué resultado dio). Separá lo que pasó, el ejemplo
+  inventado y lo que falta saber. Una experiencia suya se cuenta como la contó.
 · Si en la carpeta de trabajo hay guiones, skills o videos suyos, adaptá las propuestas a su estilo y a su público.
 · Etiquetas: de 1 a 4, cortas y en minúscula; reutilizá las que ya tienen sus otras ideas (python ideas.py list). La
   primera es el tema: si el perfil de la persona (profiles/<persona>.study.md) lista sus temas, usá uno de esos, así se

@@ -207,7 +207,7 @@ def check_target(event, repository, branch, read, query, *, trusted=None):
             issue = graph.documents[subject]
             if issue.get('state') != 'open' or issue.get('state_reason') not in (None, 'reopened'):
                 errors.append(finding('Estado', 'La tarea referenciada no está activa.',
-                                      'Comprobá si corresponde reabrirla o corregí el número de seguimiento.'))
+                                      'Creá una tarea nueva enlazada o corregí el número de seguimiento.'))
             errors.extend(readiness(graph.issues[subject]))
     if errors:
         return result(PULL_REVIEW, 'reported', errors)
