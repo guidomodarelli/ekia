@@ -165,7 +165,7 @@ from editorial.filler import filler_signals, signal_lines
 from editorial.narrative import review_script
 from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, opening_times
 from editorial.reel_context import PRIVATE_FIELDS, context_path, private_fields, publication_context, save_context
-from script_review import ScriptReviewError, add_review_options, verify_script
+from script_review import ScriptReviewError, add_review_options, reading_basis, verify_script
 
 DATA_DIR = os.path.join(ff.EDITORIAL_DATA, "preproduction")
 STYLES_DIR = os.path.join(DATA_DIR, "styles")
@@ -1090,21 +1090,37 @@ def remember_script(gid, saved, candidate, review):
         Console().status("warn", f"Guion {gid} guardado. Revisá la ficha privada en .kit/reel-context. {error}")
 
 
-def remember_verdict(gid, saved, verdict, pace):
-    """Attach an independent reading to the version that was just saved. The script is already safe if this fails."""
-    if not verdict:
-        return
+READING_CHANGES = {"opening": "la apertura", "body": "el desarrollo", "closing": "el cierre", "brief": "para qué es",
+                   "audience": "el público", "references": "las fuentes", "pace": "el ritmo"}
+
+
+def remember_verdict(gid, saved, verdict, pace, basis):
+    """Attach an independent reading to the version it read. The script is already safe if this fails.
+
+    Someone may have edited the script right after the save. The verdict stays with the text that was read, and the one
+    of now is still a draft. Without a verdict, say which openings lost the one they had.
+    """
     path = f"/api/preproduction/scripts/{gid}/verdicts"
+    # A script from before the history has no draft: the text of now is the one that was saved.
+    draft = (saved.get("draft") or {}).get("id")
     try:
-        current = reloop.request("GET", path)
-        # Someone may have edited it meanwhile. That text was not read.
-        if current["editado"] != saved["editado"]:
-            raise ValueError("Cambió justo después de guardarlo.")
+        current = reloop.request("GET", f"{path}?draft={draft}" if draft else path)
+        if not verdict:
+            for version in current["versions"]:
+                if version.get("stale"):
+                    changed = ", ".join(READING_CHANGES[change] for change in version["stale"]["changed"])
+                    Console().status("warn", f"G{version['opening']} vuelve a ser un borrador. Desde la lectura de la "
+                                             f"V{version['stale']['revision']} cambió {changed}. Pedí otra lectura.")
+            return
         versions = [{"opening": version["opening"], "id": version["id"]} for version in current["versions"]]
-        reloop.request("POST", path, {**verdict, "pace": round(pace, 2), "versions": versions,
-                                      "editado_base": saved["editado"]})
+        kept = reloop.request("POST", path, {**verdict, "pace": round(pace, 2), "versions": versions,
+                                             **({"basis": basis} if basis else {})})
+        if kept.get("late"):
+            Console().status("warn", f"El guion cambió mientras se guardaba. El dictamen quedó con la V{kept['revision']}, "
+                                     "que es la que se leyó. La de ahora sigue como borrador.")
     except (SystemExit, KeyError, TypeError, ValueError) as error:
-        Console().status("warn", f"Guion {gid} guardado sin su dictamen. Volvé a leer la versión de ahora. {error}")
+        if verdict:
+            Console().status("warn", f"Guion {gid} guardado sin su dictamen. Volvé a leer la versión de ahora. {error}")
 
 
 def spare_passages(candidate, pace, review):
@@ -1198,12 +1214,15 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     if positions:
         g["reviewTerms"] = positions
     g["ritmo"] = round(pace, 2)
+    basis = reading_basis(audience, review)
+    if basis:
+        g["readingBasis"] = basis
     gid = gid or free_id()
     if isinstance(g.get("recursos"), dict) and isinstance(g["recursos"].get("archivos"), list):
         upload_resource_files(gid, g, files)
     saved = reloop.request("PUT", f"/api/preproduction/scripts/{gid}", g)
     remember_script(gid, saved, candidate, review)
-    remember_verdict(gid, saved, verdict, pace)
+    remember_verdict(gid, saved, verdict, pace, basis)
     remember_signals(gid, saved, signals, review)
     summary = f"✔ Guion guardado: «{re.sub('<[^>]+>', '', saved['titulo'])}»"
     print_script_times(saved, pace, source, summary, marked_values(review, len(recording_hooks(saved))))
@@ -1369,9 +1388,10 @@ def add_hook(gid, says, card, angle, *, review_path=None, check_only=False):
         return with_signals(report, candidate, pace, review_path)
     review, verdict = report
     signals = spare_passages(candidate, pace, review)
-    saved = post_script_edit(gid, script, {"variantes": variants}, "hook")
+    basis = reading_basis(audience, review)
+    saved = post_script_edit(gid, script, {"variantes": variants, **({"readingBasis": basis} if basis else {})}, "hook")
     remember_script(gid, saved, candidate, review)
-    remember_verdict(gid, saved, verdict, pace)
+    remember_verdict(gid, saved, verdict, pace, basis)
     remember_signals(gid, saved, signals, review)
     title = re.sub("<[^>]+>", "", saved["titulo"])
     print_script_times(saved, pace, source, f"✔ G{len(variants) + 1} guardado en «{title}»",

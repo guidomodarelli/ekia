@@ -23,6 +23,7 @@ import {
   type RecordingProgress,
   type RecordingSummary,
 } from "./recording-session.ts";
+import type { ReadingBasis } from "../../comun/script-verdicts.ts";
 import { reviewTermsOf, type ReviewTerm } from "./recording-review.ts";
 import { resourcesOf, type ResourcesEdit, type ShareResources } from "./script-resources.ts";
 import { SCRIPT_INTENTS, SCRIPT_REQUEST_TYPES, SCRIPT_SHAPES } from "./script-intent.ts";
@@ -105,6 +106,11 @@ export interface Script {
   recording?: RecordingProgress;
   /** Locations of words the kit flagged for this audience, without the dictionary or profile. */
   reviewTerms?: ReviewTerm[];
+  /**
+   * Who the kit wrote it for and with which sources, as hashes: neither of them is in the script. `openings` says which
+   * opening each source is of, because the person can change their order.
+   */
+  readingBasis?: ReadingBasis & { openings: string[] };
   titulo: string;
   ganchos: [Hook];
   partes: ScriptPart[];
@@ -182,10 +188,33 @@ export interface ScriptEdit {
   pedido?: Partial<ScriptRequest>;
   recursos?: ResourcesEdit;
   descripcion?: string;
+  /** The kit sends it with an opening it adds. */
+  readingBasis?: ReadingBasis;
   /** The `editado` the page had: if the script changed after it, the answer is a 409 with the current one. */
   editado_base?: number | undefined;
 }
 
+const MAX_READ_OPENINGS = 50;
+const BASIS = /^[0-9a-f]{16,64}$/;
+const isHash = (value: unknown): value is string => typeof value === "string" && BASIS.test(value);
+/** The basis of a reading as it was sent, or undefined when it is not one. */
+export function readingBasisOf(sent: unknown): ReadingBasis | undefined {
+  const { audience, references } = isPlainObject(sent) ? sent : {};
+  return isHash(audience) &&
+    Array.isArray(references) &&
+    references.length <= MAX_READ_OPENINGS &&
+    references.every(isHash)
+    ? { audience, references }
+    : undefined;
+}
+
+/** The openings as they are heard, the chosen one first. */
+export const openingsOf = ({ ganchos, variantes }: Pick<Script, "ganchos" | "variantes">): string[] =>
+  [ganchos[0], ...(variantes ?? [])].map(({ dice }) => dice);
+
+export const PACE_KEY = "preproduction/pace.json";
+/** Words per second while nobody measured a voice. */
+export const DEFAULT_PACE = 2.7;
 /** The speaking pace (`preproduction/pace.json`): words per second, where it was measured and when. */
 export interface PaceRecord {
   valor: number;
@@ -436,7 +465,7 @@ const descriptionOf = (sent: unknown, previous: string | undefined): string =>
 /** Refuses a short text reel that does not fit on screen. @throws a 400 that says what does not fit. */
 function checkShortText(script: Script): Script {
   if (!isShortText(script.forma)) return script;
-  const hooks = [script.ganchos[0].dice, ...script.variantes.map((variant) => variant.dice)];
+  const hooks = openingsOf(script);
   const problem = shortTextProblem(hooks, [...script.partes.map((part) => part.texto), script.cierre]);
   return problem ? fail(400, problem) : script;
 }
@@ -489,6 +518,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
   );
   const style = isPlainObject(sent.estilo) ? sent.estilo : {};
   const reviewTerms = reviewTermsOf(sent.reviewTerms);
+  const readingBasis = readingBasisOf(sent.readingBasis);
   const script: Script = {
     id,
     ...(reviewTerms.length ? { reviewTerms } : {}),
@@ -524,6 +554,7 @@ export function newScript(body: unknown, id: string, existing: Script | null): S
     creado: existing?.creado || nowSeconds(),
     editado: nextEdited(existing?.editado),
   };
+  if (readingBasis) script.readingBasis = { ...readingBasis, openings: openingsOf(script) };
   return carryPhraseReviews(existing, carryRecording(existing, checkShortText(script)));
 }
 
@@ -576,6 +607,8 @@ export function editScript(previous: Script, edit: Record<string, unknown>): Scr
     });
   }
   if (Array.isArray(edit.variantes)) script.variantes = extraHooks(edit.variantes);
+  const readingBasis = readingBasisOf(edit.readingBasis);
+  if (readingBasis) script.readingBasis = { ...readingBasis, openings: openingsOf(script) };
   if (edit.segundos !== undefined) script.segundos = targetSeconds(edit.segundos, script.segundos);
   script.intencion = choiceOf(edit.intencion, "intencion", SCRIPT_INTENTS, script.intencion ?? "");
   script.forma = choiceOf(edit.forma, "forma", SCRIPT_SHAPES, script.forma ?? "");

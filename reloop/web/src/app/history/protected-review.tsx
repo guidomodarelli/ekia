@@ -6,9 +6,10 @@ import { protectedText } from "../../comun/protections.ts";
 import type { ProtectedPreview } from "../../comun/revisions.ts";
 import { Checkbox } from "../../ui/fields.tsx";
 import { Notice } from "../../ui/notice.tsx";
+import { changedText, checksText } from "../routes/preproduction/reading-notes.ts";
 
 export function ProtectedReview({
-  preview: { broken, meanings },
+  preview: { broken, meanings, unread },
   partial,
   unlocked,
   disabled,
@@ -62,6 +63,17 @@ export function ProtectedReview({
                 {kept
                   ? `Faro dice${partial ? " sobre la propuesta entera" : ""}: ${kept}`
                   : "Nadie lo comprobó en este cambio."}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      ) : null}
+      {unread.length ? (
+        <Notice tone="info" title="Vuelve a ser un borrador hasta que alguien lo lea.">
+          <ul className="m-0 mt-1 grid list-none gap-2 p-0">
+            {unread.map(({ opening, changed }) => (
+              <li key={opening}>
+                {opening === 1 ? "Gancho" : `Gancho ${opening}`}: {changedText(changed)}. {checksText(changed)}
               </li>
             ))}
           </ul>
