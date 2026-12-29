@@ -160,6 +160,7 @@ from pathlib import Path
 from console_ui import ACCENT, BOLD, CommandHelp, Console
 from director.profile_data import identifier, profile_path, read_record
 from editorial.audience import normalized, unexplained, validate_audience
+from editorial.filler import filler_signals, signal_lines
 from editorial.narrative import review_script
 from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, opening_times
 from editorial.reel_context import PRIVATE_FIELDS, context_path, private_fields, publication_context, save_context
@@ -1105,6 +1106,50 @@ def remember_verdict(gid, saved, verdict, pace):
         Console().status("warn", f"Guion {gid} guardado sin su dictamen. Volvé a leer la versión de ahora. {error}")
 
 
+def spare_passages(candidate, pace, review):
+    """What could go from each version. It only suggests, so it never reaches the verifier as something to resolve."""
+    return filler_signals(candidate, recording_hooks(candidate), pace, review)
+
+
+def with_signals(report, candidate, pace, review_path):
+    """Give a preview the same signals that a save prints."""
+    review = read_json(review_path) if review_path else None
+    return {**report, "signals": spare_passages(candidate, pace, review)}
+
+
+def remember_signals(gid, saved, signals, review):
+    """Keep each list with the version it describes. An older Reloop or a later edit only loses the hints."""
+    found = any(version["signals"] for version in signals)
+    # Only a review can explain a passage, so without one there is nothing to clear.
+    if not found and not review:
+        return
+    try:
+        current = reloop.request("GET", f"/api/preproduction/scripts/{gid}/verdicts")
+        if current["editado"] != saved["editado"]:
+            raise ValueError("Cambió justo después de guardarlo.")
+        ids = {version["opening"]: version["id"] for version in current["versions"]}
+        if not found and not any(version.get("signals") for version in current["versions"]):
+            return
+        fields = ("quote", "reason", "effect", "alternative")
+        reloop.request("POST", f"/api/preproduction/scripts/{gid}/signals", {
+            "editado_base": saved["editado"],
+            "versions": [{"opening": version["opening"], "id": ids[version["opening"]],
+                          "signals": [{"at": re.sub(r"^G\d+$", "G", signal["at"]), **{key: signal[key] for key in fields}}
+                                      for signal in version["signals"]]} for version in signals]})
+    except (SystemExit, KeyError, TypeError, ValueError) as error:
+        if not found:
+            return
+        Console().status("warn", f"Guion {gid} guardado. No pude dejar en la página qué se podría recortar. {error}")
+
+
+def print_signals(signals):
+    lines = signal_lines(signals)
+    if lines:
+        print("  Se podría recortar (tiempos estimados con tu ritmo, a confirmar al leerlo en voz alta):")
+    for line in lines:
+        print(f"    {line}")
+
+
 def save(path, gid=None, open_browser=False, *, review_path=None, check_only=False):
     if gid and not ID_PATTERN.fullmatch(gid):
         sys.exit("El id tiene que ser como 20261108-153000")
@@ -1140,8 +1185,9 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     notices = story_warnings(candidate, pace, audience)
     report = verify_script(work_folder(), candidate, recording_hooks(candidate), pace, notices, review_path, check_only)
     if check_only:
-        return report
+        return with_signals(report, candidate, pace, review_path)
     review, verdict = report
+    signals = spare_passages(candidate, pace, review)
     for key in PRIVATE_FIELDS:
         g.pop(key, None)
     warnings.extend(notices)
@@ -1156,10 +1202,12 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     saved = reloop.request("PUT", f"/api/preproduction/scripts/{gid}", g)
     remember_script(gid, saved, candidate, review)
     remember_verdict(gid, saved, verdict, pace)
+    remember_signals(gid, saved, signals, review)
     summary = f"✔ Guion guardado: «{re.sub('<[^>]+>', '', saved['titulo'])}»"
     print_script_times(saved, pace, source, summary, marked_values(review, len(recording_hooks(saved))))
     for a in warnings:
         print(f"  ⚠️  {a}")
+    print_signals(signals)
     print(f"ID {gid}")
     print(f"LINK {link(gid)}")
     if open_browser:
@@ -1316,16 +1364,19 @@ def add_hook(gid, says, card, angle, *, review_path=None, check_only=False):
     notices = story_warnings(candidate, pace, audience)
     report = verify_script(work_folder(), candidate, recording_hooks(candidate), pace, notices, review_path, check_only)
     if check_only:
-        return report
+        return with_signals(report, candidate, pace, review_path)
     review, verdict = report
+    signals = spare_passages(candidate, pace, review)
     saved = post_script_edit(gid, script, {"variantes": variants}, "hook")
     remember_script(gid, saved, candidate, review)
     remember_verdict(gid, saved, verdict, pace)
+    remember_signals(gid, saved, signals, review)
     title = re.sub("<[^>]+>", "", saved["titulo"])
     print_script_times(saved, pace, source, f"✔ G{len(variants) + 1} guardado en «{title}»",
                        marked_values(review, len(recording_hooks(saved))))
     for warning in notices:
         print(f"  ⚠️  {warning}")
+    print_signals(signals)
     print(f"LINK {link(gid)}")
 
 

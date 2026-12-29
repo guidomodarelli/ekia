@@ -77,6 +77,20 @@ El proceso recibe un objeto con `script` (guion normalizado), `openings` (orden 
 
 El informe puede sumar `reading`, con `decision` (`pending`, `blocked`, `replan`, `rewrite`, `candidate` o `priority`), `score` de 0 a 10 o `null` y `critique` con la lectura, o `null` si nadie leyó la versión.
 
+#### Qué se podría recortar
+
+Al guardar, el kit señala tramos que quizás no aportan. Cada señal cita la frase y dice por qué, cuánto demora la respuesta en cada apertura y qué probar en su lugar. Aparece en el comando, en `signals` del informe con `--check` y debajo de la frase en Guiones. Si la frase cambia, la señal desaparece. Si se deshace el cambio, vuelve.
+
+| Señal | Cuándo aparece |
+| --- | --- |
+| `filler.greeting` | Un saludo antes de dar un motivo para quedarse |
+| `filler.delay` | Dos o más giros que hablan del video o piden atención, sin un dato ni un límite necesario |
+| `filler.repetition` | Una frase que repite otra. Una respuesta, un cambio de opinión u otra cifra no cuentan |
+| `filler.concepts` | Cinco cosas o más nombradas en la misma frase |
+| `filler.variant` | Dos aperturas que dicen casi lo mismo |
+
+Son sugerencias y nunca impiden guardar. Los tiempos se estiman con el ritmo de la persona, y que alguien se vaya ahí es una hipótesis. La duración sola no genera una señal. Una pausa, algo para leer, un límite o la preparación de un chiste se conservan. Para explicar un tramo, agregá en `decisions` de la revisión su lugar y su código, por ejemplo `{"G1 filler.greeting": "Es el saludo con el que siempre aparece el personaje."}`. Vale solo para ese lugar y esa señal. También alcanza con que la lectura independiente diga en `map` qué aporta ese pasaje.
+
 #### Dictamen de cada versión
 
 Una versión es una apertura con el desarrollo y el cierre elegidos. Al guardar con `--review` una lectura terminada, el kit adjunta el dictamen a cada apertura. A Reloop llegan solo la decisión, la nota, la mejor apertura, el ritmo y dos huellas, la del informe (que ata perfil, público e intención) y la de la evidencia. Los motivos, las fuentes y las notas quedan en la carpeta de trabajo.

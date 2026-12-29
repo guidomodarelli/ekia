@@ -203,4 +203,78 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
       await browser.close();
     }
   }, 90_000);
+
+  it("lo que se podría recortar aparece bajo su frase, se va al editar y vuelve al deshacer", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+      const id = `20261229-23${name === "chromium" ? "0" : "1"}000`;
+      const path = `${app.url}/api/preproduction/scripts/${id}`;
+      const hint =
+        "ERROR: la sugerencia no acompaña a su frase. POR QUÉ: se recorta otra versión. CÓMO: revisá passage-signals.tsx.";
+      await page.request.put(path, {
+        data: {
+          titulo: "Una foto",
+          ganchos: [{ dice: "¿Qué hora dice?" }],
+          variantes: [{ dice: "Esta foto tiene una pista." }],
+          partes: [
+            { texto: "Antes de seguir con esto, prestá mucha atención a lo que viene." },
+            { texto: "Son las once." },
+          ],
+        },
+        headers: { "x-reloop-author": "claude" },
+      });
+      const { editado, versions } = (await (await page.request.get(`${path}/verdicts`)).json()) as ScriptVerdicts;
+      const signal = {
+        at: "B1",
+        quote: "Antes de seguir con esto, prestá mucha atención a lo que viene.",
+        reason: "No suma.",
+        alternative: "Sacala.",
+      };
+      const answer = await page.request.post(`${path}/signals`, {
+        data: {
+          editado_base: editado,
+          versions: versions.map((version) => ({
+            opening: version.opening,
+            id: version.id,
+            signals: [{ ...signal, effect: `Demora ${version.opening} s.` }],
+          })),
+        },
+      });
+      expect(answer.status(), `${hint}`).toBe(200);
+      await page.goto(`${app.url}/preproduction#/g/${id}`);
+      const shown = page.locator("p", { hasText: "Se podría recortar" });
+      await shown.waitFor({ timeout: 30_000 });
+      // the shared line is told once, with what it costs in each opening
+      expect(await shown.allTextContents(), `${hint}`).toEqual([
+        `Se podría recortar «Antes de seguir con […] a lo que viene.» No suma. Con G1: Demora 1 s. Con G2: Demora 2 s. Sacala. Tiempos estimados con tu ritmo.`,
+      ]);
+      const line = page.getByRole("textbox", { name: "Línea 1", exact: true });
+      await line.focus();
+      await page.keyboard.press("Control+End");
+      // out of the way from the first key, before it is saved
+      const gate: { open?: () => void } = {};
+      const held = new Promise<void>((resolve) => (gate.open = resolve));
+      await page.route(`**/api/preproduction/scripts/${id}`, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.keyboard.type(" Dale.");
+      await expect.poll(() => shown.count(), { message: hint, timeout: 5000 }).toBe(0);
+      gate.open?.();
+      const stored = async () => (await (await page.request.get(path)).json()).partes[0].texto;
+      await expect.poll(stored, { message: hint, timeout: 10_000 }).toBe(`${signal.quote} Dale.`);
+      await expect.poll(() => shown.count(), { message: hint, timeout: 10_000 }).toBe(0);
+      for (let index = 0; index < " Dale.".length; index++) await page.keyboard.press("Backspace");
+      await expect.poll(() => shown.count(), { message: hint, timeout: 10_000 }).toBe(1);
+      const extra = async () => (await (await page.request.get(path)).json()).variantes[0].dice;
+      expect(await extra(), `${hint}`).toBe("Esta foto tiene una pista.");
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, `${hint}`).toBeLessThanOrEqual(0);
+    } finally {
+      await browser.close();
+    }
+  }, 90_000);
 });

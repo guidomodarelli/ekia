@@ -217,3 +217,52 @@ describe("Dictámenes de un guion", () => {
     expect(decisions(await verdictsOf(id))).toEqual(["candidate", "candidate"]);
   });
 });
+
+const sendSignals = async (id: string, signals: unknown, changes: object = {}) => {
+  const { editado, versions } = await verdictsOf(id);
+  const body = {
+    editado_base: editado,
+    versions: versions.map(({ opening, id: version }) => ({ opening, id: version, signals })),
+    ...changes,
+  };
+  return await reloop.json<ScriptVerdicts & { error?: string }>("POST", `${pathOf(id)}/signals`, { json: body });
+};
+const quotes = (verdicts: ScriptVerdicts) => verdicts.versions.map(({ signals }) => signals.map(({ quote }) => quote));
+
+describe("Señales de un guion", () => {
+  const signal = {
+    at: "B1",
+    quote: "Antes de seguir, prestá atención.",
+    reason: "Pide atención y no suma un dato.",
+    effect: "Ocupa 2,0 s.",
+    alternative: "Sacala.",
+  };
+  it("se guardan por versión, desaparecen al editar y vuelven al deshacer", async () => {
+    const id = "20261229-130000";
+    await save(id);
+    expect((await sendSignals(id, [signal]))[0]).toBe(200);
+    expect(quotes(await verdictsOf(id))).toEqual([[signal.quote], [signal.quote]]);
+    await edit(id, { gancho: "¿Cuál abrirías vos?" });
+    expect(quotes(await verdictsOf(id))).toEqual([[], [signal.quote]]);
+    await edit(id, { gancho: script.ganchos[0]!.dice });
+    expect(quotes(await verdictsOf(id))).toEqual([[signal.quote], [signal.quote]]);
+    // explained since: the list of that version is empty and it stays that way
+    expect((await sendSignals(id, []))[0]).toBe(200);
+    expect(quotes(await verdictsOf(id))).toEqual([[], []]);
+  });
+
+  it("rechaza otra versión y una señal incompleta sin guardar nada", async () => {
+    const id = "20261229-130100";
+    await save(id);
+    const { editado, versions } = await verdictsOf(id);
+    await edit(id, { cierre: "¿Cuál abrirías?" });
+    const old = versions.map(({ opening, id: version }) => ({ opening, id: version, signals: [signal] }));
+    expect((await sendSignals(id, [signal], { editado_base: editado, versions: old }))[0]).toBe(409);
+    expect((await sendSignals(id, [signal], { versions: old }))[0]).toBe(409);
+    for (const broken of [{ ...signal, quote: "" }, { ...signal, at: "X" }, { ...signal, effect: 3 }, "texto"])
+      expect((await sendSignals(id, [broken]))[0]).toBe(400);
+    expect((await sendSignals(id, "texto"))[0]).toBe(400);
+    expect((await sendSignals(id, [], { versions: [] }))[0]).toBe(400);
+    expect(quotes(await verdictsOf(id))).toEqual([[], []]);
+  });
+});

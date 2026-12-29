@@ -4,6 +4,8 @@
  * A **version** is one opening with the body and the closing that follow it: what a person records. Its id comes from
  * those words and shots, so another opening, body or closing is another version and nobody has read it yet.
  */
+import type { ScriptSignal } from "./script-signals.ts";
+
 export const VERDICT_DECISIONS = ["pending", "blocked", "replan", "rewrite", "candidate", "priority"] as const;
 export type VerdictDecision = (typeof VERDICT_DECISIONS)[number];
 
@@ -40,6 +42,8 @@ export interface ScriptVerdict {
 export interface ScriptVersionStatus extends ScriptVersion {
   /** The last verdict over this exact version, or null when nobody read it as it is now. */
   verdict: Omit<ScriptVerdict, "versions"> | null;
+  /** Passages of this exact version that may add nothing. */
+  signals: ScriptSignal[];
 }
 
 export interface ScriptVerdicts {

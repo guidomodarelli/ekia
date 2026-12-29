@@ -52,6 +52,8 @@ import {
 } from "../storage/script-files.ts";
 import { checkedVerdict, deleteVerdicts, saveVerdict, verdictsOf, versionsOf } from "../storage/script-verdicts.ts";
 import type { VerdictRequest } from "../../comun/script-verdicts.ts";
+import type { SignalsRequest } from "../../comun/script-signals.ts";
+import { checkedSignals, deleteSignals, saveSignals } from "../storage/script-signals.ts";
 
 const PACE_KEY = "preproduction/pace.json";
 /** Deleted scripts wait this long in the trash. */
@@ -152,6 +154,7 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
           await deleteScriptFiles(c.env, trashed.id);
           await deleteHistory(c.env, "scripts", trashed.id);
           await deleteVerdicts(c.env, trashed.id);
+          await deleteSignals(c.env, trashed.id);
         }
         await c.env.VIDEOS.delete(`${PRE_TRASH}${trashed.id}.json`);
       }
@@ -212,6 +215,14 @@ export const preproductionRoutes = new Hono<ReloopEnv>()
     const verdict = checkedVerdict(parsedOrThrow(c.req.valid("json")), script, await versionsOf(script));
     const revision = await confirmRevision(c.env, "scripts", script, savedAt(script));
     return sendJson(c, await saveVerdict(c.env, id, verdict, revision.number));
+  })
+  // what the kit suggests cutting in the version it just saved
+  .post("/api/preproduction/scripts/:id/signals", jsonBody<SignalsRequest>(), async (c) => {
+    const id = scriptIdOf(c);
+    const script = await readDocument<Script>(c.env, keyOf("scripts", id));
+    if (!script) fail(404, MISSING_SCRIPT);
+    await saveSignals(c.env, id, checkedSignals(parsedOrThrow(c.req.valid("json")), script, await versionsOf(script)));
+    return sendJson(c, await verdictsOf(c.env, script));
   })
   .get("/api/preproduction/:kind/:id", async (c) => {
     const { kind, id } = documentPath(c);
