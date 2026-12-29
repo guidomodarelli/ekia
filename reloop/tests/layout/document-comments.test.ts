@@ -166,6 +166,9 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
       await expect.poll(() => isFocused(box(page)), { message: issue }).toBe(true);
       await box(page).fill("Falta el tamaño");
       await shoot(page, "form");
+      await page.getByRole("button", { name: "Comentar la línea 4", exact: true }).click();
+      expect(await chatOf(page).innerText(), `${issue}`).toContain(LINES[1]);
+      expect(await box(page).inputValue(), `${issue}`).toBe("Falta el tamaño");
       await page.keyboard.press("Escape");
       await box(page).waitFor({ state: "detached" });
       await chatOf(page).getByRole("button", { name: "Comentar", exact: true }).click();
@@ -174,9 +177,17 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
       await listButton(page).click();
       const list = openList(page);
       await list.getByRole("button", { name: "Responder" }).click();
+      await page.getByRole("textbox", { name: "Tu respuesta" }).press("Escape");
+      await expect
+        .poll(() => isFocused(list.getByRole("button", { name: "Responder" })), { message: issue })
+        .toBe(true);
+      await list.getByRole("button", { name: "Responder" }).click();
       await page.getByRole("textbox", { name: "Tu respuesta" }).fill("Y la fecha");
       await page.getByRole("button", { name: "Responder", exact: true }).click();
       await list.getByText("Y la fecha").waitFor();
+      await expect
+        .poll(() => isFocused(list.getByRole("button", { name: "Responder" })), { message: issue })
+        .toBe(true);
       await shoot(page, "phone");
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `${issue}`).toBeLessThanOrEqual(320);
 
@@ -188,6 +199,7 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
       await list.getByText("Falta el tamaño del archivo").waitFor();
       await list.getByRole("button", { name: "Resolver" }).click();
       await page.getByText("No quedan comentarios abiertos.").waitFor();
+      await expect.poll(() => isFocused(page.getByText("Resueltos (1)")), { message: issue }).toBe(true);
       await page.getByText("Resueltos (1)").click();
       await page.getByRole("button", { name: /^Reabrir/ }).click();
       await list.getByText("Falta el tamaño del archivo").waitFor();
