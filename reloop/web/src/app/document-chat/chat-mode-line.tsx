@@ -2,6 +2,7 @@
  * What Faro will do with the next message and over which part of the document, right above the box: the person reads it
  * before sending and changes it there. Nothing is asked: without a choice Faro works it out.
  */
+import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { CHAT_MODES, type ChatMode } from "../../comun/chat-modes.ts";
 import type { DocumentKind } from "../../comun/revisions.ts";
@@ -50,6 +51,7 @@ export function ChatModeLine({
   selected,
   onDropSelection,
   keepSelection,
+  preferences,
 }: {
   kind: DocumentKind;
   mode: ChatMode | undefined;
@@ -59,6 +61,7 @@ export function ChatModeLine({
   selected: Selected | null;
   onDropSelection: () => void;
   keepSelection: boolean;
+  preferences: ReactNode;
 }) {
   return (
     <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
@@ -71,13 +74,19 @@ export function ChatModeLine({
         onValueChange={(chosen) => onModeChange(chosen || undefined)}
       />
       <ChatCommandMenu onChoose={onCommand} />
-      <div className="flex min-w-0 flex-1 basis-56 items-center gap-1">
+      <div
+        className={
+          selected
+            ? "order-last flex w-full min-w-0 items-center gap-1"
+            : "order-last flex min-w-0 flex-1 basis-full items-center gap-1 sm:order-none sm:basis-56"
+        }
+      >
         <p role="status" aria-label="Qué va a hacer Faro" className="flex min-w-0 items-center gap-1">
           <span className="shrink-0">{WHAT_FARO_DOES[mode ?? ""]}</span>
           <span className="min-w-0 truncate text-foreground">
             {selected ? selectedName(kind, selected) : WHOLE[kind]}
           </span>
-          {selected ? <span className="min-w-0 shrink-[99] truncate">«{selected.quote}»</span> : null}
+          {selected ? <span className="min-w-0 truncate">«{selected.quote}»</span> : null}
         </p>
         {selected ? (
           <IconButton
@@ -89,6 +98,7 @@ export function ChatModeLine({
           />
         ) : null}
       </div>
+      <div className="ml-auto">{preferences}</div>
     </div>
   );
 }
