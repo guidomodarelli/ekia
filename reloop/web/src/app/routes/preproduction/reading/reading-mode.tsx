@@ -27,7 +27,6 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "cn";
-import { Badge } from "../../../../ui/badge.tsx";
 import { useCompactLayout } from "../../../../ui/responsive.ts";
 import { Button } from "../../../../ui/button.tsx";
 import { Kbd, ProgressBar } from "../../../../ui/feedback.tsx";
@@ -51,7 +50,7 @@ const FOCUS_DELAY_MS = 30;
 /** What the reader reads. */
 export interface ReadingScript {
   title: string;
-  hooks: string[];
+  hook: string;
   /** The body's lines. */
   lines: string[];
   closing: string;
@@ -123,7 +122,7 @@ export function ReadingMode({
   const [scrolling, setScrolling] = useState(compact);
   const [prompter] = useState<TeleprompterText>(() => ({
     title: script.title,
-    hooks: script.hooks,
+    hook: script.hook,
     lines: [...script.lines, script.closing].filter(Boolean),
     wordsPerSecond,
   }));
@@ -459,14 +458,7 @@ function Sentence({
   };
   return (
     <>
-      <p className="mb-6 text-xs font-medium text-muted-foreground">
-        {sentence?.chip}
-        {sentence?.trial ? (
-          <Badge variant="warning-light" className="ml-2">
-            Trial Reel
-          </Badge>
-        ) : null}
-      </p>
+      <p className="mb-6 text-xs font-medium text-muted-foreground">{sentence?.chip}</p>
       <p className="max-w-[1200px] text-[clamp(34px,5vw,76px)] leading-[1.2] font-semibold tracking-[-0.015em] [overflow-wrap:anywhere] [&_em]:font-bold [&_em]:text-primary [&_em]:not-italic">
         {words.pieces.map((piece, index) => {
           const text = piece.word === null ? piece.text : <span className={wordClass(piece.word)}>{piece.text}</span>;

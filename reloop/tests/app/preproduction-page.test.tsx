@@ -1882,7 +1882,9 @@ describe("Guiones", () => {
       [startScroll, phrases, done].map((button) => button.querySelectorAll('svg[aria-hidden="true"]').length),
       "ERROR: Falta un ícono del lector. POR QUÉ: Los controles de lectura necesitan una referencia visual sin duplicar su nombre accesible. CÓMO: Agregá un ícono decorativo al lado de cada etiqueta.",
     ).toEqual([1, 1, 1]);
-    expect(reader.getByText("Nadie te cuenta este truco."), `${issue}`).toBeTruthy();
+    expect(reader.getByText("cambia").parentElement?.textContent, `${issue}`).toBe("Esto cambia todo.");
+    expect(reader.queryByText(SCRIPT.variantes[0]!.dice), `${issue}`).toBeNull();
+    expect(reader.queryByText(SCRIPT.cierres_extra[0]!), `${issue}`).toBeNull();
     expect(reader.getByText("Primera línea del guion."), `${issue}`).toBeTruthy();
     expect(reader.getByText("¿Y vos cuánto tardás?"), `${issue}`).toBeTruthy();
     fireEvent.click(reader.getByRole("button", { name: "Más rápido" }));
@@ -1905,12 +1907,12 @@ describe("Guiones", () => {
     fireEvent.click(within(reader).getByRole("button", { name: "Siguiente" }));
     fireEvent.click(await within(reader).findByRole("button", { name: "Empezar" }));
 
-    expect(await within(reader).findByText("Gancho 1 de 2")).toBeTruthy();
+    expect(await within(reader).findByText("Gancho")).toBeTruthy();
     expect(within(reader).getByText("Decila y pasá con →")).toBeTruthy();
     fireEvent.click(within(reader).getByRole("button", { name: "Siguiente →" }));
-    expect(await within(reader).findByText("Gancho 2 de 2")).toBeTruthy();
-    // 2 hooks + 3 sentences of the body + the final question
-    for (let step = 0; step < 5; step++) fireEvent.click(within(reader).getByRole("button", { name: "Siguiente →" }));
+    expect(await within(reader).findByText("Frase 1 de 3")).toBeTruthy();
+    // Quedan tres frases del cuerpo y el cierre.
+    for (let step = 0; step < 4; step++) fireEvent.click(within(reader).getByRole("button", { name: "Siguiente →" }));
     expect(await within(reader).findByText("¡Listo, terminaste!")).toBeTruthy();
 
     fireEvent.click(within(reader).getByRole("button", { name: "Marcar como grabado" }));

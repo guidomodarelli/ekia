@@ -31,10 +31,10 @@ const TAP_DISTANCE_PX = 10;
 /** How long the speed notice stays. */
 const SPEED_TOAST_MS = 900;
 
-/** What the reader shows: the hooks (in yellow) and the lines and closing. */
+/** What the reader shows: the selected hook (in yellow) and the lines and closing. */
 export interface TeleprompterText {
   title: string;
-  hooks: string[];
+  hook: string;
   lines: string[];
   wordsPerSecond: number;
 }
@@ -88,7 +88,7 @@ export function Teleprompter({
     let frame = 0;
     let wakeLock: WakeLockSentinel | null = null;
     let released = false;
-    const wordCount = [...text.hooks, ...text.lines].reduce(
+    const wordCount = [text.hook, ...text.lines].reduce(
       (count, line) => count + sentenceWords(line).expected.length,
       0,
     );
@@ -218,16 +218,11 @@ export function Teleprompter({
           ref={textBox}
           className="mx-auto max-w-3xl px-6 pt-[26svh] pb-[70svh] text-[31px] leading-[1.36] font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] [&_em]:text-foreground [&_em]:not-italic [&_em]:underline [&_em]:decoration-warning/60 [&_em]:underline-offset-[5px] [&_p]:mb-[22px]"
         >
-          {text.hooks.map((hook, index) => (
-            <p key={`hook-${index}`} className="text-warning [&_em]:text-warning">
-              {text.hooks.length > 1 ? (
-                <small className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                  Gancho {index + 1} de {text.hooks.length}
-                </small>
-              ) : null}
-              <span dangerouslySetInnerHTML={{ __html: scriptHtml(hook) }} />
+          {text.hook ? (
+            <p className="text-warning [&_em]:text-warning">
+              <span dangerouslySetInnerHTML={{ __html: scriptHtml(text.hook) }} />
             </p>
-          ))}
+          ) : null}
           {text.lines.map((line, index) => (
             <p key={`line-${index}`} dangerouslySetInnerHTML={{ __html: scriptHtml(line) }} />
           ))}

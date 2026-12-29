@@ -39,7 +39,7 @@ describe("script-text", () => {
     ).toBe("T\n\n\nMirá el ej. 3 de hoy.");
   });
 
-  it("keeps a multi-sentence opening under one number when copying and reading the three versions", () => {
+  it("copia las tres aperturas y lee todas las frases de la elegida", () => {
     const hooks = ["¿Pagaste de más? Mirá acá.", "Casi pagué dos veces.", "¿Ves el error? Está en la fecha."] as const;
     const lines = ["Compará las dos facturas."];
     const closing = "¿Te pasó?";
@@ -58,14 +58,11 @@ describe("script-text", () => {
       hooks: 3,
     });
     expect(
-      scriptSentences({ hooks, lines, closing }).map(({ chip, html }) => [chip, html]),
-      "ERROR: se perdió o cambió una frase al leer. POR QUÉ: el número identifica la apertura completa. CÓMO: agrupá por gancho en scriptSentences.",
+      scriptSentences({ hook: hooks[0], lines, closing }).map(({ chip, html }) => [chip, html]),
+      "ERROR: cambió la apertura al leer. POR QUÉ: el lector debe conservar todas sus frases. CÓMO: revisá scriptSentences.",
     ).toStrictEqual([
-      ["Gancho 1 de 3", "¿Pagaste de más?"],
-      ["Gancho 1 de 3", "Mirá acá."],
-      ["Gancho 2 de 3", "Casi pagué dos veces."],
-      ["Gancho 3 de 3", "¿Ves el error?"],
-      ["Gancho 3 de 3", "Está en la fecha."],
+      ["Gancho", "¿Pagaste de más?"],
+      ["Gancho", "Mirá acá."],
       ["Frase 1 de 1", "Compará las dos facturas."],
       ["Cierre", "¿Te pasó?"],
     ]);
@@ -136,24 +133,15 @@ describe("reading-match", () => {
     expect(splitSentence("Corta. Otra corta.")).toEqual(["Corta.", "Otra corta."]);
   });
 
-  it("lists the hooks first (marked for Trial Reels when there are several), then the body and the question", () => {
+  it("sin apertura empieza por el cuerpo y conserva el nombre del cierre", () => {
     const sentences = scriptSentences(
-      {
-        hooks: ["Gancho uno.", "Gancho dos."],
-        lines: ["Línea uno. Línea dos."],
-        closing: "¿Y vos?",
-      },
+      { hook: "", lines: ["Línea uno. Línea dos."], closing: "¿Y vos?" },
       "Pregunta final",
     );
-    expect(sentences.map((sentence) => sentence.chip)).toEqual([
-      "Gancho 1 de 2",
-      "Gancho 2 de 2",
-      "Frase 1 de 2",
-      "Frase 2 de 2",
-      "Pregunta final",
-    ]);
-    expect(sentences[0]?.trial).toBe(true);
-    expect(sentences[2]?.trial).toBe(false);
+    expect(
+      sentences.map((sentence) => sentence.chip),
+      "ERROR: se anunció una apertura vacía. POR QUÉ: no hay nada que grabar. CÓMO: omití las frases vacías en scriptSentences.",
+    ).toEqual(["Frase 1 de 2", "Frase 2 de 2", "Pregunta final"]);
   });
 
   it("accepts the whole sentence with what the recognizer mishears", () => {

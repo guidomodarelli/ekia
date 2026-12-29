@@ -156,7 +156,7 @@ Convenciones:
   la respuesta quedan ahí mismo y al terminar se abre el guion nuevo o se actualiza el que está abierto. Cómo se hace cada
   cosa está en `TASKS["script"]` de `tools/production_jobs.py`, y `tools/tests/test_production_tasks.py` comprueba que los
   comandos que nombra existan.
-  Las frases se revisan desde el mismo editor en celular y escritorio. En pantallas angostas, «Detalles del guion» agrupa las pestañas secundarias y «Leer mientras grabo» inicia el teleprónter. Se comprueba la versión guardada antes de leer. Se puede pasar de desplazamiento automático a lectura por frases y volver. Los filtros de grabación se recuerdan por navegador.
+  Las frases se revisan desde el mismo editor en celular y escritorio. En pantallas angostas, «Detalles del guion» agrupa las pestañas secundarias y «Leer mientras grabo» inicia el teleprónter. En ambos modos de lectura se graban solo la apertura principal, el cuerpo y el cierre elegido. Para leer otra apertura, movela al primer lugar. Las alternativas siguen disponibles en el editor y en «Copiar guion». Se comprueba la versión guardada antes de leer. Se puede pasar de desplazamiento automático a lectura por frases y volver. Los filtros de grabación se recuerdan por navegador.
   Si el navegador expone WebMCP, el agente puede leer el guion abierto y proponer reemplazar una frase con su motivo. La persona revisa cada cambio en el editor. La propuesta se descarta al salir del guion.
 - **Descripción y recursos para compartir**. El asistente puede escribirlos al guardar el guion o
   completarlos con `preproduction.py recording <id> archivo.json` sin tocar las líneas. La descripción introduce
