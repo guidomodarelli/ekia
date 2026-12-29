@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 
+import document_chats
 from console_ui import Console
 from director.profile_data import local_path
 
@@ -121,7 +122,7 @@ def reading_basis(audience, review):
             "references": [_hash([shared, sources]) for sources in own]}
 
 
-def verify_script(work_folder, script, openings, pace, notices, review_path, check_only):
+def verify_script(work_folder, script, openings, pace, notices, review_path, check_only, *, document_id):
     """Check in memory, never reload the script from disk or append the review to the request body.
 
     A preview returns the report. A write returns the local review and the verdict to keep with the saved version.
@@ -131,9 +132,14 @@ def verify_script(work_folder, script, openings, pace, notices, review_path, che
         if verifier is None:
             return None if check_only else (None, None)
         review = json.loads(Path(review_path).read_text(encoding="utf-8")) if review_path is not None else None
-        report = _report(verifier, {"script": script, "openings": openings, "pace": pace,
-                                    "notices": notices, "review": review})
-    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        packet = {"script": script, "openings": openings, "pace": pace, "notices": notices, "review": review}
+        if isinstance(review, dict) and review.get("voice"):
+            packet["documentId"] = document_id
+            if document_id:
+                current = document_chats.preferences_of("scripts", document_id)
+                packet["preferences"] = {key: current[key] for key in ("owner", "preferences", "everywhere")}
+        report = _report(verifier, packet)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         raise ScriptReviewError(f"✗ No lo guardé. Revisá el guion con {VERIFIER}.\n{error}") from error
     if check_only:
         return report

@@ -651,3 +651,24 @@ time.strftime = fixed_second
     assert attempts[:2] == attempts[2:], reason
     assert {path: item["titulo"] for path, item in stored.items()} == {
         first_path: "Primero", second_path: "Segundo"}, reason
+
+
+@pytest.mark.parametrize("command", COMMANDS[1:])
+def test_voice_exception_reads_the_current_document_permissions_before_writing(tmp_path, service, command):
+    install_verifier(tmp_path, """
+import json, sys
+packet = json.load(sys.stdin)
+allowed = packet.get("preferences", {}).get("preferences", [])
+valid = (packet.get("documentId") == "20261221-180001" and "preferences" not in packet["script"]
+         and "suggestions" not in packet["preferences"] and [item["id"] for item in allowed] == ["p1"])
+print(json.dumps({"errors": [] if valid else ["Sin permiso vigente."], "warnings": [], "fingerprint": "abc"}))
+""")
+    service.preferences = {"owner": "ana", "preferences": [{"id": "p1"}], "everywhere": [], "suggestions": ["Privado"]}
+    (tmp_path / "voice.json").write_text(json.dumps({"voice": {"B1": {"preferenceId": "p1"}}}))
+    args = (*command, "--review", "voice.json")
+    preview = run_tool(tmp_path, service, *args, "--check")
+    assert preview.returncode == 0 and "Sin permiso vigente" not in preview.stdout, BLOCK
+    service.preferences["preferences"] = []
+    result = run_tool(tmp_path, service, *args)
+    assert result.returncode == 1 and "Sin permiso vigente" in result.stderr, BLOCK
+    assert writes(service) == [], BLOCK

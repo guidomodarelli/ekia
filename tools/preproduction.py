@@ -1237,7 +1237,8 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     if candidate.get("segundos") in (None, ""):
         candidate["segundos"] = (stored or {}).get("segundos", 0)
     notices = story_warnings(candidate, pace, audience)
-    report = verify_script(work_folder(), candidate, recording_hooks(candidate), pace, notices, review_path, check_only)
+    report = verify_script(work_folder(), candidate, recording_hooks(candidate), pace, notices, review_path, check_only,
+                           document_id=gid)
     if check_only:
         return with_signals(report, candidate, pace, review_path)
     review, verdict = report
@@ -1423,7 +1424,8 @@ def add_hook(gid, says, card, angle, *, review_path=None, check_only=False):
     except ValueError as error:
         raise ScriptReviewError(f"Revisá la audiencia del guion {gid}. {error}") from error
     notices = story_warnings(candidate, pace, audience)
-    report = verify_script(work_folder(), candidate, recording_hooks(candidate), pace, notices, review_path, check_only)
+    report = verify_script(work_folder(), candidate, recording_hooks(candidate), pace, notices, review_path, check_only,
+                           document_id=gid)
     if check_only:
         return with_signals(report, candidate, pace, review_path)
     review, verdict = report
