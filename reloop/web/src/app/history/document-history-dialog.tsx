@@ -278,7 +278,7 @@ function HistoryBody({ target, approved, onChanged, onAsk, proposal }: DocumentH
                   key={pair.to}
                   number={pair.to}
                   mark={data.revisions.find(({ number }) => number === pair.to)?.mark}
-                  onChange={(change) => changeMark.mutate({ number: Number(pair.to), change })}
+                  onChange={(change) => changeMark.mutateAsync({ number: Number(pair.to), change })}
                 />
               )}
               {target.kind === "scenes" || pair.from === pair.to ? null : (
