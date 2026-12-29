@@ -75,7 +75,7 @@ export function ScriptChat({
     // a button keeps the keyboard where it was
     if (
       line instanceof HTMLElement &&
-      line.isContentEditable &&
+      !(line instanceof HTMLButtonElement) &&
       document.getElementById(SCRIPT_SECTION_ID)?.contains(line)
     )
       line.blur();
