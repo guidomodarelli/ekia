@@ -105,7 +105,7 @@ describe("the last line of the script", () => {
   });
 
   it("names the reader's chip", () => {
-    const sentences = scriptSentences({ hooks: ["Hola."], lines: ["Una."], closing: "Guardalo." }, "Cierre");
+    const sentences = scriptSentences({ hook: "Hola.", lines: ["Una."], closing: "Guardalo." }, "Cierre");
     expect(sentences.at(-1)?.chip).toBe("Cierre");
   });
 });

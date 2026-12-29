@@ -10,12 +10,10 @@ const MAX_SENTENCE_WORDS = 16;
 /** Each half of a split sentence keeps at least this many words. */
 const MIN_HALF_WORDS = 4;
 
-/** One sentence to say, with its label («Gancho 1 de 3», «Frase 4 de 9», «Pregunta final»). */
+/** One sentence to say, with its label («Gancho», «Frase 4 de 9», «Pregunta final»). */
 export interface ReadingSentence {
   html: string;
   chip: string;
-  /** A hook for Trial Reels (there are several). */
-  trial: boolean;
 }
 
 /**
@@ -57,34 +55,24 @@ export function splitSentence(html: string | null | undefined): string[] {
 }
 
 /**
- * The sentences in reading order: the hooks (the chosen one and the extra ones), the body and the final question.
+ * Separa las frases que se leen al grabar. Las alternativas quedan en el editor.
  *
- * @param script the hooks, the body's lines and the closing.
+ * @param script Apertura elegida, cuerpo y cierre.
  * @param closingName what the closing is called («Pregunta final», «Cierre»…): its chip.
  * @returns the sentences.
  */
 export function scriptSentences(
   script: {
-    hooks: readonly string[];
+    hook: string;
     lines: readonly string[];
     closing: string;
   },
   closingName = "Cierre",
 ): ReadingSentence[] {
-  const hooks = script.hooks.filter(Boolean);
-  const out: ReadingSentence[] = [];
-  hooks.forEach((hook, index) =>
-    splitSentence(hook).forEach((html) =>
-      out.push({
-        html,
-        chip: hooks.length > 1 ? `Gancho ${index + 1} de ${hooks.length}` : "Gancho",
-        trial: hooks.length > 1,
-      }),
-    ),
-  );
+  const out: ReadingSentence[] = splitSentence(script.hook).map((html) => ({ html, chip: "Gancho" }));
   const body = script.lines.flatMap((line) => splitSentence(line));
-  body.forEach((html, index) => out.push({ html, chip: `Frase ${index + 1} de ${body.length}`, trial: false }));
-  splitSentence(script.closing).forEach((html) => out.push({ html, chip: closingName, trial: false }));
+  body.forEach((html, index) => out.push({ html, chip: `Frase ${index + 1} de ${body.length}` }));
+  splitSentence(script.closing).forEach((html) => out.push({ html, chip: closingName }));
   return out;
 }
 

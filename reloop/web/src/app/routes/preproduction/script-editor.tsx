@@ -588,7 +588,7 @@ export function ScriptEditor({
     onReadingChange(true);
     setReading({
       title,
-      hooks: [texts.hook, ...readVariants().map((variant) => variant.dice ?? "")].filter(Boolean),
+      hook: texts.hook,
       lines: texts.parts,
       closing: texts.closing,
       closingName: closing.name,
@@ -1160,7 +1160,7 @@ export function ScriptEditor({
             </div>
           </OptionBlock>
           <li className={cn("-mt-2", UNDER_FIRST_COLUMN)}>
-            {/* kept in the page while folded: the hooks are read from the DOM to save, copy and read them */}
+            {/* kept in the page while folded: the hooks are read from the DOM to save and copy them */}
             <Collapsible
               label={extraHooksLabel}
               open={unfolded.hooks}
