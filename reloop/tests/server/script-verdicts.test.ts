@@ -133,6 +133,50 @@ describe("Dictámenes de un guion", () => {
     expect((await verdictsOf(id)).verdicts).toHaveLength(2);
   });
 
+  it.each([
+    ["el formato", "20261229-200120", { forma: "mito" }],
+    ["el pedido", "20261229-200121", { pedido: { tipo: "guardar" } }],
+    ["una toma", "20261229-200122", { partes: [{ texto: "Compará la hora.", tomas: [{ accion: "Señalá la hora" }] }] }],
+  ])("si el kit guarda otra vez con otro valor en %s, nadie leyó esa versión", async (_name, id, change) => {
+    await save(id);
+    await send(id, await requestOver(id));
+    await save(id, change);
+    expect(decisions(await verdictsOf(id))).toEqual([null, null]);
+  });
+
+  it("al vencer la papelera se borran con el guion", async () => {
+    const id = "20261229-200510";
+    await save(id);
+    await send(id, await requestOver(id));
+    const stored = async () => (await reloop.bucket.list({ prefix: `preproduction/verdicts/${id}/` })).objects.length;
+    expect(await stored()).toBe(1);
+    await reloop.json("POST", "/api/preproduction/delete", { json: { ids: [id] } });
+    const trashKey = `preproduction/trash/${id}.json`;
+    const trashed = await (await reloop.bucket.get(trashKey))!.json<object>();
+    await reloop.bucket.put(trashKey, JSON.stringify({ ...trashed, borrado: Date.now() / 1000 - 8 * 86400 }));
+    await reloop.json("POST", "/api/preproduction/delete", { json: { ids: ["20261229-200511"] } });
+    expect(await stored()).toBe(0);
+  });
+
+  it("rechaza la huella de una apertura para otra que nadie leyó, también junto a la leída", async () => {
+    const id = "20261229-200250";
+    await save(id);
+    const both = await requestOver(id);
+    const [first, second] = both.versions;
+    expect((await send(id, { ...both, versions: [first] }))[0]).toBe(200);
+    for (const versions of [[second], [first, second]])
+      expect((await send(id, { ...both, best: null, versions }))[0]).toBe(409);
+    expect(decisions(await verdictsOf(id))).toEqual(["candidate", null]);
+    // an opening added after the reading does not get its verdict either
+    const added = "20261229-200260";
+    await save(added);
+    const read = await requestOver(added, { fingerprint: "huella-3" });
+    expect((await send(added, read))[0]).toBe(200);
+    await edit(added, { variantes: [...script.variantes, { dice: "Una dice ayer." }] });
+    expect((await send(added, await requestOver(added, { fingerprint: "huella-3" })))[0]).toBe(409);
+    expect(decisions(await verdictsOf(added))).toEqual(["candidate", "candidate", null]);
+  });
+
   it("manda la última lectura, un rechazo con buena nota no aprueba y repetir el pedido no suma otro", async () => {
     const id = "20261229-200300";
     await save(id);

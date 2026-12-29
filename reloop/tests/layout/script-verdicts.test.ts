@@ -13,6 +13,7 @@ const issue =
   "ERROR: el dictamen no corresponde a la versión en pantalla. POR QUÉ: un borrador se confunde con una versión " +
   "aprobada. CÓMO: revisá version-verdict.tsx y server/storage/script-verdicts.ts.";
 const UNREAD = "Borrador · nadie leyó esta versión";
+const REJECTED = "Borrador · tiene un problema que la frena · 10 de 10 · leída en la V1";
 const APPROVED = "Versión aprobada · lista para grabar · 8,4 de 10 · leída en la V1";
 
 let app: TestApp;
@@ -59,11 +60,23 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
           },
         });
         expect(answer.status(), `${issue}`).toBe(200);
+        // the highest score with a rejection is still a draft
+        const rejection = await page.request.post(`${path}/verdicts`, {
+          data: {
+            editado_base: editado,
+            fingerprint: `${id}-2`,
+            decision: "blocked",
+            score: 10,
+            best: 2,
+            versions: versions.slice(1).map((version) => ({ opening: version.opening, id: version.id })),
+          },
+        });
+        expect(rejection.status(), `${issue}`).toBe(200);
 
         await page.goto(`${app.url}/preproduction#/g/${id}`);
         const extras = page.getByRole("button", { name: "Otro gancho" }).first();
         if ((await extras.getAttribute("aria-expanded")) === "false") await extras.click();
-        await expect.poll(() => texts(page), { message: issue, timeout: 10_000 }).toEqual([APPROVED, UNREAD]);
+        await expect.poll(() => texts(page), { message: issue, timeout: 10_000 }).toEqual([APPROVED, REJECTED]);
 
         const hook = page.getByRole("textbox", { name: "Gancho", exact: true });
         await hook.focus();
@@ -76,7 +89,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
           await route.continue();
         });
         await page.keyboard.type(" Mirá.");
-        await expect.poll(() => texts(page), { message: issue, timeout: 5000 }).toEqual([UNREAD, UNREAD]);
+        await expect.poll(() => texts(page), { message: issue, timeout: 5000 }).toEqual([UNREAD, REJECTED]);
         gate.open?.();
         // still a draft once it is saved, and after opening it again
         const saved = async () => (await (await page.request.get(path)).json()).ganchos[0].dice;

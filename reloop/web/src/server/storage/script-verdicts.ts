@@ -125,10 +125,13 @@ export function checkedVerdict(
   };
 }
 
+const readSet = (versions: readonly ScriptVersion[]) =>
+  canonical(versions.map(({ opening, id }) => `${opening}:${id}`).sort());
+
 /**
  * Keeps a verdict. Sending the same one again, also late, gives the one that is there and it does not become the last.
  *
- * @throws a 409 when that fingerprint already belongs to other versions of this script.
+ * @throws a 409 when that fingerprint already belongs to another set of versions of this script.
  */
 export async function saveVerdict(
   env: Bindings,
@@ -140,14 +143,9 @@ export async function saveVerdict(
   const previous = await listVerdicts(env, script);
   const repeated = previous.find((known) => known.id === id);
   if (repeated) return repeated;
-  const read = new Map(verdict.versions.map((version) => [version.opening, version.id]));
-  if (
-    previous.some(
-      (known) =>
-        known.fingerprint === verdict.fingerprint &&
-        known.versions.some((version) => read.has(version.opening) && read.get(version.opening) !== version.id),
-    )
-  )
+  // a check signs the whole set it read: one opening more, less or changed is another check
+  const read = readSet(verdict.versions);
+  if (previous.some((known) => known.fingerprint === verdict.fingerprint && readSet(known.versions) !== read))
     return fail(409, ANOTHER_VERSION);
   const at = new Date().toISOString();
   const saved: ScriptVerdict = { id, at, revision, ...verdict };
