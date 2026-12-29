@@ -213,6 +213,16 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
       await listButton(page).click();
       await more();
       await page.getByRole("menuitem", { name: "Borrar" }).click();
+      const cancel = page
+        .getByRole("group", { name: "Borrar el comentario" })
+        .getByRole("button", { name: "Cancelar" });
+      await expect.poll(() => isFocused(cancel), { message: issue }).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect
+        .poll(() => isFocused(list.getByRole("button", { name: /^Más para el comentario/ })), { message: issue })
+        .toBe(true);
+      await more();
+      await page.getByRole("menuitem", { name: "Borrar" }).click();
       await page.getByRole("button", { name: "Borrar", exact: true }).click();
       await expect.poll(async () => (await commentsOf(page, "scripts", id)).length, { message: issue }).toBe(0);
     } finally {

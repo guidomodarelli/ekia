@@ -120,7 +120,7 @@ export function ScriptChat({
         askAgain: (provider) => changed(api.call(route.retry.$post({ param, json: { provider } }))),
         refresh: () => void conversation.refetch(),
       }}
-      className="xl:mr-[22.5rem]"
+      className="xl:mr-[calc(var(--summary-width)+var(--summary-gap))]"
     />
   );
 }

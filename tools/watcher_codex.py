@@ -6,6 +6,14 @@ import re
 import shutil
 import subprocess
 
+MODEL = "gpt-6.3-astra"
+EFFORT = "medium"
+MODEL_ENV = "RELOOP_CODEX_MODEL"
+EFFORT_ENV = "RELOOP_CODEX_EFFORT"
+TOOL_ENV = {MODEL_ENV: MODEL, EFFORT_ENV: EFFORT}
+TURN_ERROR = (f"Codex no pudo completar el pedido con {MODEL}. Revisá la versión de Codex CLI "
+              "y que tu cuenta de ChatGPT tenga acceso al modelo.")
+
 
 def executable(env=None):
     """Usar las mismas rutas para detectar el CLI y para trabajar (también en launchd)."""
@@ -21,6 +29,7 @@ def environment(base, workspace=None):
     env = {key: value for key, value in base.items() if key not in ("OPENAI_API_KEY", "CODEX_API_KEY", "RELOOP_FARO_WORKSPACE")}
     env["RELOOP_FARO_TASK"] = "1"
     if workspace:
+        env.update(TOOL_ENV)
         env["RELOOP_FARO_WORKSPACE"] = os.path.realpath(workspace)
     return env
 
@@ -57,7 +66,8 @@ def command(binary, kit, workspace, folders):
             files[os.path.realpath(directory)] = "read"
     filesystem = ",".join(f'{json.dumps(key, ensure_ascii=False)}="{value}"' for key, value in files.items())
     args = [binary, "-a", "never", "exec", "--json", "--ephemeral", "--skip-git-repo-check",
-            "--ignore-user-config", "--no-subagents", "--web-search", "disabled", "--disable", "apps", "--disable", "plugins",
+            "--ignore-user-config", "--model", MODEL, "--effort", EFFORT,
+            "--no-subagents", "--web-search", "disabled", "--disable", "apps", "--disable", "plugins",
             "-c", 'forced_login_method="chatgpt"', "--enable", "network_proxy", "-c", 'default_permissions="faro"',
             "-c", "permissions.faro.filesystem={" + filesystem + "}",
             "-c", 'permissions.faro.network={enabled=true,allow_upstream_proxy=false,domains={"127.0.0.1"="allow","localhost"="allow"}}']
@@ -72,12 +82,21 @@ class Turn:
     def __init__(self):
         self.text = ""
         self.failure = ""
+        self.model_mismatch = False
 
     def read(self, event):
         if not isinstance(event, dict):
             return None
+        # El CLI puede omitir el modelo. Solo sus metadatos permiten detectar un cambio.
         kind = event.get("type")
         item = event.get("item")
+        reports = [event.get("model")]
+        if isinstance(item, dict) and item.get("type") == "agent_message":
+            reports.append(item.get("model"))
+        if self.model_mismatch or any(isinstance(model, str) and model and model != MODEL for model in reports):
+            self.model_mismatch = True
+            return {"type": "result", "is_error": True,
+                    "result": f"Codex informó otro modelo. Frené el pedido. Revisá el acceso a {MODEL} en ChatGPT."}
         if kind == "item.completed" and isinstance(item, dict) and item.get("type") == "agent_message":
             text = item.get("text")
             if isinstance(text, str) and text.strip():
@@ -92,5 +111,5 @@ class Turn:
         if kind in ("turn.failed", "turn.completed"):
             ok = kind == "turn.completed" and bool(self.text)
             return {"type": "result", "is_error": not ok,
-                    "result": self.text if ok else "Codex no completó el pedido. Revisá la sesión de ChatGPT y volvé a probar."}
+                    "result": self.text if ok else TURN_ERROR}
         return None
