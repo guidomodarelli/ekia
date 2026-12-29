@@ -32,3 +32,23 @@ it("refreshes untouched fields without replacing a local edit or saving stale te
   rerender(notes("Última", "Cierre"));
   expect(note.value).toBe("Cierre");
 });
+
+it("keeps the draft if Tab follows Enter before the save fails", async () => {
+  const user = userEvent.setup();
+  let fail!: () => void;
+  const pending = new Promise<void>((_, reject) => {
+    fail = () => reject(new Error("Sin conexión"));
+  });
+  const notes = (name: string) => <VersionNotes number={3} mark={{ name }} onChange={() => pending} />;
+  const { rerender } = render(notes("Viejo"));
+  await user.click(screen.getByRole("button", { name: "Nombre y notas de la V3" }));
+  const name = screen.getByRole<HTMLInputElement>("textbox", { name: "Nombre" });
+  await user.clear(name);
+  await user.type(name, "Texto pendiente{Enter}");
+  rerender(notes("Texto pendiente"));
+  await user.tab();
+  fail();
+  await pending.catch(() => undefined);
+  rerender(notes("Viejo"));
+  expect(name.value).toBe("Texto pendiente");
+});
