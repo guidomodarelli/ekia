@@ -249,8 +249,9 @@ export function OutcomeDialog({ vid, close }: { vid: string; close: () => void }
           </div>
         ) : (
           <>
-            <OutcomeView results={query.data} current={current} />
-            <ReferenceSection vid={vid} revision={current.revision} values={current.values} />
+            <OutcomeView results={query.data} current={current}>
+              <ReferenceSection vid={vid} revision={current.revision} values={current.values} />
+            </OutcomeView>
             {gathering}
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={startMeasuring}>
