@@ -68,7 +68,7 @@ python/bin/python tools/auto_edit.py finish "primera.work/draft.json" --check
 python/bin/python tools/auto_edit.py finish "primera.work/draft.json"
 ```
 
-Con `--check` ves qué se muestra en cada frase y qué falta, sin exportar ni preparar el modelo.
+Con `--check` ves qué se muestra en cada frase, qué falta y si cada [pantalla se lee en el celular](screens.md#que-se-lea-en-el-celular), sin exportar ni preparar el modelo.
 
 Abrí `draft.json` y modificá solamente lo que te interese.
 

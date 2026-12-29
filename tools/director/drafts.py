@@ -12,6 +12,7 @@ from editorial.review_copies import MODES_FIELD, review_modes
 from update import sha256_of
 from .animations import reserve_animations
 from .assembly import check_music
+from .composition import fit, reading_notices, settle
 from .concepts import CASES, SCENES, resolve, scene_notices, screen_catalog, source_notices, with_scenes
 from .direction import direct
 from .library import ASSETS, INDEX, index_assets, load_assets
@@ -260,13 +261,17 @@ def read_draft(workspace, path):
         raise ValueError(f"Los datos de {SESSION} están incompletos. Recuperá la carpeta de trabajo.") from error
     # The draft keeps what the person wrote. The times and the pictures come out of it, never the other way round.
     catalog = {item["id"]: item for item in context["catalog"]}
-    resolved = resolve(cases, scenes, words, ff.duration(draft.video), catalog)
+    duration = ff.duration(draft.video)
+    resolved = resolve(cases, scenes, words, duration, catalog)
+    settle(resolved, direction["inserts"], words, duration)
     if isinstance(direction["inserts"], list):
         direction["inserts"] = with_scenes(direction["inserts"], resolved)
     direction.update({CASES: cases, SCENES: resolved})
     context["catalog"] = [*context["catalog"], *screen_catalog(resolved)]
-    context["warnings"].extend([*scene_notices(resolved, catalog), *source_notices(resolved, cases)])
+    context["warnings"].extend([*scene_notices(resolved, catalog), *source_notices(resolved, cases),
+                                *reading_notices(resolved, context["engine"])])
     _validate_draft(draft)
+    fit(draft)
     audience = context["preferences"].get("audience", {})
     roles = {}
     if original == captions and audience == session.get("audience"):

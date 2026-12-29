@@ -27,6 +27,7 @@ AVATAR = 88
 PAPER, BUBBLE, OWN_BUBBLE, MARK = "#FFFFFF", "#EEF1F5", "#DDF5E8", "#FFD54A"
 AVATARS = ("#5B4BDB", "#A23B00", "#0B6E8A", "#8A1C5B", "#2F6B1F")
 ENTER, HIGHLIGHT, RISE = 0.24, 0.16, 28
+NAMED = 0.35   # the light left on a value once the voice names the next one, so a single one leads the eye
 
 
 def _option(value, allowed, label):
@@ -163,19 +164,27 @@ def _layout(screen, size):
     return sheet
 
 
-def compose(screen):
-    """The biggest letters that fit whole. @raises ValueError when not even the smallest ones do."""
+def sheets(screen):
+    """Each size of letters whose texts fit whole, from the biggest one. @raises ValueError when none does."""
     strange = sorted({letter for text, _ in _texts(screen) for letter in text if not drawable(letter)})
     if strange:
         raise ValueError(f"la tipografía no tiene {' '.join(strange)}. Sacalo o escribilo con palabras.")
+    fits = False
     for size in BODY_SIZES:
         try:
             sheet = _layout(screen, size)
         except TooBig:
             continue
         if sheet.height + 2 * RISE <= MAX_HEIGHT:
-            return sheet
-    raise ValueError("el texto no entra completo a un tamaño que se lea en el celular. Acortalo o repartilo en dos escenas.")
+            fits = True
+            yield size, sheet
+    if not fits:
+        raise ValueError("el texto no entra completo a un tamaño que se lea en el celular. Acortalo o repartilo en dos escenas.")
+
+
+def compose(screen):
+    """The screen with the letters chosen for its place in the frame, or the biggest ones before it has a place."""
+    return next(sheet for size, sheet in sheets(screen) if size == screen.get("size", size))
 
 
 def _scaled(box):
@@ -225,12 +234,20 @@ def _eased(elapsed, duration):
     return round(1 - (1 - progress) ** 3, 3)
 
 
+def _light(at, moments, time):
+    """Full while the voice is on the value and soft from the next one on."""
+    following = next((moment for moment in moments if moment > at), None)
+    left = 0 if following is None else _eased(time - following, HIGHLIGHT)
+    return round(_eased(time - at, HIGHLIGHT) * (1 - (1 - NAMED) * left), 3)
+
+
 def frames(screen, shows, files, start, first, count, fps):
-    """One picture per frame: it rises into place and lights each value when the voice names it."""
+    """One picture per frame: it rises into place and lights each value while the voice names it."""
     drawn, stills = {}, {}
+    moments = sorted(value["at"] for value in shows)
     for index in range(first, first + count):
         time = index / fps
-        lit = tuple((value["field"], _eased(time - value["at"], HIGHLIGHT)) for value in shows)
+        lit = tuple((value["field"], _light(value["at"], moments, time)) for value in shows)
         entered = _eased(time - start + 1 / fps, ENTER)
         if (lit, entered) not in drawn:
             if lit not in stills:

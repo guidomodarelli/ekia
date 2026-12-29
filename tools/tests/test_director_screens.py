@@ -149,8 +149,12 @@ def test_each_value_lights_up_when_the_voice_names_it():
     moments = [value["at"] for value in scene["shows"]]
     before = [lit[round((moment - scene["start"]) * FPS) - 1] for moment in moments]
     after = [lit[min(count - 1, round((moment + HIGHLIGHT - scene["start"]) * FPS) + 1)] for moment in moments]
-    assert before[0] == 0 and all(then > earlier for earlier, then in zip(before, after)), diagnostic(
+    assert before[0] == 0 and all(after), diagnostic(
         "Un dato no se resalta cuando se lo nombra.", "La mirada iría a otro lado.", FIX)
+    alone = [int((np.abs(np.asarray(draw(scene["screen"], {}, {value["field"]: 1}), int) - mark).max(axis=2) < 3).sum())
+             for value in scene["shows"]]
+    assert after == alone, diagnostic(
+        "Dos datos quedan resaltados con la misma fuerza.", "La mirada no sabría cuál se nombra.", FIX)
 
 
 def test_the_screen_enters_whole():
