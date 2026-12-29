@@ -14,6 +14,7 @@ const phrase = "¿Cuánto tiempo perdés buscando el archivo que te mandaron aye
 const session = recordingView(
   newScript(
     {
+      estado: "por grabar",
       titulo: "Encontrá el archivo",
       ganchos: [{ dice: phrase, tomas: [{ plano: "medio", accion: "Mostrá el teléfono" }] }],
       partes: [{ texto: "Primero, abrí la carpeta.", pantalla: "Ubicación de la carpeta" }],

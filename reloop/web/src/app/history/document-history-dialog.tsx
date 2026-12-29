@@ -130,6 +130,9 @@ export function DocumentHistoryDialog({
   function change(next: boolean): void {
     // what is written while a version is being saved would be replaced by it
     if (!next && applying) return;
+    // Escape unmounts the editor before its normal blur can save the last edit.
+    const field = document.activeElement;
+    if (!next && field instanceof HTMLElement && field.hasAttribute("data-version-mark")) field.blur();
     onOpenChange(next);
     if (next) return;
     setTimeout(() => {
@@ -378,7 +381,9 @@ function HistoryBody({
                   onChange={(change) => changeMark.mutate({ number: Number(pair.to), change })}
                 />
               )}
-              {pair.from === pair.to ? null : <VersionFiguresTable target={target} version={data.version} {...pair} />}
+              {target.kind === "scenes" || pair.from === pair.to ? null : (
+                <VersionFiguresTable target={target} version={data.version} {...pair} />
+              )}
               <Comparison
                 key={`${pair.from}-${pair.to}`}
                 target={target}

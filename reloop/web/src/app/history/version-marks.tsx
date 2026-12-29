@@ -116,6 +116,7 @@ export function VersionNotes({
           Nombre
           <TextInput
             value={name}
+            data-version-mark=""
             maxLength={MAX_VERSION_NAME}
             placeholder="Por ejemplo, «La del ejemplo corto»"
             onChange={(event) => setName(event.target.value)}
@@ -129,6 +130,7 @@ export function VersionNotes({
           Notas
           <AutoGrowTextarea
             value={note}
+            data-version-mark=""
             maxLength={MAX_VERSION_NOTE}
             className="min-h-16"
             onChange={(event) => setNote(event.target.value)}

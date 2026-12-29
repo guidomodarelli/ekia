@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { ApiProvider } from "../../web/src/app/api/api-context.tsx";
 import { ClaudeAttentiveProvider } from "../../web/src/app/components/claude-attentive-dock.tsx";
 import { createApiClient } from "../../web/src/app/api/api-client.ts";
+import { keys } from "../../web/src/app/routes/production/data.ts";
 import { OutcomeDialog } from "../../web/src/app/components/outcomes/outcome-dialog.tsx";
 import { ConfirmProvider } from "../../web/src/ui/confirm-dialog.tsx";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
@@ -43,6 +44,7 @@ const job = (state: string, extra: object = {}) => ({
 
 let server: FakeReloop;
 let routes: FakeRoutes;
+let cache: QueryClient;
 beforeEach(async () => {
   routes = {
     ["GET " + path]: ok({ history: [], comparable: [] }),
@@ -63,10 +65,11 @@ function reading(state: string, extra: object = {}) {
 }
 async function openResults() {
   const client = createApiClient({ baseUrl: server.baseUrl });
+  cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const rootRoute = createRootRoute({ component: () => <OutcomeDialog vid={VID} close={() => {}} /> });
   const router = createRouter({ routeTree: rootRoute, history: createMemoryHistory() });
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={cache}>
       <ApiProvider client={client}>
         <ClaudeAttentiveProvider>
           <ConfirmProvider>
@@ -331,13 +334,118 @@ it("a capture already confirmed keeps its day when it is sent again", async () =
   routes["GET " + path] = ok({ history: [measured({}, { captures: [CAPTURE] })], comparable: [] });
   routes["PUT " + path] = (request) => ok({ ...measured({}), ...(request.json as object), revision: 1 });
   const dialog = await openResults();
+  const cuts = ["scripts", "cuts", "20261229-100000"];
+  cache.setQueryData(cuts, []);
   expect(await dialog.findByText(/Ya habías cargado esta captura/)).toBeTruthy();
   await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
   await dialog.findByText(/Resultados guardados/);
+  // the script says there whether what was expected came before the numbers
+  expect(cache.getQueryState(cuts)?.isInvalidated).toBe(true);
   expect(sentResult(), `ERROR: la misma captura quedó con otra fecha. ${guide}`).toMatchObject({
     corrects: 1,
     values: { capturedAt: "2026-12-04", views: 900 },
   });
+});
+
+it("a capture sent again completes its own measurement, not a later one", async () => {
+  reading("completed", { metrics: { views: 900 } });
+  const later = { ...measured({ capturedAt: "2026-12-20", likes: 77 }), revision: 2 };
+  const own = measured({ saves: 5 }, { captures: [CAPTURE] });
+  routes["GET " + path] = ok({ history: [later, own], comparable: [] });
+  routes["PUT " + path] = (request) => ok({ ...measured({}), ...(request.json as object), revision: 3 });
+  const dialog = await openResults();
+  await dialog.findByText(/Ya habías cargado esta captura/);
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await dialog.findByText(/Resultados guardados/);
+  const { values } = sentResult();
+  expect([values.capturedAt, values.saves, values.likes], `ERROR: mezcló dos mediciones. ${guide}`).toEqual([
+    "2026-12-04",
+    5,
+    undefined,
+  ]);
+});
+
+async function editExperiment() {
+  const later = { ...measured({ capturedAt: "2026-12-10", views: 1500 }), revision: 2 };
+  routes["GET " + path] = ok({ history: [later, measured({})], comparable: [] });
+  routes[`GET /api/evaluations/${VID}`] = ok({
+    evaluation: {
+      revision: 2,
+      source: {},
+      comparable: 5,
+      otherCuts: [],
+      findings: [
+        {
+          topic: "opening",
+          result: "unfavorable",
+          observation: "A los 3 s quedaba el 40 %.",
+          conclusion: "El inicio perdió más gente.",
+          explanations: ["la primera imagen"],
+          experiment: { variable: "Solo la apertura.", control: "El resto.", signal: "Retención a los 3 s." },
+          before: null,
+        },
+      ],
+    },
+    experiments: [],
+  });
+  const dialog = await openResults();
+  await userEvent.click(await dialog.findByRole("button", { name: "Anotar esta prueba" }));
+  const box = dialog.getByDisplayValue("Solo la apertura.");
+  await userEvent.type(box, " Y nada más.");
+  return dialog;
+}
+
+const lostExperiment =
+  "ERROR: se perdió el borrador de la prueba. POR QUÉ: cambiar de medición no descarta lo escrito. " +
+  "CÓMO: revisá el montaje de EvaluationSection en outcome-dialog.tsx.";
+
+it.each(["Cargar otra medición", "Corregir la última", "Confirmar captura"])(
+  "conserva el borrador al cancelar «%s»",
+  async (action) => {
+    const dialog = await editExperiment();
+    if (action === "Confirmar captura") {
+      reading("completed", { metrics: { views: 1800 } });
+      await cache.invalidateQueries({ queryKey: keys.jobs });
+      await dialog.findByText(/Esto leyó Claude/);
+    } else {
+      await userEvent.click(dialog.getByRole("button", { name: action }));
+    }
+    expect(dialog.queryByRole("button", { name: "Guardar prueba" }), `${lostExperiment}`).toBeNull();
+    await userEvent.click(await dialog.findByRole("button", { name: "Cancelar" }));
+    await dialog.findByRole("button", { name: "Cargar otra medición" });
+    expect(dialog.queryByDisplayValue("Solo la apertura. Y nada más."), `${lostExperiment}`).toBeTruthy();
+    expect(
+      server.requests.filter(({ method }) => method !== "GET"),
+      `${lostExperiment}`,
+    ).toEqual([]);
+  },
+);
+
+it("guarda una medición sin perder ni enviar el borrador de la prueba", async () => {
+  const dialog = await editExperiment();
+  const next = measured({ views: 1700 }, { revision: 3 });
+  routes["PUT " + path] = () => {
+    routes["GET " + path] = ok({ history: [next, measured({})], comparable: [] });
+    return ok(next);
+  };
+  await userEvent.click(dialog.getByRole("button", { name: "Corregir la última" }));
+  const views = dialog.getByLabelText("Reproducciones");
+  await userEvent.clear(views);
+  await userEvent.type(views, "1700");
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await dialog.findByText(/Resultados guardados/);
+  expect(dialog.queryByDisplayValue("Solo la apertura. Y nada más."), `${lostExperiment}`).toBeTruthy();
+  expect(
+    server.requests.filter(({ method }) => method === "POST"),
+    `${lostExperiment}`,
+  ).toEqual([]);
+});
+
+it("what is being written about a test is still there after looking at an earlier measurement", async () => {
+  const dialog = await editExperiment();
+  await userEvent.selectOptions(dialog.getByLabelText("Historial"), "1");
+  await userEvent.selectOptions(dialog.getByLabelText("Historial"), "2");
+  expect(dialog.queryByDisplayValue("Solo la apertura. Y nada más."), `ERROR: se perdió. ${guide}`).toBeTruthy();
 });
 
 it("the comparison goes away with an earlier measurement in sight: it has the numbers of the last one", async () => {
@@ -351,6 +459,27 @@ it("the comparison goes away with an earlier measurement in sight: it has the nu
   expect(await dialog.findByRole("heading", { name: "Contra tus propios videos" })).toBeTruthy();
 });
 
+it("does not save what an empty percentage would be a part of", async () => {
+  routes["GET " + path] = ok({
+    history: [measured({ views: 9, conversion: 2, bases: { conversion: "clicks" } })],
+    comparable: [],
+  });
+  routes["PUT " + path] = (request) =>
+    ok({ ...(request.json as object), revision: 2, savedAt: "2026-12-29T11:00:00.000Z" });
+  const dialog = await openResults();
+  expect(
+    await dialog.findByText("Conversión (%): como se anotó, sin comprobar de dónde vino."),
+    `ERROR: un porcentaje parece atribuido a este video. ${guide}`,
+  ).toBeTruthy();
+  await userEvent.click(dialog.getByRole("button", { name: "Corregir la última" }));
+  await userEvent.clear(await dialog.findByLabelText("Conversión (%)"));
+  await userEvent.click(dialog.getByRole("button", { name: "Guardar resultados" }));
+  await waitFor(() => expect(server.requests.some(({ method }) => method === "PUT")).toBe(true));
+  const { values } = server.requests.find(({ method }) => method === "PUT")!.json as { values: object };
+  expect(values, `ERROR: quedó la base de un número que no está. ${guide}`).not.toHaveProperty("bases");
+  expect(values).not.toHaveProperty("conversion");
+});
+
 it("tells a corrected measurement and a percentage without its base", async () => {
   const later = { ...measured({ capturedAt: "2026-12-03", ctr: 2 }), revision: 2, corrects: 1 };
   routes["GET " + path] = ok({ history: [later, measured({})], comparable: [] });
@@ -360,6 +489,76 @@ it("tells a corrected measurement and a percentage without its base", async () =
     .map((option) => option.textContent!.includes("corregida después"));
   expect(labels, `ERROR: una corrección parece otra medición. ${guide}`).toEqual([false, true]);
   expect(dialog.getByText("2 sin base indicada")).toBeTruthy();
+});
+
+function answerWithMoments(cutSince: string | null) {
+  const phrase = {
+    place: "G",
+    text: "¿Cuál es la última?",
+    planned: { start: 0, end: 2 },
+    heard: { start: 1, end: 3, whole: true, rough: false },
+    risks: [],
+  };
+  const forecast = { id: "f2", at: "2026-12-22T09:00:00.000Z", retrospective: false, hypothesis: "Siguen." };
+  routes[`GET /api/forecasts/${VID}/moments`] = ok({
+    forecast: { ...forecast, script: "20261229-100000", opening: 1 },
+    moments: [phrase],
+    transcript: "done",
+    replaced: false,
+    cutSince,
+    seconds: 4,
+  });
+}
+
+it("does not take a corrected measurement for one of the file that came later", async () => {
+  answerWithMoments("2026-12-22T09:00:00.000Z");
+  const values = { retentionBySecond: [90, 80, 70, 60] };
+  const first = { revision: 1, savedAt: "2026-12-21T09:00:00.000Z", values };
+  const later = { revision: 2, savedAt: "2026-12-23T09:00:00.000Z", values: { ...values, views: 9 }, corrects: 1 };
+  routes["GET " + path] = ok({ history: [later, first], comparable: [] });
+  const dialog = await openResults();
+  await userEvent.click(await dialog.findByRole("button", { name: "Frase por frase" }));
+  expect(
+    await dialog.findByText(/El archivo cambió después de leer estos números/),
+    `ERROR: al corregir una medición, su curva pasó al corte nuevo. ${guide}`,
+  ).toBeTruthy();
+});
+
+it("keeps out a measurement read before the file that is there now, whenever it was saved", async () => {
+  answerWithMoments("2026-12-22T15:00:00.000Z");
+  const values = { retentionBySecond: [90, 80, 70, 60], capturedAt: "2026-12-04" };
+  routes["GET " + path] = ok({
+    history: [{ revision: 1, savedAt: "2026-12-23T15:00:00.000Z", values }],
+    comparable: [],
+  });
+  const dialog = await openResults();
+  await userEvent.click(await dialog.findByRole("button", { name: "Frase por frase" }));
+  expect(
+    await dialog.findByText(/El archivo cambió después de leer estos números/),
+    `ERROR: se mostró la curva de otro corte. ${guide}`,
+  ).toBeTruthy();
+});
+
+const measuredAs = (revision: number, retentionBySecond: number[]) => ({
+  revision,
+  savedAt: `2026-12-2${revision}T15:00:00.000Z`,
+  values: { retentionBySecond, capturedAt: `2026-12-2${revision}` },
+});
+
+it("shows phrase by phrase the curve of the measurement that was chosen", async () => {
+  answerWithMoments(null);
+  routes["GET " + path] = ok({
+    history: [measuredAs(2, [90, 80, 70, 60]), measuredAs(1, [90, 50, 40, 30])],
+    comparable: [],
+  });
+  const dialog = await openResults();
+  await userEvent.click(await dialog.findByRole("button", { name: "Frase por frase" }));
+  await dialog.findByText(/Bajó 20 puntos: de 90 %/);
+  await userEvent.selectOptions(dialog.getByLabelText("Historial"), "1");
+  expect(
+    await dialog.findByText(/Bajó 50 puntos: de 90 %/),
+    `ERROR: la curva es de otra medición. ${guide}`,
+  ).toBeTruthy();
 });
 
 describe("the origin of what happens outside the network", () => {

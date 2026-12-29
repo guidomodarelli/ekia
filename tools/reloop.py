@@ -19,6 +19,8 @@
       Con --script-id, la carpeta de trabajo recuerda qué guion originó esta versión para evaluar su apertura.
       Con --pauses (la carpeta del proyecto o los .pauses.json que deja cut.py), Reloop muestra cada pausa entre
       palabras para que la persona marque cuáles están bien (sección «Pausas» del video, también en el celu).
+      Con --scenes (el draft.json del que salió el video, sea el corte o el final), Reloop muestra qué se ve en cada
+      frase, con una vista previa por escena (sección «Escenas» del video).
       Skills: reel, intro-podcast, podcast, carrusel-podcast, ugly-ads, ecommerce, escala, historias, otro,
       y las que la persona creó y sumó a Reloop (reloop.py skills).
   python reloop.py forecast <id> --script-id ID --hypothesis "…" [--opening N] [--risk "…"] [--quote "…"] [--seen yes|no]
@@ -27,6 +29,9 @@
   python reloop.py reference <id>
       Compara la última medición de un video con la mediana de los propios que se pueden comparar (misma red, cuenta,
       distribución, propósito y formato, medidos con parecidos días publicados), en JSON. Con menos de 5 dice qué falta.
+  python reloop.py evaluate <id> [--topic opening|development|reach|sales] [--variable "…"] [--control "…"] [--signal "…"]
+      Qué enseña un video medido, en JSON: lo medido, hasta dónde alcanza, qué otra cosa puede ser y la próxima prueba.
+      Con --topic anota esa prueba.
   python reloop.py pauses list <id> [--json]
   python reloop.py pauses mark <id> <id_pausa> ok|keep|shorten --author claude [--needs-review] [--note "…"]
   python reloop.py pauses sync [<id> ...]
@@ -34,6 +39,11 @@
       estado (⚠ las que esperan a la persona), «mark» deja una marca (Claude nunca pisa la de la persona) y «sync»
       escribe en cada <crudo>.pause_marks.json lo que se marcó en Reloop (sin id, de todos los videos), para que
       cut.py lo use al volver a cortar. list, mark y feedback sincronizan solos.
+  python reloop.py scenes pull <id> <draft.json>
+  python reloop.py scenes propose <id> <draft.json>
+      «pull» deja en el borrador lo que se decidió en Reloop, actualiza los tiempos con su voz y dibuja solo las vistas
+      previas que faltan o quedaron viejas. Guarda al lado una copia de lo que el borrador decía. «propose» manda las
+      escenas del borrador como propuesta: la persona elige en Reloop qué suma.
   python reloop.py wait [redo] [approved]
       Se queda mirando Reloop y termina apenas un video pasa a ese estado (por defecto redo, «Hacer de nuevo»): dice cuál.
       Estados: review (Revisar), redo (Hacer de nuevo), approved (Aprobado), rejected (Rechazado).
@@ -622,7 +632,14 @@ def transcript_for(video, transcript, dur):
             return json.load(f)
 
 
-def upload(video, title, folder_name, status, fps, skill, transcript, code="", pauses_paths=(), script_id=None):
+def _draft_workspace():
+    folder = work_folder()
+    if not folder:
+        sys.exit("Para usar las escenas de un borrador registrá la carpeta de trabajo. Reinstalá el kit desde ella.")
+    return Path(folder)
+
+
+def upload(video, title, folder_name, status, fps, skill, transcript, code="", pauses_paths=(), script_id=None, scenes_draft=None):
     title = video_title(title)
     if not os.path.exists(video):
         sys.exit(f"No encuentro el video «{video}»")
@@ -668,6 +685,13 @@ def upload(video, title, folder_name, status, fps, skill, transcript, code="", p
             pauses_upload = pauses.build_upload(video, list(pauses_paths))
         except pauses.PausesError as error:
             sys.exit(f"✗ No subí nada: {error}")
+    scenes_upload = None
+    if scenes_draft:
+        import scene_board
+        try:
+            scenes_upload = scene_board.build_upload(_draft_workspace(), video, scenes_draft)
+        except scene_board.SceneBoardError as error:
+            sys.exit(f"✗ No subí nada: {error}")
     with tempfile.TemporaryDirectory() as td:   # thumbnail: a frame from the first second
         jpg = os.path.join(td, "t.jpg")
         subprocess.run([ff.ffmpeg(), "-v", "error", "-y", "-ss", "0.6", "-i", video, "-frames:v", "1", "-vf", "scale=480:-2", jpg], check=True)
@@ -695,6 +719,8 @@ def upload(video, title, folder_name, status, fps, skill, transcript, code="", p
             request("PATCH", f"/api/meta/{vid}", changes)
         if pauses_upload:
             request("PUT", f"/api/pauses/{vid}", pauses_upload)
+        if scenes_upload:
+            board = request("PUT", f"/api/scenes/{vid}", scenes_upload.body)
     except BaseException:
         try:   # if it broke halfway, remove it from Reloop: retrying leaves no duplicate
             request("POST", "/api/videos/bulk", {"vids": [vid], "action": "delete"})
@@ -710,6 +736,12 @@ def upload(video, title, folder_name, status, fps, skill, transcript, code="", p
                   file=sys.stderr)
     if pauses_upload:
         answer["pauses"] = sum(len(source["pauses"]) for source in pauses_upload["sources"])
+    if scenes_upload:
+        answer["scenes"] = len(board["views"])
+        try:   # the video is already there: a picture that fails is drawn again with «scenes pull»
+            answer["previews"] = _tell_previews(scene_board.draw_missing(request, vid, scenes_upload.draft, board))
+        except (OSError, RuntimeError, ValueError) as error:
+            print(f"El video {vid} ya se subió con sus escenas. No pude dibujar las vistas previas. {error}", file=sys.stderr)
     print(json.dumps(answer, ensure_ascii=False))
 
 
@@ -744,6 +776,27 @@ def reference(link):
     if not answer:
         sys.exit("Ese video todavía no tiene números: cargalos en «Resultados»")
     print(json.dumps(answer, ensure_ascii=False, indent=2))
+
+
+def evaluate(link, topic=None, **changes):
+    """Show what a measured video teaches, or keep the next test. What is not written comes from the one it proposes."""
+    ensure_running()
+    path = f"/api/evaluations/{video_id_of(link)}"
+    answer = request("GET", path)
+    evaluation = answer["evaluation"]
+    if not evaluation:
+        sys.exit("Ese video todavía no tiene números: cargalos en «Resultados»")
+    changes = {name: text for name, text in changes.items() if text}
+    if not topic:
+        if changes:
+            sys.exit("Indicá de qué conclusión sale la prueba: --topic opening, development, reach o sales")
+        print(json.dumps(answer, ensure_ascii=False, indent=2))
+        return
+    finding = next((one for one in evaluation["findings"] if one["topic"] == topic), None)
+    if not finding:
+        sys.exit("Este video no tiene esa conclusión: «sales» es solo para los guiones hechos para vender")
+    body = {**finding["experiment"], **changes, "topic": topic, "revision": evaluation["revision"]}
+    print(json.dumps(request("POST", path, body), ensure_ascii=False, indent=2))
 
 
 def wait_for_status(statuses, from_now=True, interval=10):
@@ -972,6 +1025,30 @@ def pauses_cmd(options):
         sys.exit(f"✗ {answer}")
 
 
+def _tell_previews(drawn):
+    """How many previews were drawn. What has none goes to the person, apart from the JSON."""
+    for link, reason in drawn.skipped.items():
+        print(f"«{link}» queda sin vista previa: {reason}.", file=sys.stderr)
+    return len(drawn.links)
+
+
+def scenes_cmd(options):
+    """`scenes pull | propose`: what each phrase shows, between Reloop and the draft that is exported."""
+    import scene_board
+    ensure_running()
+    vid, workspace = video_id_of(options.video), _draft_workspace()
+    try:
+        if options.action == "propose":
+            candidate = scene_board.propose(request, workspace, vid, options.draft)
+            print(json.dumps({"vid": vid, "candidate": candidate["id"], "link": f"{BASE}/v/{vid}"}, ensure_ascii=False))
+            return
+        board, drawn, copy = scene_board.pull(request, workspace, vid, options.draft)
+    except scene_board.SceneBoardError as error:
+        sys.exit(f"✗ {error}")
+    print(json.dumps({"vid": vid, "scenes": len(board["views"]), "previews": _tell_previews(drawn), "drawn": drawn.links,
+                      "before": str(copy) if copy else None}, ensure_ascii=False))
+
+
 def show_trash():
     ensure_running()
     trash = request("GET", "/api/trash")
@@ -1041,6 +1118,15 @@ def build_parser():
     upload_parser.add_argument("--code", default="", help="el código de su lugar en el tablero de Variantes de video")
     upload_parser.add_argument("--pauses", nargs="+", default=[], metavar="RUTA",
                                help="la carpeta del proyecto o los .pauses.json de cut.py: Reloop muestra cada pausa para marcarla")
+    upload_parser.add_argument("--scenes", metavar="BORRADOR",
+                               help="el draft.json del que salió el video: Reloop muestra qué se ve en cada frase")
+    evaluate_parser = commands.add_parser("evaluate", allow_abbrev=False,
+                                          help="qué enseña un video medido y qué probar después (con --topic, anota la prueba)")
+    evaluate_parser.add_argument("video", help="id o link del video")
+    evaluate_parser.add_argument("--topic", choices=("opening", "development", "reach", "sales"), help="de qué conclusión sale la prueba que anotás")
+    evaluate_parser.add_argument("--variable", metavar="TEXTO", help="lo único que cambia (si falta, lo que propone Reloop)")
+    evaluate_parser.add_argument("--control", metavar="TEXTO", help="lo que queda igual")
+    evaluate_parser.add_argument("--signal", metavar="TEXTO", help="qué número se mira")
     reference_parser = commands.add_parser("reference", allow_abbrev=False,
                                            help="compara un video medido con la mediana de los propios comparables")
     reference_parser.add_argument("video", help="id o link del video")
@@ -1065,6 +1151,13 @@ def build_parser():
     resolve_parser = commands.add_parser("resolve", help="marca un comentario como resuelto")
     resolve_parser.add_argument("video")
     resolve_parser.add_argument("comment_id")
+    scenes_parser = commands.add_parser("scenes", help="qué muestra cada frase, entre Reloop y el borrador: pull, propose")
+    scenes_actions = scenes_parser.add_subparsers(dest="action", required=True, metavar="ACCIÓN")
+    for name, told in (("pull", "trae al borrador lo que se decidió en Reloop y dibuja las vistas previas que faltan"),
+                       ("propose", "manda las escenas del borrador como propuesta")):
+        scenes_action = scenes_actions.add_parser(name, help=told)
+        scenes_action.add_argument("video", help="id o link del video")
+        scenes_action.add_argument("draft", metavar="BORRADOR", help="el draft.json de la versión")
     pauses_parser = commands.add_parser("pauses", help="las pausas de un video y sus marcas: list, mark, sync")
     pauses_actions = pauses_parser.add_subparsers(dest="action", required=True, metavar="ACCIÓN")
     pauses_list = pauses_actions.add_parser("list", help="todas las pausas con su estado (⚠ las que esperan a la persona)")
@@ -1122,9 +1215,13 @@ def main(argv):
         stop()
     elif command == "upload":
         upload(options.video, options.title, options.folder, options.status, options.fps, options.skill, options.transcript, options.code,
-               options.pauses, options.script_id)
+               options.pauses, options.script_id, options.scenes)
     elif command == "pauses":
         return pauses_cmd(options)
+    elif command == "scenes":
+        scenes_cmd(options)
+    elif command == "evaluate":
+        evaluate(options.video, options.topic, variable=options.variable, control=options.control, signal=options.signal)
     elif command == "reference":
         reference(options.video)
     elif command == "forecast":

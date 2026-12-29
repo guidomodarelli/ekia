@@ -32,3 +32,15 @@ def safe_bounds(width, height, y_bottom):
     scale_x, scale_y = width / VERTICAL[0], height / VERTICAL[1]
     right = BUTTONS_LEFT if y_bottom > BUTTONS_TOP * scale_y else VERTICAL[0] - SIDE_MARGIN
     return SIDE_MARGIN * scale_x, TOP_MARGIN * scale_y, right * scale_x, CAPTION_TOP * scale_y
+
+
+def in_safe_area(box, width, height):
+    """Whether nothing of the box is under the clock, the buttons or the description of the network."""
+    right, bottom = box["x"] + box["width"], box["y"] + box["height"]
+    left_bound, top_bound, right_bound, bottom_bound = safe_bounds(width, height, bottom)
+    return left_bound <= box["x"] < right <= right_bound and top_bound <= box["y"] < bottom <= bottom_bound
+
+
+def boxes_overlap(first, second):
+    return (first["x"] < second["x"] + second["width"] and second["x"] < first["x"] + first["width"]
+            and first["y"] < second["y"] + second["height"] and second["y"] < first["y"] + first["height"])

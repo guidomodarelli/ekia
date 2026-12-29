@@ -90,6 +90,18 @@ describe.each(Object.entries(BROWSERS))("Opciones en %s", (name, engine) => {
         await dialog.getByRole("button", { name: "Combinar opciones" }).press("Enter");
         const combine = dialog.getByRole("button", { name: "Ver la combinación" });
         expect(await combine.isDisabled(), `${issue}`).toBe(true);
+        const boxes = dialog.getByRole("checkbox");
+        await boxes.first().focus();
+        await page.keyboard.press("Tab");
+        const visible = () =>
+          boxes.nth(1).evaluate((box) => {
+            const rect = box.getBoundingClientRect();
+            return (
+              document.activeElement === box &&
+              box.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+            );
+          });
+        await expect.poll(visible, { timeout: 1800 }).toBe(true);
         await checkAll();
         await dialog.getByText("Cambios elegidos: 2 de la 2").waitFor();
         await next.press("Enter");

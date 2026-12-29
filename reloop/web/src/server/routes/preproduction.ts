@@ -24,8 +24,6 @@ import { signatureOf, confirmRevision, deleteHistory } from "../storage/revision
 import { startIdeaForScript } from "../storage/ideas.ts";
 import { episodeExists } from "../storage/series.ts";
 import {
-  DEFAULT_PACE,
-  PACE_KEY,
   PRE_SCRIPTS,
   PRE_STYLES,
   PRE_TRASH,
@@ -66,6 +64,7 @@ import {
 } from "../storage/script-verdicts.ts";
 import type { KeptVerdict, VerdictRequest } from "../../comun/script-verdicts.ts";
 import type { SignalsRequest } from "../../comun/script-signals.ts";
+import { DEFAULT_PACE, PACE_KEY } from "../storage/speaking-pace.ts";
 import { checkedSignals, deleteSignals, saveSignals } from "../storage/script-signals.ts";
 
 /** Deleted scripts wait this long in the trash. */

@@ -12,7 +12,7 @@ from PIL import Image, ImageOps
 import ff
 from segments import read_raw
 from .geometry import frame_range, safe_bounds
-from .visual import GRAPHIC_SIZE, MAX_ZOOM, graphic_center_y, visual_events
+from .visual import GRAPHIC_SIZE, closest_zoom, graphic_center_y, visual_events
 
 STILL_IMAGES = {".jpg", ".jpeg", ".png", ".webp"}
 MATTE = (16, 16, 16)
@@ -62,7 +62,7 @@ def validate(entries, duration, fps):
         previous_end = end
 
 
-def _viewport(size, events, cfg):
+def viewport(size, events, cfg):
     """Reservar un lienzo que quepa entero incluso en el cuadro con más acercamiento."""
     width, height = size
     left, top, right, bottom = safe_bounds(width, height, height)
@@ -75,7 +75,7 @@ def _viewport(size, events, cfg):
     if any(event["layer"] == "graphic" and event["kind"] != "underline" for event in events):
         center = graphic_center_y(size, cfg)
         bottom = min(bottom, center - GRAPHIC_SIZE / 2)
-    zoom = 1 + MAX_ZOOM * max((event["strength"] for event in events if event["layer"] == "camera"), default=0)
+    zoom = closest_zoom(events)
     x = ceil(width / 2 + (left + GUTTER - width / 2) / zoom)
     y = ceil(height / 2 + (top + GUTTER - height / 2) / zoom)
     right = floor(width / 2 + (right - GUTTER - width / 2) / zoom)
@@ -83,6 +83,10 @@ def _viewport(size, events, cfg):
     if min(right - x, bottom - y) <= 0:
         raise ValueError("No queda lugar para b_roll. Separá hook_y de sub_y o acortá el título.")
     return x, y, (right - x, bottom - y)
+
+
+def during(events, start, end):
+    return [event for event in events if event["start"] < end and start < event["end"]]
 
 
 @dataclass(frozen=True)
@@ -105,11 +109,10 @@ def placements(cfg, report, words, clip_filters):
     for entry in cfg.get("b_roll", []):
         start, end = entry["start"], entry["end"]
         first, stop = frame_range(start, end, report["duration"], report["fps"])
-        segment = [event for event in events if event["start"] < end and start < event["end"]]
-        x, y, viewport = _viewport(size, segment, cfg)
+        x, y, room = viewport(size, during(events, start, end), cfg)
         still = Path(entry["path"]).suffix.lower() in STILL_IMAGES
-        placed.append(Placement(str(entry["path"]), first, stop, x, y, viewport,
-                                "" if still else clip_filters(entry["path"], viewport)))
+        placed.append(Placement(str(entry["path"]), first, stop, x, y, room,
+                                "" if still else clip_filters(entry["path"], room)))
     return placed
 
 
