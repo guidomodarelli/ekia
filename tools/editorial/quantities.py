@@ -28,12 +28,13 @@ SPELLED = (rf"(?:(?:{_BELOW_THOUSAND}\s+)?mil(?:\s+{_BELOW_THOUSAND})?|{_BELOW_T
            rf"(?:\s+y\s+medio|\s+(?:{_BELOW_THOUSAND}\s+)?mil(?:\s+{_BELOW_THOUSAND})?)?)?\b")
 # «Mil gracias» counts nothing. A year or the number of a document is a name.
 IDIOM = re.compile(r"\s+(?:de\s+)?(?:amores|gracias|veces|cosas|formas|maneras|disculpas|perdones|historias|vueltas|excusas)\b")
+PRAISE = re.compile(r"\bsos\s+$")
 LARGE = 1_000
 YEARS = range(1900, 2100)
 NAMED = re.compile(r"(?:n°|nº|\b(?:numero|codigo(?:\s+postal)?|expediente|articulo|ley|decreto|modelo|ruta|interno|dni|cuit|factura|"
-                   r"turno|multa|telefono|tel|cp|sos))\s*(?:n°|nº|numero|es)?\s*[:.]?\s*(?:un\s*)?$")
+                   r"turno|multa|telefono|tel|cp))\s*(?:n°|nº|numero|es)?\s*[:.]?\s*$")
 # «30000» alone may be an address, a phone or a model. What it does to the money or the time says it is a figure.
-MEASURED_BEFORE = re.compile(r"\b(?:(?:ahorr|gan|pag|cobr|gast|recuper|factur|sum)(?:a|as|o|an|ar|amos|aste|aron|aba|abas|ando)|cuestan?|costo|costaba|"
+MEASURED_BEFORE = re.compile(r"\b(?:(?:ahorr|gan|pag|cobr|gast|recuper|factur|sum)(?:a|as|o|u?e|an|ar|ara|aras|arte|ate|amos|aste|aron|aba|abas|ando)|cuestan?|costo|costaba|"
                              r"salen?|salio|valen?|vendi[oa]?|vendes?|perdes?|perdio|perdiste)\s+"
                              r"(?:hasta\s+|casi\s+|unos\s+|mas\s+de\s+)?$")
 MEASURED_AFTER = re.compile(r"\s+(?:por|al|a\s+la|cada)\s+(?:mes|semana|dia|año)\b")
@@ -131,7 +132,8 @@ def value_of(text):
 def _is_figure(match, folded, value):
     """Whether a number without a unit is a figure and not a year, a name, an address or a turn of phrase."""
     text, before = match["large"], folded[:match.start()]
-    if value is None or value < LARGE or NAMED.search(before):
+    # nobody writes the number of an invoice as «30 mil»
+    if value is None or value < LARGE or PRAISE.search(before) or text[-1].isdigit() and NAMED.search(before):
         return False
     in_words = not text[0].isdigit()
     if in_words and IDIOM.match(folded, match.end()):
