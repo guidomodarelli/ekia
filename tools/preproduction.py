@@ -992,6 +992,21 @@ def timed_openings(script, pace, values, take=None):
             yield {"opening": number, "error": str(error)}
 
 
+def unique_take_opening(timed, hooks, take):
+    """Keep a single match, using a complete match to resolve competing approximate matches."""
+    possible = [row["opening"] for row in timed if row.get("source") == MEASURED]
+    if len(possible) < 2:
+        return timed
+    spoken = [word for mark in take for word in mark["word"].split()]
+    exact = [(number, match[0]) for number in possible
+             if (match := spoken_phrase(spoken, " ".join(spoken_words(hooks[number - 1]["dice"]))))]
+    chosen = exact[0][0] if len(exact) == 1 and exact[0][1] == 0 else None
+    rejected = ("La toma coincide completa con otra apertura."
+                if chosen else "La toma coincide con más de una apertura. Usá un tramo que identifique solo una.")
+    return [row if row["opening"] not in possible or row["opening"] == chosen
+            else {"opening": row["opening"], "error": rejected} for row in timed]
+
+
 def value_label(timed):
     if not timed["value"]:
         return "propuesta sin marcar"
@@ -1022,6 +1037,8 @@ def show_opening(gid, take_path=None, values=(), as_json=False, *, language=None
     pace, source = saved_pace()
     take = None if take_path is None else words_of(take_path)
     timed = list(timed_openings(script, pace, chosen, take))
+    if take is not None:
+        timed = unique_take_opening(timed, recording_hooks(script), take)
     declared_language = {"code": language, "source": "declared"} if language else None
     if as_json:
         print(json.dumps({"id": gid, "take": None if take is None else os.path.basename(take_path),

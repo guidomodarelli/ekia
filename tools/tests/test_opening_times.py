@@ -217,6 +217,31 @@ def test_the_command_measures_a_take_and_never_estimates_the_opening_it_lacks(tm
     assert [opening.get("source") for opening in report["openings"]] == ["measured", None], SHOWN
 
 
+@pytest.mark.parametrize(("said", "measured"), [
+    ("Compará la fecha del documento.", [2]),
+    ("Compará la firma del documento.", []),
+    ("Compará la hora del documento. Compará la fecha del documento.", []),
+    ("Compará la firma del documento. Compará la fecha del documento.", []),
+])
+def test_a_take_is_never_assigned_to_two_similar_openings(tmp_path, said, measured):
+    script = {**SCRIPT, "ganchos": [{"dice": "[pausa] Compará la hora del documento."}],
+              "variantes": [{"dice": "Compará la fecha del documento."}]}
+    service = FakeReloop(script, pace={"valor": PACE, "fuente": "prueba"})
+    try:
+        (tmp_path / "toma.words.json").write_text(json.dumps(spoken(said)), encoding="utf-8")
+        completed = run(tmp_path, service, "--take", "toma.words.json", "--language", "es-AR", "--json")
+        assert completed.returncode == 0, completed.stderr
+        report = json.loads(completed.stdout)
+        rows = report["openings"]
+        assert [row["opening"] for row in rows if row.get("source") == "measured"] == measured, SHOWN
+        assert report["language"] == {"code": "es-AR", "source": "declared"}, SHOWN
+        assert all("apertura" in row["error"] for row in rows if row["opening"] not in measured), SHOWN
+        if measured:
+            assert rows[1]["words"] == 5, MIXED
+    finally:
+        service.stop()
+
+
 def test_the_command_records_the_declared_language_of_the_take(tmp_path, service):
     (tmp_path / "voice.words.json").write_text(json.dumps(spoken(LONG)), encoding="utf-8")
     arguments = ("--take", "voice.words.json")
