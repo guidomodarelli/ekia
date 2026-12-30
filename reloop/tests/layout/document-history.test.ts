@@ -547,11 +547,10 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
         await comparePair(page, "9", "10");
         const rating = row("Evaluación");
         await rating.getByText("Ritmos de lectura distintos", { exact: true }).waitFor();
-        expect(
-          await rating.getByRole("cell").allTextContents(),
+        const wrongPace =
           "ERROR: la comparación cambió las notas o el aviso. POR QUÉ: las dos notas usan la misma rúbrica pero " +
-            "ritmos distintos. CÓMO: revisá compareScores y la fila Evaluación en version-figures.tsx.",
-        ).toEqual([
+          "ritmos distintos. CÓMO: revisá compareScores y la fila Evaluación en version-figures.tsx.";
+        expect(await rating.getByRole("cell").allTextContents(), `${wrongPace}`).toEqual([
           "8,5 de 10 · hay que corregir antes de grabar",
           "9,5 de 10 · hay que corregir antes de grabar",
           "Ritmos de lectura distintos",
