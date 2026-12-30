@@ -10,7 +10,7 @@ export type FigureReading = Pick<ScriptVerdict, "at" | "decision" | "score" | "r
 /** A version in numbers. A script is counted with its first opening, the body and the closing. */
 export interface VersionFigures {
   words: number;
-  /** Estimated with the pace of now, the same for every version. Null for an idea: nobody says it. */
+  /** Estimated with the current speaking pace or the reading time for short text. Null for ideas. */
   seconds: number | null;
   /** Null when nobody read these words. */
   reading: FigureReading | null;
