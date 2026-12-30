@@ -4,6 +4,11 @@ import { chromium, webkit, type Browser, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, type TestApp } from "./real-browser.ts";
 
+import { tone } from "./tone.ts";
+
+const audioIssue =
+  "ERROR: falló la comparación de tomas. POR QUÉ: se espera audio local separado por apertura y sin guardado. CÓMO: revisá opening-audio.tsx.";
+const clip = (seconds: number) => ({ name: "prueba.wav", mimeType: "audio/wav", buffer: tone(seconds) });
 const BROWSERS = process.env.RELOOP_TEST_WEBKIT === "1" ? { chromium, webkit } : { chromium };
 const SCREENS = [
   ["celular", { width: 375, height: 812 }],
@@ -112,4 +117,66 @@ describe.each(Object.entries(BROWSERS))("Aperturas en %s", (name, engine) => {
     },
     90_000,
   );
+  it("prueba dos tomas locales, recupera un error y pausa a los tres segundos", async () => {
+    const browser = await engine.launch();
+    try {
+      const id = `20261230-45${tag}001`;
+      const page = await openScript(browser, SCREENS[0][1], id);
+      const before = await scriptOf(page, id);
+      const writes: string[] = [];
+      page.on("request", (request) => {
+        if (request.method() !== "GET") writes.push(request.url());
+      });
+      await page.getByRole("button", { name: "Comparar aperturas" }).press("Enter");
+      const first = page.getByRole("region", { name: "Opción A" });
+      const second = page.getByRole("region", { name: "Opción B" });
+      const file = first.getByLabel("Audio de A");
+      expect(await file.count(), `${audioIssue}`).toBe(1);
+      await file.setInputFiles({ ...clip(1), buffer: Buffer.from("error") });
+      await first.getByRole("alert").waitFor();
+      await file.setInputFiles(clip(5));
+      await second.getByLabel("Audio de B").setInputFiles(clip(1));
+      const audio = first.locator("audio");
+      const paused = () => audio.evaluate((a: HTMLAudioElement) => a.paused);
+      await first.getByRole("button", { name: "Probar 3 s" }).press("Enter");
+      await expect.poll(paused).toBe(false);
+      await expect.poll(paused, { timeout: 6500 }).toBe(true);
+      expect(await audio.evaluate((a: HTMLAudioElement) => a.currentTime), `${audioIssue}`).toBeCloseTo(3, 1);
+      await fitsTheScreen(page);
+      await shot(page, name + "-tomas");
+      const focus = () => page.evaluate(() => document.activeElement?.textContent?.trim());
+      await expect.poll(focus).toBe("Continuar");
+      await page.keyboard.press("Enter");
+      await expect.poll(focus).toBe("Pausar");
+      await expect.poll(paused).toBe(false);
+      await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(3.1);
+      await page.keyboard.press("Enter");
+      await expect.poll(focus).toBe("Continuar");
+      expect(await first.locator('button svg[aria-hidden="true"]').count(), `${audioIssue}`).toBe(2);
+      await page.keyboard.press("Tab");
+      await expect.poll(focus).toBe("Probar 3 s");
+      await page.keyboard.press("Enter");
+      await expect.poll(focus).toBe("Pausar");
+      await second.getByRole("button", { name: "Probar 3 s" }).click();
+      await expect.poll(paused).toBe(true);
+      await expect
+        .poll(() => second.locator("audio").evaluate((a: HTMLAudioElement) => a.ended), { timeout: 5000 })
+        .toBe(true);
+      await first.getByRole("button", { name: "Probar 3 s" }).press("Enter");
+      await expect.poll(paused).toBe(false);
+      await expect.poll(focus).toBe("Pausar");
+      const old = await audio.elementHandle();
+      await first.getByRole("combobox").selectOption("1");
+      await expect.poll(() => old?.evaluate((a) => (a as HTMLAudioElement).paused)).toBe(true);
+      expect(await audio.count(), `${audioIssue}`).toBe(0);
+      await second.getByRole("button", { name: "Probar 3 s" }).click();
+      const last = await second.locator("audio").elementHandle();
+      await page.keyboard.press("Escape");
+      await expect.poll(() => last?.evaluate((a) => (a as HTMLAudioElement).paused)).toBe(true);
+      expect(await scriptOf(page, id), `${audioIssue}`).toEqual(before);
+      expect(writes, `${audioIssue}`).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 90000);
 });

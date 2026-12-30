@@ -8,6 +8,8 @@ import { inViewWithoutScrolling } from "./in-page-checks.ts";
 import { clicksOn, launchChromium, openScreen, startApp, VIEWPORTS, type TestApp } from "./real-browser.ts";
 import { FIXTURE_IDS, screenRoutes } from "./screen-fixtures.ts";
 
+import { tone } from "./tone.ts";
+
 const { SCRIPT_ID, VIDEO_ID } = FIXTURE_IDS;
 const title = "Prueba de sonido";
 const phrase = "¿Cuánto tiempo perdés buscando el archivo que te mandaron ayer?";
@@ -49,29 +51,6 @@ function fixtures() {
       },
     },
   };
-}
-
-/** Two seconds of a 440 Hz mono tone at one quarter of full scale (−12 dBFS peak). */
-function tone() {
-  const sampleRate = 16000;
-  const sampleCount = sampleRate * 2;
-  const headerSize = 44;
-  const bytes = Buffer.alloc(headerSize + sampleCount * 2);
-  bytes.write("RIFF");
-  bytes.writeUInt32LE(bytes.length - 8, 4);
-  bytes.write("WAVEfmt ", 8);
-  bytes.writeUInt32LE(16, 16);
-  bytes.writeUInt16LE(1, 20);
-  bytes.writeUInt16LE(1, 22);
-  bytes.writeUInt32LE(sampleRate, 24);
-  bytes.writeUInt32LE(sampleRate * 2, 28);
-  bytes.writeUInt16LE(2, 32);
-  bytes.writeUInt16LE(16, 34);
-  bytes.write("data", 36);
-  bytes.writeUInt32LE(sampleCount * 2, 40);
-  for (let i = 0; i < sampleCount; i++)
-    bytes.writeInt16LE(Math.round(8192 * Math.sin((2 * Math.PI * 440 * i) / sampleRate)), headerSize + i * 2);
-  return bytes;
 }
 
 describe("recording layout", () => {

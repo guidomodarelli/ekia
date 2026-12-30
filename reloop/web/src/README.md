@@ -293,6 +293,8 @@ Convenciones:
 - **Comparar aperturas** (`routes/preproduction/compare-openings.tsx`): desde el guion con variantes, elegí dos
   ganchos para ver su texto y la primera imagen. Las notas sobre lo que se entiende al decirlo y lo que suma la
   imagen se guardan por separado para las palabras exactas de cada gancho (`server/storage/opening-notes.ts`).
+  Podés elegir una grabación local por opción, probar los primeros tres segundos y continuar desde la pausa.
+  El audio queda en el dispositivo y se descarta al cambiar de apertura o cerrar el panel.
   Comparar y tomar notas no modifica el guion ni crea versiones.
 - **Leer por frases** (`routes/preproduction/reading/`): leé cada frase en pantalla. Si el navegador admite reconocimiento
   de voz y aceptás usar el micrófono, se marcan las palabras que decís. También podés avanzar con las flechas.
