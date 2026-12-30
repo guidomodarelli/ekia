@@ -142,7 +142,7 @@ function changeLine(change: WatchChange): string {
   }
   if (change.kind === "chat") {
     const count = change.n || 1;
-    return `- ${CHANGE_LABELS.chat}: ${count} ${count === 1 ? "idea" : "ideas"} con mensajes de la persona esperando a Claude en la página Ideas${change.title ? ` ("${short(change.title)}")` : ""}.`;
+    return `- ${CHANGE_LABELS.chat}: ${count} ${count === 1 ? "idea" : "ideas"} con mensajes de la persona esperando respuesta en la página Ideas${change.title ? ` ("${short(change.title)}")` : ""}.`;
   }
   if (change.kind === "scriptChat") {
     const count = change.n || 1;

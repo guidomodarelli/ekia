@@ -1,10 +1,10 @@
-"""Ideas: lo que le contás a Claude (ideas de contenido, de videos, de tu público) guardado en Reloop, para volver a
-verlo en la página Ideas (/ideas). Cada idea tiene un título corto, un texto (opcional), etiquetas y un estado.
+"""Ideas: guardá en Reloop tus ideas de contenido, de videos o de tu público y volvé a verlas en la página Ideas (/ideas).
+Cada idea tiene un título corto, un texto (opcional), etiquetas y un estado.
 
 Lo que la persona escribe o dicta en la página queda «sin ordenar»: guarda lo que dijo tal cual (raw), sin título.
-Claude atento la ordena con organize (título, detalle y etiquetas); lo que dijo se conserva.
-Con «Editar con Faro» la persona le escribe a Claude sobre una idea ya ordenada: Claude atento le contesta con reply y le
-propone el cambio, que espera hasta que lo acepte (pending-chats muestra las conversaciones que esperan respuesta).
+Faro la ordena con organize (título, detalle y etiquetas) y conserva lo que dijo la persona.
+Con «Editar con Faro» la persona escribe sobre una idea ya ordenada. El asistente elegido contesta con reply y deja sus
+cambios como propuestas para aceptar (pending-chats muestra las conversaciones que esperan respuesta).
 
   python ideas.py add "<título>" [--body "…"] [--tag público --tag reels] [--link <id> …] [--variant-of <id>]
       Guarda una idea nueva, ya ordenada (queda como «new»). El título es una frase corta; el detalle va en --body.
@@ -20,7 +20,7 @@ propone el cambio, que espera hasta que lo acepte (pending-chats muestra las con
       persona con la nota de qué se sumó y la idea sin ordenar deja de estar pendiente. --said es para lo que te dijo
       en el chat.
   python ideas.py pending-chats
-      Las conversaciones que esperan a Claude: cada idea como está ahora, lo que se habló y la guía para responder.
+      Las conversaciones que esperan respuesta: cada idea como está ahora, lo que se habló y la guía para responder.
   python ideas.py reply <id> --answers <mensaje> --message "…" [--version <texto>] [--title "…"] [--body "…"] [--tag x …]
       Responde la conversación de una idea. Los cambios que le pases quedan como propuesta: la idea sigue igual hasta que
       la persona los acepta, enteros o por partes. --version es el texto del que partiste (lo muestra pending-chats). Si la
@@ -237,7 +237,7 @@ def pending_chats():
     reloop.ensure_running()
     everything = all_ideas()
     waiting = reloop.request("GET", f"{IDEAS_PATH}/pending-chats")["ideas"]
-    print(f"Conversaciones que esperan a Claude ({len(waiting)}):")
+    print(f"Conversaciones que esperan respuesta ({len(waiting)}):")
     if waiting:
         print(CHAT_CONTEXT)
     for idea in waiting:
@@ -306,7 +306,7 @@ def show(idea_id):
         print(f"  Lo que dijo la persona: {merge['said']}")
     if idea["messages"]:
         print()
-        print("La conversación con Claude:")
+        print("La conversación con Faro:")
         for message in idea["messages"]:
             print(f"  {document_chats.AUTHOR_LABELS[message['author']]}: {message['text']}")
 
@@ -367,7 +367,7 @@ def build_parser():
     command.add_argument("--title", help="el título nuevo (si cambia)")
     command.add_argument("--body", help="el detalle nuevo, entero (si cambia)")
     command.add_argument("--tag", action="append", help="reemplaza todas las etiquetas (repetilo para varias)")
-    commands.add_parser("pending-chats", help="las conversaciones que esperan a Claude, con la guía para responder")
+    commands.add_parser("pending-chats", help="las conversaciones que esperan respuesta, con la guía para responder")
     command = commands.add_parser("reply", help="responde la conversación de una idea y le propone los cambios")
     command.add_argument("id")
     command.add_argument("--answers", required=True, metavar="MENSAJE", help="el último mensaje que leíste (lo muestra pending-chats)")

@@ -690,7 +690,7 @@ describe("ideas and Faro", () => {
     const pending = await listen(since);
     expect(pending.match(/- Editar ideas:/g)).toHaveLength(1);
     expect(pending).toMatch(
-      /- Editar ideas: 2 ideas con mensajes de la persona esperando a Claude en la página Ideas \("(Reel de luz|Carrusel de precios)"\)\./,
+      /- Editar ideas: 2 ideas con mensajes de la persona esperando respuesta en la página Ideas \("(Reel de luz|Carrusel de precios)"\)\./,
     );
     expect(pending).toContain("python ideas.py pending-chats");
     expect(pending).toContain("ideas.py reply");
@@ -704,7 +704,7 @@ describe("ideas and Faro", () => {
     await switchTo(false);
     await watched.json("POST", `/api/ideas/${second.id}/messages`, { json: fromPerson("mejor 7") });
     await switchTo(true);
-    expect(await listen(since)).toMatch(/- Editar ideas: 1 idea con mensajes de la persona esperando a Claude/);
+    expect(await listen(since)).toMatch(/- Editar ideas: 1 idea con mensajes de la persona esperando respuesta/);
     await answer(watched, second.id, { message: "Pasé a 7" });
     await switchTo(false);
   });
