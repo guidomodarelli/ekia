@@ -172,7 +172,7 @@ from director.profile_data import identifier, profile_path, read_record
 from editorial.audience import normalized, unexplained, validate_audience
 from editorial.filler import filler_signals, signal_lines
 from editorial.narrative import review_script
-from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, opening_times, spoken_text
+from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, opening_times, spoken_text, spoken_word_count
 from editorial.reel_context import PRIVATE_FIELDS, context_path, private_fields, publication_context, save_context
 import script_batch
 from script_review import ScriptReviewError, add_review_options, reading_basis, verify_caption, verify_script
@@ -1057,7 +1057,8 @@ def print_script_times(script, pace, source, summary, values=()):
                            for number, hook in enumerate(openings, 1))
         print(f"{summary} · sin voz · {times.removeprefix('con G1 ') if len(openings) == 1 else times}")
         return
-    shared_words = sum(word_count(part.get("texto")) for part in script["partes"]) + word_count(script.get("cierre"))
+    shared_words = (sum(spoken_word_count(part.get("texto")) for part in script["partes"])
+                    + spoken_word_count(script.get("cierre")))
     requested_seconds = script.get("segundos") or 0
     scaled_pace = round(pace * PACE_SCALE)
     timing = f"{decimal_comma(pace, 2)} palabras por segundo, {source or 'el promedio: todavía no lo medimos'}"
@@ -1067,7 +1068,7 @@ def print_script_times(script, pace, source, summary, values=()):
         print(f"{summary} · {timing} · {goal}")
     timed = list(timed_openings(script, pace, values)) if any(values) else []
     for number, hook in enumerate(openings, 1):
-        opening_words = word_count(hook.get("dice"))
+        opening_words = spoken_word_count(hook.get("dice"))
         total_words = opening_words + shared_words
         opening_seconds = decimal_comma(round_ratio(10 * opening_words * PACE_SCALE, scaled_pace) / 10)
         duration, deviation = total_estimate(total_words, scaled_pace, requested_seconds)

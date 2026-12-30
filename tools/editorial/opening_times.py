@@ -36,6 +36,11 @@ def _spoken(text):
     return [word for word in spoken_text(text).split() if re.search(r"\w", word)]
 
 
+def spoken_word_count(text):
+    """Count the dialogue with the same rules as the opening estimate."""
+    return len(_spoken(text))
+
+
 def _blocks(script, opening):
     """What is said and shown in order. After a short opening, the body is already on."""
     yield opening.get("dice"), opening.get("placa"), opening.get("tomas")

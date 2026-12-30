@@ -7,6 +7,7 @@ import sys
 
 import pytest
 
+import preproduction
 from diagnostics import diagnostic
 from editorial.opening_times import OpeningTimesError, opening_times
 from test_preproduction_recording_command import FakeReloop
@@ -98,6 +99,18 @@ def test_camera_instructions_and_delivery_notes_do_not_take_time():
 
     with pytest.raises(OpeningTimesError, match="palabras exactas"):
         opening_times(SCRIPT, opening, PACE, value="mirá a cámara")
+
+
+def test_the_save_summary_uses_the_same_spoken_words_as_the_opening_report(capsys):
+    opening = {"dice": "[mirá a cámara] Abrí la foto."}
+    script = {"ganchos": [opening], "partes": [{"texto": "[nota: señalá el menú] Buscá la hora."}],
+              "cierre": "[pausa] Guardalo."}
+
+    preproduction.print_script_times(script, PACE, "Guion guardado", "Listo")
+
+    summary = capsys.readouterr().out
+    assert "7 palabras" in summary, MIXED
+    assert "G1 · apertura ≈ 1,5 s" in summary, MIXED
 
 
 def test_literal_brackets_and_quoted_camera_words_are_spoken():
