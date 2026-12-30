@@ -328,7 +328,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
             titulo: "Un texto con observaciones",
             forma: "texto_corto",
             ganchos: [{ dice: "Mirá la hora." }],
-            partes: [{ texto: "Compará la fecha.", placa: "Ayer" }],
+            partes: [{ texto: "Compará la fecha.", pantalla: "Ayer" }],
             descripcion: "Las dos planillas tienen la misma fecha.",
           },
           headers: { "x-reloop-author": "claude" },

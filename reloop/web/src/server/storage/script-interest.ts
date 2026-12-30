@@ -1,10 +1,22 @@
 /** Only the shareable fields of a passage may reach the history or a forecast. */
 import { visibleText } from "./document-text.ts";
+import { isShortText } from "./short-text.ts";
 import { passageOf, CHANGES, MODES, type InterestPoint } from "../../comun/script-interest.ts";
 import { OBSERVATION_FIELDS, type ScriptVersion } from "../../comun/script-verdicts.ts";
 import { fail, isPlainObject } from "../http.ts";
 
 const normalized = (value: string) => visibleText(value).replace(/\s+/g, " ").toLocaleLowerCase("es");
+
+/** Check that the citation belongs to the indicated text, card or shot of the saved revision. */
+export function hasPassage(
+  content: Record<string, unknown>,
+  point: Pick<InterestPoint, "at" | "opening" | "field" | "quote">,
+) {
+  if (point.at === "D" && !isShortText(typeof content.forma === "string" ? content.forma : undefined)) return false;
+  const citation = normalized(point.quote);
+  return citation !== "" && passageOf(content, point).some((words) => normalized(words).includes(citation));
+}
+
 const MAX_POINTS = 300;
 const MAX_TEXT = 2000;
 const invalid = () => fail(400, "Revisá el origen, la apertura y la frase del mapa de interés.");
@@ -33,8 +45,7 @@ export function checkedInterest(
       reason: text(value.reason),
       ...(typeof opening === "number" ? { opening } : {}),
     };
-    const citation = normalized(point.quote);
-    if (!citation || !passageOf(content, point).some((words) => normalized(words).includes(citation))) return invalid();
+    if (!hasPassage(content, point)) return invalid();
     if (source === "participant") {
       const exposure = Object.keys(MODES).find((key) => key === mode) as keyof typeof MODES | undefined;
       if (

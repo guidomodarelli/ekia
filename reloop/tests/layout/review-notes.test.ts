@@ -420,7 +420,7 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
         titulo: "Un texto corto",
         forma: "texto_corto",
         ganchos: [{ dice: "Mirá una, dos y dos." }],
-        partes: [{ texto: "Compará la fecha.", placa: "Ayer" }],
+        partes: [{ texto: "Compará la fecha.", pantalla: "Ayer" }],
         descripcion: "Las dos planillas tienen la misma fecha.",
       });
       await sendReading(page, id, versions, [

@@ -252,6 +252,9 @@ describe("Dictámenes de un guion", () => {
     ["una aprobación con un error comprobado", { observations: [{ ...observation, kind: "error" }] }],
     ["una observación sin su motivo", { observations: [{ ...observation, reason: " " }] }],
     ["una observación fuera del desarrollo", { observations: [{ ...observation, at: "B9" }] }],
+    ["una cita de otra versión en la misma línea", { observations: [{ ...observation, quote: "Compará el día." }] }],
+    ["la cita del cuerpo atribuida a una apertura", { observations: [{ ...observation, at: "G", opening: 1 }] }],
+    ["la cita de voz atribuida a una toma", { observations: [{ ...observation, field: "shot" }] }],
     ["una observación de otro tipo", { observations: [{ ...observation, kind: "nota" }] }],
     ["una observación de una apertura que nadie leyó", { observations: [{ ...observation, at: "G", opening: 3 }] }],
     ["una apertura sin su primera impresión", { impressions: { 1: impression(1) } }],
@@ -263,11 +266,59 @@ describe("Dictámenes de un guion", () => {
     expect((await verdictsOf(id)).verdicts).toEqual([]);
   });
 
+  it("reconoce la cita de una toma y la de una placa con formato en el lugar leído", async () => {
+    const id = "20261229-200450";
+    await save(id, {
+      partes: [{ texto: "Compará la hora.", pantalla: "La <em>hora</em>", tomas: [{ accion: "Señalá el reloj." }] }],
+    });
+    const observations = [
+      { ...observation, field: "card" as const, quote: "la hora" },
+      { ...observation, field: "shot" as const, quote: "Señalá el reloj" },
+    ];
+    const [status] = await send(id, await requestOver(id, { observations }));
+    expect(status).toBe(200);
+    expect((await verdictsOf(id)).versions[0]?.verdict?.observations).toMatchObject(observations);
+  });
+
+  it.each(["observación", "mapa de interés"])("limita la descripción al texto corto en %s", async (section) => {
+    const id = section === "observación" ? "20261230-201050" : "20261230-201051";
+    const reading = (quote: string): Partial<VerdictRequest> => {
+      const point = { at: "D", field: "text" as const, quote, reason: "Aclara dónde mirar." };
+      return section === "observación"
+        ? { observations: [{ ...observation, ...point }] }
+        : { interest: [{ ...point, source: "progress", change: "clue" }] };
+    };
+    await save(id, { forma: "tip", descripcion: "Consulta la hora.", cierre: "", cierres_extra: [] });
+    const tip = await requestOver(id);
+    await edit(id, { descripcion: "Consulta la fecha." });
+    expect((await send(id, { ...tip, ...reading("Consulta la fecha.") }))[0]).toBe(400);
+    expect((await verdictsOf(id)).verdicts).toEqual([]);
+
+    const short = section === "observación" ? "20261230-201052" : "20261230-201053";
+    await save(short, { forma: "texto_corto", descripcion: "Consulta la hora.", cierre: "", cierres_extra: [] });
+    const previous = await requestOver(short);
+    await edit(short, { descripcion: "Consulta la fecha." });
+    const [rejected, refusal] = await send(short, { ...previous, ...reading("Consulta la fecha.") });
+    expect({ rejected, refusal }).toMatchObject({ rejected: 400 });
+    const [status, saved] = await send(short, { ...previous, ...reading("Consulta la hora.") });
+    expect(status).toBe(200);
+    expect(saved).toMatchObject(reading("Consulta la hora."));
+    const [current] = await send(
+      short,
+      await requestOver(short, {
+        fingerprint: "huella-2",
+        ...reading("Consulta la fecha."),
+      }),
+    );
+    expect(current).toBe(200);
+  });
+
   it("cada apertura trae lo suyo y lo común, también si después cambia el orden de los extra", async () => {
     const id = "20261229-200600";
     const extra = [...script.variantes, { dice: "Una dice ayer." }];
     await save(id, { variantes: extra });
-    const mine = (opening: number) => ({ ...observation, at: "G", opening, quote: `Apertura ${opening}` });
+    const openings = [script.ganchos[0]!, ...extra];
+    const mine = (opening: number) => ({ ...observation, at: "G", opening, quote: openings[opening - 1]!.dice });
     const sent = { ...observation, source: "Dato que no corresponde" };
     const request = { decision: "rewrite" as const, blind: false, observations: [mine(1), mine(2), mine(3), sent] };
     const [status, saved] = await send(id, await requestOver(id, request));
@@ -459,6 +510,9 @@ describe("Lo que pierde vigencia después de una lectura", () => {
     await save(id, { partes: [{ texto: "Abrí la planilla." }, ...script.partes] });
     const late = await requestOver(id, { observations: [{ ...observation, at: "B2" }] });
     await edit(id, { partes: ["Compará la hora."] });
+    const wrong = { ...late, observations: [{ ...observation, at: "B1" }] };
+    expect((await send(id, wrong))[0]).toBe(400);
+    expect((await verdictsOf(id)).verdicts).toEqual([]);
     const [status, kept] = await send(id, late);
     expect({ status, kept }).toMatchObject({ status: 200, kept: { late: true, revision: 1 } });
     expect(decisions(await verdictsOf(id))).toEqual([null, null]);
