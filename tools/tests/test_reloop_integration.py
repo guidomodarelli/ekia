@@ -2479,6 +2479,12 @@ class ReloopRawIdeasTests(unittest.TestCase):
         impossible = run_kit_tool(self, "preproduction.py", "protected", script_id, "--seconds", "1")
         self.assertEqual(impossible.returncode, 1, impossible.stdout)
         self.assertIn("No entra en 1,0 s sin tocar lo protegido", impossible.stderr)
+        self.assertIn("dos recortes en los tramos libres", impossible.stderr,
+                      "ERROR: el aviso deja sin opciones a quien pidió acortar. POR QUÉ: los fragmentos libres "
+                      "todavía se pueden recortar. CÓMO: revisá show_protected en tools/preproduction.py.")
+        self.assertIn("dos recortes distintos", shown,
+                      "ERROR: la guía omite cómo preparar los recortes. POR QUÉ: Faro tiene que conservar las "
+                      "protecciones y explicar la decisión. CÓMO: revisá CHAT_GUIDE en tools/preproduction.py.")
         self.assertEqual(self.server.request("GET", path), before, "ERROR: el guion cambió sin que la persona lo acepte.")
 
     def test_a_saved_preference_reaches_who_writes_only_in_its_project(self):
