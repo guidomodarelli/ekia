@@ -122,7 +122,11 @@ class ReviewerContractTests(unittest.TestCase):
                 module.pending_chats()
                 shown = output.getvalue()
                 self.assertIn("lectura a ciegas", shown, msg=history_diagnostic)
-                self.assertIn("Opinión previa", shown, msg=history_diagnostic)
+                self.assertIn("Opinión previa", shown, msg=diagnostic(
+                    "Falta el historial del chat.",
+                    "La respuesta podría ignorar los comentarios anteriores.",
+                    "Restaurá document_chats.print_conversation después del aviso en pending_chats "
+                    "de tools/ideas.py y tools/preproduction.py."))
                 self.assertLess(shown.index("lectura a ciegas"), shown.index("Opinión previa"), msg=history_diagnostic)
                 self.assertIn("Explicá el motivo. (todos los pedidos)", shown, preference_diagnostic)
                 self.assertLess(shown.index("lectura a ciegas"), shown.index("Explicá el motivo."), preference_diagnostic)
