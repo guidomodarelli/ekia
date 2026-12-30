@@ -144,11 +144,19 @@ describe.each(Object.entries(BROWSERS))("Aperturas en %s", (name, engine) => {
       expect(await audio.evaluate((a: HTMLAudioElement) => a.currentTime), `${audioIssue}`).toBeCloseTo(3, 1);
       await fitsTheScreen(page);
       await shot(page, name + "-tomas");
-      const focus = () => page.evaluate(() => document.activeElement?.textContent);
+      const focus = () => page.evaluate(() => document.activeElement?.textContent?.trim());
       await expect.poll(focus).toBe("Continuar");
       await page.keyboard.press("Enter");
       await expect.poll(focus).toBe("Pausar");
       await expect.poll(paused).toBe(false);
+      await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(3.1);
+      await page.keyboard.press("Enter");
+      await expect.poll(focus).toBe("Continuar");
+      expect(await first.locator('button svg[aria-hidden="true"]').count(), `${audioIssue}`).toBe(2);
+      await page.keyboard.press("Tab");
+      await expect.poll(focus).toBe("Probar 3 s");
+      await page.keyboard.press("Enter");
+      await expect.poll(focus).toBe("Pausar");
       await second.getByRole("button", { name: "Probar 3 s" }).click();
       await expect.poll(paused).toBe(true);
       await expect

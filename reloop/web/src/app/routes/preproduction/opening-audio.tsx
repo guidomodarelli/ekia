@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Button } from "../../../ui/button.tsx";
 
+import { Pause, Play, RotateCcw } from "lucide-react";
+
 const PREVIEW_SECONDS = 3;
 
 /** Keeps the chosen take in this panel only. Both options share the currently playing element. */
@@ -96,6 +98,7 @@ export function OpeningAudio({ letter, active }: { letter: string; active: RefOb
             variant="outline"
             onClick={() => (playing ? player.current?.pause() : play(!resume))}
           >
+            {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
             {playing ? "Pausar" : resume ? "Continuar" : "Probar 3 s"}
           </Button>
           {!playing && resume && (
@@ -107,7 +110,7 @@ export function OpeningAudio({ letter, active }: { letter: string; active: RefOb
                 play(true);
               }}
             >
-              Probar 3 s
+              <RotateCcw aria-hidden="true" /> Probar 3 s
             </Button>
           )}
         </>
