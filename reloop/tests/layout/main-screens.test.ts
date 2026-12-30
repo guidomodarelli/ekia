@@ -680,14 +680,14 @@ it("muestra las acciones de cada frase al señalarla o enfocarla", async ({ onTe
   });
   expect(created.status(), `${visibilityIssue}`).toBe(200);
   await page.goto(app.url + "/preproduction#/g/" + id);
-  const open = page.getByRole("button", { name: "Comentar la línea 1", exact: true });
+  const open = page.getByRole("button", { name: "Me gusta la línea 1", exact: true });
   await open.waitFor();
   await page.evaluate(() => document.fonts.ready);
   const line = page.getByRole("textbox", { name: "Línea 1", exact: true });
   const before = (await line.boundingBox())!;
   const camera = (await page.getByRole("button", { name: /Ver cómo grabar el gancho:/ }).boundingBox())!;
-  const comment = (await page.getByRole("button", { name: "Comentar el gancho", exact: true }).boundingBox())!;
-  expect(Math.abs(camera.y + camera.height / 2 - comment.y - comment.height / 2), `${visibilityIssue}`).toBeLessThan(1);
+  const dislike = (await page.getByRole("button", { name: "No me gusta el gancho", exact: true }).boundingBox())!;
+  expect(Math.abs(camera.y + camera.height / 2 - dislike.y - dislike.height / 2), `${visibilityIssue}`).toBeLessThan(1);
   const visible = () => open.evaluate((node) => node.checkVisibility({ opacityProperty: true }));
   await page.mouse.move(0, 0);
   expect(await visible(), `${visibilityIssue}`).toBe(false);
@@ -699,7 +699,7 @@ it("muestra las acciones de cada frase al señalarla o enfocarla", async ({ onTe
   const action = (await open.boundingBox())!;
   expect(action.x, `${visibilityIssue}`).toBeGreaterThanOrEqual(before.x + before.width);
   expect(Math.abs(action.y - before.y), `${visibilityIssue}`).toBeLessThan(5);
-  await page.getByRole("button", { name: "Comentar el gancho", exact: true }).focus();
+  await page.getByRole("button", { name: "No me gusta el gancho", exact: true }).focus();
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/actions.png" });
   await open.focus();
   expect(await visible(), `${visibilityIssue}`).toBe(true);
@@ -743,12 +743,12 @@ it("reordena ganchos y cierres desde el tirador, permite deshacer y conserva el 
   await extra.hover();
   const label = (await page.getByRole("button", { name: "Ordenar cierre 2" }).boundingBox())!;
   const phrase = (await extra.boundingBox())!;
-  const comment = (await page.getByRole("button", { name: "Comentar el cierre 2" }).boundingBox())!;
+  const dislike = (await page.getByRole("button", { name: "No me gusta el cierre 2" }).boundingBox())!;
   const thumbs = (await page.getByRole("button", { name: "Me gusta el cierre 2", exact: true }).boundingBox())!;
   const overlap =
     "ERROR: el título se superpone con el cierre o se apilan los controles. POR QUÉ: impide leer el texto. CÓMO: separá el título de la fila de acciones de ScriptEditor.";
   expect(phrase.y, `${overlap}`).toBeGreaterThanOrEqual(label.y + label.height - 1);
-  expect(thumbs.y, `${overlap}`).toBe(comment.y);
+  expect(thumbs.y, `${overlap}`).toBe(dislike.y);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/closings.png" });
   await third.dragTo(page.getByText("Contenido fijo"));
   expect(await first.innerText(), `${issue}`).toBe("Primera apertura");

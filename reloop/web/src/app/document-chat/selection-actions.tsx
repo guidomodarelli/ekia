@@ -3,7 +3,7 @@
  * to Faro in one tap and leaves what the person was writing alone; «Preguntar» and «Personalizar» are written by hand.
  */
 import { useRef } from "react";
-import { Ellipsis, MessageCircleQuestion, MessageSquare, Scissors, Shuffle, WandSparkles } from "lucide-react";
+import { Ellipsis, MessageCircleQuestion, Scissors, Shuffle, WandSparkles } from "lucide-react";
 import type { ChatMode } from "../../comun/chat-modes.ts";
 import type { ProtectionMode } from "../../comun/protections.ts";
 import type { DocumentKind } from "../../comun/revisions.ts";
@@ -38,7 +38,6 @@ export function SelectionActions({
   onAsk,
   onWrite,
   onQuestion,
-  onComment,
   onProtect,
 }: {
   kind: DocumentKind;
@@ -48,8 +47,6 @@ export function SelectionActions({
   onWrite: () => void;
   /** The same, for an answer that proposes nothing. */
   onQuestion: () => void;
-  /** Leaves the person writing a comment. It asks nobody for anything. */
-  onComment: () => void;
   onProtect: (mode: ProtectionMode) => void;
 }) {
   const customizing = useRef(false);
@@ -71,10 +68,6 @@ export function SelectionActions({
       <Button variant="outline" size="sm" onClick={onQuestion}>
         <MessageCircleQuestion aria-hidden />
         Preguntar
-      </Button>
-      <Button variant="outline" size="sm" onClick={onComment}>
-        <MessageSquare aria-hidden />
-        Comentar
       </Button>
       <Menu>
         <MenuTrigger asChild>

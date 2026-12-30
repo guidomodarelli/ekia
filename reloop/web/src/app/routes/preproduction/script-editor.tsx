@@ -33,10 +33,6 @@ import { notify } from "../../../ui/toaster.tsx";
 import { ApiError } from "../../api/api-client.ts";
 import type { Script, ScriptEdit, ScriptStatus, ScriptVariant } from "../../api/queries/scripts.ts";
 import { reasonForPerson } from "../../components/api-error-notice.tsx";
-import { useQuery } from "@tanstack/react-query";
-import { openComments } from "../../../comun/document-comments.ts";
-import { useApi } from "../../api/api-context.tsx";
-import { historyQuery } from "../../history/history-queries.ts";
 import { DeliveryNote, DeliveryToggle, useDeliveryNotes } from "../../components/delivery-notes.tsx";
 import { useProjectDialogs } from "../../components/project-dialogs.tsx";
 import { copyText } from "../../lib/share.ts";
@@ -775,14 +771,9 @@ export function ScriptEditor({
     sharedTextUnsaved ||
     hookUnsaved ||
     variantTexts.some((text, index) => text !== plainTextOf(reviewed.variantes?.[index]?.dice));
-  const { data: history } = useQuery(historyQuery(useApi(), { kind: "scripts", id: script.id }));
-  const commentsByField = new Map<string, number>();
-  for (const { field } of openComments(history?.comments ?? []))
-    if (field) commentsByField.set(field, (commentsByField.get(field) ?? 0) + 1);
   const reviewTools: ReviewTools | undefined = reviewing
     ? {
         values: reviewed.phraseReviews,
-        comments: commentsByField,
         disabled: !online || changingStatus || moving,
         async save(phraseReview) {
           // Flush pending text first. The queue checks the result before it sends any feedback.
