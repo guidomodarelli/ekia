@@ -992,15 +992,29 @@ def timed_openings(script, pace, values, take=None):
             yield {"opening": number, "error": str(error)}
 
 
-def unique_take_opening(timed, hooks, take):
-    """Keep a single match, using a complete match to resolve competing approximate matches."""
+def unique_take_opening(timed, script, take):
+    """Choose one opening only when the take distinguishes it from the alternatives."""
     possible = [row["opening"] for row in timed if row.get("source") == MEASURED]
     if len(possible) < 2:
         return timed
-    spoken = [word for mark in take for word in mark["word"].split()]
-    exact = [(number, match[0]) for number in possible
+    hooks = recording_hooks(script)
+    spoken = [word for mark in take for word in words_in_dialogue(mark["word"])]
+    exact = [(number, *match[:2]) for number in possible
              if (match := spoken_phrase(spoken, " ".join(spoken_words(hooks[number - 1]["dice"]))))]
-    chosen = exact[0][0] if len(exact) == 1 and exact[0][1] == 0 else None
+    chosen = None
+    if exact and all(start == 0 for _, start, _ in exact):
+        if len(exact) == 1:
+            chosen = exact[0][0]
+        else:
+            body = [word for part in script["partes"] for word in spoken_words(part.get("texto"))]
+            body.extend(spoken_words(script.get("cierre")))
+            full = [number for number, _, length in exact if length == len(spoken)]
+            shorter_with_body = any(
+                (match := spoken_phrase(body, " ".join(spoken[length:]))) and match[0] == 0
+                for _, _, length in exact if length < len(spoken)
+            )
+            if len(full) == 1 and not shorter_with_body:
+                chosen = full[0]
     rejected = ("La toma coincide completa con otra apertura."
                 if chosen else "La toma coincide con más de una apertura. Usá un tramo que identifique solo una.")
     return [row if row["opening"] not in possible or row["opening"] == chosen
@@ -1038,7 +1052,7 @@ def show_opening(gid, take_path=None, values=(), as_json=False, *, language=None
     take = None if take_path is None else words_of(take_path)
     timed = list(timed_openings(script, pace, chosen, take))
     if take is not None:
-        timed = unique_take_opening(timed, recording_hooks(script), take)
+        timed = unique_take_opening(timed, script, take)
     declared_language = {"code": language, "source": "declared"} if language else None
     if as_json:
         print(json.dumps({"id": gid, "take": None if take is None else os.path.basename(take_path),
@@ -1775,7 +1789,7 @@ if __name__ == "__main__":
             if not a.take:
                 opening_command.error("--language registra el idioma de la toma indicada con --take")
             primary = a.language.partition("-")[0].lower()
-            if primary in {"und", "zxx", "mis"} or not re.fullmatch(r"[a-z]{2,3}(?:-[a-z0-9]{2,8})*", a.language, re.I):
+            if primary in {"und", "zxx", "mis", "mul"} or not re.fullmatch(r"[a-z]{2,3}(?:-[a-z0-9]{2,8})*", a.language, re.I):
                 opening_command.error("--language necesita un idioma identificado, por ejemplo es-AR o en")
         show_opening(a.id, a.take, a.value, a.json, language=a.language)
     elif a.command == "show":

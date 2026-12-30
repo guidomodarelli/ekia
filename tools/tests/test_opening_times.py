@@ -242,6 +242,27 @@ def test_a_take_is_never_assigned_to_two_similar_openings(tmp_path, said, measur
         service.stop()
 
 
+@pytest.mark.parametrize(("body", "expected"), [
+    ("Buscá la primera hoja.", [2]),
+    ("Del documento copiá el título.", []),
+])
+def test_the_full_longer_opening_does_not_include_the_body_of_the_shorter(tmp_path, body, expected):
+    short = "Compará la hora."
+    long = "Compará la hora del documento."
+    script = {**SCRIPT, "ganchos": [{"dice": short}], "variantes": [{"dice": long}],
+              "partes": [{"texto": body}]}
+    service = FakeReloop(script, pace={"valor": PACE, "fuente": "prueba"})
+    try:
+        (tmp_path / "toma.words.json").write_text(json.dumps(spoken(long)), encoding="utf-8")
+        completed = run(tmp_path, service, "--take", "toma.words.json", "--json")
+        assert completed.returncode == 0, f"{SHOWN} {completed.stderr}"
+        measured = [row["opening"] for row in json.loads(completed.stdout)["openings"]
+                    if row.get("source") == "measured"]
+        assert measured == expected, SHOWN
+    finally:
+        service.stop()
+
+
 def test_the_command_records_the_declared_language_of_the_take(tmp_path, service):
     (tmp_path / "voice.words.json").write_text(json.dumps(spoken(LONG)), encoding="utf-8")
     arguments = ("--take", "voice.words.json")
@@ -262,6 +283,7 @@ def test_the_command_records_the_declared_language_of_the_take(tmp_path, service
     ("--take", "voice.words.json", "--language", "und-Latn"),
     ("--take", "voice.words.json", "--language", "zxx"),
     ("--take", "voice.words.json", "--language", "mis"),
+    ("--take", "voice.words.json", "--language", "mul"),
 ])
 def test_the_command_rejects_an_unbound_or_unknown_language(tmp_path, service, arguments):
     result = run(tmp_path, service, *arguments)
