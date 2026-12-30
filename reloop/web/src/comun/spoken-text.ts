@@ -1,11 +1,11 @@
 /** Spoken dialogue. Keep the same rules as tools/editorial/opening_times.py (tests/script-texts-parity.test.ts). */
 const quotesOrBrackets = /(«[^»]*»|“[^”]*”|"[^"]*")|\[([^[\]]*)\]/g;
-const stageDirection = /^(?:mir(?:á|a|ar) a (?:la )?cámara|pausa|(?:cámara|edición|nota)\s*:.+)$/i;
+const stageDirection = /^\s*(?:mir(?:á|a|ar) a (?:la )?cámara|pausa|(?:cámara|edición|nota)\s*:[^[\]]+)\s*$/i;
 
 /** Remove explicit directions from dialogue without changing the remaining text. */
 export const withoutSpokenDirections = (text: string, preserveOffsets = false): string =>
   text.replace(quotesOrBrackets, (match, quote: string | undefined, bracket: string | undefined) => {
-    if (quote || !stageDirection.test(visibleText(bracket ?? "").trim())) return match;
+    if (quote || !stageDirection.test(visibleText(bracket ?? ""))) return match;
     return preserveOffsets ? " ".repeat(match.length) : " ";
   });
 
@@ -22,7 +22,7 @@ const countVisibleWords = (dialogue: string): number =>
 
 /** Count the dialogue used to estimate a voiced script. Quoted directions and literal bracketed references stay. */
 export const countSpokenWords = (text: string | null | undefined): number =>
-  countVisibleWords(withoutSpokenDirections(visibleText(text ?? "")));
+  countVisibleWords(visibleText(withoutSpokenDirections(text ?? "")));
 
 /** Count a fragment of dialogue after directions have been resolved in the complete line. */
 export const countDialogueWords = (text: string): number => countVisibleWords(visibleText(text));
