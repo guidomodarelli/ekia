@@ -151,5 +151,5 @@ def opening_times(script, opening, pace, value=None, take=None):
     place = places[index] if said else None
     return {"source": ESTIMATED if take is None else MEASURED, "words": count, "seconds": round(seconds, 2),
             "pace": None if pace is None else round(pace, 2), "pauses": pauses,
-            "value": {"quote": visible_text(value), "at": None if place is None else round(place[0], 2)} if value else None,
+            "value": {"quote": " ".join(spoken_text(value).split()), "at": None if place is None else round(place[0], 2)} if value else None,
             "moments": moments}

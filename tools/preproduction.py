@@ -1002,8 +1002,9 @@ def value_label(timed):
 
 def values_by_opening(script, values):
     """Give each phrase to the opening that says it. The same phrase may be in more than one."""
-    chosen = [next((value for value in values if f" {normalized(value)} " in f" {normalized(spoken_text(hook['dice']))} "), None)
-              for hook in recording_hooks(script)]
+    phrases = [(value, normalized(spoken_text(value))) for value in values]
+    chosen = [next((value for value, phrase in phrases if phrase and f" {phrase} " in text), None)
+              for text in (f" {normalized(spoken_text(hook['dice']))} " for hook in recording_hooks(script))]
     unused = [value for value in values if value not in chosen]
     if unused:
         sys.exit(f"«{unused[0]}» no está en ninguna apertura, o esa apertura ya tiene su frase. Copiá las palabras exactas.")

@@ -95,7 +95,7 @@ def test_camera_instructions_and_delivery_notes_do_not_take_time():
                "como_decirlo": "Bajá la voz en la última frase."}
     for take in (None, spoken(LONG)):
         assert opening_times(SCRIPT, opening, PACE, value="está en la foto", take=take) == first(
-            value="está en la foto", take=take)
+            value="está en la foto", take=take), MIXED
 
     with pytest.raises(OpeningTimesError, match="palabras exactas"):
         opening_times(SCRIPT, opening, PACE, value="mirá a cámara")
@@ -206,3 +206,19 @@ def test_the_command_refuses_a_phrase_that_no_opening_says(tmp_path, service):
     shown = run(tmp_path, service, "--value", "el mejor truco")
     assert shown.returncode == 1, SHOWN
     assert "«el mejor truco» no está en ninguna apertura" in shown.stderr, SHOWN
+
+
+
+def test_a_value_copied_with_a_direction_still_identifies_the_spoken_phrase(tmp_path):
+    source = "La hora [pausa] está en la foto."
+    script = {**SCRIPT, "ganchos": [{"dice": source}]}
+    server = FakeReloop(script, pace={"valor": PACE, "fuente": "prueba sintética"})
+    try:
+        shown = run(tmp_path, server, "--value", source, "--json")
+        assert shown.returncode == 0, shown.stderr
+        assert json.loads(shown.stdout)["openings"][0]["value"] == {"quote": "La hora está en la foto.", "at": 0}, SHOWN
+        rejected = run(tmp_path, server, "--value", "[pausa]")
+        assert rejected.returncode == 1, SHOWN
+        assert "ninguna apertura" in rejected.stderr, SHOWN
+    finally:
+        server.stop()
