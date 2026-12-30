@@ -17,6 +17,9 @@ const issue =
   "ERROR: una observación no llega a su frase, pierde su versión o cambia algo sin permiso. POR QUÉ: la persona " +
   "corrige otra cosa o da por aprobado lo que nadie leyó. CÓMO: revisá version-verdict.tsx, passage-notes.tsx y " +
   "app/document-chat/document-chat.tsx.";
+const audioIssue =
+  "ERROR: falló la escucha del recorte de una observación. POR QUÉ: el audio debe corresponder a una frase hablada, " +
+  "reproducirse en el dispositivo y descartarse al editarla. CÓMO: revisá passage-notes.tsx y take-audio.tsx.";
 const SHOT = process.env.SHOT;
 const asClaude = { "x-reloop-author": "claude" };
 
@@ -231,7 +234,7 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
             writes.push(request.url());
         });
         await expect
-          .poll(() => input.count(), { message: "La observación debe ofrecer su propio audio local." })
+          .poll(() => input.count(), { message: `${audioIssue} Debe haber un selector en la frase.` })
           .toBe(1);
         await shoot(page, `audio-vacio-${width}`);
         await input.setInputFiles({ ...file, buffer: Buffer.from("audio inválido") });
@@ -239,28 +242,46 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
         await input.setInputFiles(file);
         const audio = observation.locator("audio");
         await expect
-          .poll(() => audio.evaluate((element) => (element as HTMLAudioElement).readyState))
+          .poll(() => audio.evaluate((element) => (element as HTMLAudioElement).readyState), {
+            message: `${audioIssue} El WAV válido debe cargar.`,
+          })
           .toBeGreaterThan(1);
         await observation.getByRole("button", { name: "Escuchar", exact: true }).press("Enter");
-        await expect.poll(() => audio.evaluate((element) => (element as HTMLAudioElement).paused)).toBe(false);
+        await expect
+          .poll(() => audio.evaluate((element) => (element as HTMLAudioElement).paused), {
+            message: `${audioIssue} Escuchar debe iniciar la reproducción.`,
+          })
+          .toBe(false);
         await audio.evaluate((element) => {
           (element as HTMLAudioElement).currentTime = 4;
         });
         await expect
-          .poll(() => audio.evaluate((element) => (element as HTMLAudioElement).currentTime))
+          .poll(() => audio.evaluate((element) => (element as HTMLAudioElement).currentTime), {
+            message: `${audioIssue} El recorte debe seguir después del límite de una apertura.`,
+          })
           .toBeGreaterThan(4);
         const second = about(page, "Motivo de Mandaste el mensaje");
         await second.getByLabel("Elegir audio del tramo").setInputFiles(file);
         await second.getByRole("button", { name: "Escuchar", exact: true }).press("Enter");
-        await expect.poll(() => audio.evaluate((element) => (element as HTMLAudioElement).paused)).toBe(true);
-        expect(await audio.evaluate((element) => (element as HTMLAudioElement).currentSrc)).toMatch(/^blob:/);
-        expect(await overflow(page)).toBeLessThanOrEqual(0);
-        expect(writes).toEqual([]);
+        await expect
+          .poll(() => audio.evaluate((element) => (element as HTMLAudioElement).paused), {
+            message: `${audioIssue} La segunda escucha debe pausar la primera.`,
+          })
+          .toBe(true);
+        expect(
+          await audio.evaluate((element) => (element as HTMLAudioElement).currentSrc),
+          `${audioIssue} El origen debe ser una URL de objeto local.`,
+        ).toMatch(/^blob:/);
+        expect(
+          await overflow(page),
+          `${audioIssue} Los controles deben caber en el ancho de la pantalla.`,
+        ).toBeLessThanOrEqual(0);
+        expect(writes, `${audioIssue} Reproducir no debe escribir en el servidor.`).toEqual([]);
         await second.getByRole("button", { name: "Pausar", exact: true }).press("Enter");
         await shoot(page, `audio-${width}`);
         await page.getByRole("textbox", { name: "Línea 2", exact: true }).fill("Otra frase para esta versión.");
         await observation.waitFor({ state: "hidden" });
-        expect(await audio.count()).toBe(0);
+        expect(await audio.count(), `${audioIssue} Al editar la frase debe desaparecer el reproductor.`).toBe(0);
       } finally {
         await browser.close();
       }
@@ -320,10 +341,13 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
       const groups = about(page, "Motivo de la fecha");
       await groups.first().waitFor();
       expect(await groups.allTextContents(), `${issue}`).toEqual(fixes.map((fix) => expect.stringContaining(fix)));
-      expect(await groups.filter({ hasText: fixes[0] }).getByLabel("Elegir audio del tramo").count()).toBe(1);
+      expect(
+        await groups.filter({ hasText: fixes[0] }).getByLabel("Elegir audio del tramo").count(),
+        `${audioIssue}`,
+      ).toBe(1);
       expect(
         await groups.filter({ hasText: fixes[2] }).getByLabel("Elegir audio del tramo").count(),
-        "Una observación sobre la placa no ofrece audio de la frase.",
+        `${audioIssue} Una observación sobre la placa no ofrece audio de la frase.`,
       ).toBe(0);
       await shoot(page, "same-words");
     } finally {
@@ -646,7 +670,7 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
       await about(page, "Motivo de dos").waitFor();
       expect(
         await about(page, "Motivo de dos").getByLabel("Elegir audio del tramo").count(),
-        "El gancho de un texto corto sin voz no ofrece audio.",
+        `${audioIssue} El gancho de un texto corto sin voz no ofrece audio.`,
       ).toBe(0);
       await press("dos", "Proponer el cambio");
       expect(await sent(2), `${issue}`).toMatchObject({ quote: "Mirá una, dos y dos.", field: "hook-1" });
