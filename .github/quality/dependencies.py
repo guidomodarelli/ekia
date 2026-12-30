@@ -6,6 +6,7 @@ import sys
 from checks import checklist
 from github_api import GitHubError, get, identity, relations
 from issue import Issue, finding, parse
+from policy import peers, repository_policy
 from references import REPOSITORY, resolve
 from runner import report
 
@@ -109,6 +110,9 @@ def inspect(reference, repository, allowed=(), *, read=get):
     root = resolve(reference, repository)
     graph = Graph(root)
     permitted = {repo.strip().lower() for repo in (repository, *allowed) if repo.strip()}
+    paired = peers(repository.lower())
+    permitted.update(paired)
+    lookup = repository_policy(read, repository.lower(), '')
     if any(not REPOSITORY.fullmatch(repo) for repo in permitted):
         graph.block('Repositorios', 'configuration')
         return graph
@@ -135,6 +139,8 @@ def inspect(reference, repository, allowed=(), *, read=get):
             continue
         endpoint = f'repos/{owner}/issues/{number}'
         try:
+            if owner in paired:
+                lookup(owner)  # Check the public project identity before requesting any issue.
             data = read(endpoint)
             if identity(data) != current or 'body' not in data or not isinstance(data['body'], (str, type(None))):
                 raise GitHubError('incomplete')

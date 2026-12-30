@@ -11,6 +11,7 @@ from pull_runs import review_run
 from pulls import closing_links
 from references import REPOSITORY
 from runner import read_request
+from signatures import configured
 from workflow_results import CLOSURE, PULL_REVIEW, blocked
 
 REPORT = 'report'
@@ -53,6 +54,7 @@ def dispatch(payload, environment, *, read=get, writer=request, query=closing_li
     try:
         accounts = trusted_accounts(environment.get('GITHUB_REPOSITORY_OWNER_ID', ''),
                                     environment.get('QUALITY_ATTESTORS', ''))
+        signer = configured(repository, branch)
     except GitHubError as error:
         return blocked(CLOSURE, error)
     if manual:
@@ -60,9 +62,9 @@ def dispatch(payload, environment, *, read=get, writer=request, query=closing_li
         identifier = inputs.get('closure_event') if isinstance(inputs, dict) else None
         if not isinstance(identifier, str) or not re.fullmatch('[1-9][0-9]{0,18}', identifier):
             return blocked(CLOSURE, GitHubError('configuration'))
-        return recheck(int(identifier), repository, branch, accounts, read)
+        return recheck(int(identifier), repository, branch, accounts, read, signer=signer)
     return handle_closure(payload, repository, branch, accounts,
-                          read=read, write=writer if mode == REOPEN else None)
+                          read=read, write=writer if mode == REOPEN else None, signer=signer)
 
 
 def publish(result, environment):

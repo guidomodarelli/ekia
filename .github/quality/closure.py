@@ -3,6 +3,7 @@ from artifacts import recorded
 from deliveries import assess, closed_event, live_issue, read_closure
 from dependencies import inspect
 from github_api import GitHubError, get, identity
+from policy import Policy, peers, repository_policy
 from receipts import cancellation, comments
 from workflow_results import CLOSURE, UNCERTAIN, blocked, explain, result
 
@@ -30,7 +31,7 @@ def correct(read, write, subject, endpoint, issue, items, closure, errors):
     return result(CLOSURE, 'reopened', errors, closure.origin)
 
 
-def reconcile(event, repository, branch, trusted, read, write, *, requested=None):
+def reconcile(event, repository, branch, trusted, read, write, *, requested=None, signer=None):
     if (not isinstance(event, dict) or 'pull_request' in event
             or type(event.get('number')) is not int or not recorded(event.get('closed_at'))
             or event.get('state') != 'closed' or identity(event) != f"{repository}#{event['number']}"):
@@ -55,10 +56,15 @@ def reconcile(event, repository, branch, trusted, read, write, *, requested=None
         return result(CLOSURE, 'blocked', graph.errors, closure.origin)
     if graph.documents.get(subject) != issue:
         return result(CLOSURE, 'stale', origin=closure.origin)
+
+    external = repository_policy(read, repository, '')
+
     def policy(owner):
-        if owner != repository:
+        if owner == repository:
+            return Policy(branch, trusted, signer)
+        if owner not in peers(repository):
             raise GitHubError('forbidden')
-        return branch, trusted
+        return external(owner)
 
     errors = assess(graph, policy, read, root_context=(closure, items)).errors
     if live_issue(read, endpoint, subject) != issue:
@@ -70,21 +76,23 @@ def reconcile(event, repository, branch, trusted, read, write, *, requested=None
     return correct(read, write, subject, endpoint, issue, items, closure, errors)
 
 
-def handle_closure(payload, repository, branch, trusted, *, read=get, write=None):
+def handle_closure(payload, repository, branch, trusted, *, read=get, write=None, signer=None):
     """Informational by default. The caller must explicitly supply an authorized writer."""
     try:
         if not isinstance(payload, dict) or payload.get('action') != 'closed':
             raise GitHubError('incomplete')
-        return reconcile(payload.get('issue'), repository.lower(), branch, trusted, read, write)
+        return reconcile(payload.get('issue'), repository.lower(), branch, trusted, read, write,
+                         signer=signer)
     except GitHubError as error:
         return blocked(CLOSURE, error)
 
 
-def recheck(identifier, repository, branch, trusted, read):
+def recheck(identifier, repository, branch, trusted, read, *, signer=None):
     """Use the real close event and the full current graph. Never provide a writer."""
     try:
         event = closed_event(read, repository.lower(), identifier)
-        outcome = reconcile(event['issue'], repository.lower(), branch, trusted, read, None, requested=event)
+        outcome = reconcile(event['issue'], repository.lower(), branch, trusted, read, None,
+                            requested=event, signer=signer)
         return dict(outcome, closure_event=identifier, issue=event['issue']['number'])
     except GitHubError as error:
         return blocked(CLOSURE, error)

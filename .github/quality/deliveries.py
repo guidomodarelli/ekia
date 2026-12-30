@@ -6,7 +6,9 @@ from artifacts import recorded
 from dependencies import GUIDANCE, row
 from github_api import RELATIONS, GitHubError, identity, listing, numeric_id, relation_count, relations
 from issue import finding
+from policy import peers
 from references import valid_commit
+from signatures import verify as verify_signature
 from receipts import DELIVERY, Receipt, acceptance, comments, integrated_at, record, verify_record
 
 
@@ -182,7 +184,7 @@ def check_node(graph, result, subject, policy, read, context):
             result.reject(subject, 'Estado', 'La épica no está activa ni completada.',
                           'Verificá el motivo de cierre y recuperá la entrega pendiente.')
         return
-    branch, trusted = policy(repository)
+    branch, trusted, signer = policy(repository)
     if context:
         closure, items = context
     else:
@@ -193,8 +195,9 @@ def check_node(graph, result, subject, policy, read, context):
     boundary, limit = closure.reopened, issue.get('closed_at')
     receipt = record(items, DELIVERY, trusted, cutoff, boundary)
     # Never substitute evidence when auditing the original event itself.
-    # External repositories may require a signed review this verifier cannot certify.
-    if subject != graph.root and repository == graph.root.partition('#')[0] and closure.identifier and receipt is None:
+    root_project = graph.root.partition('#')[0]
+    if (subject != graph.root and closure.identifier and receipt is None
+            and (repository == root_project or repository in peers(root_project))):
         renewed = acceptance(items, trusted, closure.identifier, cutoff, datetime.now(timezone.utc).isoformat())
         if renewed:
             receipt, limit = renewed
@@ -208,6 +211,9 @@ def check_node(graph, result, subject, policy, read, context):
                 for run in receipt.data['current']['runs'].values())):
             errors = [finding('D02', 'La nueva aceptación no acredita el contrato actual.',
                               'Repetí las pruebas después del cierre con la tarea vigente.')]
+    if not errors:
+        errors = verify_signature(signer, receipt, items, trusted, limit,
+                                  receipt.data['audit']['decisions'], read)
     if not errors:
         result.receipts[subject] = receipt
         result.closures[subject] = closure
