@@ -90,6 +90,15 @@ def published(repository, digest, read):
     return bool(entries)
 
 
+def downloaded_bundle(folder, digest):
+    """GitHub CLI separates the algorithm with a dash on Windows and a colon on Unix."""
+    names = {f'sha256-{digest}.jsonl', f'sha256:{digest}.jsonl'}
+    matches = [entry for entry in folder.iterdir() if entry.name in names]
+    if len(matches) != 1 or not matches[0].is_file() or matches[0].is_symlink():
+        raise GitHubError('unavailable')
+    return matches[0]
+
+
 def attested(text, signer, report, read):
     """Fetch the signatures and the public keys first, then validate them without the network.
 
@@ -105,11 +114,10 @@ def attested(text, signer, report, read):
         roots = cli(folder, 'trusted-root')
         fetched = cli(folder, 'download', 'review.json', '--repo', signer.repository,
                       '--predicate-type', PROVENANCE, '--limit', '100')
-        bundle = folder / f'sha256:{digest}.jsonl'
-        if roots.returncode or not roots.stdout.strip() or fetched.returncode or not bundle.is_file():
+        if roots.returncode or not roots.stdout.strip() or fetched.returncode:
             raise GitHubError('unavailable')
         (folder / 'roots.jsonl').write_bytes(roots.stdout)
-        bundle.rename(folder / 'bundle.jsonl')
+        downloaded_bundle(folder, digest).rename(folder / 'bundle.jsonl')
         process = cli(folder, 'verify', 'review.json', '--bundle', 'bundle.jsonl',
                       '--custom-trusted-root', 'roots.jsonl', '--repo', signer.repository,
                       '--signer-workflow', signer.workflow, '--signer-digest', report['policy'],

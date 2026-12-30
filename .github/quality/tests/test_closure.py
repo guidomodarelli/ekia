@@ -144,6 +144,26 @@ class ClosureTests(unittest.TestCase):
                     self.assertIn('B01/D02', [entry['id'] for entry in report['errors']])
                     self.assertFalse(archive.writes)
 
+    def test_downloaded_review_must_match_the_exact_digest_on_windows_and_unix(self):
+        from signatures import downloaded_bundle
+        digest = 'a' * 64
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            (folder / f'sha256-{digest}0.jsonl').touch()
+            (folder / ('sha256-' + 'b' * 64 + '.jsonl')).touch()
+            with self.assertRaises(GitHubError):
+                downloaded_bundle(folder, digest)
+            bundle = folder / f'sha256-{digest}.jsonl'
+            bundle.touch()
+            self.assertEqual(downloaded_bundle(folder, digest), bundle)
+            if sys.platform != 'win32':
+                unix = folder / f'sha256:{digest}.jsonl'
+                bundle.rename(unix)
+                self.assertEqual(downloaded_bundle(folder, digest), unix)
+                bundle.touch()
+                with self.assertRaises(GitHubError):
+                    downloaded_bundle(folder, digest)
+
     def test_peer_policy_uses_its_own_branch_owner_and_required_signature(self):
         from policy import repository_policy
         from dependencies import inspect
