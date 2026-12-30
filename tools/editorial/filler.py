@@ -113,10 +113,12 @@ def _answer_word(script, opening, item, proofs):
     for at, text, _ in _blocks(script, opening):
         dialogue = without_directions(text, preserve_offsets=True)
         if at == proof.get("at"):
-            phrase = visible_text(str(proof.get("quote") or "")).lower().rstrip(".")
-            index = text.lower().find(phrase) if phrase else -1
-            if index >= 0 and words_in_dialogue(dialogue[index:index + len(phrase)]):
-                return count + len(words_in_dialogue(dialogue[:index]))
+            phrase = visible_text(str(proof.get("quote") or "")).rstrip(".")
+            if not phrase:
+                return None
+            for mention in re.finditer(re.escape(phrase), text, re.IGNORECASE):
+                if words_in_dialogue(dialogue[mention.start():mention.end()]):
+                    return count + len(words_in_dialogue(dialogue[:mention.start()]))
             return None
         count += len(words_in_dialogue(dialogue))
     return None

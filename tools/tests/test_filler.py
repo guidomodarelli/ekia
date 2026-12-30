@@ -59,6 +59,8 @@ def test_filler_times_resolve_directions_before_splitting_the_dialogue():
     signal, = found(document, opening, review)[0]["signals"]
     assert signal["quote"] == FILLER
     assert signal["effect"] == "La respuesta empieza a los 18,0 s. Sin este tramo, a los 2,8 s."
+    document["partes"][1]["texto"] = "[nota: Abrí la foto. Después seguí] " + document["partes"][1]["texto"]
+    assert found(document, opening, review)[0]["signals"] == [signal]
 
 
 def test_visible_comparison_symbols_do_not_hide_the_words_between_them():
