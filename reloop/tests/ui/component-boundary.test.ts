@@ -17,6 +17,7 @@ const LIBRARY_IMPORTS: RegExp[] = [
   /\/ui\/reui\//,
   /^@\/ui\/reui\//,
   /^radix-ui$/,
+  /^@ui-sdk\//,
   /^@radix-ui\//,
   /^sonner$/,
   // the Markdown renderer: its safe setup (no raw HTML, only http/https/mailto links, no images) lives in ui/markdown.tsx

@@ -225,7 +225,7 @@ function holdSaves(routes: FakeRoutes, script: object, failFirst = false) {
 }
 /** Selects the summary. */
 async function openSettings(): Promise<void> {
-  fireEvent.mouseDown(await screen.findByRole("tab", { name: "Resumen" }), { button: 0 });
+  await userEvent.click(await screen.findByRole("tab", { name: "Resumen" }));
   await screen.findByRole("tab", { name: "Resumen", selected: true });
 }
 /** Picks an option of «Más acciones» of the script. */
@@ -426,7 +426,7 @@ describe("Guiones", () => {
         body: { ...SOLD, pedido: { tipo: "comenta", palabra: "", que: "Guía en PDF" } },
       };
       mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
-      fireEvent.mouseDown(await screen.findByRole("tab", { name: /Para compartir/ }), { button: 0 });
+      await userEvent.click(await screen.findByRole("tab", { name: /Para compartir/ }));
       expect(screen.getByText(/Sin elegir.*se escribe/).textContent, `${reviewFailure}`).toContain("Resumen");
     });
     it("shows them and corrects each one on the page", async () => {

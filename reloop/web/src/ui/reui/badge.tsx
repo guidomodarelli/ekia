@@ -1,5 +1,6 @@
+import type { ComponentProps } from "react";
+import { mergeProps, renderElement, type RenderProp } from "@ui-sdk/react/primitive";
 import { cva, type VariantProps } from "class-variance-authority";
-import { Slot } from "radix-ui";
 
 import { cn } from "cn";
 
@@ -19,6 +20,7 @@ const badgeVariants = cva(
         success: "bg-success text-white",
         warning: "bg-warning text-white",
         destructive: "bg-destructive text-white",
+        focus: "bg-focus text-focus-foreground",
         invert: "bg-invert text-invert-foreground",
         "primary-light":
           "border-primary/10 bg-primary/10 text-primary dark:border-primary/25 dark:bg-primary/15 dark:text-primary",
@@ -29,15 +31,18 @@ const badgeVariants = cva(
         "info-light":
           "border-info/15 bg-info/10 text-info-foreground dark:border-info/25 dark:bg-info/15 dark:text-info",
         "destructive-light":
-          "border-destructive/15 bg-destructive/10 text-destructive-foreground dark:border-destructive/25 dark:bg-destructive/15 dark:text-destructive",
+          "border-destructive/15 bg-destructive/10 text-destructive dark:border-destructive/25 dark:bg-destructive/15 dark:text-destructive",
         "invert-light":
           "border-invert/15 bg-invert/10 text-foreground dark:border-invert/45 dark:bg-invert/35 dark:text-invert-foreground",
+        "focus-light":
+          "border-focus/15 bg-focus/10 text-focus-foreground dark:border-focus/25 dark:bg-focus/15 dark:text-focus",
         "primary-outline": "bg-background border-border text-primary dark:bg-input/30",
         "warning-outline": "bg-background border-border text-warning-foreground dark:bg-input/30",
         "success-outline": "bg-background border-border text-success-foreground dark:bg-input/30",
         "info-outline": "bg-background border-border text-info-foreground dark:bg-input/30",
-        "destructive-outline": "bg-background border-border text-destructive-foreground dark:bg-input/30",
-        "invert-outline": "bg-background border-border text-invert-foreground dark:bg-input/30",
+        "destructive-outline": "bg-background border-border text-destructive dark:bg-input/30",
+        "invert-outline": "bg-background border-border text-foreground dark:bg-input/30",
+        "focus-outline": "bg-background border-border text-focus-foreground dark:bg-input/30",
       },
       size: {
         xs: "px-1 py-0.25 text-[0.6rem] leading-none h-4 min-w-4 gap-1",
@@ -60,14 +65,20 @@ const badgeVariants = cva(
   },
 );
 
-interface BadgeProps extends React.ComponentProps<"span">, VariantProps<typeof badgeVariants> {
-  asChild?: boolean;
+interface BadgeProps extends ComponentProps<"span"> {
+  render?: RenderProp;
+  variant?: VariantProps<typeof badgeVariants>["variant"];
+  size?: VariantProps<typeof badgeVariants>["size"];
+  radius?: VariantProps<typeof badgeVariants>["radius"];
 }
 
-function Badge({ className, variant, size, radius, asChild = false, ...props }: BadgeProps) {
-  const Comp = asChild ? Slot.Root : "span";
+function Badge({ className, variant, size, radius, render, ...props }: BadgeProps) {
+  const defaultProps = {
+    "data-slot": "badge",
+    className: cn(badgeVariants({ variant, size, radius, className })),
+  };
 
-  return <Comp data-slot="badge" className={cn(badgeVariants({ variant, size, radius, className }))} {...props} />;
+  return renderElement("span", mergeProps(defaultProps, props), render);
 }
 
 export { Badge, badgeVariants, type BadgeProps };

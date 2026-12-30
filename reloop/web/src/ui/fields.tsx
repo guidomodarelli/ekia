@@ -112,19 +112,16 @@ export function SelectField({
 }
 
 /**
- * A checkbox (Radix: a `role="checkbox"` button). `onCheckedChange` gets `true` or `false`.
+ * A checkbox (Vercel UI SDK: a `role="checkbox"` button). `onCheckedChange` gets `true` or `false`.
  *
  * @param props the checkbox's props.
  * @returns the checkbox.
  */
 export function Checkbox({
   onCheckedChange,
-  className,
   ...props
 }: Omit<ComponentProps<typeof ReuiCheckbox>, "onCheckedChange"> & { onCheckedChange?: (checked: boolean) => void }) {
-  return (
-    <ReuiCheckbox {...props} onCheckedChange={(checked) => onCheckedChange?.(checked === true)} className={className} />
-  );
+  return <ReuiCheckbox {...props} onCheckedChange={(checked) => onCheckedChange?.(checked === true)} />;
 }
 
 /**
@@ -140,7 +137,7 @@ export function Switch({
   id,
   ...props
 }: ComponentProps<typeof ReuiSwitch> & { label?: ReactNode; description?: ReactNode }) {
-  const control = <ReuiSwitch {...props} id={id} className={label ? undefined : className} />;
+  const control = <ReuiSwitch {...props} id={id} className={label ? "" : cn(className)} />;
   if (!label) return control;
   return (
     <Label className={cn("inline-flex cursor-pointer items-start gap-2.5", className)}>

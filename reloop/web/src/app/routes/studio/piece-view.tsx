@@ -411,7 +411,7 @@ export function PieceView({ id, onPieceMode }: { id: string; onPieceMode: (mode:
             }
           />
         ) : null}
-        <Tabs activationMode="manual" value={String(slideNumber)} onValueChange={(next) => chooseSlide(Number(next))}>
+        <Tabs activation="manual" value={String(slideNumber)} onValueChange={(next) => chooseSlide(Number(next))}>
           {/* ReUI's row is as tall as a text tab (h-8): the slides' thumbnails take their own height */}
           <TabsList
             aria-label="Placas"

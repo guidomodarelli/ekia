@@ -100,7 +100,7 @@ function openScript(script: object) {
 /** Opens the caption or sharing tab. */
 async function openPanel(name: "Descripción" | "Para compartir"): Promise<void> {
   const label = new RegExp(`^${name}`);
-  fireEvent.mouseDown(await screen.findByRole("tab", { name: label }), { button: 0 });
+  await userEvent.click(await screen.findByRole("tab", { name: label }));
   await screen.findByRole("tab", { name: label, selected: true });
 }
 
@@ -164,7 +164,7 @@ async function removeFileOf(user: ReturnType<typeof userEvent.setup>, name: stri
 const boxNamed = (name: string) => screen.getByRole<HTMLTextAreaElement>("textbox", { name });
 async function openTab(name: string): Promise<void> {
   const label = new RegExp(`^${name}`);
-  fireEvent.mouseDown(await screen.findByRole("tab", { name: label }), { button: 0 });
+  await userEvent.click(await screen.findByRole("tab", { name: label }));
   await screen.findByRole("tab", { name: label, selected: true });
 }
 async function pasteInto(user: ReturnType<typeof userEvent.setup>, name: string, text: string): Promise<void> {

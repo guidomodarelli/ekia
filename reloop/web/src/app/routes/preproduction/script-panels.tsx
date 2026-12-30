@@ -85,7 +85,7 @@ export function ScriptTabs<Panel extends ScriptPanelId>({
           );
         })}
       </TabsList>
-      <TabsContent value={SCRIPT_TAB} forceMount hidden={selected !== SCRIPT_TAB} className="min-w-0">
+      <TabsContent value={SCRIPT_TAB} keepMounted hidden={selected !== SCRIPT_TAB} className="min-w-0">
         {children}
       </TabsContent>
       {panels.map((panel) => (
