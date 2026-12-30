@@ -27,19 +27,29 @@ class OpeningTimesError(ValueError):
     """The opening could not be timed with what was provided."""
 
 
+def dialogue_words(plain):
+    """Words in visible dialogue. The caller has already resolved HTML and entities."""
+    return [word for word in one_line(without_directions(plain)).split(" ") if any(char.isalnum() for char in word)]
+
+
+def without_directions(plain):
+    """Leave quoted dialogue intact when removing explicitly marked directions."""
+    return QUOTED_OR_DIRECTION.sub(lambda match: match["quote"] or " ", plain)
+
+
 def spoken_text(text):
     """Dialogue used for timing, with explicitly marked directions removed."""
-    return QUOTED_OR_DIRECTION.sub(lambda match: match["quote"] or " ", visible_text(text or ""))
+    return without_directions(visible_text(text or ""))
 
 
-def _spoken(text):
+def spoken_words(text):
     """The words that take time. Loose punctuation does not, exactly as the pace is measured."""
-    return [word for word in one_line(spoken_text(text)).split(" ") if any(char.isalnum() for char in word)]
+    return dialogue_words(visible_text(text or ""))
 
 
 def spoken_word_count(text):
     """Count the dialogue with the same rules as the opening estimate."""
-    return len(_spoken(text))
+    return len(spoken_words(text))
 
 
 def _blocks(script, opening):
@@ -100,20 +110,20 @@ def _measured(words, following, take):
 
 
 def _find(words, phrase):
-    tokens, wanted = [_token(word) for word in words], [_token(word) for word in _spoken(phrase)]
+    tokens, wanted = [_token(word) for word in words], [_token(word) for word in spoken_words(phrase)]
     return next((index for index in range(len(tokens) - len(wanted) + 1)
                  if wanted and tokens[index:index + len(wanted)] == wanted), None)
 
 
 def opening_times(script, opening, pace, value=None, take=None):
     """Time one opening. `value` is the literal phrase that carries the proposal and `take`, its transcribed words."""
-    words = _spoken(opening.get("dice"))
+    words = spoken_words(opening.get("dice"))
     if not words:
         raise OpeningTimesError("Esta apertura no tiene voz para medir.")
     index = _find(words, value) if value else None
     if value and index is None:
         raise OpeningTimesError(f"«{visible_text(value)}» no está en esta apertura. Copiá las palabras exactas.")
-    blocks = [(_spoken(text), _picture(card, shots)) for text, card, shots in _blocks(script, opening)]
+    blocks = [(spoken_words(text), _picture(card, shots)) for text, card, shots in _blocks(script, opening)]
     count, pauses = len(words), None
     if take is None:
         everything = [word for spoken, _ in blocks for word in spoken]
@@ -148,7 +158,7 @@ def opening_times(script, opening, pace, value=None, take=None):
                 **[picture for start, picture in pictures if start <= moment][-1]}
                for moment in CHECKPOINTS_SECONDS]
     # the first word alone is not the proposal
-    said = value and all(position in places for position in range(index, index + len(_spoken(value))))
+    said = value and all(position in places for position in range(index, index + len(spoken_words(value))))
     place = places[index] if said else None
     return {"source": ESTIMATED if take is None else MEASURED, "words": count, "seconds": round(seconds, 2),
             "pace": None if pace is None else round(pace, 2), "pauses": pauses,

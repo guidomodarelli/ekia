@@ -32,6 +32,13 @@ const save = (revision: number, day: string, extra: Partial<Revision> = {}): Rev
   ...extra,
 });
 
+it("conserva el tiempo previsto y la coincidencia de voz si agregan una indicación", () => {
+  const transcript = [said(HOOK, 1, 3), said(LINES[0]!, 3, 6)];
+  const expected = momentsOf(forecast, [], transcript);
+  const directed = { ...forecast, hook: `[mirá a cámara] ${HOOK}`, lines: [`[pausa] ${LINES[0]}`, LINES[1]!] };
+  expect(momentsOf(directed, [], transcript)).toEqual(expected);
+});
+
 it("moves a phrase to where the cut left it and keeps what was estimated", () => {
   // «Tenés dos con el mismo nombre» was cut
   const moments = momentsOf(

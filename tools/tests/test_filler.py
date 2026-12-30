@@ -1,6 +1,7 @@
 """Spare passages of a script. They name a phrase, its cost and what to try, and nobody is blocked for being slow."""
 from diagnostics import diagnostic
 from editorial.filler import filler_signals, signal_lines
+from editorial.narrative import review_script
 
 PACE = 2.5
 FILLER = ("Hay algo fundamental para todos los que están viendo esto ahora mismo y antes de seguir con la explicación "
@@ -47,6 +48,21 @@ def test_a_camera_direction_does_not_delay_the_answer():
     baseline = found(document)
     annotated = [{"dice": f"[mirá a cámara] {opening['dice']}"} for opening in OPENINGS]
     assert found(document, annotated) == baseline, ISSUE
+
+
+def test_visible_comparison_symbols_do_not_hide_the_words_between_them():
+    opening = [{"dice": "Si a &lt; 3 y b &gt; 2 funciona."}]
+    result = found(script(before=FILLER), opening)
+    assert result[0]["signals"][0]["effect"] == "La respuesta empieza a los 22,0 s. Sin este tramo, a los 6,8 s.", ISSUE
+
+
+def test_a_direction_does_not_create_a_warning_about_a_late_audience():
+    document = {"intencion": "vender", "cierre": "Confirmá el pedido."}
+    opening = "Si vendés por WhatsApp, perdés pedidos todos los días."
+    direction = "[cámara: acercate despacio hasta la pantalla del celular y quedate ahí un momento]"
+    body = [{"texto": "Buscá primero el último pedido."}]
+    clean = review_script(document, [{"dice": opening}], body, 3)
+    assert review_script(document, [{"dice": f"{direction} {opening}"}], body, 3) == clean, ISSUE
 
 
 def test_a_passage_as_long_that_must_be_read_is_not_filler():

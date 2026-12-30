@@ -7,6 +7,7 @@ import {
   alignWords,
   normalizeWord,
   scriptSentences,
+  sentenceWords,
   splitSentence,
 } from "../../web/src/app/routes/preproduction/reading/reading-match.ts";
 import {
@@ -160,4 +161,10 @@ describe("reading-match", () => {
     expect(alignment.complete).toBe(false);
     expect(alignment.index).toBe(2);
   });
+});
+
+it("quiere oír palabras, además de conservar las marcas de énfasis", () => {
+  const text = "[mirá a cámara] Abrí <em>la foto</em>. [pausa] Buscá la hora.";
+  expect(splitSentence(text)).toEqual(["Abrí <em>la foto</em>.", "Buscá la hora."]);
+  expect(sentenceWords(text).expected).toEqual(["abri", "la", "foto", "busca", "la", "hora"]);
 });

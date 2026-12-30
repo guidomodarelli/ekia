@@ -8,6 +8,7 @@ import { readingOf, wordRanges } from "./document-selection.ts";
 import type { InterestPoint } from "./script-interest.ts";
 import { localDay } from "./local-day.ts";
 import type { Forecast } from "./forecasts.ts";
+import { withoutSpokenDirections } from "./spoken-text.ts";
 import type { ObservationKind, ReadingObservation } from "./script-verdicts.ts";
 
 /** One stretch of the transcript: from, to and what is said. */
@@ -184,7 +185,7 @@ function phrasesOf({ hook, lines, closing }: Pick<Forecast, "hook" | "lines" | "
     { place: "C", text: closing },
   ];
   return parts.flatMap(({ place, text }) => {
-    const block = plain(text);
+    const block = withoutSpokenDirections(plain(text));
     const reading = readingOf("plain", block.toLocaleLowerCase("es"));
     // A quote belongs to its first occurrence within this block, even if several sentences overlap it.
     const ranges = new Map<string, { from: number; to: number } | null>();

@@ -3,7 +3,7 @@
  * what the person said (what Chrome's speech recognition heard) with the sentence: without accents or punctuation and
  * tolerant to what the recognizer mishears (a name, a number said in words, a short word swallowed).
  */
-import { countWords } from "../script-text.ts";
+import { countSpokenWords, withoutSpokenDirections } from "../../../../comun/spoken-text.ts";
 
 /** A sentence longer than this is split at its middle comma. */
 const MAX_SENTENCE_WORDS = 16;
@@ -24,12 +24,12 @@ export interface ReadingSentence {
  */
 export function splitSentence(html: string | null | undefined): string[] {
   const out: string[] = [];
-  String(html ?? "")
+  withoutSpokenDirections(String(html ?? ""))
     .split(/(?<=[.!?…])\s+(?=\S)/)
     .map((sentence) => sentence.trim())
-    .filter((sentence) => countWords(sentence))
+    .filter((sentence) => countSpokenWords(sentence))
     .forEach((sentence) => {
-      const total = countWords(sentence);
+      const total = countSpokenWords(sentence);
       if (total <= MAX_SENTENCE_WORDS) {
         out.push(sentence);
         return;
@@ -38,7 +38,7 @@ export function splitSentence(html: string | null | undefined): string[] {
       let bestDistance = Infinity;
       for (const comma of sentence.matchAll(/,\s+/g)) {
         const before = sentence.slice(0, comma.index);
-        const wordsBefore = countWords(before);
+        const wordsBefore = countSpokenWords(before);
         const opened = (before.match(/<em>/g) ?? []).length;
         const closed = (before.match(/<\/em>/g) ?? []).length;
         if (opened !== closed) continue;
@@ -245,7 +245,7 @@ export function sentenceWords(html: string): SentenceWords {
   const pieces: SentenceWords["pieces"] = [];
   const expected: string[] = [];
   let keyword = false;
-  for (const segment of html.split(/(<[^>]+>)/)) {
+  for (const segment of withoutSpokenDirections(html).split(/(<[^>]+>)/)) {
     if (segment.startsWith("<")) {
       if (/^<em>$/i.test(segment)) keyword = true;
       else if (/^<\/em>$/i.test(segment)) keyword = false;
