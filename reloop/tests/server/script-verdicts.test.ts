@@ -274,6 +274,25 @@ describe("Dictámenes de un guion", () => {
     assert.deepEqual((await verdictsOf(id)).verdicts, [], invalid);
   });
 
+  it.each([
+    ["ahora", "hora"],
+    ["5,6", "5"],
+  ])("no confunde %s con la cita %s", async (present, absent) => {
+    const id = present === "ahora" ? "20261230-201054" : "20261230-201055";
+    await save(id, { partes: [{ texto: `El valor es ${present}.` }] });
+    const verdict = await requestOver(id);
+    const reading = (quote: string) => ({
+      ...verdict,
+      observations: [{ ...observation, quote }],
+      interest: [{ at: "B1", field: "text", quote, reason: "Fija el valor.", source: "progress", change: "clue" }],
+    });
+    const rejected = reading(absent);
+    assert.equal((await send(id, { ...verdict, observations: rejected.observations }))[0], 400, BAD_CITATION);
+    assert.equal((await send(id, { ...verdict, interest: rejected.interest }))[0], 400, BAD_CITATION);
+    assert.deepEqual((await verdictsOf(id)).verdicts, [], BAD_CITATION);
+    assert.equal((await send(id, reading(present)))[0], 200, MISSED_CITATION);
+  });
+
   it("reconoce la cita de una toma y la de una placa con formato en el lugar leído", async () => {
     const id = "20261229-200450";
     await save(id, {

@@ -1,6 +1,7 @@
 /** Only the shareable fields of a passage may reach the history or a forecast. */
 import { visibleText } from "./document-text.ts";
 import { isShortText } from "./short-text.ts";
+import { readingOf, wordRanges } from "../../comun/document-selection.ts";
 import { passageOf, CHANGES, MODES, type InterestPoint } from "../../comun/script-interest.ts";
 import { OBSERVATION_FIELDS, type ScriptVersion } from "../../comun/script-verdicts.ts";
 import { fail, isPlainObject } from "../http.ts";
@@ -14,7 +15,9 @@ export function hasPassage(
 ) {
   if (point.at === "D" && !isShortText(typeof content.forma === "string" ? content.forma : undefined)) return false;
   const citation = normalized(point.quote);
-  return citation !== "" && passageOf(content, point).some((words) => normalized(words).includes(citation));
+  return passageOf(content, point).some(
+    (words) => wordRanges(readingOf("plain", normalized(words)), citation).length > 0,
+  );
 }
 
 const MAX_POINTS = 300;
