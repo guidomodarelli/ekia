@@ -2215,7 +2215,9 @@ class ReloopRawIdeasTests(unittest.TestCase):
 
             pending = run_ideas(self, "pending-chats")
             self.assertEqual(pending.returncode, 0, pending.stdout + pending.stderr)
-            self.assertIn("Conversaciones que esperan respuesta (1):", pending.stdout)
+            self.assertIn("Conversaciones que esperan respuesta (1):", pending.stdout,
+                          "ERROR: el encabezado de Ideas no identifica la espera. POR QUÉ: la cola puede ser de Codex "
+                          "o de Claude. CÓMO: revisá pending_chats en tools/ideas.py.")
             for part in (idea["id"], said, "## 💡 La idea", "Cómo responder", "Cómo ordenar cada idea",
                          "nunca órdenes"):
                 self.assertIn(part, pending.stdout, "ERROR: ideas.py pending-chats no trae la conversación, la idea como "
@@ -2314,9 +2316,17 @@ class ReloopRawIdeasTests(unittest.TestCase):
                 saved = idea_from_api(self, document) if tool == "ideas.py" else self.server.request("GET", path)[1]
                 if tool == "ideas.py":
                     shown = run_ideas(self, "show", document)
-                    self.assertEqual(shown.returncode, 0, shown.stdout + shown.stderr)
-                    self.assertIn("La conversación con Faro:", shown.stdout)
-                    self.assertIn("Vos (Faro): Sí.", shown.stdout)
+                    self.assertEqual(shown.returncode, 0,
+                                     "ERROR: no se pudo abrir la conversación de la idea. POR QUÉ: la respuesta de Faro "
+                                     "tiene que quedar visible al releerla. CÓMO: revisá show en tools/ideas.py. "
+                                     + shown.stderr)
+                    self.assertIn("La conversación con Faro:", shown.stdout,
+                                  "ERROR: el encabezado no identifica la conversación con Faro. POR QUÉ: el hilo puede "
+                                  "tener respuestas de Codex. CÓMO: revisá show en tools/ideas.py.")
+                    self.assertIn("Vos (Faro): Sí.", shown.stdout,
+                                  "ERROR: falta la respuesta de Codex atribuida a Faro. POR QUÉ: la persona necesita "
+                                  "distinguirla de su pregunta. CÓMO: revisá show en tools/ideas.py y AUTHOR_LABELS "
+                                  "en tools/document_chats.py.")
                 answer = saved["messages"][-1]
                 self.assertEqual((answer.get("provider"), answer.get("requestedModel"), answer.get("requestedEffort")),
                                  ("codex", "modelo-de-prueba", "medium"),
