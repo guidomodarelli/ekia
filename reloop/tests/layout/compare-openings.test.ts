@@ -7,7 +7,7 @@ import { startApp, type TestApp } from "./real-browser.ts";
 import { tone } from "./tone.ts";
 
 const audioIssue =
-  "ERROR: falló la comparación de tomas. POR QUÉ: se espera audio local separado por apertura y sin guardado. CÓMO: revisá opening-audio.tsx.";
+  "ERROR: falló la comparación de tomas. POR QUÉ: se espera audio local separado por apertura y sin guardado. CÓMO: revisá take-audio.tsx.";
 const clip = (seconds: number) => ({ name: "prueba.wav", mimeType: "audio/wav", buffer: tone(seconds) });
 const BROWSERS = process.env.RELOOP_TEST_WEBKIT === "1" ? { chromium, webkit } : { chromium };
 const SCREENS = [
