@@ -1,0 +1,119 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/responder-hallazgos-de-descripcion",
+    "commit": "e0d8b595c4224e8187075b7d2f7cd7198069bb34",
+    "fingerprint": "sha256:68cef0ed75efb3f6f6faeb178b0be28aa6025127d25e891ec03007a6d2cdfa3c",
+    "uncommittedFiles": [
+      "reloop/web/src/comun/document-comments.ts",
+      "reloop/web/src/comun/script-review.ts",
+      "reloop/web/src/comun/script-verdicts.ts",
+      "reloop/web/src/server/routes/script-chat.ts",
+      "reloop/web/src/server/storage/document-chat.ts",
+      "reloop/web/src/server/storage/document-comments.ts"
+    ],
+    "fileCount": 166,
+    "inputCount": 177
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T21:26:59.973Z",
+      "source": "attested",
+      "summary": "Se revisó el vínculo de la respuesta con el hallazgo, el sello de versión, el alcance del comentario y el rechazo de una propuesta fuera de ese alcance."
+    },
+    {
+      "command": "cd reloop && bun run test tests/server/document-comments.test.ts tests/server/script-chat.test.ts tests/server/script-verdicts.test.ts --maxWorkers=2",
+      "durationMs": 12159,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "9773bd76580709a9524899d06f997780437ceec14c966d7dbba4e83fb1f14d5f",
+      "recordedAt": "2026-12-30T21:27:12.246Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T21:27:57.889Z",
+      "source": "attested",
+      "summary": "La revisión independiente repitió guardado de confianza y bloqueo, cita repetida, rechazo de otro lugar y apertura de la versión de origen en copias aisladas.",
+      "tool": "Playwright Chromium y WebKit"
+    }
+  ],
+  "limitations": [
+    "Se acreditó el cambio y sus rutas cercanas. No se repitieron todos los estados del subflujo."
+  ],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-30T21:27:58.026Z",
+  "result": "partial",
+  "runId": "20261230T212659Z-cb3ac2",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "previous run was partial"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-comments.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/script-review.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/script-verdicts.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/script-chat.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/document-chat.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/document-comments.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: Verificar en conjunto los cambios previos de la unidad.",
+      "reloop/web/src/comun/document-comments.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/script-review.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/routes/script-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/document-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/document-comments.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Recorrido de respuesta a una observación de la descripción y comprobación de su versión.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-30T21:26:59.885Z",
+  "unitId": "scripts.verdicts"
+}

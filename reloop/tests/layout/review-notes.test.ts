@@ -6,6 +6,7 @@
  */
 import { chromium, webkit, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { newContentId } from "../../web/src/comun/content-id.ts";
 import type { ReadingObservation, ScriptVerdicts, ScriptVersion } from "../../web/src/comun/script-verdicts.ts";
 import { inViewWithoutScrolling } from "./in-page-checks.ts";
 import { startApp, type TestApp } from "./real-browser.ts";
@@ -117,6 +118,94 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
   const shoot = async (page: Page, shot: string) => {
     if (SHOT) await page.screenshot({ path: `${SHOT}/notes-${shot}-${name}.png` });
   };
+
+  it.each([
+    ["editorial", "advice", "Descartar con motivo", "candidate", /^Versión aprobada · /],
+    ["bloqueante", "blocking", "Responder", "blocked", /^Borrador · /],
+  ] as const)(
+    "conserva el motivo al descartar o responder un aviso %s de la descripción del texto corto",
+    async (_label, severity, action, decision, verdictLabel) => {
+      const browser = await engine.launch();
+      try {
+        const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+        const id = `20261230-1530${severity === "advice" ? "7" : "8"}${tag}`;
+        const quote = "Consultá la hora";
+        const long = `${"Compará las planillas que te mandaron. ".repeat(18)}${quote} del archivo. ${quote} del original.`;
+        const description = {
+          titulo: "Dos planillas",
+          forma: "texto_corto",
+          ganchos: [{ dice: `${quote}.` }],
+          descripcion: severity === "blocking" ? long : `Antes de enviarla, ${quote} del original.`,
+        };
+        const versions = await newScript(page, id, description);
+        await sendReading(page, id, versions, [note("D", "editorial", quote, { severity })]);
+        const { versions: read, editado } = await verdictsOf(page, id);
+        const observation = read[0]!.verdict!.observations[0]!.id;
+        const history = `${app.url}/api/history/scripts/${id}`;
+        const wrongField = await page.request.post(`${history}/comments`, {
+          data: {
+            id: newContentId(),
+            observation,
+            text: "Eso lo muestra el gancho.",
+            quote,
+            place: { field: "hook-1", before: "", after: ".", version: String(editado), alone: true },
+          },
+        });
+        expect(wrongField.status(), `${issue}`).toBe(409);
+        expect((await wrongField.json()).error, `${issue}`).toContain("no corresponde a esa frase");
+        await open(page, id);
+        const verdict = page.getByRole("button", { name: verdictLabel }).first();
+        await verdict.press("Enter");
+        await first(page).getByRole("button", { name: "Descripción" }).press("Enter");
+        const finding = about(page, `Motivo de ${quote}`);
+        await finding.waitFor();
+        const answer = finding.getByRole("button", { name: action });
+        expect(await answer.count(), `${issue}`).toBe(1);
+        await answer.press("Enter");
+        const reply = page.getByRole("textbox", { name: `Tu respuesta a «Motivo de ${quote}.»` });
+        await reply.fill("La hora del original se muestra con un ejemplo.");
+        await reply.press("Control+Enter");
+        const response = "Tu respuesta: La hora del original se muestra con un ejemplo.";
+        await finding.getByText(response).waitFor();
+        await page.reload();
+        await verdict.press("Enter");
+        const notes = severity === "advice" ? rest(page) : first(page);
+        await notes.getByRole("button", { name: /^Descripción/ }).press("Enter");
+        await finding.getByText(response).waitFor();
+        const { comments } = await (await page.request.get(history)).json();
+        expect(comments, `${issue}`).toEqual([
+          expect.objectContaining({
+            quote,
+            place: expect.objectContaining({ field: "description", before: "", after: "", alone: false }),
+            observation: { id: observation, reason: `Motivo de ${quote}.` },
+          }),
+        ]);
+        expect((await verdictsOf(page, id)).verdicts, `${issue}`).toMatchObject([{ decision }]);
+        const refused = await page.request.post(`${scriptPath(id)}/chat`, {
+          data: {
+            id: newContentId(),
+            text: "Resolvé este comentario.",
+            provider: "claude",
+            comments: [comments[0].id],
+          },
+        });
+        expect(refused.status(), `${issue}`).toBe(409);
+        expect(await messagesOf(page, id), `${issue}`).toEqual([]);
+        await chatOf(page)
+          .getByRole("button", { name: /^Comentarios/ })
+          .press("Enter");
+        await page.getByText("Respuesta sobre la descripción de la V1.").waitFor();
+        await expect
+          .poll(() => page.getByRole("checkbox", { name: /Elegir el comentario/ }).isEnabled(), { message: issue })
+          .toBe(false);
+        await page.getByRole("button", { name: /^Más para el comentario/ }).press("Enter");
+        expect(await page.getByRole("menuitem", { name: "Pedir alternativas" }).isEnabled(), `${issue}`).toBe(false);
+      } finally {
+        await browser.close();
+      }
+    },
+    45_000,
+  );
 
   it("lleva al aviso bloqueante con el intervalo estimado de cada apertura", async () => {
     const browser = await engine.launch();
@@ -499,6 +588,7 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
       expect(await description.getByRole("button").allTextContents(), `${issue}`).toEqual([
         "Proponer el cambio",
         "Alternativas",
+        "Descartar con motivo",
       ]);
     } finally {
       await browser.close();

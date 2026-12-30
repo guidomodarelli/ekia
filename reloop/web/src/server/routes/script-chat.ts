@@ -9,6 +9,7 @@ import { Hono } from "hono";
 import { chatThread } from "./chat-thread.ts";
 import type { AssistantProvider } from "../../comun/assistant-provider.ts";
 import { versionStamp } from "../../comun/document-selection.ts";
+import { DESCRIPTION_FIELD } from "../../comun/script-review.ts";
 import { waitingFor, type ChatMessage, type ChatMessageDraft } from "../../comun/document-chat.ts";
 import type { ReloopEnv } from "../env.ts";
 import { fail, jsonBody, objectOrEmpty, sendJson } from "../http.ts";
@@ -24,6 +25,7 @@ import {
   type ChatReply,
   type TalkedDocument,
 } from "../storage/document-chat.ts";
+import { readComments } from "../storage/document-comments.ts";
 import { isScriptId, type Script } from "../storage/preproduction.ts";
 import { answerWithProposal } from "../storage/proposal-answers.ts";
 import { contentOf, signatureOf } from "../storage/revisions.ts";
@@ -71,9 +73,21 @@ export const scriptChatRoutes = new Hono<ReloopEnv>()
   .get("/api/preproduction/scripts/:id/chat", async (c) =>
     sendJson(c, { messages: await readScriptChat(c.env, (await chatScript(c)).id) }),
   )
-  .post("/api/preproduction/scripts/:id/chat", jsonBody<ChatMessageDraft>(), (c) => {
+  .post("/api/preproduction/scripts/:id/chat", jsonBody<ChatMessageDraft>(), async (c) => {
     const { value } = c.req.valid("json");
-    return converse(c, (messages, document) => withPersonMessage(messages, value, new Date().toISOString(), document));
+    const script = await chatScript(c);
+    const { comments } = objectOrEmpty(c.req.valid("json"));
+    if (Array.isArray(comments) && comments.length) {
+      const notes = await readComments(c.env, "scripts", script.id);
+      if (notes.some(({ id, place }) => place.field === DESCRIPTION_FIELD && comments.includes(id)))
+        fail(409, "Para cambiar la descripción, abrí el aviso en la lectura.");
+    }
+    const at = new Date().toISOString();
+    const document = talked(script);
+    const messages = await changeScriptChat(c.env, script.id, (current) =>
+      withPersonMessage(current, value, at, document),
+    );
+    return conversationResult(c, messages);
   })
   .post("/api/preproduction/scripts/:id/chat/cancel", chatThread, (c) =>
     converse(c, (messages) => withoutWaiting(messages, c.req.valid("query").thread)),

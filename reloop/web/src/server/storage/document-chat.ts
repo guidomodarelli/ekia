@@ -19,6 +19,7 @@ import {
   type ChatPlace,
 } from "../../comun/document-chat.ts";
 import { MAX_COMMENTS_PER_REQUEST } from "../../comun/document-comments.ts";
+import { DESCRIPTION_FIELD } from "../../comun/script-review.ts";
 import { AROUND, findPlace, versionStamp, type SelectedPlace } from "../../comun/document-selection.ts";
 import type { DocumentKind, RevisionContent } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
@@ -86,7 +87,7 @@ const isSelectedPlace = (value: unknown): value is SelectedPlace =>
 
 /** The place of the selected words in the text of now. @throws a 409 when they are not there, so nobody edits others. */
 export function settledPlace({ kind, content, stamp }: TalkedDocument, quote: string, sent: unknown): ChatPlace {
-  if (!isSelectedPlace(sent)) return fail(400, NOT_A_PLACE);
+  if (!isSelectedPlace(sent) || sent.field === DESCRIPTION_FIELD) return fail(400, NOT_A_PLACE);
   const found = findPlace(kind, content, quote, sent, stamp) ?? fail(409, LOST_PLACE);
   const { before, after } = sent;
   return { field: found.field.id, name: found.field.name, before, after, version: stamp, alone: found.alone };
