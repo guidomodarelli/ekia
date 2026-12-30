@@ -1525,15 +1525,15 @@ def show_style(eid):
 CHAT_GUIDE = f"""\
 {REVIEW_GUIDE} {SCRIPT_CHECK}
 Cómo responder cada conversación (preproduction.py reply <id> --answers <mensaje> --message "…"):
-· La respuesta no cambia el guion. En Automático, si pide un cambio sin elegir un fragmento, escribí
-  en el mensaje cómo quedaría la frase, sin guardarlo.
+· La respuesta no cambia el guion. En Automático, si pidió cambiar una frase sin seleccionarla, mostrá cómo quedaría en
+  --message. Si pidió recortar el guion completo y el tiempo no alcanza, seguí la regla de duración de abajo.
 {document_chats.REPLACE_GUIDE}· Si pide otra apertura, recomendá una y decí por qué, sin sacar las que ya tiene. Si alguna cambia lo que promete el
   desarrollo, avisalo en su enfoque o en --message.
 · Si pide un tiempo, comprobá antes que entre con preproduction.py protected <id> --seconds <N>. Si el mínimo lo supera,
   explicá cuánto llevan las palabras protegidas y qué tendría que decidir la persona. Buscá dos recortes distintos en los
   tramos libres. Si existen, indicá en cuánto queda cada uno, qué se acorta y qué decisión requiere. Conservá cada palabra
-  protegida y explicá cómo sigue cumpliéndose cada condición. En Automático o Explorar, mandá los recortes como alternativas
-  si el pedido lo permite. En Editar, Criticar o Revisar, describí el otro recorte en --message y aplicá las reglas del modo
+  protegida y explicá cómo sigue cumpliéndose cada condición. Para un recorte de guion completo en Automático o Explorar,
+  mandá los recortes como alternativas. En Editar, Criticar o Revisar, describí el otro recorte en --message y aplicá las reglas del modo
   a la única propuesta. En Conversar, describí las opciones en --message. Si hay menos de dos recortes viables, explicá
   cuáles quedan. No des por cumplido el tiempo ni desbloquees nada.
 · Respondé todo lo que dice «espera respuesta», en un solo mensaje, breve, en castellano y en texto plano.
