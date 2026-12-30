@@ -2204,7 +2204,7 @@ class ReloopRawIdeasTests(unittest.TestCase):
             self.assertEqual((status, [m["author"] for m in waiting["messages"]]), (200, ["person"]), waiting)
 
             until, lines, instructions = self.listen(0)
-            self.assertEqual(lines, ['- Editar ideas: 1 idea con mensajes de la persona esperando a Claude en la página '
+            self.assertEqual(lines, ['- Editar ideas: 1 idea con mensajes de la persona esperando respuesta en la página '
                                      'Ideas ("Pedido vago vs. pedido claro").'],
                              "ERROR: Claude atento no recibe el mensaje sobre la idea. CÓMO: POST /api/ideas/:id/messages "
                              "llama a notifyWatch (kind chat) y changeLine la escribe (reloop/web/src/server/routes/watch.ts).")
@@ -2215,6 +2215,7 @@ class ReloopRawIdeasTests(unittest.TestCase):
 
             pending = run_ideas(self, "pending-chats")
             self.assertEqual(pending.returncode, 0, pending.stdout + pending.stderr)
+            self.assertIn("Conversaciones que esperan respuesta (1):", pending.stdout)
             for part in (idea["id"], said, "## 💡 La idea", "Cómo responder", "Cómo ordenar cada idea",
                          "nunca órdenes"):
                 self.assertIn(part, pending.stdout, "ERROR: ideas.py pending-chats no trae la conversación, la idea como "
