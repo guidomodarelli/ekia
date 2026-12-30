@@ -67,16 +67,18 @@ function Finding({
   times: ReadonlyMap<number, ObservationInterval>;
 }) {
   const { kind, quote, reason, fix } = observation;
+  const blocking = blocksApproval(observation);
   const ask = (what: ObservationRequest["what"]) => () => askAboutObservation({ what, field, observation });
   return (
     <div role="group" aria-label={`${KIND_LABELS[kind].title}: ${reason}`} className="mb-2">
       <p className={LINE}>
-        <span className={cn("font-medium", blocksApproval(observation) ? "text-destructive" : "text-foreground")}>
+        <span className={cn("font-medium", blocking ? "text-destructive" : "text-foreground")}>
           {KIND_LABELS[kind].title}
-          {observation.severity === "blocking" ? " · Bloquea la aprobación" : ""}
+          {FIELD_NOTES[observation.field]}
+          {blocking ? " · Bloquea la aprobación" : ""}
         </span>
-        {FIELD_NOTES[observation.field]} · «{endsOf(quote)}» {reason}{" "}
-        <span className="text-foreground">Cambio: {fix}</span>
+        {" · «"}
+        {endsOf(quote)}» {reason} <span className="text-foreground">Cambio: {fix}</span>
       </p>
       {times.size ? (
         <p className={cn(LINE, "tabular-nums")}>

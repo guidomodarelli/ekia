@@ -3,7 +3,7 @@
     "baseline": {
       "analyzer": "file-level/1",
       "branch": "feature/normalizar-gravedad-de-hallazgos",
-      "commit": "911f371a8c8e58ef78478c5217186ad183ecce2f",
+      "commit": "d3169c7f1eff8788e6953a73d8ec15f061ebee79",
       "files": {
         "reloop/web/src/app/routes/preproduction/script-editor.tsx": "00c2068f8d0bbbfb",
         "reloop/web/src/app/routes/preproduction/script-list.tsx": "e781db097824635e",
@@ -44,7 +44,7 @@
         "reloop/web/src/app/routes/preproduction/interest-summary.tsx": "bcb2f4c684cd2948",
         "reloop/web/src/app/routes/preproduction/script-cuts.tsx": "2798797c5eb68bfd",
         "reloop/web/src/app/routes/preproduction/script-decisions.tsx": "f041b427480296c0",
-        "reloop/web/src/app/routes/preproduction/passage-notes.tsx": "97ae750ce1805647",
+        "reloop/web/src/app/routes/preproduction/passage-notes.tsx": "0fc5ce2c8f7917a0",
         "reloop/web/src/app/routes/preproduction/reading-notes.ts": "0095463e6cdc00b0",
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx": "a33f19154a6648fb",
         "reloop/web/src/app/document-chat/selection-place.ts": "1dee1fb5da973c99",
@@ -298,7 +298,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:edc7192b122e6a6f9c4c6b5a8d369493c5f08165d388e4652dfac4abaf91c767",
+      "fingerprint": "sha256:2cb3f2562bca9abd333b9a1db3f7358fbd9470f111204c20afa60cd3ab106867",
       "inputs": {
         "reloop/web/src/app/routes/preproduction/script-editor.tsx#*": "00c2068f8d0bbbfb",
         "pkg:react": "8564c18c9e62c01d",
@@ -347,7 +347,7 @@
         "reloop/web/src/app/routes/preproduction/interest-summary.tsx#*": "bcb2f4c684cd2948",
         "reloop/web/src/app/routes/preproduction/script-cuts.tsx#*": "2798797c5eb68bfd",
         "reloop/web/src/app/routes/preproduction/script-decisions.tsx#*": "f041b427480296c0",
-        "reloop/web/src/app/routes/preproduction/passage-notes.tsx#*": "97ae750ce1805647",
+        "reloop/web/src/app/routes/preproduction/passage-notes.tsx#*": "0fc5ce2c8f7917a0",
         "reloop/web/src/app/routes/preproduction/reading-notes.ts#*": "0095463e6cdc00b0",
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*": "a33f19154a6648fb",
         "reloop/web/src/app/document-chat/selection-place.ts#*": "1dee1fb5da973c99",
@@ -611,40 +611,39 @@
         "reloop/web/src/comun/pause-review.ts#*": "08830477c28301de"
       },
       "uncommittedFiles": [
-        "reloop/web/src/comun/script-verdicts.ts",
-        "reloop/web/src/server/storage/script-verdicts.ts"
+        "reloop/web/src/app/routes/preproduction/passage-notes.tsx"
       ]
     },
     "evidence": [
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-30T21:38:46.604Z",
+        "recordedAt": "2026-12-30T21:48:24.412Z",
         "source": "attested",
-        "summary": "Dictamen independiente favorable para el parche de severidad. La prueba de integración del servidor repite aprobación, rechazo y lectura persistida sobre la nueva base."
+        "summary": "La revisión independiente reprodujo cuatro casos en Chromium y WebKit. Se leen el ámbito de la placa y la advertencia de bloqueo en el mismo aviso. Conserva la navegación y distingue consejos de errores."
       },
       {
         "command": "cd reloop && bun run test tests/server/script-verdicts.test.ts --maxWorkers=1",
-        "durationMs": 5832,
+        "durationMs": 9931,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "e0819a9f5dbe7105e23b9d7d70469589b3bca0a51a59a1d9aaa576e278f846f6",
-        "recordedAt": "2026-12-30T21:38:52.524Z",
+        "outputSha256": "0e310501ac1f094d509a24a0bf7b08f6eeabbff0b844431628a8757671f212b6",
+        "recordedAt": "2026-12-30T21:48:34.432Z",
         "source": "witnessed",
         "summary": "exit code 0"
       }
     ],
     "limitations": [
-      "Alcance incremental del contrato de severidad en el servidor. La presentación utiliza los componentes existentes."
+      "Alcance incremental de severidad, lectura y navegación de los avisos de guion."
     ],
     "mode": "incremental",
     "pendingChecks": [
-      "Cobertura completa de la unidad fuera del cambio de severidad."
+      "Cobertura completa de la unidad fuera de este cambio."
     ],
-    "recordedAt": "2026-12-30T21:38:52.798Z",
+    "recordedAt": "2026-12-30T21:48:34.584Z",
     "result": "partial",
-    "runId": "20261230T213846Z-a9100a",
+    "runId": "20261230T214824Z-9854c9",
     "scope": {
       "decision": "incremental",
       "reasons": [
@@ -653,18 +652,13 @@
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/comun/script-verdicts.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
+          "key": "reloop/web/src/app/routes/preproduction/passage-notes.tsx#*",
           "reason": "visible or interactive code changed"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/comun/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it"
+        "pending from the previous run: Cobertura completa de la unidad fuera del cambio de severidad.",
+        "reloop/web/src/app/routes/preproduction/passage-notes.tsx (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
@@ -681,8 +675,8 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "summary": "Contrato de severidad y regresión de dictámenes.",
-    "report": "runs/20261230T213846Z-a9100a.json"
+    "summary": "Severidad al guardar y presentación con su ámbito.",
+    "report": "runs/20261230T214824Z-9854c9.json"
   },
   "schemaVersion": 1,
   "skill": "ui-ux-flow-patterns",

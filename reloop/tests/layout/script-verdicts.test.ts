@@ -379,7 +379,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
         await found.nth(0).focus();
         await page.keyboard.press("Enter");
         await expect.poll(focused, { message: NOTES_ISSUE, timeout: 5000 }).toBe("errorestimación");
-        const error = page.getByText(/^Error comprobado en la placa · «Ayer»/);
+        const error = page.getByText(/^Error comprobado en la placa · Bloquea la aprobación · «Ayer»/);
         const estimate = page.getByText(/^Estimación sin medir · «Compará la fecha\.»/);
         await expect
           .poll(() => inViewWithoutScrolling(error), { message: NOTES_ISSUE })
