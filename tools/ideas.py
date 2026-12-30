@@ -1,10 +1,10 @@
-"""Ideas: lo que le contás a Claude (ideas de contenido, de videos, de tu público) guardado en Reloop, para volver a
-verlo en la página Ideas (/ideas). Cada idea tiene un título corto, un texto (opcional), etiquetas y un estado.
+"""Ideas: guardá en Reloop tus ideas de contenido, de videos o de tu público y volvé a verlas en la página Ideas (/ideas).
+Cada idea tiene un título corto, un texto (opcional), etiquetas y un estado.
 
 Lo que la persona escribe o dicta en la página queda «sin ordenar»: guarda lo que dijo tal cual (raw), sin título.
-Claude atento la ordena con organize (título, detalle y etiquetas); lo que dijo se conserva.
-Con «Editar con Faro» la persona le escribe a Claude sobre una idea ya ordenada: Claude atento le contesta con reply y le
-propone el cambio, que espera hasta que lo acepte (pending-chats muestra las conversaciones que esperan respuesta).
+Faro la ordena con organize (título, detalle y etiquetas) y conserva lo que dijo la persona.
+Con «Editar con Faro» la persona escribe sobre una idea ya ordenada. El asistente elegido contesta con reply y deja sus
+cambios como propuestas para aceptar (pending-chats muestra las conversaciones que esperan respuesta).
 
   python ideas.py add "<título>" [--body "…"] [--tag público --tag reels] [--link <id> …] [--variant-of <id>]
       Guarda una idea nueva, ya ordenada (queda como «new»). El título es una frase corta; el detalle va en --body.
@@ -306,7 +306,7 @@ def show(idea_id):
         print(f"  Lo que dijo la persona: {merge['said']}")
     if idea["messages"]:
         print()
-        print("La conversación con Claude:")
+        print("La conversación con Faro:")
         for message in idea["messages"]:
             print(f"  {document_chats.AUTHOR_LABELS[message['author']]}: {message['text']}")
 

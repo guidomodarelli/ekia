@@ -2312,6 +2312,11 @@ class ReloopRawIdeasTests(unittest.TestCase):
                     replied = run_kit_tool(self, tool, "reply", document, "--answers", message["id"], "--message", "Sí.")
                 self.assertEqual(replied.returncode, 0, replied.stdout + replied.stderr)
                 saved = idea_from_api(self, document) if tool == "ideas.py" else self.server.request("GET", path)[1]
+                if tool == "ideas.py":
+                    shown = run_ideas(self, "show", document)
+                    self.assertEqual(shown.returncode, 0, shown.stdout + shown.stderr)
+                    self.assertIn("La conversación con Faro:", shown.stdout)
+                    self.assertIn("Vos (Faro): Sí.", shown.stdout)
                 answer = saved["messages"][-1]
                 self.assertEqual((answer.get("provider"), answer.get("requestedModel"), answer.get("requestedEffort")),
                                  ("codex", "modelo-de-prueba", "medium"),
