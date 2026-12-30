@@ -99,9 +99,14 @@ class ReviewerContractTests(unittest.TestCase):
 
         item = {"id": "i1", "answers": "a1", "messages": [], "waiting": [], "tags": [], "title": "A", "body": "B",
                 "version": "1"}
-        preference_diagnostic = ("ERROR: falta la preferencia o se mostró antes de avisar la exposición. "
-                            "POR QUÉ: se pierde el pedido o se contamina la lectura. "
-                            "CÓMO: revisá la llamada a preferences_of desde tools/ideas.py y tools/preproduction.py.")
+        history_diagnostic = diagnostic(
+            "Falta el aviso de lectura informada o el historial aparece antes.",
+            "Quien ya vio los comentarios podría atribuirse una lectura a ciegas.",
+            "Revisá CHAT_CONTEXT en tools/production_jobs.py y mostralo antes del historial en pending_chats.")
+        preference_diagnostic = diagnostic(
+            "Falta la preferencia o se mostró antes de avisar la exposición.",
+            "Se pierde el pedido o se contamina la lectura.",
+            "Revisá la llamada a preferences_of desde tools/ideas.py y tools/preproduction.py.")
 
         def response(method, path):
             if method == "GET" and path == f"/api/preferences/{kind}/i1":
@@ -116,8 +121,9 @@ class ReviewerContractTests(unittest.TestCase):
                   patch.object(document_chats, "print_conversation", side_effect=lambda *_: print("Opinión previa"))):
                 module.pending_chats()
                 shown = output.getvalue()
-                self.assertIn("lectura a ciegas", shown, msg=preference_diagnostic)
-                self.assertLess(shown.index("lectura a ciegas"), shown.index("Opinión previa"), msg=preference_diagnostic)
+                self.assertIn("lectura a ciegas", shown, msg=history_diagnostic)
+                self.assertIn("Opinión previa", shown, msg=history_diagnostic)
+                self.assertLess(shown.index("lectura a ciegas"), shown.index("Opinión previa"), msg=history_diagnostic)
                 self.assertIn("Explicá el motivo. (todos los pedidos)", shown, preference_diagnostic)
                 self.assertLess(shown.index("lectura a ciegas"), shown.index("Explicá el motivo."), preference_diagnostic)
 
