@@ -73,8 +73,14 @@ def reading_notes(reading):
     observations = []
     for sent in reading["observations"]:
         opening = OPENING_NUMBER.fullmatch(sent["at"])
-        observations.append({**{key: sent[key] for key in ("field", "quote", "kind", "reason", "fix")},
-                             **({"at": "G", "opening": int(opening[1])} if opening else {"at": sent["at"]})})
+        observation = {key: sent[key] for key in ("field", "quote", "kind", "reason", "fix")}
+        if "severity" in sent:
+            observation["severity"] = sent["severity"]
+        intervals = {OPENING_NUMBER.fullmatch(label)[1]: {key: interval[key] for key in ("source", "start", "end")}
+                     for label, interval in sent.get("intervals", {}).items()}
+        if intervals:
+            observation["intervals"] = intervals
+        observations.append({**observation, **({"at": "G", "opening": int(opening[1])} if opening else {"at": sent["at"]})})
     impressions = {OPENING_NUMBER.fullmatch(at)[1]: {key: first[key] for key in ("understood", "expects", "leave")}
                    for at, first in reading["firstImpressions"].items()}
     return {"observations": observations, "impressions": impressions, "blind": reading["blind"],

@@ -546,17 +546,15 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
         await page.getByRole("button", { name: /^Versiones, V10/ }).press("Enter");
         await comparePair(page, "9", "10");
         const rating = row("Evaluación");
-        await expect
-          .poll(() => rating.getByRole("cell").allTextContents(), {
-            message:
-              "ERROR: faltó el aviso de ritmo. POR QUÉ: las dos notas usan la misma rúbrica pero ritmos distintos. " +
-              "CÓMO: revisá compareScores y la fila Evaluación en version-figures.tsx.",
-          })
-          .toEqual([
-            "8,5 de 10 · hay que corregir antes de grabar",
-            "9,5 de 10 · hay que corregir antes de grabar",
-            "Ritmos de lectura distintos",
-          ]);
+        await rating.getByText("Ritmos de lectura distintos", { exact: true }).waitFor();
+        const wrongPace =
+          "ERROR: la comparación cambió las notas o el aviso. POR QUÉ: las dos notas usan la misma rúbrica pero " +
+          "ritmos distintos. CÓMO: revisá compareScores y la fila Evaluación en version-figures.tsx.";
+        expect(await rating.getByRole("cell").allTextContents(), `${wrongPace}`).toEqual([
+          "8,5 de 10 · hay que corregir antes de grabar",
+          "9,5 de 10 · hay que corregir antes de grabar",
+          "Ritmos de lectura distintos",
+        ]);
         expect(await overflow(page), `${lost}`).toBeLessThanOrEqual(0);
         if (process.env.SHOT) await numbers.screenshot({ path: `${process.env.SHOT}/ritmo-${name}-${screen}.png` });
       } finally {

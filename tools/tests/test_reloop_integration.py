@@ -126,7 +126,7 @@ signature = hashlib.sha256(json.dumps(packet, sort_keys=True).encode()).hexdiges
 errors = [] if review.get("fingerprint") == signature else ["[review.stale] La revisión no es de este guion."]
 print(json.dumps({"fingerprint": signature, "errors": errors, "warnings": [], "reading": {
     "decision": review.get("decision"), "score": 8.0, "critique": review.get("critique"), "pendingScores": [],
-    "blind": True, "observations": [], "firstImpressions": {"G1": {
+    "blind": True, "observations": review.get("observations", []), "firstImpressions": {"G1": {
         "understood": "Hay una foto.", "expects": "Encontrarla.", "leave": "Si tarda."}}}}))
 """
 
@@ -2651,6 +2651,21 @@ class ReloopRawIdeasTests(unittest.TestCase):
                                   "reason": "La prueba está en la foto."}])
             return kept and [kept[field] for field in ("fingerprint", "evidence", "decision", "score", "pace")]
 
+        interval = {"source": "estimated", "start": 1.6, "end": 2.4}
+        blocker = {"at": "B1", "field": "text", "quote": "Buscá la hora", "kind": "editorial",
+                   "severity": "blocking", "intervals": {"G1": interval},
+                   "reason": "La instrucción no distingue las horas.", "fix": "Nombrá qué hora comparar."}
+
+        def findings(script_id):
+            versions = self.server.request("GET", f"/api/preproduction/scripts/{script_id}/verdicts")[1]["versions"]
+            return versions[0]["verdict"]["observations"]
+
+        def assert_blocker(script_id):
+            self.assertEqual([{field: found.get(field) for field in ("quote", "severity", "interval")}
+                              for found in findings(script_id)],
+                             [{"quote": blocker["quote"], "severity": "blocking", "interval": interval}],
+                             "El hallazgo y el intervalo que guardó el CLI tienen que llegar a la apertura de Reloop.")
+
         for name, shape, purpose, decision in (("clase", "pasos", "educar", "candidate"), ("demo", "demo", "vender", "priority"),
                                                ("floja", "pasos", "educar", "rewrite")):
             draft = {"titulo": f"Pieza {name}", "intencion": purpose, "forma": shape, "pedido": {"tipo": "ninguno"},
@@ -2660,18 +2675,24 @@ class ReloopRawIdeasTests(unittest.TestCase):
             write(f"{name}.json", draft)
             checked = command("save", f"{name}.json", "--check")
             self.assertTrue(checked.stdout, checked.stderr)
-            write(f"{name}.review.json", {"fingerprint": json.loads(checked.stdout)["fingerprint"], "decision": decision,
-                                          "critique": {"best": {"at": "G1"}, "map": [{"at": "B1", "quote": "Buscá la hora",
-                                              "question": "¿Cómo la distingo?", "change": "proof",
-                                              "lost": "La prueba está en la foto."}]}})
+            review = {"fingerprint": json.loads(checked.stdout)["fingerprint"], "decision": decision,
+                      "critique": {"best": {"at": "G1"}, "map": [{"at": "B1", "quote": "Buscá la hora",
+                          "question": "¿Cómo la distingo?", "change": "proof", "lost": "La prueba está en la foto."}]}}
+            if name == "floja":
+                review["observations"] = [blocker]
+                write("floja.aprobada.json", {**review, "decision": "candidate"})
+            write(f"{name}.review.json", review)
         alone = {}
         for name in ("clase", "demo", "floja"):
             checked = command("save", f"{name}.json", "--review", f"{name}.review.json", "--check")
             self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
             saved = command("save", f"{name}.json", "--review", f"{name}.review.json")
             self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
-            alone[name] = reading(re.search(r"^ID (\S+)$", saved.stdout, re.M)[1])
+            script_id = re.search(r"^ID (\S+)$", saved.stdout, re.M)[1]
+            alone[name] = reading(script_id)
             self.assertEqual(alone[name][0], json.loads(checked.stdout)["fingerprint"])
+            if name == "floja":
+                assert_blocker(script_id)
 
         pieces = [{"script": f"{name}.json", "review": f"{name}.review.json"} for name in ("clase", "floja", "demo")]
         write("sin-leer.json", {"titulo": "Sin leer", "intencion": "educar", "forma": "pasos", "pedido": {"tipo": "ninguno"},
@@ -2691,6 +2712,7 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.assertEqual({name: reading(script_id) for name, script_id in ids.items()}, alone,
                          "ERROR: el dictamen o su evidencia cambian según la ruta. CÓMO: save y script_batch en tools/.")
         self.assertEqual([alone["clase"][2], alone["demo"][2], alone["floja"][2]], ["candidate", "priority", "rewrite"])
+        assert_blocker(ids["floja"])
         # El caso sin descripción vuelve a comprobarse con ID. El que tiene texto lo hereda al omitir ese campo.
         with open(os.path.join(folder, "demo.json"), encoding="utf-8") as source:
             demo = json.load(source)
@@ -2707,6 +2729,13 @@ class ReloopRawIdeasTests(unittest.TestCase):
         again = command("batch", "lote.json")
         self.assertEqual((again.returncode, count() - before), (1, 3), again.stdout + again.stderr)
         self.assertEqual({name: reading(script_id) for name, script_id in ids.items()}, alone)
+        rejected = command("save", "floja.json", "--review", "floja.aprobada.json")
+        output = rejected.stdout + rejected.stderr
+        self.assertEqual(rejected.returncode, 0, output)
+        self.assertIn("guardado sin su dictamen", output)
+        self.assertIn("Para aprobar, resolvé los hallazgos que bloquean", output)
+        self.assertIsNone(reading(re.search(r"^ID (\S+)$", rejected.stdout, re.M)[1]))
+        assert_blocker(ids["floja"])
         # with another pace the review of each piece no longer signs it, and Reloop shows it as unread
         self.server.request("PUT", "/api/preproduction/pace", {"valor": 3.4})
         self.addCleanup(self.server.request, "DELETE", "/api/preproduction/pace")

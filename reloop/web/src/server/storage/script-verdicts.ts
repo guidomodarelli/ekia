@@ -8,14 +8,17 @@ import { canonical } from "../../comun/document-diff.ts";
 import {
   OBSERVATION_FIELDS,
   OBSERVATION_KINDS,
+  OBSERVATION_SEVERITIES,
   READING_CHANGES,
   VERDICT_DECISIONS,
+  blocksApproval,
   isApproved,
   type FirstImpression,
   type FoundObservation,
   type ReadingGuidance,
   type ReadingNotes,
   type ReadingObservation,
+  type ObservationInterval,
   type ScriptVerdict,
   type ScriptVerdicts,
   type ScriptVersion,
@@ -184,7 +187,10 @@ function sourceOf(script: Script, opening: number): string | undefined {
 /** What a verdict found in an opening it read, with what every version shares. */
 const foundIn = ({ id, observations }: ScriptVerdict, { opening }: ScriptVersion): FoundObservation[] =>
   observations
-    .map((sent, index) => ({ ...sent, id: `${id}-${index}` }))
+    .map(({ intervals, ...sent }, index) => {
+      const interval = intervals?.[opening];
+      return { ...sent, id: `${id}-${index}`, ...(interval ? { interval } : {}) };
+    })
     .filter((found) => (found.opening ?? opening) === opening);
 
 /** Only a current observation can receive a new answer. Opening numbers follow any reordering. */
@@ -272,6 +278,28 @@ export async function readingsLost(env: Bindings, script: Script, content: Revis
 const isText = (value: unknown): value is string =>
   typeof value === "string" && !!value.trim() && value.length <= MAX_TEXT_LENGTH;
 
+function checkedIntervals(value: unknown, readings: readonly ScriptVersion[]): Record<string, ObservationInterval> {
+  if (!isPlainObject(value)) return fail(400, "Los intervalos se indican por apertura leída.");
+  const result: Record<string, ObservationInterval> = {};
+  for (const [number, interval] of Object.entries(value)) {
+    if (!readings.some(({ opening }) => String(opening) === number) || !isPlainObject(interval))
+      return fail(400, "El intervalo tiene que corresponder a la apertura que se leyó.");
+    const { source, start, end } = interval;
+    if (
+      source !== "estimated" ||
+      typeof start !== "number" ||
+      typeof end !== "number" ||
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start < 0 ||
+      end <= start
+    )
+      return fail(400, "Indicá un intervalo estimado en segundos, con inicio y fin en orden.");
+    result[number] = { source, start, end };
+  }
+  return result;
+}
+
 function checkedObservation(value: unknown, read: readonly ScriptVersion[]): ReadingObservation {
   const sent = isPlainObject(value) ? value : {};
   const kind = OBSERVATION_KINDS.find((known) => known === sent.kind);
@@ -279,13 +307,27 @@ function checkedObservation(value: unknown, read: readonly ScriptVersion[]): Rea
   const { at, opening, quote, reason, fix } = sent;
   if (!kind || !field || !isText(at) || !PLACE.test(at) || !isText(quote) || !isText(reason) || !isText(fix))
     return fail(400, "Cada observación necesita lugar, frase, tipo, motivo y cambio.");
-  const observation = { at, field, quote, kind, reason, fix };
-  if (at !== "G")
-    return opening === undefined ? observation : fail(400, "Solo una apertura lleva número. El resto es común.");
   const version = read.find((known) => known.opening === opening);
-  return version
-    ? { ...observation, opening: version.opening }
-    : fail(400, "Cada observación de una apertura tiene que ser de una que se leyó.");
+  if (at === "G" && !version) return fail(400, "Cada observación de una apertura tiene que ser de una que se leyó.");
+  if (at !== "G" && opening !== undefined) return fail(400, "Solo una apertura lleva número. El resto es común.");
+  const severity = OBSERVATION_SEVERITIES.find((known) => known === sent.severity);
+  if (sent.severity !== undefined && !severity)
+    return fail(400, "La gravedad debe indicar si el hallazgo bloquea o aconseja un cambio.");
+  if (sent.intervals !== undefined && (field !== "text" || at === "D"))
+    return fail(400, "Solo las frases de locución admiten un intervalo de voz estimado.");
+  return {
+    at,
+    field,
+    quote,
+    kind,
+    reason,
+    fix,
+    ...(version ? { opening: version.opening } : {}),
+    ...(severity ? { severity } : {}),
+    ...(sent.intervals === undefined
+      ? {}
+      : { intervals: checkedIntervals(sent.intervals, version ? [version] : read) }),
+  };
 }
 
 function checkedGuidance(value: unknown, read: readonly ScriptVersion[]): ReadingGuidance | undefined {
@@ -372,12 +414,14 @@ export function checkedVerdict(body: unknown, versions: readonly ScriptVersion[]
     return fail(400, "La mejor apertura tiene que ser una de las que se leyeron.");
   const content = contentOf("scripts", text);
   const notes = { ...checkedNotes(sent, read), ...checkedInterest(sent, read, content) };
+  if (isShortText(text.forma) && notes.observations.some(({ intervals }) => intervals && Object.keys(intervals).length))
+    return fail(400, "Un texto corto no tiene intervalos de locución.");
   if (notes.observations.some((point) => !hasPassage(content, point)))
     return fail(400, "La frase de la observación no aparece en ese tramo de la versión que se leyó.");
   if ((score === null) !== notes.missing.length > 0)
     return fail(400, "Hay nota solo cuando se juzgaron todos los criterios. Si falta alguno, la nota queda en null.");
-  if (isApproved(decision) && (notes.missing.length || notes.observations.some(({ kind }) => kind === "error")))
-    return fail(400, "Una versión con un error comprobado o un criterio sin nota no se aprueba.");
+  if (isApproved(decision) && (notes.missing.length || notes.observations.some(blocksApproval)))
+    return fail(400, "Para aprobar, resolvé los hallazgos que bloquean y completá los criterios sin nota.");
   const pace = Number(sent.pace);
   return {
     fingerprint,

@@ -20,6 +20,14 @@ export const OBSERVATION_KINDS = ["error", "editorial", "estimate"] as const;
 export type ObservationKind = (typeof OBSERVATION_KINDS)[number];
 /** Where the words are: what is said, the card on screen or what the camera shows. */
 export const OBSERVATION_FIELDS = ["text", "card", "shot"] as const;
+export const OBSERVATION_SEVERITIES = ["blocking", "advice"] as const;
+
+/** Time inferred from the words and the pace of the version read. Seconds start at its opening. */
+export interface ObservationInterval {
+  source: "estimated";
+  start: number;
+  end: number;
+}
 
 /** What a reading found in one passage. How it was checked and who read it stay in the work folder. */
 export interface ReadingObservation {
@@ -31,6 +39,9 @@ export interface ReadingObservation {
   /** The literal phrase. */
   quote: string;
   kind: ObservationKind;
+  severity?: (typeof OBSERVATION_SEVERITIES)[number];
+  /** By original opening number. Shared passages can start at different times. */
+  intervals?: Record<string, ObservationInterval>;
   reason: string;
   fix: string;
 }
@@ -40,9 +51,13 @@ export const fieldAt = ({ at, opening }: Pick<ReadingObservation, "at" | "openin
   at === "G" ? `hook-${opening ?? 1}` : at === "C" ? closingReviewId(1) : at === "D" ? null : `body-${at.slice(1)}`;
 
 /** An observation with its name inside its script: whoever answers it says which one. */
-export interface FoundObservation extends ReadingObservation {
+export interface FoundObservation extends Omit<ReadingObservation, "intervals"> {
   id: string;
+  interval?: ObservationInterval;
 }
+
+/** Replying to an observation keeps its effect on the recorded verdict. */
+export const blocksApproval = ({ kind, severity }: ReadingObservation) => kind === "error" || severity === "blocking";
 
 /** What an opening said to someone before they knew the rest. */
 export interface FirstImpression {
