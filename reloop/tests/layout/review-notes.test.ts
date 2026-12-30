@@ -588,6 +588,10 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
         await shoot(page, `late-${width}`);
 
         const versions = page.getByRole("dialog", { name: "Versiones" });
+        const waitForDialogAnimation = () =>
+          versions.evaluate(async (dialog) => {
+            await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+          });
         const line = rest(page).getByRole("button", { name: "Línea 2: 1 objeción" });
         await line.press("Enter");
         const noted = page.getByText(
@@ -597,6 +601,7 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
         const row = versions.getByRole("listitem").filter({ has: noted });
         await expect.poll(() => row.evaluate((node) => node === document.activeElement), { message: issue }).toBe(true);
         expect(await row.textContent(), `${issue}`).toContain("Mandaste el mensaje y vendiste. Mirá.");
+        await waitForDialogAnimation();
         await expect.poll(() => inViewWithoutScrolling(noted), { message: issue }).toMatchObject({ inView: true });
         await shoot(page, `version-${width}`);
         await page.keyboard.press("Escape");
@@ -605,6 +610,7 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
         // a phrase that did not change is not left folded
         await first(page).getByRole("button", { name: "Gancho" }).press("Enter");
         const hook = versions.getByText(/^La lectura de la V1: Motivo de la última planilla/);
+        await waitForDialogAnimation();
         await expect.poll(() => inViewWithoutScrolling(hook), { message: issue }).toMatchObject({ inView: true });
         await page.keyboard.press("Escape");
         await versions.waitFor({ state: "detached" });
