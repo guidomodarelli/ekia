@@ -1,5 +1,5 @@
 /** Compares the words and first images of the openings currently in the editor. */
-import { useCallback, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Columns2 } from "lucide-react";
 import { automaticHookCard } from "../../../comun/script-review.ts";
 import { Button } from "../../../ui/button.tsx";
@@ -8,9 +8,9 @@ import { Label, SelectField } from "../../../ui/fields.tsx";
 import type { ScriptVariant } from "../../api/queries/scripts.ts";
 import { planShot } from "./camera/shot-plan.ts";
 import { shotInstruction } from "./camera/shot-words.ts";
-import { OpeningAudio } from "./opening-audio.tsx";
 import { OpeningNotes } from "./opening-notes.tsx";
 import { plainTextOf } from "./script-text.ts";
+import { TakeAudio } from "./take-audio.tsx";
 
 const TITLE = "Comparar aperturas";
 
@@ -40,14 +40,6 @@ export function CompareOpenings({
   pace: number;
 }) {
   const id = useId();
-  const active = useRef<HTMLAudioElement | null>(null);
-  const activate = useCallback((audio: HTMLAudioElement) => {
-    active.current?.pause();
-    active.current = audio;
-  }, []);
-  const release = useCallback((audio: HTMLAudioElement) => {
-    if (active.current === audio) active.current = null;
-  }, []);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState({ A: 0, B: 1 });
   const filled = openings.filter(({ dice }) => dice?.trim());
@@ -88,11 +80,10 @@ export function CompareOpenings({
                   <p className="m-0 text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
                     {image ? `Primera imagen · ${image}` : "El guion no dice qué se ve primero."}
                   </p>
-                  <OpeningAudio
+                  <TakeAudio
                     key={JSON.stringify([scriptId, position, opening])}
-                    letter={letter}
-                    activate={activate}
-                    release={release}
+                    mode="opening"
+                    label={`Audio de ${letter}`}
                   />
                   <OpeningNotes key={opening} scriptId={scriptId} letter={letter} opening={opening} />
                 </section>

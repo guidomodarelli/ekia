@@ -22,6 +22,7 @@ import { askAboutObservation, type ObservationRequest } from "../../document-cha
 import { historyQuery } from "../../history/history-queries.ts";
 import { Evidence } from "./interest-point.tsx";
 import { answersTo, fieldAt, intervalText, KIND_LABELS, type PassagePlace } from "./reading-notes.ts";
+import { TakeAudio } from "./take-audio.tsx";
 
 interface PassageNotesProps {
   script: Script;
@@ -103,6 +104,11 @@ function Finding({
           </Button>
         ) : null}
       </div>
+      {observation.at !== "D" && (
+        <div className="mt-1">
+          <TakeAudio mode="passage" />
+        </div>
+      )}
     </div>
   );
 }

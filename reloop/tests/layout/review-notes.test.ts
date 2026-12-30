@@ -10,6 +10,7 @@ import { newContentId } from "../../web/src/comun/content-id.ts";
 import type { ReadingObservation, ScriptVerdicts, ScriptVersion } from "../../web/src/comun/script-verdicts.ts";
 import { inViewWithoutScrolling } from "./in-page-checks.ts";
 import { startApp, type TestApp } from "./real-browser.ts";
+import { tone } from "./tone.ts";
 
 const BROWSERS = process.env.RELOOP_TEST_WEBKIT === "1" ? { chromium, webkit } : { chromium };
 const issue =
@@ -205,6 +206,66 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
       }
     },
     45_000,
+  );
+
+  it.each([320, 1280])(
+    "a %i px escucha el audio local de la frase sin cambiar el guion",
+    async (width) => {
+      const browser = await engine.launch();
+      try {
+        const page = await browser.newPage({ viewport: { width, height: 800 } });
+        const id = `20261230-9${tag}${String(width).padStart(4, "0")}`;
+        await sendReading(page, id, await newScript(page, id), [
+          ...FOUND,
+          note("B2", "editorial", "Mandaste el mensaje"),
+        ]);
+        await open(page, id);
+        await verdictOf(page).press("Enter");
+        await first(page).getByRole("button", { name: "Línea 2" }).press("Enter");
+        const observation = about(page, "Motivo de vendiste");
+        const input = observation.getByLabel(/^(Elegir audio del tramo|Cambiar audio)$/);
+        const file = { name: "frase-de-prueba.wav", mimeType: "audio/wav", buffer: tone(6).fill(0, 44) };
+        const writes: string[] = [];
+        page.on("request", (request) => {
+          if (request.url().startsWith(app.url) && !["GET", "HEAD"].includes(request.method()))
+            writes.push(request.url());
+        });
+        await expect
+          .poll(() => input.count(), { message: "La observación debe ofrecer su propio audio local." })
+          .toBe(1);
+        await shoot(page, `audio-vacio-${width}`);
+        await input.setInputFiles({ ...file, buffer: Buffer.from("audio inválido") });
+        await observation.getByRole("alert").getByText("No se pudo reproducir. Elegí otro audio.").waitFor();
+        await input.setInputFiles(file);
+        const audio = observation.locator("audio");
+        await expect
+          .poll(() => audio.evaluate((element) => (element as HTMLAudioElement).readyState))
+          .toBeGreaterThan(1);
+        await observation.getByRole("button", { name: "Escuchar", exact: true }).press("Enter");
+        await expect.poll(() => audio.evaluate((element) => (element as HTMLAudioElement).paused)).toBe(false);
+        await audio.evaluate((element) => {
+          (element as HTMLAudioElement).currentTime = 4;
+        });
+        await expect
+          .poll(() => audio.evaluate((element) => (element as HTMLAudioElement).currentTime))
+          .toBeGreaterThan(4);
+        const second = about(page, "Motivo de Mandaste el mensaje");
+        await second.getByLabel("Elegir audio del tramo").setInputFiles(file);
+        await second.getByRole("button", { name: "Escuchar", exact: true }).press("Enter");
+        await expect.poll(() => audio.evaluate((element) => (element as HTMLAudioElement).paused)).toBe(true);
+        expect(await audio.evaluate((element) => (element as HTMLAudioElement).currentSrc)).toMatch(/^blob:/);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        expect(writes).toEqual([]);
+        await second.getByRole("button", { name: "Pausar", exact: true }).press("Enter");
+        await shoot(page, `audio-${width}`);
+        await page.getByRole("textbox", { name: "Línea 2", exact: true }).fill("Otra frase para esta versión.");
+        await observation.waitFor({ state: "hidden" });
+        expect(await audio.count()).toBe(0);
+      } finally {
+        await browser.close();
+      }
+    },
+    90_000,
   );
 
   it("lleva al aviso bloqueante con el intervalo estimado de cada apertura", async () => {
