@@ -397,7 +397,7 @@ class IdeaChatTests(ClaudeAtentoCase):
                        "responder. CÓMO: seguí POST /api/ideas/:id/messages → notifyWatch (kind chat) → /api/watch/listen "
                        "→ watcher.handle_job.")
         # only ASCII pieces: the fake Claude reads its stdin with the system's encoding
-        self.assertIn("- Editar ideas: 1 idea con mensajes de la persona esperando a Claude en la p", run["prompt"])
+        self.assertIn("- Editar ideas: 1 idea con mensajes de la persona esperando respuesta en la p", run["prompt"])
         self.assertIn('Ideas ("Reel de luz").', run["prompt"])
         self.assertIn("python ideas.py pending-chats", run["prompt"])
         self.assertIn("ideas.py reply", run["prompt"])
