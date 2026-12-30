@@ -464,13 +464,25 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
 
         await dialog.getByRole("button", { name: "Marcar la V3 como favorita" }).press("Enter");
         await dialog.getByRole("button", { name: "Sacar la V3 de favoritas", pressed: true }).waitFor();
+        // The optimistic star can appear before the queued name and note can reach the server.
+        const noteResponse = (note: string) =>
+          page.waitForResponse((response) => {
+            const request = response.request();
+            return (
+              new URL(response.url()).pathname === `/api/history/scripts/${id}/3/mark` &&
+              request.method() === "PUT" &&
+              request.postDataJSON()?.note === note
+            );
+          });
         await comparePair(page, "8", "3");
         await dialog.getByRole("button", { name: "Nombre y notas de la V3" }).press("Enter");
         const nameField = dialog.getByRole("textbox", { name: "Nombre" });
         await nameField.fill("La más corta");
         await nameField.press("Enter");
-        await dialog.getByRole("textbox", { name: "Notas" }).fill("Probar este arranque");
-        await dialog.getByRole("textbox", { name: "Notas" }).press("Tab");
+        const notes = dialog.getByRole("textbox", { name: "Notas" });
+        await notes.fill("Probar este arranque");
+        const [firstNote] = await Promise.all([noteResponse("Probar este arranque"), notes.press("Tab")]);
+        expect(firstNote.ok(), `${lost}`).toBe(true);
         const marks = async () =>
           (await read(page, `/api/history/scripts/${id}`)).revisions.find(
             ({ number }: { number: number }) => number === 3,
@@ -479,11 +491,11 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
           .poll(marks, { message: lost })
           .toEqual({ name: "La más corta", favorite: true, note: "Probar este arranque" });
 
-        const notes = dialog.getByRole("textbox", { name: "Notas" });
         await notes.fill("Revisar la última frase");
         // After Tab, the previous button’s tooltip can still own the first Escape.
         await page.getByRole("tooltip").first().waitFor({ state: "hidden" });
-        await notes.press("Escape");
+        const [lastNote] = await Promise.all([noteResponse("Revisar la última frase"), notes.press("Escape")]);
+        expect(lastNote.ok(), `${lost}`).toBe(true);
         await dialog.waitFor({ state: "hidden" });
         await expect.poll(marks, { message: lost }).toMatchObject({ note: "Revisar la última frase" });
         await app.restart();
