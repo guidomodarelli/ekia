@@ -9,6 +9,7 @@ import sys
 import pytest
 
 from diagnostics import diagnostic
+from script_review import ScriptReviewError, reading_basis, reading_verdict
 from test_preproduction_recording_command import FakeReloop
 
 TOOL = Path(__file__).resolve().parents[1] / "preproduction.py"
@@ -317,6 +318,32 @@ NOTES = {"observations": [
      "fix": "Acortala."}],
     "impressions": {"1": {"understood": "Hay una foto.", "expects": "Encontrarla.", "leave": "Si tarda."}},
     "blind": True, "missing": []}
+
+
+@pytest.mark.parametrize("review", [{}, {"openings": None}, {"openings": "x"}])
+def test_reading_basis_does_not_create_openings_without_data(review):
+    assert reading_basis({}, review)["references"] == [], VERDICT
+
+
+def test_the_verified_summary_separates_the_promise_from_the_readers_expectation():
+    review = {"openings": [{"promise": "Identificar la foto por su hora."}],
+              "critique": {"best": {"at": "G1", "why": "Motivo privado"},
+                           "proposal": "Mostrá la hora escrita antes de comparar las dos fotos.",
+                           "readers": ["Nombre privado"]}}
+    report = {"fingerprint": "huella", "reading": {"critique": review["critique"], "decision": "rewrite",
+              "score": 7.4, "observations": [], "blind": True, "pendingScores": [],
+              "firstImpressions": {"G1": {"understood": "Hay dos fotos.", "expects": "Elegir la más nueva.",
+                                          "leave": "Si no aparece la hora."}}}}
+
+    sent = reading_verdict(report, review)
+
+    assert sent["guidance"] == {"promises": {"1": "Identificar la foto por su hora."},
+                                "priority": "Mostrá la hora escrita antes de comparar las dos fotos."}, VERDICT
+    assert sent["impressions"]["1"]["expects"] == "Elegir la más nueva.", VERDICT
+    assert "privado" not in str(sent), PRIVACY
+    long_priority = {**review["critique"], "proposal": "💡" * 1001}
+    with pytest.raises(ScriptReviewError, match="Acortá las promesas o el cambio prioritario"):
+        reading_verdict(report, {**review, "critique": long_priority})
 
 
 class ReadingReloop(FakeReloop):

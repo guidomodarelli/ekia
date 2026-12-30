@@ -51,9 +51,16 @@ export interface FirstImpression {
   leave: string;
 }
 
+/** The author's promises by opening and the reader's priority for the version they read. */
+export interface ReadingGuidance {
+  promises: Record<string, string>;
+  priority: string;
+}
+
 /** What a reading leaves for the page. */
 export interface ReadingNotes {
   interest?: InterestPoint[];
+  guidance?: ReadingGuidance;
   noRisk?: string;
   observations: ReadingObservation[];
   /** By the number of the opening. */
@@ -142,9 +149,11 @@ export interface ScriptVerdict extends ReadingNotes {
 export interface ScriptVersionStatus extends ScriptVersion {
   /** The last verdict over this exact version, its audience, sources and pace, or null when nobody read it like that. */
   verdict:
-    | (Omit<ScriptVerdict, "versions" | "impressions" | "observations"> & {
+    | (Omit<ScriptVerdict, "versions" | "impressions" | "observations" | "guidance"> & {
         originalOpening?: number;
         impression: FirstImpression | null;
+        /** The promise named for this opening, separate from what the reader expected. */
+        direction?: { promise: string; priority: string };
         observations: FoundObservation[];
         /** The reader compared several openings and would keep this one. */
         preferred: boolean;

@@ -10,10 +10,12 @@ import sys
 import document_chats
 from console_ui import Console
 from script_interest import interest_notes
+from text_limits import length_of
 from director.profile_data import local_path
 
 VERIFIER = "lint_script.py"
 REVIEW_TIMEOUT_SECONDS = 15
+VERDICT_TEXT_LIMIT = 2000  # Reloop validates the published synthesis in UTF-16 units.
 OPENING_NUMBER = re.compile(r"G([1-9]\d*)")
 SETUP_HINT = "Revisá la carpeta de trabajo registrada en el kit y su verificador de guiones."
 
@@ -79,6 +81,19 @@ def reading_notes(reading):
             "missing": reading["pendingScores"]}
 
 
+def editorial_guidance(review, critique):
+    """Share only the promise of each opening and the reader's proposed priority."""
+    openings = review.get("openings") if isinstance(review, dict) else None
+    priority = critique.get("proposal") if isinstance(critique, dict) else None
+    if not isinstance(openings, list) or not isinstance(priority, str) or not priority.strip():
+        return {}
+    promises = {str(number): opening["promise"].strip() for number, opening in enumerate(openings, 1)
+                if isinstance(opening, dict) and isinstance(opening.get("promise"), str) and opening["promise"].strip()}
+    if any(length_of(text) > VERDICT_TEXT_LIMIT for text in [priority.strip(), *promises.values()]):
+        raise ScriptReviewError(f"Acortá las promesas o el cambio prioritario a {VERDICT_TEXT_LIMIT} caracteres antes de guardar.")
+    return {"guidance": {"promises": promises, "priority": priority.strip()}} if promises else {}
+
+
 def reading_verdict(report, review, review_path=None):
     """The outcome of a finished independent reading, without its evidence. None when nobody read it."""
     reading = report.get("reading")
@@ -90,7 +105,8 @@ def reading_verdict(report, review, review_path=None):
     evidence = hashlib.sha256(json.dumps(review, sort_keys=True).encode()).hexdigest()
     return {"fingerprint": report["fingerprint"], "evidence": evidence, "decision": reading["decision"],
             "score": None if score is None else float(score), "rubric": reading.get("rubric"), "best": int(best[1]) if best else None,
-            **reading_notes(reading), **interest_notes(report, critique, review_path)}
+            **reading_notes(reading), **interest_notes(report, critique, review_path),
+            **editorial_guidance(review, critique)}
 
 
 def _hash(value):
@@ -151,6 +167,8 @@ def verify_script(work_folder, script, openings, pace, notices, review_path, che
         verdict = reading_verdict(report, review, review_path)
         if verdict:
             verdict["readAt"] = _written_at(review_path)
+    except ScriptReviewError:
+        raise
     except (AttributeError, KeyError, OSError, TypeError, ValueError) as error:
         raise ScriptReviewError(f"✗ No lo guardé. La lectura que devolvió {VERIFIER} está incompleta. {SETUP_HINT}") from error
     console = Console()

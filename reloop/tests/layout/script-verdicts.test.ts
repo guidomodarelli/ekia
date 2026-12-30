@@ -51,6 +51,62 @@ afterAll(async () => {
 const texts = (page: Page) => page.getByText(/^(Borrador|Versión aprobada) · /).allTextContents();
 
 describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
+  it("muestra la promesa y abre la comparación con la versión anterior desde el dictamen", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      page.setDefaultTimeout(6500);
+      const id = name === "chromium" ? "20261229-121113" : "20261229-121114";
+      const path = `${app.url}/api/preproduction/scripts/${id}`;
+      const headers = { "x-reloop-author": "claude" };
+      const draft = {
+        titulo: "La hora de la planilla",
+        ganchos: [{ dice: "¿Cuál es la última?" }],
+        partes: [{ texto: "Mostrá la hora cerca del nombre." }],
+        cierre: "Compará las dos planillas.",
+      };
+      const read = async (): Promise<ScriptVerdicts> => (await page.request.get(`${path}/verdicts`)).json();
+      const grade = async (fingerprint: string, decision: string, score: number) =>
+        page.request.post(`${path}/verdicts`, {
+          data: {
+            fingerprint,
+            decision,
+            score,
+            best: 1,
+            ...readOver((await read()).versions),
+            guidance: {
+              promises: { 1: "Ubicar la hora que identifica la copia." },
+              priority: "Señalá la hora en pantalla.",
+            },
+          },
+        });
+      expect((await page.request.put(path, { data: draft, headers })).status()).toBe(200);
+      expect((await grade(`${id}-1`, "candidate", 8.4)).status()).toBe(200);
+      expect(
+        (
+          await page.request.put(path, {
+            data: { ...draft, partes: [{ texto: "Miralas de nuevo." }] },
+            headers,
+          })
+        ).status(),
+      ).toBe(200);
+      expect((await grade(`${id}-2`, "rewrite", 6)).status()).toBe(200);
+      await page.goto(`${app.url}/preproduction#/g/${id}`);
+      await page.getByRole("button", { name: /hay que reescribirla/ }).press("Enter");
+      await page.getByText("Ubicar la hora que identifica la copia.", { exact: false }).waitFor();
+      await page.getByText("Señalá la hora en pantalla.", { exact: false }).waitFor();
+      await page.getByText("Si no lo muestra.", { exact: false }).waitFor();
+      await page.getByRole("button", { name: "Comparar con la V1" }).press("Enter");
+      const dialog = page.getByRole("dialog", { name: "Versiones" });
+      await dialog.getByText("Mostrá la hora cerca del nombre.", { exact: false }).first().waitFor();
+      expect(await dialog.getByLabel("Desde", { exact: true }).inputValue()).toBe("1");
+      expect(
+        (await read()).verdicts.some((verdict) => verdict.fingerprint === `${id}-1` && verdict.score === 8.4),
+      ).toBe(true);
+    } finally {
+      await browser.close();
+    }
+  }, 60000);
   it("en Ideas y Guiones muestra el interés con teclado y conserva el original al reiniciar", async () => {
     const browser = await engine.launch();
     try {
