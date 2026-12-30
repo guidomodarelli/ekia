@@ -12,7 +12,7 @@ import { KEEP_AWAKE_VIDEO } from "./keep-awake-video.ts";
 import { readPreference, savePreference } from "../../../lib/preferences.ts";
 import { PREPRODUCTION_STORAGE_KEYS } from "../preproduction-constants.ts";
 import { plainTextOf, scriptHtml } from "../script-text.ts";
-import { sentenceWords } from "./reading-match.ts";
+import { countSpokenWords } from "../../../../comun/spoken-text.ts";
 import { notify } from "../../../../ui/toaster.tsx";
 
 /** The slowest and fastest speed, and each − or + step. */
@@ -88,10 +88,7 @@ export function Teleprompter({
     let frame = 0;
     let wakeLock: WakeLockSentinel | null = null;
     let released = false;
-    const wordCount = [text.hook, ...text.lines].reduce(
-      (count, line) => count + sentenceWords(line).expected.length,
-      0,
-    );
+    const wordCount = [text.hook, ...text.lines].reduce((count, line) => count + countSpokenWords(line), 0);
 
     const advance = (now: number): void => {
       const elapsed = Math.min(MAX_FRAME_SECONDS, (now - lastFrame) / 1000);

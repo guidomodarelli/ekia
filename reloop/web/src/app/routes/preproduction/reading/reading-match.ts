@@ -3,7 +3,7 @@
  * what the person said (what Chrome's speech recognition heard) with the sentence: without accents or punctuation and
  * tolerant to what the recognizer mishears (a name, a number said in words, a short word swallowed).
  */
-import { countSpokenWords, withoutSpokenDirections } from "../../../../comun/spoken-text.ts";
+import { countDialogueWords, withoutSpokenDirections } from "../../../../comun/spoken-text.ts";
 
 /** A sentence longer than this is split at its middle comma. */
 const MAX_SENTENCE_WORDS = 16;
@@ -27,9 +27,9 @@ export function splitSentence(html: string | null | undefined): string[] {
   withoutSpokenDirections(String(html ?? ""))
     .split(/(?<=[.!?…])\s+(?=\S)/)
     .map((sentence) => sentence.trim())
-    .filter((sentence) => countSpokenWords(sentence))
+    .filter((sentence) => countDialogueWords(sentence))
     .forEach((sentence) => {
-      const total = countSpokenWords(sentence);
+      const total = countDialogueWords(sentence);
       if (total <= MAX_SENTENCE_WORDS) {
         out.push(sentence);
         return;
@@ -38,7 +38,7 @@ export function splitSentence(html: string | null | undefined): string[] {
       let bestDistance = Infinity;
       for (const comma of sentence.matchAll(/,\s+/g)) {
         const before = sentence.slice(0, comma.index);
-        const wordsBefore = countSpokenWords(before);
+        const wordsBefore = countDialogueWords(before);
         const opened = (before.match(/<em>/g) ?? []).length;
         const closed = (before.match(/<\/em>/g) ?? []).length;
         if (opened !== closed) continue;
@@ -239,14 +239,16 @@ export interface SentenceWords {
  * Splits a sentence into words, keeping which ones are key words (`<em>`).
  *
  * @param html the sentence.
+ * @param options - Whether directions were removed before splitting the complete line.
  * @returns its pieces and its normalized words.
  */
-export function sentenceWords(html: string): SentenceWords {
+export function sentenceWords(html: string, options: { dialogue?: boolean } = {}): SentenceWords {
+  const dialogue = options.dialogue ? html : withoutSpokenDirections(html);
   const pieces: SentenceWords["pieces"] = [];
   const expected: string[] = [];
   let keyword = false;
-  for (const segment of withoutSpokenDirections(html).split(/(<[^>]+>)/)) {
-    if (segment.startsWith("<")) {
+  for (const segment of dialogue.split(/(<\/?[a-z][\w-]*(?:\s[^<>]*)?\s*\/?>)/gi)) {
+    if (/^<\/?[a-z][\w-]*(?:\s[^<>]*)?\s*\/?>$/i.test(segment)) {
       if (/^<em>$/i.test(segment)) keyword = true;
       else if (/^<\/em>$/i.test(segment)) keyword = false;
       else pieces.push({ text: " ", word: null, keyword });

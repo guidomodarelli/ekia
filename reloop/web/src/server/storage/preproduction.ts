@@ -257,7 +257,7 @@ export function preClean(text: unknown, lineBreaks = false): string {
   cleaned = cleaned.replace(/<\s*(\/?)\s*(?:em|i|b|strong)\s*>/gi, "\uE000$1em\uE001");
   if (lineBreaks) cleaned = cleaned.replace(/\s*<\s*br\s*\/?\s*>\s*/gi, "\uE000br\uE001");
   cleaned = cleaned
-    .replace(/<[^>]*>/g, "")
+    .replace(/<\/?[a-z][\w-]*(?:\s[^<>]*)?\s*\/?>/gi, "")
     .replace(/&(?!(?:amp|lt|gt);)/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");

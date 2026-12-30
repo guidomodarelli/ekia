@@ -14,6 +14,7 @@ import {
   countWords,
   formatScriptDate,
   measureScript,
+  scriptHtml,
   scriptTextToCopy,
   storedTextOf,
 } from "../../web/src/app/routes/preproduction/script-text.ts";
@@ -167,4 +168,24 @@ it("quiere oír palabras, además de conservar las marcas de énfasis", () => {
   const text = "[mirá a cámara] Abrí <em>la foto</em>. [pausa] Buscá la hora.";
   expect(splitSentence(text)).toEqual(["Abrí <em>la foto</em>.", "Buscá la hora."]);
   expect(sentenceWords(text).expected).toEqual(["abri", "la", "foto", "busca", "la", "hora"]);
+});
+
+it("mantiene la comparación y una acotación literal al separar una cita", () => {
+  const lines = splitSentence("Repetí «Hola. [pausa] Chau». Si a < 3 y b > 2 funciona.");
+  expect(lines.flatMap((line) => sentenceWords(line, { dialogue: true }).expected)).toEqual([
+    "repeti",
+    "hola",
+    "pausa",
+    "chau",
+    "si",
+    "a",
+    "3",
+    "y",
+    "b",
+    "2",
+    "funciona",
+  ]);
+  expect(scriptHtml("Si a < 3 y b > 2 funciona. <svg/onload=alert(1)> <em>Probá.</em>")).toBe(
+    "Si a &lt; 3 y b &gt; 2 funciona.  <em>Probá.</em>",
+  );
 });

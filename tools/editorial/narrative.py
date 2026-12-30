@@ -4,7 +4,7 @@ from itertools import repeat
 import re
 
 from .audience import normalized, unexplained, validate_audience
-from .opening_times import spoken_words
+from .opening_times import spoken_text
 from .quantities import amounts
 
 OPENING_SECONDS = 3
@@ -142,11 +142,14 @@ def _script_segments(values, pace):
     lines = []
     count = 0
     for value in values:
-        words = spoken_words(value)
-        if words:
-            length = len(words)
-            lines.append(_segment(" ".join(words), [index / pace for index in range(count, count + length)]))
-            count += length
+        text = spoken_text(value)
+        times = []
+        for token in text.split():
+            times.append(count / pace)
+            if any(character.isalnum() for character in token):
+                count += 1
+        if times:
+            lines.append(_segment(text, times))
     return lines
 
 

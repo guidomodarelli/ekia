@@ -179,7 +179,7 @@ export function createReadingEngine(options: ReadingEngineOptions): ReadingEngin
     if (target >= sentences.length) return finishReading();
     index = Math.max(0, target);
     phase = "";
-    expected = sentenceWords(sentences[index]!.html).expected;
+    expected = sentenceWords(sentences[index]!.html, { dialogue: true }).expected;
     update({ current: index, heard: "" });
     listen();
   }

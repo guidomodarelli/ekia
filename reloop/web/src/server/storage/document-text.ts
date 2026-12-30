@@ -39,7 +39,7 @@ export const paragraphs = (text: unknown, field: string): string =>
  */
 export const visibleText = (text: unknown): string =>
   oneLine(String(text ?? ""))
-    .replace(/<[^>]*>/g, "")
+    .replace(/<\/?[a-z][\w-]*(?:\s[^<>]*)?\s*\/?>/gi, "")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&")

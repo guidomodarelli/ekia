@@ -37,6 +37,12 @@ def test_review_suggests_a_grounded_opening_and_a_proof_before_saving():
                                          "Ahorrás tiempo sin llamar a cada paciente."])), diagnostic("Se marcó una venta que sí muestra el cambio.")
 
 
+@pytest.mark.parametrize("claim", ["Ahorrás $ 500 por día.", "Ahorrás 50 % cada mes."])
+def test_review_retains_quantity_symbols_apart_from_the_number(claim):
+    advice = warnings(script("¿Perdés turnos por olvidos?", [claim, "Mirá esta reserva."]))
+    assert "story.figure" in advice, diagnostic("El símbolo separado dejó pasar una cifra de venta sin revisar.")
+
+
 def test_grounding_questions_negation_alternatives_and_non_sales():
     body = ["Mirá este pedido.", "Ahorrás tiempo sin copiar a mano."]
     text = warnings(script("¿Te cuesta ordenar tus pedidos?", body,

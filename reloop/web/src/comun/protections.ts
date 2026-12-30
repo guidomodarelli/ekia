@@ -105,11 +105,14 @@ export function protectedWordCount(
       if (last && range.from < last.to) last.to = Math.max(last.to, range.to);
       else said.push({ ...range });
     }
-    return said.reduce(
-      (count, { from, to }) =>
-        count + countWords(text.slice(reading.at[from], reading.at[to - 1]! + 1).replaceAll(/<[^>]*>/g, "")),
-      0,
-    );
+    return said.reduce((count, { from, to }) => {
+      let start = reading.at[from]!;
+      let end = reading.at[to - 1]! + 1;
+      // The reading index drops punctuation, including the brackets of a direction.
+      if (text[start - 1] === "[") start--;
+      if (text[end] === "]") end++;
+      return count + countWords(text.slice(start, end));
+    }, 0);
   };
   const fields = textFields("scripts", content);
   const total = (kept: (id: string) => boolean) =>

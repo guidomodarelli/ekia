@@ -23,7 +23,7 @@ def paragraphs(text):
 
 def visible_text(text):
     """A script's text as the person reads it, on one line: no tags, and the escaped `&`, `<` and `>` as one character."""
-    plain = re.sub(r"<[^>]*>", "", one_line(text))
+    plain = re.sub(r"</?[a-z][\w-]*(?:\s[^<>]*)?\s*/?>", "", one_line(text), flags=re.I)
     return plain.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").strip(SPACE_CHARACTERS)
 
 

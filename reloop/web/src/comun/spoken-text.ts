@@ -6,16 +6,20 @@ const quotedOrDirection =
 export const withoutSpokenDirections = (text: string): string =>
   text.replace(quotedOrDirection, (_match, quote: string | undefined) => quote ?? " ");
 
-/** Count the dialogue used to estimate a voiced script. Quoted directions and literal bracketed references stay. */
-export function countSpokenWords(text: string | null | undefined): number {
-  const dialogue = (text ?? "")
+const visibleText = (text: string): string =>
+  text
     .replace(/\s+/g, " ")
-    .replace(/<[^>]*>/g, "")
+    .replace(/<\/?[a-z][\w-]*(?:\s[^<>]*)?\s*\/?>/gi, "")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&");
 
-  return withoutSpokenDirections(dialogue)
-    .split(/\s+/)
-    .filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
-}
+const countVisibleWords = (dialogue: string): number =>
+  dialogue.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+
+/** Count the dialogue used to estimate a voiced script. Quoted directions and literal bracketed references stay. */
+export const countSpokenWords = (text: string | null | undefined): number =>
+  countVisibleWords(withoutSpokenDirections(visibleText(text ?? "")));
+
+/** Count a fragment of dialogue after directions have been resolved in the complete line. */
+export const countDialogueWords = (text: string): number => countVisibleWords(visibleText(text));

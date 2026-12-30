@@ -39,6 +39,20 @@ it("conserva el tiempo previsto y la coincidencia de voz si agregan una indicaci
   expect(momentsOf(directed, [], transcript)).toEqual(expected);
 });
 
+it("conserva los operadores y los riesgos de una cita con una acotación", () => {
+  const text = "Si a < 3 y b > 2 funciona.";
+  const hook = "Si a [pausa] < 3 y b > 2 funciona.";
+  const [moment] = momentsOf(
+    { ...forecast, hook, risk: { quote: hook, reason: "La condición necesita contexto." } },
+    [],
+    [said(text, 0, 3.5)],
+  );
+  expect(moment?.text.replace(/ +/g, " ")).toBe(text);
+  expect(moment?.planned).toEqual({ start: 0, end: 3.5 });
+  expect(moment?.heard?.whole).toBe(true);
+  expect(moment?.risks).toHaveLength(1);
+});
+
 it("moves a phrase to where the cut left it and keeps what was estimated", () => {
   // «Tenés dos con el mismo nombre» was cut
   const moments = momentsOf(

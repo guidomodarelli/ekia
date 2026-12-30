@@ -100,7 +100,7 @@ export function plainTextOf(html: string | null | undefined): string {
   return decodeEntities(
     String(html ?? "")
       .replace(/<br>/g, " ")
-      .replace(/<[^>]+>/g, ""),
+      .replace(/<\/?[a-z][\w-]*(?:\s[^<>]*)?\s*\/?>/gi, ""),
   );
 }
 
@@ -112,7 +112,9 @@ export function plainTextOf(html: string | null | undefined): string {
  * @returns HTML with only `<em>` and `<br>`.
  */
 export function scriptHtml(html: string | null | undefined): string {
-  return String(html ?? "").replace(/<(?!\/?em>|br>)[^>]*>/g, "");
+  return String(html ?? "")
+    .replace(/<(?!\/?em>|br>)[a-z!/?][^<>]*>/gi, "")
+    .replace(/<\/?em>|<br>|[<>]/g, (token) => (token === "<" ? "&lt;" : token === ">" ? "&gt;" : token));
 }
 
 /**

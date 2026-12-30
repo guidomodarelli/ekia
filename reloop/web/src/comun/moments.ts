@@ -83,11 +83,7 @@ const MIN_ADDED = 4;
 /** A dot inside «1.500», «10.30» or «Node.js» ends nothing. */
 const SENTENCES = /\S.*?(?:[.!?…]+["»”’)]*(?=\s|$)|$)/g;
 
-const plain = (text: string) =>
-  text
-    .replace(/<[^>]*>/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+const plain = (text: string) => text.replace(/\s+/g, " ").trim();
 const wordsOf = (text: string) =>
   plain(text)
     .toLocaleLowerCase("es")
@@ -195,7 +191,11 @@ function phrasesOf({ hook, lines, closing }: Pick<Forecast, "hook" | "lines" | "
       // «2,7» is one word to say and two to look for
       const spokenWords = sentence.split(/\s+/).filter((part) => wordsOf(part).length).length;
       const touches = (quote: string) => {
-        if (!ranges.has(quote)) ranges.set(quote, wordRanges(reading, plain(quote).toLocaleLowerCase("es"))[0] ?? null);
+        if (!ranges.has(quote))
+          ranges.set(
+            quote,
+            wordRanges(reading, plain(withoutSpokenDirections(quote)).toLocaleLowerCase("es"))[0] ?? null,
+          );
         const range = ranges.get(quote);
         return (
           !!range && reading.at[range.from]! < match.index + sentence.length && reading.at[range.to - 1]! >= match.index
