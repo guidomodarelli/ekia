@@ -78,7 +78,9 @@ async function sendReading(page: Page, id: string, versions: ScriptVersion[], ob
   const answer = await page.request.post(`${scriptPath(id)}/verdicts`, {
     data: {
       fingerprint: id,
-      decision: observations.some(({ kind }) => kind === "error") ? "blocked" : "candidate",
+      decision: observations.some(({ kind, severity }) => kind === "error" || severity === "blocking")
+        ? "blocked"
+        : "candidate",
       score: 8.4,
       best: versions.length,
       versions: versions.map(({ opening, id: version }) => ({ opening, id: version })),
@@ -115,6 +117,34 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
   const shoot = async (page: Page, shot: string) => {
     if (SHOT) await page.screenshot({ path: `${SHOT}/notes-${shot}-${name}.png` });
   };
+
+  it("lleva al aviso bloqueante con el intervalo estimado de cada apertura", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+      const id = `20261230-15309${tag}`;
+      const versions = await newScript(page, id);
+      await sendReading(page, id, versions, [
+        note("B1", "editorial", "las dos planillas", {
+          severity: "blocking",
+          intervals: {
+            "1": { source: "estimated", start: 2, end: 3.25 },
+            "2": { source: "estimated", start: 4, end: 5.25 },
+          },
+        }),
+      ]);
+      await open(page, id);
+      await verdictOf(page).press("Enter");
+      await first(page).getByText("Bloquea la aprobación").waitFor();
+      await first(page).getByRole("button", { name: "Línea 1" }).press("Enter");
+      const finding = about(page, "Motivo de las dos planillas");
+      await finding.getByText("G1 · 2–3,25 s estimados · G2 · 4–5,25 s estimados").waitFor();
+      await finding.getByRole("button", { name: "Responder", exact: true }).waitFor();
+      expect(await overflow(page), `${issue}`).toBeLessThanOrEqual(0);
+    } finally {
+      await browser.close();
+    }
+  });
 
   it("conserva cada cambio de la misma frase sin repetirlo por apertura", async () => {
     const browser = await engine.launch();

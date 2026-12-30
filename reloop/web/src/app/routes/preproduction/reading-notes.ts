@@ -3,8 +3,10 @@ export { fieldAt } from "../../../comun/script-verdicts.ts";
 import type { LocatedComment } from "../../../comun/document-comments.ts";
 import { protectedText, type Protection } from "../../../comun/protections.ts";
 import {
+  blocksApproval,
   checksAfter,
   type FoundObservation,
+  type ObservationInterval,
   type ObservationKind,
   type ReadingChange,
   type ReadingCheck,
@@ -22,9 +24,16 @@ export interface VersionAsk {
   note?: PassageNote;
 }
 
+const seconds = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
+
+/** Range written as an estimate even when it is shown next to a factual error. */
+export const intervalText = ({ start, end }: ObservationInterval) =>
+  `${seconds.format(start)}–${seconds.format(end)} s estimados`;
+
 /** What a reading found, to show it on the version it read. */
-export function noteOn(revision: number, { at, opening, quote, reason, fix }: FoundObservation): VersionAsk {
-  const text = `La lectura de la V${revision}: ${reason} Cambio: ${fix}`;
+export function noteOn(revision: number, { at, opening, quote, reason, fix, interval }: FoundObservation): VersionAsk {
+  const time = interval ? ` ${intervalText(interval)}.` : "";
+  const text = `La lectura de la V${revision}:${time} ${reason} Cambio: ${fix}`;
   const about = { quote, text };
   if (at === "D") return { revision, note: { list: "description", index: null, ...about } };
   if (at === "C") return { revision, note: { list: "closings", index: 0, ...about } };
@@ -100,9 +109,10 @@ export function prioritized(observations: readonly FoundObservation[], comments:
   const lines = Math.max(0, ...observations.map(({ at }) => (at.startsWith("B") ? Number(at.slice(1)) : 0)));
   const places = ["G", ...Array.from({ length: lines }, (_, index) => `B${index + 1}`), "C", "D"];
   const found = places.flatMap((place) => observations.filter(({ at }) => at === place));
-  const errors = found.filter(({ kind }) => kind === "error");
-  const advice = found.find(({ kind, id }) => kind === "editorial" && !answersTo(comments, [id]).length) ?? null;
-  return { errors, advice, rest: passagesOf(found.filter((one) => one.kind !== "error" && one !== advice)) };
+  const blockers = found.filter(blocksApproval);
+  const others = found.filter((one) => !blocksApproval(one));
+  const advice = others.find(({ kind, id }) => kind === "editorial" && !answersTo(comments, [id]).length) ?? null;
+  return { blockers, advice, rest: passagesOf(others.filter((one) => one !== advice)) };
 }
 
 /** One entry for each phrase with something to see. */

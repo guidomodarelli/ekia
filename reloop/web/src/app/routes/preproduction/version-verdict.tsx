@@ -85,7 +85,7 @@ function Findings({
   onOpen: (observation: FoundObservation) => void;
 }) {
   const history = useQuery(historyQuery(useApi(), { kind: "scripts", id: script.id }));
-  const { errors, advice, rest } = prioritized(observations, history.data?.comments ?? []);
+  const { blockers, advice, rest } = prioritized(observations, history.data?.comments ?? []);
   const link = (observation: FoundObservation, label: string) => (
     <Button variant="link" size="sm" className={LINK} onClick={() => onOpen(observation)}>
       <CornerDownRight aria-hidden="true" />
@@ -94,13 +94,17 @@ function Findings({
   );
   return (
     <>
-      {errors.length || advice ? (
+      {blockers.length || advice ? (
         <ul aria-label="Lo primero que encontró la lectura" className="m-0 mb-1 grid list-none gap-1.5 p-0">
-          {[...errors, ...(advice ? [advice] : [])].map((found) => (
+          {[...blockers, ...(advice ? [advice] : [])].map((found) => (
             <li key={found.id} className={cn(LINE, "[overflow-wrap:anywhere]")}>
               <span className="flex flex-wrap items-center gap-x-1.5">
-                <span className={cn("font-medium", found.kind === "error" ? "text-destructive" : "text-foreground")}>
-                  {found.kind === "error" ? KIND_LABELS.error.title : "Para empezar"}
+                <span className={cn("font-medium", found === advice ? "text-foreground" : "text-destructive")}>
+                  {found.kind === "error"
+                    ? KIND_LABELS.error.title
+                    : found === advice
+                      ? "Para empezar"
+                      : "Bloquea la aprobación"}
                 </span>
                 {link(found, nameOf(found))}
               </span>

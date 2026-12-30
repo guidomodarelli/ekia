@@ -69,6 +69,7 @@ const observation = {
   reason: "No dice dónde.",
   fix: "Señalá la columna.",
 };
+const interval = (opening: number) => ({ source: "estimated" as const, start: opening, end: opening + 0.8 });
 async function requestOver(id: string, changes: Partial<VerdictRequest> = {}): Promise<VerdictRequest> {
   const { versions } = await verdictsOf(id);
   return {
@@ -86,6 +87,28 @@ async function requestOver(id: string, changes: Partial<VerdictRequest> = {}): P
 }
 const send = (id: string, request: object) =>
   reloop.json<KeptVerdict & { error?: string }>("POST", `${pathOf(id)}/verdicts`, { json: request });
+
+it("rechaza tiempos que no corresponden a la frase y no aprueba un hallazgo bloqueante", async () => {
+  const id = "20261230-212400";
+  await save(id);
+  const request = await requestOver(id);
+  const diagnosis =
+    "ERROR: el dictamen admite un intervalo ajeno al guion o aprueba con un bloqueo. POR QUÉ: el aviso corresponde a una revisión concreta. CÓMO: revisá checkedObservation y checkedVerdict.";
+  const wrong = [
+    { ...observation, intervals: { "3": interval(3) } },
+    { ...observation, intervals: { "1": { ...interval(1), start: -1 } } },
+    { ...observation, intervals: { "1": { ...interval(1), source: "measured" } } },
+    { ...observation, at: "G", opening: 1, quote: "Cuál", intervals: { "2": interval(2) } },
+    { ...observation, severity: "blocking" },
+  ];
+  for (const one of wrong) {
+    const [status] = await send(id, { ...request, observations: [one] });
+    assert.equal(status, 400, diagnosis);
+  }
+  const blocked = { ...request, decision: "rewrite", observations: [{ ...observation, severity: "blocking" }] };
+  assert.equal((await send(id, blocked))[0], 200, diagnosis);
+  assert.deepEqual(decisions(await verdictsOf(id)), ["rewrite", "rewrite"], diagnosis);
+});
 
 it("conserva la promesa y el cambio prioritario con el dictamen que las recibió", async () => {
   const id = "20261229-202950";
@@ -351,7 +374,8 @@ describe("Dictámenes de un guion", () => {
     await save(id, { variantes: extra });
     const openings = [script.ganchos[0]!, ...extra];
     const mine = (opening: number) => ({ ...observation, at: "G", opening, quote: openings[opening - 1]!.dice });
-    const sent = { ...observation, source: "Dato que no corresponde" };
+    const intervals = Object.fromEntries([1, 2, 3].map((opening) => [opening, interval(opening)]));
+    const sent = { ...observation, source: "Dato que no corresponde", severity: "blocking" as const, intervals };
     const request = { decision: "rewrite" as const, blind: false, observations: [mine(1), mine(2), mine(3), sent] };
     const [status, saved] = await send(id, await requestOver(id, request));
     expect(status).toBe(200);
@@ -366,17 +390,19 @@ describe("Dictámenes de un guion", () => {
       false,
       [
         { ...mine(opening), id: `${saved.id}-${opening - 1}` },
-        { ...observation, id: `${saved.id}-3` },
+        { ...observation, severity: "blocking", interval: interval(opening), id: `${saved.id}-3` },
       ],
     ]);
-    expect(await notes()).toEqual([first, second, third]);
+    const diagnosis =
+      "ERROR: falta el intervalo o la gravedad de esta variante. POR QUÉ: cada apertura ubica el cuerpo en otro segundo. CÓMO: revisá foundIn y el número de la versión leída.";
+    assert.deepEqual(await notes(), [first, second, third], diagnosis);
     await edit(id, { variantes: extra.map((_, index) => extra[extra.length - 1 - index]!) });
     // each one keeps what was said about it, under its number of now
     const moved = (texts: typeof first, opening: number) => [
       ...texts!.slice(0, 2),
       [{ ...(texts![2] as object[])[0], opening }, (texts![2] as object[])[1]],
     ];
-    expect(await notes()).toEqual([first, moved(third, 2), moved(second, 3)]);
+    assert.deepEqual(await notes(), [first, moved(third, 2), moved(second, 3)], diagnosis);
   });
 
   it("un dictamen sin lo que guarda una lectura cuenta como no leído, y volver a leer queda guardado", async () => {
