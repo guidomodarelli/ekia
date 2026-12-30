@@ -89,6 +89,36 @@ def test_a_take_with_a_changed_word_still_matches_and_a_skipped_proposal_has_no_
     assert started["value"] == {"quote": "en un cuaderno", "at": None}, MIXED
 
 
+def test_camera_instructions_and_delivery_notes_do_not_take_time():
+    opening = {**SCRIPT["ganchos"][0], "dice": f"[mirá a cámara] {LONG}",
+               "como_decirlo": "Bajá la voz en la última frase."}
+    for take in (None, spoken(LONG)):
+        assert opening_times(SCRIPT, opening, PACE, value="está en la foto", take=take) == first(
+            value="está en la foto", take=take)
+
+    with pytest.raises(OpeningTimesError, match="palabras exactas"):
+        opening_times(SCRIPT, opening, PACE, value="mirá a cámara")
+
+
+def test_literal_brackets_and_quoted_camera_words_are_spoken():
+    line = 'Copiá el texto «[mirá a cámara]» en la columna [N].'
+    opening = {**SCRIPT["ganchos"][0], "dice": line}
+    timed = opening_times(SCRIPT, opening, PACE, value="en la columna", take=spoken(line))
+    assert (timed["words"], timed["seconds"]) == (10, 2.5), MIXED
+    assert timed["value"]["at"] == 1.5, SHOWN
+
+
+def test_measured_count_pace_and_pauses_use_only_the_opening_in_the_take():
+    trimmed = LONG.replace(" y en un cuaderno", "")
+    beginning, ending = trimmed.split(" Yo ", 1)
+    take = [*spoken("Probando sonido", start=1), *spoken(beginning, start=5),
+            *spoken(f"Yo {ending} {SCRIPT['partes'][0]['texto']}", start=8)]
+    timed = first(take=take)
+    assert (timed["words"], timed["seconds"], timed["pace"]) == (35, 10.25, 3.41), MIXED
+    assert timed["pauses"] == [{"start": 1.5, "end": 3.0}], MIXED
+    assert first()["pauses"] is None, MIXED
+
+
 def test_a_take_does_not_place_the_later_lines_with_the_estimated_pace():
     body = " ".join(part["texto"] for part in SCRIPT["partes"])
     take = spoken(f"¿Dónde quedó la hora? {body}", each=1.0)
@@ -154,6 +184,8 @@ def test_the_command_measures_a_take_and_never_estimates_the_opening_it_lacks(tm
     assert "G2 · La toma no dice esta apertura." in shown.stdout, MIXED
     report = json.loads(run(tmp_path, service, "--take", "toma.words.json", "--json").stdout)
     assert report["take"] == "toma.words.json", SHOWN
+    assert report["openings"][0]["pace"] == 4.0, MIXED
+    assert "39 palabras · 4,00 palabras por segundo" in shown.stdout, MIXED
     assert [opening.get("source") for opening in report["openings"]] == ["measured", None], SHOWN
 
 

@@ -107,7 +107,7 @@ Son sugerencias y nunca impiden guardar. Los tiempos se estiman con el ritmo de 
 
 #### Dictamen de cada versión
 
-Una versión es una apertura con el desarrollo y el cierre elegidos. Al guardar con `--review` una lectura terminada, el kit adjunta el dictamen a cada apertura. A Reloop llegan solo la decisión, la nota, la mejor apertura, el ritmo y dos huellas, la del informe (que ata perfil, público e intención) y la de la evidencia. Los motivos, las fuentes y las notas quedan en la carpeta de trabajo.
+Una versión es una apertura con el desarrollo y el cierre elegidos. Al guardar con `--review` una lectura terminada, el kit adjunta el dictamen a cada apertura. Reloop recibe la decisión, la nota, la mejor apertura, el ritmo y las huellas del informe y de su evidencia. El historial incluye la síntesis editorial validada, con citas, motivos y propuestas del mapa y del riesgo. Las fuentes, el respaldo de las afirmaciones, las respuestas privadas y la identidad de quien leyó quedan en la carpeta de trabajo.
 
 Al abrir el guion, cada apertura muestra si es una versión aprobada o un borrador, con su nota y la versión del historial que se leyó. Una nota alta nunca aprueba por sí sola. Si cambian la apertura, el desarrollo, el cierre, las tomas, la intención, el formato o el pedido final, esa versión vuelve a ser un borrador que nadie leyó. El dictamen anterior se conserva y nunca se renueva solo. Cambiar el título o el estado no lo afecta. La huella de otra apertura o de otra versión se rechaza. Si alguien edita el guion justo después de guardarlo, el kit avisa que quedó sin dictamen.
 
@@ -116,7 +116,7 @@ Al abrir el guion, cada apertura muestra si es una versión aprobada o un borrad
 `preproduction.py opening <id>` muestra qué se oye y qué se ve al segundo 1, 3 y 6 de cada apertura y cuándo aparece su propuesta. No modifica el guion.
 
 - **Propuesta.** Es la frase exacta que le da a quien mira un motivo para seguir. Indicala con `--value "…"`, una por apertura. Al guardar con `--review`, el kit usa la que marcó la revisión en `trigger` y muestra su segundo.
-- **Reloj.** Sin otra opción se estima con tu ritmo, sin pausas, y cada tiempo lleva «≈». Con `--take toma.mov` (o su `.words.json`) se mide la voz grabada desde la primera palabra de esa apertura. Si la toma dice otra cosa, lo avisa y no estima en su lugar.
+- **Reloj.** Sin otra opción se estima con tu ritmo, sin pausas, y cada tiempo lleva «≈». Con `--take toma.mov` (o su `.words.json`) se mide la voz grabada desde la primera palabra de esa apertura. Si la toma dice otra cosa, lo avisa y no estima en su lugar. En una coincidencia, informa cuántas palabras registró la transcripción en esa apertura y el ritmo de esas palabras, incluidas las pausas. Las pausas informadas son los huecos entre marcas de la transcripción, relativas al inicio de la apertura. Las indicaciones van en `tomas` o `como_decirlo`. Se excluyen de la estimación marcas explícitas como `[mirá a cámara]` y `[cámara: acercate]`, salvo dentro de una cita.
 - **Imagen.** Sale siempre del guion. Contrastala con lo que quedó en pantalla.
 - **Largo.** Cuenta cuándo aparece la propuesta. Una apertura larga que la da en el primer segundo no recibe un aviso por su cantidad de palabras.
 

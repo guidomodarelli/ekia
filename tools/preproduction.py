@@ -172,7 +172,7 @@ from director.profile_data import identifier, profile_path, read_record
 from editorial.audience import normalized, unexplained, validate_audience
 from editorial.filler import filler_signals, signal_lines
 from editorial.narrative import review_script
-from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, opening_times
+from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, opening_times, spoken_text
 from editorial.reel_context import PRIVATE_FIELDS, context_path, private_fields, publication_context, save_context
 import script_batch
 from script_review import ScriptReviewError, add_review_options, reading_basis, verify_caption, verify_script
@@ -1002,7 +1002,7 @@ def value_label(timed):
 
 def values_by_opening(script, values):
     """Give each phrase to the opening that says it. The same phrase may be in more than one."""
-    chosen = [next((value for value in values if f" {normalized(value)} " in f" {normalized(visible_text(hook['dice']))} "), None)
+    chosen = [next((value for value in values if f" {normalized(value)} " in f" {normalized(spoken_text(hook['dice']))} "), None)
               for hook in recording_hooks(script)]
     unused = [value for value in values if value not in chosen]
     if unused:
@@ -1021,7 +1021,7 @@ def show_opening(gid, take_path=None, values=(), as_json=False):
     take = None if take_path is None else words_of(take_path)
     timed = list(timed_openings(script, pace, chosen, take))
     if as_json:
-        print(json.dumps({"id": gid, "pace": pace, "take": None if take is None else os.path.basename(take_path),
+        print(json.dumps({"id": gid, "take": None if take is None else os.path.basename(take_path),
                           "openings": timed}, ensure_ascii=False))
         return
     clock = (f"medido en la voz de {os.path.basename(take_path)}" if take is not None else
@@ -1035,6 +1035,12 @@ def show_opening(gid, take_path=None, values=(), as_json=False):
             continue
         about = "" if row["source"] == MEASURED else "≈ "
         print(f"  {label} · apertura {about}{decimal_comma(row['seconds'])} s · {value_label(row)}")
+        if row["source"] == MEASURED:
+            rate = f' · {decimal_comma(row["pace"], 2)} palabras por segundo' if row["pace"] is not None else ""
+            gaps = ", ".join(f'{decimal_comma(pause["start"], 2)}–{decimal_comma(pause["end"], 2)} s'
+                             for pause in row["pauses"])
+            pauses = f" · pausas {gaps}" if gaps else ""
+            print(f'    {row["words"]} palabras{rate}{pauses}')
         for moment in row["moments"]:
             seen = " · ".join(filter(None, (moment["card"] and f"placa «{moment['card']}»", moment["action"])))
             print(f"    {moment['seconds']} s · se oye «{moment['heard'] or '…'}» · se ve {seen or 'sin indicar'}")
