@@ -130,7 +130,8 @@ export function VersionFiguresTable({
       </table>
       {target.kind === "scripts" ? (
         <p className="mt-1 mb-0 text-xs text-muted-foreground">
-          La duración usa la primera apertura de cada versión y tu ritmo de lectura actual.
+          La duración usa la primera apertura. Para voz se usa tu ritmo actual y para texto corto, el tiempo en
+          pantalla.
         </p>
       ) : null}
     </>
