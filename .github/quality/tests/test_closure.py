@@ -115,6 +115,60 @@ class ClosureTests(unittest.TestCase):
         'Una tarea cerrada sin respaldo debe detectarse sin duplicar escrituras.',
         'Revisá el evento y su política en .github/quality/closure.py.')
 
+    def test_only_the_two_public_projects_can_read_each_others_dependencies(self):
+        for base, peer in (('slate', 'ekia'), ('ekia', 'slate'), ('fork', 'ekia'), ('slate', 'unrelated')):
+            with self.subTest(base=base, peer=peer):
+                primary, target = 'guidomodarelli/' + base, 'guidomodarelli/' + peer
+                archive = Archive()
+                archive.items[primary + '#23'] = archive.item
+                archive.item['body'] = issue_data(23, dependencies=target + '#15')['body']
+                for path, data in list(archive.links.items()):
+                    archive.links[path.replace(REPOSITORY, primary)] = data
+                event = {'action': 'closed', 'issue': archive.read(f'repos/{primary}/issues/23')}
+                foreign = f'repos/{target}/issues/15'
+                archive.links['repos/' + target] = {
+                    'full_name': target, 'visibility': 'public', 'default_branch': 'main',
+                    'id': 1472576595 if peer == 'slate' else 1476089220, 'owner': {'id': ACCOUNT}}
+                result = handle_closure(event, primary, 'main', {ACCOUNT}, read=archive.read, write=archive.write)
+                self.assertEqual(result['outcome'], 'blocked')
+                self.assertFalse(archive.writes)
+                allowed = {base, peer} == {'slate', 'ekia'}
+                self.assertEqual(foreign in archive.calls, allowed)
+                self.assertEqual(result['errors'][0]['code'], 'access' if allowed else 'forbidden')
+                if allowed:
+                    archive.items[target + '#15'] = dict(issue_data(15), closed_at=CLOSED, comments=0)
+                    archive.links[foreign + '/events?per_page=100&page=1'] = archive.history
+                    archive.links[foreign + '/comments?per_page=100&page=1'] = []
+                    report = handle_closure(event, primary, 'main', {ACCOUNT}, read=archive.read)
+                    self.assertEqual(report['outcome'], 'reported')
+                    self.assertIn('B01/D02', [entry['id'] for entry in report['errors']])
+                    self.assertFalse(archive.writes)
+
+    def test_peer_policy_uses_its_own_branch_owner_and_required_signature(self):
+        from policy import repository_policy
+        from dependencies import inspect
+        archive = Archive()
+        primary, target = 'guidomodarelli/ekia', 'guidomodarelli/slate'
+        archive.items[primary + '#23'] = issue_data(23, dependencies=target + '#15')
+        archive.items[target + '#15'] = issue_data(15)
+        data = archive.links['repos/' + target] = {
+            'full_name': target, 'visibility': 'public', 'default_branch': 'stable',
+            'id': 1472576595, 'owner': {'id': ACCOUNT}}
+        policy = repository_policy(archive.read, primary, '721')(target)
+        self.assertEqual((policy.branch, policy.accounts), ('stable', {ACCOUNT}))
+        self.assertEqual(policy.signer.repository, target)
+        for field, value in [('id', 1), ('visibility', 'private'), ('full_name', 'another/fork')]:
+            original = data[field]
+            data[field] = value
+            archive.calls.clear()
+            graph = inspect('#23', primary, read=archive.read)
+            self.assertTrue(graph.errors)
+            self.assertNotIn(f'repos/{target}/issues/15', archive.calls)
+            data[field] = original
+        graph = inspect('#23', primary, read=archive.read)
+        self.assertEqual(graph.errors, [])
+        self.assertIn(target + '#15', graph.documents)
+
     def test_approval_covers_the_live_issue_and_integrated_pull(self):
         archive = Archive()
         archive.attest()

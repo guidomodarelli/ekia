@@ -14,7 +14,7 @@ export GITHUB_REPOSITORY=organizacion/proyecto
 printf '%s\n' '#100' | make -s -C .github/quality verify-epic-completion
 ```
 
-El control lee la rama predeterminada y el ID del propietario de cada repositorio. `QUALITY_ATTESTORS` admite ID adicionales del proyecto principal separados por comas. Verificá esas cuentas antes de usarlas. Para una comprobación local privada, `QUALITY_REPOSITORIES` permite indicar otros repositorios autorizados separados por comas. En estos solo se reconoce al propietario. El workflow de cierre nunca amplía el acceso fuera de su repositorio. No publiques referencias privadas en una tarea pública.
+El control lee la rama predeterminada y el ID del propietario de cada repositorio. `QUALITY_ATTESTORS` admite ID adicionales del proyecto principal separados por comas. Verificá esas cuentas antes de usarlas. Para una comprobación local privada, `QUALITY_REPOSITORIES` permite indicar otros repositorios autorizados separados por comas. En estos solo se reconoce al propietario. Los controles de cierre y de PR de guidomodarelli/slate y guidomodarelli/ekia leen también las dependencias del otro proyecto. Ningún texto de una tarea amplía ese alcance. Los cierres comprueban la identidad pública del otro repositorio, su rama, su propietario y las firmas exigidas por Slate. La escritura sigue limitada al repositorio de origen. Para repetir un cierre usá el evento original en el modo de solo lectura de completion.yml. No publiques referencias privadas en una tarea pública.
 
 ## Interpretar el resultado
 

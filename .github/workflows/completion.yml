@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      actions: read
+      attestations: read
       contents: read
       issues: read
       pull-requests: read
@@ -55,6 +57,8 @@ jobs:
       group: quality-reopen-${{ github.repository_id }}-${{ github.event.issue.number }}
       cancel-in-progress: false
     permissions:
+      actions: read
+      attestations: read
       contents: read
       issues: write
       pull-requests: read
