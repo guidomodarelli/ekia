@@ -68,6 +68,7 @@ describe.each(Object.entries(BROWSERS))("Los modos del chat en %s", (name, engin
         await openScript(page, id);
         expect(await says(page), `${issue}`).toBe("Interpreta tu pedido sobre todo el guion");
 
+        await boxOf(page).fill("¿Aguanta el final?");
         await modeOf(page).focus();
         await page.keyboard.press("Enter");
         const focused = () => page.evaluate(() => document.activeElement?.textContent ?? "");
@@ -76,16 +77,29 @@ describe.each(Object.entries(BROWSERS))("Los modos del chat en %s", (name, engin
           await page.keyboard.press("ArrowDown");
           await expect.poll(focused, { message: issue }).toContain(next);
         }
+        const group = page.getByRole("group", { name: "Con diagnóstico y propuesta" });
+        expect(await group.getByRole("menuitemradio").allTextContents(), `${issue}`).toMatchObject([
+          expect.stringContaining("Criticar"),
+          expect.stringContaining("Revisar"),
+        ]);
+        expect(
+          await page
+            .getByRole("menu")
+            .getByRole("menuitemradio")
+            .filter({ has: page.locator('svg[aria-hidden="true"]') })
+            .count(),
+          "ERROR: faltan íconos del menú. POR QUÉ: distinguen acciones de Faro. CÓMO: revisá chat-modes.test.ts.",
+        ).toBe(6);
         const menu = (await page.getByRole("menu").boundingBox())!;
         expect(menu.x, `${issue}`).toBeGreaterThanOrEqual(0);
         expect(menu.x + menu.width, `${issue}`).toBeLessThanOrEqual(width);
         await page.keyboard.press("Enter");
         // while it closes, the page behind is hidden from whoever reads it by role
         await page.getByRole("menu").waitFor({ state: "detached" });
-        await expect.poll(() => says(page), { message: issue }).toBe("Señala puntos débiles de todo el guion");
+        await expect.poll(() => says(page), { message: issue }).toBe("Propone mejoras en todo el guion");
         expect(await messagesOf(page, id), `${issue}`).toEqual([]);
 
-        await boxOf(page).fill("¿Aguanta el final?");
+        expect(await boxOf(page).inputValue(), `${issue}`).toBe("¿Aguanta el final?");
         await send(page);
         await chatOf(page).getByRole("button", { name: "Modo: Automático" }).waitFor();
         expect(await messagesOf(page, id), `${issue}`).toMatchObject([
@@ -126,10 +140,10 @@ describe.each(Object.entries(BROWSERS))("Los modos del chat en %s", (name, engin
       await modeOf(page).waitFor();
       await expect.poll(() => says(page), { message: issue }).toBe(fragment);
 
-      await choose(page, "Revisar");
-      expect(await says(page), `${issue}`).toBe("Pide otra lectura de todo el guion");
-      expect(await requests.count(), `${issue}`).toBe(0);
       await boxOf(page).fill("¿Está para grabar?");
+      await choose(page, "Revisar");
+      expect(await says(page), `${issue}`).toBe("Revisa a ciegas todo el guion");
+      expect(await requests.count(), `${issue}`).toBe(0);
       await send(page);
       await requests.waitFor();
       const [sent] = await messagesOf(page, id);
@@ -139,6 +153,48 @@ describe.each(Object.entries(BROWSERS))("Los modos del chat en %s", (name, engin
       await browser.close();
     }
   }, 90_000);
+
+  it("Revisar envía una sola lectura completa sin escribir y Criticar conserva el alcance de la selección", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 320, height: 800 } });
+      const id = `20261229-3${tag}6000`;
+      await openScript(page, id);
+      await selectLine(page);
+      await expect.poll(() => says(page), { message: issue }).toContain("Línea 1");
+      await choose(page, "Revisar");
+      await expect
+        .poll(async () => messagesOf(page, id), { message: issue })
+        .toMatchObject([{ mode: "review", text: expect.stringContaining("lectura independiente") }]);
+      expect((await messagesOf(page, id))[0], `${issue}`).not.toHaveProperty("quote");
+      await expect.poll(() => boxOf(page).inputValue(), { message: issue }).toBe("");
+      await choose(page, "Criticar");
+      expect(await messagesOf(page, id), `${issue}`).toHaveLength(1);
+      expect(await says(page), `${issue}`).toContain("Línea 1");
+      await boxOf(page).fill("Mi borrador");
+      await choose(page, "Revisar");
+      await choose(page, "Criticar");
+      const free = await modeOf(page).evaluate(async (button) => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        const rect = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      });
+      expect(
+        free,
+        "ERROR: otro control intercepta el modo. POR QUÉ: cambia el alto del chat. CÓMO: revisá fitToPage en attentive-dock/install.ts.",
+      ).toBe(true);
+      const scope = chatOf(page).getByRole("status", { name: "Qué va a hacer Faro" });
+      expect(
+        await scope.evaluate(
+          (node) =>
+            node.scrollWidth <= node.clientWidth && node.children[1]!.scrollWidth <= node.children[1]!.clientWidth,
+        ),
+        `${issue}`,
+      ).toBe(true);
+    } finally {
+      await browser.close();
+    }
+  }, 90000);
 
   it("cada pedido sobre un fragmento manda su modo y no toca el elegido", async () => {
     const browser = await engine.launch();
@@ -179,15 +235,30 @@ describe.each(Object.entries(BROWSERS))("Los modos del chat en %s", (name, engin
       const id = `20261229-3${tag}4000`;
       await openScript(page, id);
       const answer = async (message: string, more: object = {}) => {
+        await expect.poll(async () => (await messagesOf(page, id)).at(-1)?.author, { message: issue }).toBe("person");
         const answers = (await messagesOf(page, id)).at(-1)!.id;
-        await page.request.post(`${chatPath(id)}/reply`, { data: { answers, message, ...more } });
+        const response = await page.request.post(`${chatPath(id)}/reply`, { data: { answers, message, ...more } });
+        expect(response.status(), `${issue}`).toBe(200);
         await chatOf(page).getByText(message).waitFor({ timeout: 15_000 });
       };
       const last = chatOf(page).getByRole("group", { name: "Última respuesta de Faro" });
-      await choose(page, "Criticar");
-      await boxOf(page).fill("¿Qué falla?");
-      await send(page);
-      await answer("El final llega tarde.");
+      await modeOf(page).click();
+      await page
+        .getByRole("group", { name: "Enviar ahora" })
+        .getByRole("menuitemradio", { name: /^Criticar/ })
+        .click();
+      await expect
+        .poll(async () => messagesOf(page, id), { message: issue })
+        .toMatchObject([{ mode: "critique", text: expect.stringContaining("proponé") }]);
+      const script = await (await page.request.get(app.url + "/api/preproduction/scripts/" + id)).json();
+      await answer("Falta decir dónde mirar. Nombraría la columna.", {
+        version: String(script.editado),
+        alternatives: [{ approach: "Ubicación", partes: [{ texto: "Buscá la columna Hora." }] }],
+      });
+      await last.getByRole("button", { name: "Ver el cambio" }).waitFor({ timeout: 10000 });
+      expect(await page.getByRole("textbox", { name: "Línea 1" }).innerText(), `${issue}`).toContain(
+        "Compará la hora.",
+      );
       expect(await last.innerText(), `${issue}`).toContain("opinión informal");
 
       await boxOf(page).fill("Cambialo");

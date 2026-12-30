@@ -28,6 +28,12 @@ const SCRIPT = {
   cierre: "¿Cómo las distinguís?",
 };
 
+async function openComparison(page: Page) {
+  const compare = page.getByRole("button", { name: "Comparar aperturas" });
+  const hooks = page.getByRole("button", { name: /^Otro(s [0-9]+)? gancho/ });
+  if ((await hooks.getAttribute("aria-expanded")) === "false") await hooks.press("Enter");
+  await compare.press("Enter");
+}
 let app: TestApp;
 beforeAll(async () => {
   app = await startApp();
@@ -68,7 +74,7 @@ describe.each(Object.entries(BROWSERS))("Aperturas en %s", (name, engine) => {
         const page = await openScript(browser, viewport, id);
         const before = await scriptOf(page, id);
         expect(await page.getByRole("button", { name: "Escuchar", exact: true }).count(), `${issue}`).toBe(0);
-        await page.getByRole("button", { name: "Comparar aperturas" }).press("Enter");
+        await openComparison(page);
         const panel = page.getByRole("dialog", { name: "Comparar aperturas" });
         const [first, second] = [
           panel.getByRole("region", { name: "Opción A" }),
@@ -106,7 +112,7 @@ describe.each(Object.entries(BROWSERS))("Aperturas en %s", (name, engine) => {
         expect(await scriptOf(page, id), `${issue}`).toEqual(before);
 
         await page.reload();
-        await page.getByRole("button", { name: "Comparar aperturas" }).press("Enter");
+        await openComparison(page);
         await expect
           .poll(() => first.getByRole("textbox", { name: /voz sola/ }).inputValue())
           .toBe("Alguien abre la que no es.");
@@ -127,7 +133,7 @@ describe.each(Object.entries(BROWSERS))("Aperturas en %s", (name, engine) => {
       page.on("request", (request) => {
         if (request.method() !== "GET") writes.push(request.url());
       });
-      await page.getByRole("button", { name: "Comparar aperturas" }).press("Enter");
+      await openComparison(page);
       const first = page.getByRole("region", { name: "Opción A" });
       const second = page.getByRole("region", { name: "Opción B" });
       const file = first.getByLabel("Audio de A");

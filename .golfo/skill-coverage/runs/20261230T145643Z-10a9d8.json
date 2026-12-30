@@ -1,0 +1,198 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/cierre-paralelo-propuestas-critica",
+    "commit": "d9c6d973d86269ea9058a55aae3ef94ee9733778",
+    "fingerprint": "sha256:f1c67d9938cd9697e11515741e03fcf85f4ca68c5d9ad378111bc2a581b54a52",
+    "uncommittedFiles": [
+      "reloop/web/src/app/components/sidebar-layout.tsx",
+      "reloop/web/src/app/document-chat/chat-command-menu.tsx",
+      "reloop/web/src/app/document-chat/chat-commands.ts",
+      "reloop/web/src/app/document-chat/chat-mode-line.tsx",
+      "reloop/web/src/app/document-chat/document-chat.tsx",
+      "reloop/web/src/app/document-chat/document-preferences.tsx",
+      "reloop/web/src/app/document-chat/selection-actions.tsx",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx",
+      "reloop/web/src/attentive-dock/install.ts",
+      "reloop/web/src/comun/chat-modes.ts",
+      "reloop/web/src/comun/document-pieces.ts",
+      "reloop/web/src/server/routes/history.ts",
+      "reloop/web/src/server/storage/apply-content.ts",
+      "reloop/web/src/server/storage/proposal-answers.ts",
+      "reloop/web/src/ui/choice-menu.tsx"
+    ],
+    "fileCount": 334,
+    "inputCount": 350
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T14:56:43.842Z",
+      "source": "attested",
+      "summary": "Pedidos diferenciados y editables desde teclado o barra, cancelación sin cita residual y control de propuestas."
+    },
+    {
+      "command": "cd reloop && bun run test tests/app/chat-commands.test.ts tests/server/chat-modes.test.ts",
+      "durationMs": 8945,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "cffdde980afc75a4dfbd050974135a2759d0ba10a4494c9e702e56e2111d6416",
+      "recordedAt": "2026-12-30T14:56:52.957Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T14:56:53.079Z",
+      "source": "attested",
+      "summary": "Modos con teclado a 320, 375 y 1280 px, crítica con propuesta y guion intacto.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-30T14:56:53.318Z",
+  "result": "verified",
+  "runId": "20261230T145643Z-10a9d8",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "18 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/app-sidebar.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/sidebar-layout.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/components/theme-toggle.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/chat-command-menu.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/chat-commands.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/chat-mode-line.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/lib/theme.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/library/library-format.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/library/library-model.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/draft.ts#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/quick-request.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/app/routes/production/request-box.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/install.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/reui/sidebar.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/sidebar-menu.tsx#*",
+        "reason": "code added"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/ui/sidebar.tsx#*",
+        "reason": "code added"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/components/app-sidebar.tsx (whole file)",
+      "reloop/web/src/app/components/sidebar-layout.tsx (whole file)",
+      "reloop/web/src/app/components/theme-toggle.tsx (whole file)",
+      "reloop/web/src/app/document-chat/chat-command-menu.tsx (whole file)",
+      "reloop/web/src/app/document-chat/chat-commands.ts (whole file)",
+      "reloop/web/src/app/document-chat/chat-mode-line.tsx (whole file)",
+      "reloop/web/src/app/document-chat/document-chat.tsx (whole file)",
+      "reloop/web/src/app/lib/theme.ts (whole file)",
+      "reloop/web/src/app/routes/library/library-format.ts (whole file)",
+      "reloop/web/src/app/routes/library/library-model.ts (whole file)",
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx (whole file)",
+      "reloop/web/src/app/routes/production/draft.ts (whole file)",
+      "reloop/web/src/app/routes/production/quick-request.tsx (whole file)",
+      "reloop/web/src/app/routes/production/request-box.tsx (whole file)",
+      "reloop/web/src/attentive-dock/install.ts (whole file)",
+      "reloop/web/src/ui/reui/sidebar.tsx (whole file)",
+      "reloop/web/src/ui/sidebar-menu.tsx (whole file)",
+      "reloop/web/src/ui/sidebar.tsx (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Pedidos diferenciados y editables desde teclado o barra, cancelación sin cita residual y control de propuestas.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-30T14:56:43.677Z",
+  "unitId": "documents.chat"
+}

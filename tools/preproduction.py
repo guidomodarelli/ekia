@@ -1523,7 +1523,7 @@ def show_style(eid):
 CHAT_GUIDE = f"""\
 {REVIEW_GUIDE} {SCRIPT_CHECK}
 Cómo responder cada conversación (preproduction.py reply <id> --answers <mensaje> --message "…"):
-· La respuesta no cambia el guion. Si pide un cambio sin elegir un fragmento ni el modo Editar, escribí
+· La respuesta no cambia el guion. En Automático, si pide un cambio sin elegir un fragmento, escribí
   en el mensaje cómo quedaría la frase, sin guardarlo.
 {document_chats.REPLACE_GUIDE}· Si pide otra apertura, recomendá una y decí por qué, sin sacar las que ya tiene. Si alguna cambia lo que promete el
   desarrollo, avisalo en su enfoque o en --message.

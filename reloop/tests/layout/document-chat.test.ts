@@ -230,8 +230,13 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
         const preferences = chat.getByRole("button", { name: /Preferencias/ });
         const mode = chat.getByRole("button", { name: /Modo.*Automático/ });
         expect(await center(preferences), `${misplaced}`).toBeCloseTo(await center(mode), 0);
+        expect(
+          (await mode.boundingBox())!.y,
+          "ERROR: Modo quedó sobre el campo. POR QUÉ: ocupa otra fila. CÓMO: mantenelo debajo del mensaje en document-chat.tsx.",
+        ).toBeGreaterThanOrEqual(await bottomOf(box));
         const settings = (await preferences.boundingBox())!;
-        expect(settings.x + settings.width, `${misplaced}`).toBeCloseTo(bounds.x + bounds.width, 0);
+        const composer = (await chat.locator("form").filter({ has: box }).boundingBox())!;
+        expect(settings.x + settings.width, `${misplaced}`).toBeCloseTo(composer.x + composer.width, 0);
         await restore.press("Space");
         expect(await answer.getByText("Sí, se entiende.").isVisible(), `${mixed}`).toBe(true);
         await history.click();
@@ -616,9 +621,17 @@ describe.each(Object.entries(BROWSERS))("El chat en %s", (name, engine) => {
       const undo = chat.getByRole("button", { name: "Volver a la conversación anterior" });
       const old = chat.getByText("Respuesta anterior");
       await old.waitFor();
+      const toggle = chat.getByRole("button", { name: "Minimizar la última respuesta" });
+      const slot = await toggle.boundingBox();
+      expect(
+        Math.abs((await center(start)) - (await center(chat.getByRole("button", { name: "Ver conversación (2)" })))),
+        `${mixed}`,
+      ).toBeLessThan(2);
       await boxOf(page).fill("Otra consulta");
       await start.click();
       await undo.waitFor();
+      expect((await undo.boundingBox())!.x, `${mixed}`).toBe(slot!.x);
+      expect(Math.abs((await center(undo)) - (await center(boxOf(page)))), `${mixed}`).toBeLessThan(2);
       expect(await old.count(), `${mixed}`).toBe(0);
       expect(await boxOf(page).inputValue(), `${mixed}`).toBe("Otra consulta");
       await page.reload();

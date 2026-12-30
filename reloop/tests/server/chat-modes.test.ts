@@ -58,7 +58,7 @@ const swap = (message: string) => ({ replace: [{ message, text: "el horario" }] 
 const options = (message: string) => ({ alternatives: [{ approach: "Más corta", ...swap(message) }] });
 
 describe("what an answer can bring in each mode", () => {
-  it.each(["talk", "critique", "review"])("%s only talks: any change is refused and nothing is kept", async (mode) => {
+  it.each(["talk"])("%s only talks: any change is refused and nothing is kept", async (mode) => {
     const script = await newScript();
     const { id, messages } = await ask(script, mode);
     expect(messages.at(-1)).toMatchObject({ mode, text: QUESTION });
@@ -139,11 +139,11 @@ describe("what an answer can bring in each mode", () => {
     expect((await post({ id, text: QUESTION, provider: "claude", mode: "critique" }))[0]).toBe(200);
   });
 
-  it("an idea is not written again when the person only wanted an opinion", async () => {
+  it.each(["critique", "review", "edit"])("%s proposes without overwriting an idea, unlike talk", async (mode) => {
     const idea = await ok<Idea>("POST", "/api/ideas", { title: "El vago", body: "Come papas fritas." });
     const path = `/api/ideas/${idea.id}`;
     const [talking, editing] = [newId(), newId()];
-    await ok("POST", `${path}/messages`, { id: talking, text: QUESTION, provider: "claude", mode: "critique" });
+    await ok("POST", `${path}/messages`, { id: talking, text: QUESTION, provider: "claude", mode: "talk" });
     const waiting = async () =>
       (await ok<{ ideas: { id: string; version: string }[] }>("GET", "/api/ideas/pending-chats")).ideas.find(
         ({ id }) => id === idea.id,
@@ -157,10 +157,72 @@ describe("what an answer can bring in each mode", () => {
     expect(await candidatesOf("ideas", idea.id)).toEqual([]);
     await ok("POST", `${path}/reply`, { answers: talking, message: "Le falta un final." }, asClaude);
 
-    await ok("POST", `${path}/messages`, { id: editing, text: QUESTION, provider: "claude", mode: "edit" });
+    await ok("POST", `${path}/messages`, { id: editing, text: QUESTION, provider: "claude", mode });
     const [status, saved] = await rewrite(editing);
     expect({ status, body: saved.body }).toEqual({ status: 200, body: "Come papas fritas." });
     expect(await candidatesOf("ideas", idea.id)).toHaveLength(1);
+  });
+
+  const proposalIssue =
+    "ERROR: la corrección no respeta el dictamen o modifica el original. POR QUÉ: la decisión es de la persona. CÓMO: revisá answerWithProposal en proposal-answers.ts.";
+  it("critique can suggest a replacement without issuing a verdict", async () => {
+    const script = await newScript();
+    const { id } = await ask(script, "critique");
+    const [status, answer] = await reply(script, id, {
+      message: "La hora sola es ambigua. Aclará el horario.",
+      ...swap(id),
+    });
+    expect(status, `${proposalIssue}`).toBe(200);
+    expect(answer.messages.at(-1), `${proposalIssue}`).toMatchObject({ proposal: expect.any(String) });
+    expect(await read(script.id), `${proposalIssue}`).toEqual(script);
+  });
+
+  it("review only proposes after the blind verdict for this request and version", async () => {
+    const script = await newScript();
+    const path = pathOf(script.id);
+    const request = async () => {
+      const id = newId();
+      await ok("POST", path + "/chat", { id, text: QUESTION, provider: "claude", mode: "review" });
+      return id;
+    };
+    const propose = (id: string) =>
+      reply(script, id, {
+        message: "Falta ubicar el dato. Indicá la columna.",
+        version: versionStamp("scripts", script),
+        alternatives: [{ approach: "Ubicación", partes: [{ texto: "Mirá la columna Hora." }] }],
+      });
+    const id = await request();
+    expect((await propose(id))[0], `${proposalIssue}`).toBe(409);
+    const verdicts = () => ok<{ versions: { opening: number; id: string }[] }>("GET", path + "/verdicts");
+    const { versions } = await verdicts();
+    const record = (blind: boolean, readAt = new Date().toISOString()) =>
+      ok("POST", path + "/verdicts", {
+        fingerprint: "huella",
+        readAt,
+        evidence: readAt,
+        decision: "rewrite",
+        blind,
+        score: 6,
+        best: 1,
+        missing: [],
+        impressions: { 1: { understood: "Dos listas.", expects: "Elegir una.", leave: "Si tarda." } },
+        observations: [],
+        versions: versions.map(({ id: versionId, opening }) => ({ id: versionId, opening })),
+      });
+    await record(true, "2020-01-01T00:00:00.000Z");
+    expect((await propose(id))[0], `${proposalIssue}`).toBe(409);
+    await record(false);
+    expect((await propose(id))[0], `${proposalIssue}`).toBe(409);
+    expect(await candidatesOf("scripts", script.id), `${proposalIssue}`).toEqual([]);
+    await record(true);
+    const before = await verdicts();
+    expect((await propose(id))[0], `${proposalIssue}`).toBe(200);
+    expect(await candidatesOf("scripts", script.id), `${proposalIssue}`).toHaveLength(1);
+    expect(await read(script.id), `${proposalIssue}`).toEqual(script);
+    expect(await verdicts(), `${proposalIssue}`).toEqual(before);
+    const next = await request();
+    expect((await propose(next))[0], `${proposalIssue}`).toBe(409);
+    expect((await reply(script, next, { message: "La lectura queda pendiente." }))[0], `${proposalIssue}`).toBe(200);
   });
 
   it("a critique leaves the formal reading of the script as it was", async () => {

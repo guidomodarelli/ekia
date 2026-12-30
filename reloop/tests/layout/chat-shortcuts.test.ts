@@ -132,12 +132,13 @@ describe.each(Object.entries(BROWSERS))("Los atajos y comandos en %s", (name, en
       await commandsOf(page).waitFor();
       await page.keyboard.press("Enter");
       await commandsOf(page).waitFor({ state: "detached" });
-      expect(await boxOf(page).inputValue(), `${issue}`).toBe("Dame tres alternativas para esto. ");
+      const request = (await boxOf(page).inputValue()).trim();
+      expect(request, `${issue}`).toMatch(/tres alternativas.*enfoque.*recomendá/);
       expect(await messagesOf(page, id), `${issue}`).toEqual([]);
       await page.keyboard.press("Control+Enter");
       await modeIs(page, "Automático");
       expect(await messagesOf(page, id), `${issue}`).toMatchObject([
-        { mode: "explore", quote: "Compará la hora.", text: "Dame tres alternativas para esto." },
+        { mode: "explore", quote: "Compará la hora.", text: request },
       ]);
       await answerWithOptions(page, id);
 
@@ -171,7 +172,7 @@ describe.each(Object.entries(BROWSERS))("Los atajos y comandos en %s", (name, en
       await modeIs(page, "Automático");
       await page.keyboard.press("Alt+Shift+R");
       await modeIs(page, "Revisar");
-      expect(await boxOf(page).inputValue(), `${issue}`).toBe("Necesito otra lectura antes de seguir. Un borrador mío");
+      expect(await boxOf(page).inputValue(), `${issue}`).toMatch(/lectura independiente.*Un borrador mío$/);
       expect(await messagesOf(page, id), `${issue}`).toHaveLength(2);
     } finally {
       await browser.close();
@@ -185,7 +186,7 @@ describe.each(Object.entries(BROWSERS))("Los atajos y comandos en %s", (name, en
       const page = await openScript(browser, id, PHONE);
       const menu = page.getByRole("menu");
       const tap = async (command: string) => {
-        await chatOf(page).getByRole("button", { name: "Comandos y atajos" }).tap();
+        await page.locator("header").getByRole("button", { name: "Comandos y atajos" }).tap();
         await menu.getByRole("menuitem", { name: command }).tap();
         await menu.waitFor({ state: "detached" });
       };
@@ -255,7 +256,7 @@ describe.each(Object.entries(BROWSERS))("Los atajos y comandos en %s", (name, en
     const browser = await engine.launch();
     try {
       const page = await openScript(browser, `20261229-4${tag}3000`, COMPUTER);
-      await chatOf(page).getByRole("button", { name: "Comandos y atajos" }).click();
+      await page.locator("header").getByRole("button", { name: "Comandos y atajos" }).click();
       await page.getByRole("menuitem", { name: "Atajos de teclado" }).click();
       const help = page.getByRole("dialog", { name: "Atajos de teclado" });
       const said = help.getByRole("status", { name: "Cambio de atajo" });
@@ -286,7 +287,7 @@ describe.each(Object.entries(BROWSERS))("Los atajos y comandos en %s", (name, en
     const browser = await engine.launch();
     try {
       const page = await openScript(browser, `20261229-4${tag}4000`, { ...COMPUTER, userAgent: MAC });
-      await chatOf(page).getByRole("button", { name: "Comandos y atajos" }).click();
+      await page.locator("header").getByRole("button", { name: "Comandos y atajos" }).click();
       expect(await page.getByRole("menuitem", { name: "/comparar" }).innerText(), `${issue}`).toContain("⌃⇧H");
       await page.keyboard.press("Escape");
       await selectLine(page);

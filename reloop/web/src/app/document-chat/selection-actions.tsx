@@ -3,7 +3,23 @@
  * to Faro in one tap and leaves what the person was writing alone; «Preguntar» and «Personalizar» are written by hand.
  */
 import { useRef } from "react";
-import { Ellipsis, MessageCircleQuestion, Scissors, Shuffle, WandSparkles } from "lucide-react";
+import {
+  Magnet,
+  ListMinus,
+  Mic,
+  Zap,
+  Target,
+  ScanSearch,
+  PencilLine,
+  Lock,
+  ShieldCheck,
+  type LucideIcon,
+  Ellipsis,
+  MessageCircleQuestion,
+  Scissors,
+  Shuffle,
+  WandSparkles,
+} from "lucide-react";
 import type { ChatMode } from "../../comun/chat-modes.ts";
 import type { ProtectionMode } from "../../comun/protections.ts";
 import type { DocumentKind } from "../../comun/revisions.ts";
@@ -23,13 +39,27 @@ export const SELECTION_REQUESTS = {
 } as const satisfies Record<string, SelectionRequest>;
 
 const edit = (text: string): SelectionRequest => ({ text, mode: "edit" });
-export const MORE_REQUESTS: readonly { label: string; request: SelectionRequest; only?: DocumentKind }[] = [
-  { label: "Más atrapante", request: edit("Hacé más atrapante este fragmento.") },
-  { label: "Más simple", request: edit("Decí este fragmento de forma más simple.") },
-  { label: "Más natural", request: edit("Hacé que este fragmento suene más natural al decirlo."), only: "scripts" },
-  { label: "Más provocador", request: edit("Hacé más provocador este fragmento.") },
-  { label: "Más concreto", request: edit("Hacé más concreto este fragmento, sin inventar datos.") },
-  { label: "Criticar", request: { text: "Criticá este fragmento: qué funciona, qué no y por qué.", mode: "critique" } },
+export const MORE_REQUESTS: readonly {
+  label: string;
+  icon: LucideIcon;
+  request: SelectionRequest;
+  only?: DocumentKind;
+}[] = [
+  { label: "Más atrapante", icon: Magnet, request: edit("Hacé más atrapante este fragmento.") },
+  { label: "Más simple", icon: ListMinus, request: edit("Decí este fragmento de forma más simple.") },
+  {
+    label: "Más natural",
+    icon: Mic,
+    request: edit("Hacé que este fragmento suene más natural al decirlo."),
+    only: "scripts",
+  },
+  { label: "Más provocador", icon: Zap, request: edit("Hacé más provocador este fragmento.") },
+  { label: "Más concreto", icon: Target, request: edit("Hacé más concreto este fragmento, sin inventar datos.") },
+  {
+    label: "Criticar",
+    icon: ScanSearch,
+    request: { text: "Criticá este fragmento: qué funciona, qué no y por qué.", mode: "critique" },
+  },
 ];
 
 export function SelectionActions({
@@ -87,8 +117,9 @@ export function SelectionActions({
             onWrite();
           }}
         >
-          {MORE_REQUESTS.filter(({ only }) => !only || only === kind).map(({ label, request }) => (
+          {MORE_REQUESTS.filter(({ only }) => !only || only === kind).map(({ label, icon: Icon, request }) => (
             <MenuItem key={label} disabled={disabled} onSelect={ask(request)}>
+              <Icon aria-hidden />
               {label}
             </MenuItem>
           ))}
@@ -97,11 +128,18 @@ export function SelectionActions({
               customizing.current = true;
             }}
           >
+            <PencilLine aria-hidden />
             Personalizar
           </MenuItem>
           <MenuSeparator />
-          <MenuItem onSelect={() => onProtect("words")}>Proteger estas palabras</MenuItem>
-          <MenuItem onSelect={() => onProtect("meaning")}>Proteger la idea</MenuItem>
+          <MenuItem onSelect={() => onProtect("words")}>
+            <Lock aria-hidden />
+            Proteger estas palabras
+          </MenuItem>
+          <MenuItem onSelect={() => onProtect("meaning")}>
+            <ShieldCheck aria-hidden />
+            Proteger la idea
+          </MenuItem>
         </MenuContent>
       </Menu>
     </div>

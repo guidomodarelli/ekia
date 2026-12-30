@@ -6,7 +6,7 @@
  * between the options, and Escape closes it.
  */
 import { useId } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, type LucideIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button, type ButtonProps } from "./button.tsx";
 import { Menu, MenuContent, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "./popover.tsx";
@@ -20,6 +20,7 @@ export interface ChoiceMenuOption<Value extends string> {
   label: string;
   /** What tells it apart from a similar one, in a few words, under its name. */
   hint?: string;
+  icon?: LucideIcon;
 }
 
 /** A heading and its options. */
@@ -42,6 +43,7 @@ export function ChoiceMenu<Value extends string>({
   groups,
   onValueChange,
   size = "default",
+  variant = "outline",
   disabled,
   className,
 }: {
@@ -51,6 +53,7 @@ export function ChoiceMenu<Value extends string>({
   groups: readonly ChoiceMenuGroup<Value>[];
   onValueChange: (value: Value | "") => void;
   size?: ButtonProps["size"];
+  variant?: "ghost" | "outline";
   disabled?: boolean;
   className?: string;
 }) {
@@ -61,13 +64,13 @@ export function ChoiceMenu<Value extends string>({
     <Menu>
       <MenuTrigger asChild>
         <Button
-          variant="outline"
+          variant={variant}
           size={size}
           disabled={disabled}
           aria-label={`${question}: ${answer}`}
           className={cn("min-w-0 max-w-full justify-start", className)}
         >
-          <span className="shrink-0 font-normal text-muted-foreground">{question}</span>
+          {variant === "outline" && <span className="shrink-0 font-normal text-muted-foreground">{question}</span>}
           <span className="min-w-0 truncate">{answer}</span>
           <ChevronDown aria-hidden="true" className="ml-auto shrink-0 text-muted-foreground" />
         </Button>
@@ -100,6 +103,7 @@ export function ChoiceMenu<Value extends string>({
 function ChoiceItem({ value, option }: { value: string; option: ChoiceMenuOption<string> }) {
   return (
     <MenuRadioItem value={value} className="items-start py-1.5">
+      {option.icon && <option.icon aria-hidden className="mt-0.5 shrink-0" />}
       <span className="flex min-w-0 flex-col gap-0.5">
         <span>{option.label}</span>
         {option.hint ? <span className="text-xs leading-snug text-muted-foreground">{option.hint}</span> : null}

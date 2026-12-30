@@ -22,7 +22,7 @@ import {
   type PreferenceSuggestion,
 } from "../../comun/preferences.ts";
 import type { DocumentKind } from "../../comun/revisions.ts";
-import { Button } from "../../ui/button.tsx";
+import { Button, IconButton } from "../../ui/button.tsx";
 import { Label, TextInput } from "../../ui/fields.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../ui/popover.tsx";
 import { notify } from "../../ui/toaster.tsx";
@@ -218,23 +218,18 @@ export function DocumentPreferencesPanel({ target, seen }: { target: HistoryTarg
       }}
     >
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className={cn("shrink-0 text-xs", suggestions.length && "text-primary")}>
-          <SlidersHorizontal aria-hidden />
-          <span>
-            <span className="max-[640px]:sr-only">Preferencias</span>
-            {suggestions.length ? (
-              <>
-                {" "}
-                {suggestions.length}
-                <span className="max-[640px]:sr-only"> para ver</span>
-              </>
-            ) : preferences.length ? (
-              ` (${preferences.length})`
-            ) : (
-              ""
-            )}
-          </span>
-        </Button>
+        <IconButton
+          size="icon-sm"
+          label={
+            suggestions.length
+              ? `Preferencias ${suggestions.length} para ver`
+              : preferences.length
+                ? `Preferencias (${preferences.length})`
+                : "Preferencias"
+          }
+          className={cn("shrink-0", suggestions.length && "text-primary")}
+          icon={<SlidersHorizontal />}
+        />
       </PopoverTrigger>
       <PopoverContent
         align="end"

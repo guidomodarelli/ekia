@@ -1,0 +1,105 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/cierre-paralelo-propuestas-critica",
+    "commit": "d9c6d973d86269ea9058a55aae3ef94ee9733778",
+    "fingerprint": "sha256:723e10d70f25d02a83a023794e329f41b48e3fe18e1c1349c972f0c1e1c93feb",
+    "uncommittedFiles": [
+      "reloop/web/src/attentive-dock/install.ts"
+    ],
+    "fileCount": 9,
+    "inputCount": 11
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T14:57:00.858Z",
+      "source": "attested",
+      "summary": "El selector de proveedor sigue los cambios de alto del chat sin tapar el modo."
+    },
+    {
+      "command": "cd reloop && bun run test tests/attentive-dock.test.ts",
+      "durationMs": 2195,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "6a15683ab6e6918b3c22a93d898454af459cb04eb74e835d6992dcf5dc8f0a51",
+      "recordedAt": "2026-12-30T14:57:03.132Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T14:57:03.254Z",
+      "source": "attested",
+      "summary": "En 320, 375 y 1280 px el selector acompaña al campo sin impedir el cambio de modo.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-30T14:57:03.418Z",
+  "result": "verified",
+  "runId": "20261230T145700Z-ceda9b",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "5 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/install.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/styles.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/attentive-dock/view.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/assistant-provider.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "added",
+        "key": "reloop/web/src/comun/faro-codex.json#*",
+        "reason": "new visible or interactive code"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/attentive-dock/install.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/attentive-dock/styles.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/attentive-dock/view.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/assistant-provider.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/comun/faro-codex.json (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "El selector de proveedor sigue los cambios de alto del chat sin tapar el modo.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-30T14:57:00.767Z",
+  "unitId": "claude-attentive.dock"
+}

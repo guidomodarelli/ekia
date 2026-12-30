@@ -1,0 +1,96 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/cierre-paralelo-propuestas-critica",
+    "commit": "d9c6d973d86269ea9058a55aae3ef94ee9733778",
+    "fingerprint": "sha256:e506e2bb379789aee9a9beb0166dec99dc93cbe8558410d322d1f13b88cafc07",
+    "uncommittedFiles": [
+      "reloop/web/src/app/document-chat/chat-mode-line.tsx",
+      "reloop/web/src/comun/chat-modes.ts",
+      "reloop/web/src/server/storage/proposal-answers.ts"
+    ],
+    "fileCount": 322,
+    "inputCount": 338
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T14:34:54.908Z",
+      "source": "attested",
+      "summary": "Criticar y Revisar permiten propuestas sin aplicarlas. Conversar mantiene el original y Revisar exige lectura previa del guion."
+    },
+    {
+      "command": "cd reloop && bun run test tests/server/chat-modes.test.ts tests/layout/chat-modes.test.ts",
+      "durationMs": 56148,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "2e527b836b55b5b1903a30d53ce5e8d8719eb65abb680e368f823e5aca48cb5f",
+      "recordedAt": "2026-12-30T14:35:51.168Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T14:35:51.284Z",
+      "source": "attested",
+      "summary": "Modos con teclado a 320, 375 y 1280 px, crítica con propuesta y guion intacto.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-30T14:35:51.550Z",
+  "result": "verified",
+  "runId": "20261230T143454Z-acd549",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "3 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/chat-mode-line.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/chat-modes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/proposal-answers.ts#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/document-chat/chat-mode-line.tsx (whole file)",
+      "reloop/web/src/comun/chat-modes.ts (whole file)",
+      "reloop/web/src/server/storage/proposal-answers.ts (whole file)"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "Criticar y Revisar permiten propuestas sin aplicarlas. Conversar mantiene el original y Revisar exige lectura previa del guion.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-30T14:34:54.767Z",
+  "unitId": "documents.chat"
+}

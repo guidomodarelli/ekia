@@ -1,0 +1,121 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/cierre-paralelo-propuestas-critica",
+    "commit": "d9c6d973d86269ea9058a55aae3ef94ee9733778",
+    "fingerprint": "sha256:592706748366955aae1c1b5c2ccbee3571aed89ba276aaa6da5d744ab04dd496",
+    "uncommittedFiles": [
+      "reloop/web/src/app/routes/preproduction/script-editor.tsx",
+      "reloop/web/src/comun/chat-modes.ts",
+      "reloop/web/src/comun/document-pieces.ts",
+      "reloop/web/src/server/routes/history.ts",
+      "reloop/web/src/server/storage/apply-content.ts",
+      "reloop/web/src/server/storage/proposal-answers.ts",
+      "reloop/web/src/ui/choice-menu.tsx"
+    ],
+    "fileCount": 291,
+    "inputCount": 307
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T14:57:25.892Z",
+      "source": "attested",
+      "summary": "El historial conserva acceso directo y la comparación acompaña a los ganchos alternativos."
+    },
+    {
+      "command": "cd reloop && bun run test tests/app/recording-sections.test.tsx",
+      "durationMs": 18535,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "e2a0c40b9395780c974ba8423c5f2b94c2a72127997125a93256ba79bbbe5966",
+      "recordedAt": "2026-12-30T14:57:44.506Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T14:57:44.587Z",
+      "source": "attested",
+      "summary": "Historial junto al estado. Comparación al desplegar los ganchos, con teclado y conservación de notas.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [
+    "a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis"
+  ],
+  "recordedAt": "2026-12-30T14:57:44.754Z",
+  "result": "partial",
+  "runId": "20261230T145725Z-4d454f",
+  "scope": {
+    "decision": "full",
+    "reasons": [
+      "previous run was partial and there is no verified coverage: only a full analysis can accredit the unit"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/chat-modes.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/document-pieces.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/routes/history.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/apply-content.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/proposal-answers.ts#*",
+        "reason": "code modified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/ui/choice-menu.tsx#*",
+        "reason": "code modified"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: a incremental run only covers part of the unit and there is no previous verified coverage: run a full analysis",
+      "whole unit scripts.review"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "44f270c9bd5a3429",
+      "references/accelerators.md": "ae975640a9ad414e",
+      "references/container-choice.md": "485dff02a517ebde",
+      "references/direct-manipulation.md": "5cd4326fa6c4f3a3",
+      "references/friction-patterns.md": "e07fa05b0a086dd0",
+      "references/journey-measurement.md": "69dc34fdc5fc8967",
+      "references/simplification-catalog.md": "dc5074d2001b9373",
+      "references/sources.md": "83b2dd5c245ea6a9"
+    },
+    "definitionHash": "sha256:68131299814728949bc5ed708cb8b3df5b8cb62c4e7382958da8c98d574d513f",
+    "name": "ui-simplification",
+    "version": "2.0.0"
+  },
+  "summary": "El historial conserva acceso directo y la comparación acompaña a los ganchos alternativos.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-30T14:57:25.798Z",
+  "unitId": "scripts.review"
+}

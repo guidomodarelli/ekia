@@ -261,10 +261,14 @@ describe("«Descripción» y «Recursos para compartir»", () => {
     it("no cambia cuánto dura el guion: las palabras cuentan solo las líneas", async () => {
       openScript(BASE_SCRIPT);
       const comparison = { name: "Duración por versión" };
+      if (!screen.queryByRole("button", { name: "Comparar aperturas" }))
+        fireEvent.click(await screen.findByRole("button", { name: /^Otro(s [0-9]+)? gancho/ }));
       fireEvent.click(await screen.findByRole("button", { name: "Comparar aperturas" }));
       const before = (await screen.findByRole("table", comparison)).textContent;
       cleanup();
       openScript({ ...SHARING_SCRIPT, descripcion: "Texto para publicar" });
+      if (!screen.queryByRole("button", { name: "Comparar aperturas" }))
+        fireEvent.click(await screen.findByRole("button", { name: /^Otro(s [0-9]+)? gancho/ }));
       fireEvent.click(await screen.findByRole("button", { name: "Comparar aperturas" }));
       expect(
         (await screen.findByRole("table", comparison)).textContent,

@@ -274,6 +274,7 @@ export function chosenPicks(
   chosen: (key: string) => boolean,
   places: Readonly<Record<string, PiecePlace>>,
   units: readonly { list: PieceList; from: number }[] = [],
+  edits: Readonly<Record<string, string>> = {},
 ): Pick[] | null {
   const going = changes.filter(({ key, needs }) => chosen(key) && (needs === undefined || chosen(needs)));
   const settled = going.map(({ picks, after }) => {
@@ -289,9 +290,15 @@ export function chosenPicks(
   for (const [index, { key, waiting }] of going.entries()) {
     const ready = settled[index];
     const place = places[key];
-    if (ready) picks.push(...ready);
-    else if (place && waiting) picks.push(...placedPicks(waiting, place, others));
-    else return null;
+    const selected = ready ?? (place && waiting ? placedPicks(waiting, place, others) : null);
+    if (!selected) return null;
+    // A move can also take a phrase out or promote another one. The incoming phrase always goes last.
+    const text = edits[key];
+    picks.push(
+      ...selected.map((pick, i) =>
+        text !== undefined && i === selected.length - 1 && !("remove" in pick) ? { ...pick, text } : pick,
+      ),
+    );
   }
   // With identical phrases the diff can show two removals followed by two additions.
   // Only join a selected pair when the original document is still open.
@@ -301,7 +308,7 @@ export function chosenPicks(
       (pick) => "from" in pick && pick.list === list && pick.from === from && pick.place && "before" in pick.place,
     );
     if (removal < 0 || insertionIndex < 0) continue;
-    picks[insertionIndex] = { list, from, place: { over: from } };
+    picks[insertionIndex] = { ...picks[insertionIndex], list, from, place: { over: from } };
     picks.splice(removal, 1);
   }
   return picks;

@@ -239,7 +239,11 @@ async function unfold(name: string): Promise<void> {
 }
 const pedidoButton = () => screen.getByRole("button", { name: /^Pedido:/ });
 
-const showTimes = () => fireEvent.click(screen.getByRole("button", { name: "Comparar aperturas" }));
+const showTimes = () => {
+  if (!screen.queryByRole("button", { name: "Comparar aperturas" }))
+    fireEvent.click(screen.getByRole("button", { name: /^Otro(s [0-9]+)? gancho/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Comparar aperturas" }));
+};
 const closeTimes = () =>
   fireEvent.click(
     within(screen.getByRole("dialog", { name: "Comparar aperturas" })).getByRole("button", { name: "Cerrar" }),
@@ -1255,7 +1259,7 @@ describe("Guiones", () => {
     ]);
     closeTimes();
     expect(screen.queryByText("Quedó corto"), `ERROR: una versión afecta el aviso general. ${TIMING_GUIDE}`).toBeNull();
-    fireEvent.click(fold);
+    expect(fold.getAttribute("aria-expanded"), `ERROR: se plegaron los ganchos. ${TIMING_GUIDE}`).toBe("true");
     const second = screen.getByRole("textbox", { name: "Gancho 2" });
     second.innerHTML =
       "¿Qué cambió? Ahora podés comparar cada importe y <em>revisar</em> el detalle en casa paso a paso.";

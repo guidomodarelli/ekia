@@ -176,6 +176,8 @@ function bring(
   const conflict = { conflict: true, version: versionOf(document), current, proposal: content, original };
   if (request.expected !== versionOf(document)) fail(409, CHANGED_MEANWHILE, conflict);
   if (original && !request.picks && !sameContent(original, current)) fail(409, LATE_PROPOSAL, conflict);
+  if ((!original || kind === "scenes") && request.picks?.some((pick) => "text" in pick))
+    fail(400, "Solo podés editar texto al aceptar una propuesta de idea o guion.");
   const merged = mergeContent(kind, current, content, request.picks);
   if (original && request.picks) checkCombined(kind, document, current, merged);
   return settleReferences(kind, document.id, merged, alive);
@@ -390,7 +392,10 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const live = await liveDocument(c);
     const { id, parts } = objectOrEmpty(c.req.valid("json"));
     const chosen =
-      Array.isArray(parts) && parts.every((part) => isPlainObject(part) && isPicks(part.picks)) ? parts : [];
+      Array.isArray(parts) &&
+      parts.every((part) => isPlainObject(part) && isPicks(part.picks) && !part.picks.some((pick) => "text" in pick))
+        ? parts
+        : [];
     const request = { id: String(id), parts: chosen as CombineRequest["parts"] };
     return sendJson(c, await combineCandidates(c.env, live, request, signatureOf(c.req).author));
   })
