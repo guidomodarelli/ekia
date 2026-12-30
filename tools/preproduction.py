@@ -172,7 +172,7 @@ from director.profile_data import identifier, profile_path, read_record
 from editorial.audience import normalized, unexplained, validate_audience
 from editorial.filler import filler_signals, signal_lines
 from editorial.narrative import review_script
-from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, opening_times
+from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, opening_times, spoken_phrase, spoken_words, spoken_word_count, without_directions, words_in_dialogue
 from editorial.reel_context import PRIVATE_FIELDS, context_path, private_fields, publication_context, save_context
 import script_batch
 from script_review import ScriptReviewError, add_review_options, reading_basis, verify_caption, verify_script
@@ -1002,8 +1002,10 @@ def value_label(timed):
 
 def values_by_opening(script, values):
     """Give each phrase to the opening that says it. The same phrase may be in more than one."""
-    chosen = [next((value for value in values if f" {normalized(value)} " in f" {normalized(visible_text(hook['dice']))} "), None)
-              for hook in recording_hooks(script)]
+    chosen = []
+    for hook in recording_hooks(script):
+        words = spoken_words(hook["dice"])
+        chosen.append(next((value for value in values if spoken_phrase(words, value)), None))
     unused = [value for value in values if value not in chosen]
     if unused:
         sys.exit(f"«{unused[0]}» no está en ninguna apertura, o esa apertura ya tiene su frase. Copiá las palabras exactas.")
@@ -1021,7 +1023,7 @@ def show_opening(gid, take_path=None, values=(), as_json=False):
     take = None if take_path is None else words_of(take_path)
     timed = list(timed_openings(script, pace, chosen, take))
     if as_json:
-        print(json.dumps({"id": gid, "pace": pace, "take": None if take is None else os.path.basename(take_path),
+        print(json.dumps({"id": gid, "take": None if take is None else os.path.basename(take_path),
                           "openings": timed}, ensure_ascii=False))
         return
     clock = (f"medido en la voz de {os.path.basename(take_path)}" if take is not None else
@@ -1035,6 +1037,12 @@ def show_opening(gid, take_path=None, values=(), as_json=False):
             continue
         about = "" if row["source"] == MEASURED else "≈ "
         print(f"  {label} · apertura {about}{decimal_comma(row['seconds'])} s · {value_label(row)}")
+        if row["source"] == MEASURED:
+            rate = f' · {decimal_comma(row["pace"], 2)} palabras por segundo' if row["pace"] is not None else ""
+            gaps = ", ".join(f'{decimal_comma(pause["start"], 2)}–{decimal_comma(pause["end"], 2)} s'
+                             for pause in row["pauses"])
+            pauses = f" · pausas {gaps}" if gaps else ""
+            print(f'    {row["words"]} palabras{rate}{pauses}')
         for moment in row["moments"]:
             seen = " · ".join(filter(None, (moment["card"] and f"placa «{moment['card']}»", moment["action"])))
             print(f"    {moment['seconds']} s · se oye «{moment['heard'] or '…'}» · se ve {seen or 'sin indicar'}")
@@ -1051,7 +1059,8 @@ def print_script_times(script, pace, source, summary, values=()):
                            for number, hook in enumerate(openings, 1))
         print(f"{summary} · sin voz · {times.removeprefix('con G1 ') if len(openings) == 1 else times}")
         return
-    shared_words = sum(word_count(part.get("texto")) for part in script["partes"]) + word_count(script.get("cierre"))
+    shared_words = (sum(spoken_word_count(part.get("texto")) for part in script["partes"])
+                    + spoken_word_count(script.get("cierre")))
     requested_seconds = script.get("segundos") or 0
     scaled_pace = round(pace * PACE_SCALE)
     timing = f"{decimal_comma(pace, 2)} palabras por segundo, {source or 'el promedio: todavía no lo medimos'}"
@@ -1061,7 +1070,7 @@ def print_script_times(script, pace, source, summary, values=()):
         print(f"{summary} · {timing} · {goal}")
     timed = list(timed_openings(script, pace, values)) if any(values) else []
     for number, hook in enumerate(openings, 1):
-        opening_words = word_count(hook.get("dice"))
+        opening_words = spoken_word_count(hook.get("dice"))
         total_words = opening_words + shared_words
         opening_seconds = decimal_comma(round_ratio(10 * opening_words * PACE_SCALE, scaled_pace) / 10)
         duration, deviation = total_estimate(total_words, scaled_pace, requested_seconds)
@@ -1602,7 +1611,8 @@ def protected_seconds(script, protections, pace):
                 said[-1] = (said[-1][0], max(said[-1][1], end))
             else:
                 said.append((start, end))
-        return sum(word_count(spoken[places[start]:places[end - 1] + 1]) for start, end in said)
+        dialogue = without_directions(spoken, preserve_offsets=True)
+        return sum(len(words_in_dialogue(dialogue[places[start]:places[end - 1] + 1])) for start, end in said)
     words = (max((in_text("hook", hook.get("dice")) for hook in recording_hooks(script)), default=0)
              + sum(in_text("body", part.get("texto")) for part in script["partes"]) + in_text("closing", script.get("cierre")))
     return round_ratio(10 * words * PACE_SCALE, round(pace * PACE_SCALE)) / 10

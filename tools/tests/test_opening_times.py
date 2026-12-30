@@ -7,6 +7,7 @@ import sys
 
 import pytest
 
+import preproduction
 from diagnostics import diagnostic
 from editorial.opening_times import OpeningTimesError, opening_times
 from test_preproduction_recording_command import FakeReloop
@@ -89,6 +90,63 @@ def test_a_take_with_a_changed_word_still_matches_and_a_skipped_proposal_has_no_
     assert started["value"] == {"quote": "en un cuaderno", "at": None}, MIXED
 
 
+def test_camera_instructions_and_delivery_notes_do_not_take_time():
+    opening = {**SCRIPT["ganchos"][0], "dice": f"[mirá a cámara] {LONG}",
+               "como_decirlo": "Bajá la voz en la última frase."}
+    for take in (None, spoken(LONG)):
+        assert opening_times(SCRIPT, opening, PACE, value="está en la foto", take=take) == first(
+            value="está en la foto", take=take), MIXED
+
+    with pytest.raises(OpeningTimesError, match="palabras exactas"):
+        opening_times(SCRIPT, opening, PACE, value="mirá a cámara")
+
+
+def test_the_save_summary_uses_the_same_spoken_words_as_the_opening_report(capsys):
+    opening = {"dice": "[mirá a cámara] Abrí la foto."}
+    script = {"ganchos": [opening], "partes": [{"texto": "[nota: señalá el menú] Buscá la hora."}],
+              "cierre": "[pausa] Guardalo."}
+
+    preproduction.print_script_times(script, PACE, "Guion guardado", "Listo")
+
+    summary = capsys.readouterr().out
+    assert "7 palabras" in summary, MIXED
+    assert "G1 · apertura ≈ 1,5 s" in summary, MIXED
+
+
+def test_literal_brackets_and_quoted_camera_words_are_spoken():
+    line = 'Copiá el texto «[mirá a cámara]» en la columna [N].'
+    opening = {**SCRIPT["ganchos"][0], "dice": line}
+    timed = opening_times(SCRIPT, opening, PACE, value="en la columna", take=spoken(line))
+    assert (timed["words"], timed["seconds"]) == (10, 2.5), MIXED
+    assert timed["value"]["at"] == 1.5, SHOWN
+
+
+def test_a_literal_direction_quote_can_be_selected_and_timed():
+    literal = "[mirá a cámara]"
+    line = f"Copiá el texto «{literal}» en la columna [N]."
+    opening = {**SCRIPT["ganchos"][0], "dice": line}
+    script = {**SCRIPT, "ganchos": [opening]}
+    assert preproduction.values_by_opening(script, [literal]) == [literal, None], SHOWN
+    for take in (None, spoken(line)):
+        timed = opening_times(script, opening, PACE, value=literal, take=take)
+        assert timed["value"] == {"quote": literal, "at": 0.75 if take else 1.5}, SHOWN
+
+    direction = {**opening, "dice": f"{literal} Abrí la foto."}
+    with pytest.raises(OpeningTimesError, match="palabras exactas"):
+        opening_times(script, direction, PACE, value=literal)
+
+
+def test_measured_count_pace_and_pauses_use_only_the_opening_in_the_take():
+    trimmed = LONG.replace(" y en un cuaderno", "")
+    beginning, ending = trimmed.split(" Yo ", 1)
+    take = [*spoken("Probando sonido", start=1), *spoken(beginning, start=5),
+            *spoken(f"Yo {ending} {SCRIPT['partes'][0]['texto']}", start=8)]
+    timed = first(take=take)
+    assert (timed["words"], timed["seconds"], timed["pace"]) == (35, 10.25, 3.41), MIXED
+    assert timed["pauses"] == [{"start": 1.5, "end": 3.0}], MIXED
+    assert first()["pauses"] is None, MIXED
+
+
 def test_a_take_does_not_place_the_later_lines_with_the_estimated_pace():
     body = " ".join(part["texto"] for part in SCRIPT["partes"])
     take = spoken(f"¿Dónde quedó la hora? {body}", each=1.0)
@@ -154,6 +212,8 @@ def test_the_command_measures_a_take_and_never_estimates_the_opening_it_lacks(tm
     assert "G2 · La toma no dice esta apertura." in shown.stdout, MIXED
     report = json.loads(run(tmp_path, service, "--take", "toma.words.json", "--json").stdout)
     assert report["take"] == "toma.words.json", SHOWN
+    assert report["openings"][0]["pace"] == 4.0, MIXED
+    assert "39 palabras · 4,00 palabras por segundo" in shown.stdout, MIXED
     assert [opening.get("source") for opening in report["openings"]] == ["measured", None], SHOWN
 
 
@@ -161,3 +221,19 @@ def test_the_command_refuses_a_phrase_that_no_opening_says(tmp_path, service):
     shown = run(tmp_path, service, "--value", "el mejor truco")
     assert shown.returncode == 1, SHOWN
     assert "«el mejor truco» no está en ninguna apertura" in shown.stderr, SHOWN
+
+
+
+def test_a_value_copied_with_a_direction_still_identifies_the_spoken_phrase(tmp_path):
+    source = "La hora [pausa] está en la foto."
+    script = {**SCRIPT, "ganchos": [{"dice": source}]}
+    server = FakeReloop(script, pace={"valor": PACE, "fuente": "prueba sintética"})
+    try:
+        shown = run(tmp_path, server, "--value", source, "--json")
+        assert shown.returncode == 0, shown.stderr
+        assert json.loads(shown.stdout)["openings"][0]["value"] == {"quote": "La hora está en la foto.", "at": 0}, SHOWN
+        rejected = run(tmp_path, server, "--value", "[pausa]")
+        assert rejected.returncode == 1, SHOWN
+        assert "ninguna apertura" in rejected.stderr, SHOWN
+    finally:
+        server.stop()

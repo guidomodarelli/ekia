@@ -33,6 +33,15 @@ class ProtectedSecondsTests(unittest.TestCase):
                 self.assertEqual(seconds(text, quote), times * len(quote.split()),
                                  "ERROR: cuenta otra palabra o cifra. CÓMO: exigí palabras enteras en protected_seconds.")
 
+    def test_protecting_a_direction_does_not_count_it_as_dialogue(self):
+        spoken = "[mirá a cámara] Abrí la foto."
+        self.assertEqual(seconds(spoken, spoken), 3,
+                         "ERROR: se contó una indicación protegida como voz. CÓMO: revisá protected_seconds.")
+
+    def test_a_quote_preserves_the_literal_words_within_its_context(self):
+        self.assertEqual(seconds("Decí «[mirá a cámara]» en voz alta.", "mirá a cámara"), 3,
+                         "ERROR: se descartó una selección literal de una cita. CÓMO: limpiá la frase antes de recortar.")
+
     def test_what_is_not_there_takes_no_time(self):
         self.assertEqual(seconds("uno dos", "cinco"), 0, "ERROR: cuenta palabras que el guion no dice. CÓMO: buscalas antes.")
 

@@ -408,7 +408,7 @@ function Sentence({
   ok: boolean;
   heard: string;
 }) {
-  const words = sentenceWords(sentence?.html ?? "");
+  const words = sentenceWords(sentence?.html ?? "", { dialogue: true });
   const wordClass = (word: number) => {
     if (ok) return "text-success";
     if (missing?.has(word)) return "text-destructive";

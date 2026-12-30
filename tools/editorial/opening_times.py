@@ -5,7 +5,7 @@ The clock is always named: the pace of the profile only estimates, and a transcr
 from difflib import SequenceMatcher
 import re
 
-from text_limits import visible_text
+from text_limits import one_line, visible_text
 
 from .audience import normalized
 
@@ -14,15 +14,47 @@ ESTIMATED, MEASURED = "estimated", "measured"
 # Below this, the take says something else. A changed word or a filler still matches.
 SAME_OPENING_RATIO = 0.75
 EXTRA_WORDS = 3
+# Keep in sync with reloop/web/src/comun/spoken-text.ts (tests/script-texts-parity.test.ts).
+# Structured directions live in tomas and como_decirlo.
+QUOTED_OR_DIRECTION = re.compile(
+    r'(?P<quote>«[^»]*»|“[^”]*”|(?<![0-9¼-¾⅐-⅞])"[^"]*")|'
+    r'\[\s*(?:mir(?:á|a|ar) a (?:la )?cámara|pausa|(?:cámara|edición|nota)\s*:[^\[\]]+)\s*\]',
+    re.IGNORECASE,
+)
 
 
 class OpeningTimesError(ValueError):
     """The opening could not be timed with what was provided."""
 
 
-def _spoken(text):
+def dialogue_words(plain):
+    """Words in visible dialogue. The caller has already resolved HTML and entities."""
+    return words_in_dialogue(without_directions(plain))
+
+
+def words_in_dialogue(plain):
+    """Count words in text whose directions were already resolved in the whole line."""
+    return [word for word in one_line(plain).split(" ") if any(char.isalnum() for char in word)]
+
+
+def without_directions(plain, preserve_offsets=False):
+    """Leave quoted dialogue intact when removing explicitly marked directions."""
+    return QUOTED_OR_DIRECTION.sub(lambda match: match["quote"] or (" " * len(match[0]) if preserve_offsets else " "), plain)
+
+
+def spoken_text(text):
+    """Dialogue used for timing, with explicitly marked directions removed."""
+    return without_directions(visible_text(text or ""))
+
+
+def spoken_words(text):
     """The words that take time. Loose punctuation does not, exactly as the pace is measured."""
-    return [word for word in visible_text(text or "").split() if re.search(r"\w", word)]
+    return dialogue_words(visible_text(text or ""))
+
+
+def spoken_word_count(text):
+    """Count the dialogue with the same rules as the opening estimate."""
+    return len(spoken_words(text))
 
 
 def _blocks(script, opening):
@@ -78,24 +110,34 @@ def _measured(words, following, take):
             places[written + offset] = (word["start"] - zero, word["end"] - zero)
     end = start + _said_until(blocks, len(wanted), [_token(word) for word in following[:EXTRA_WORDS]],
                               [token for _, token in said[start:]])
-    return places, said[end - 1][0]["end"] - zero, [(word["word"].strip(), word["end"] - zero) for word, _ in said[start:]]
+    return places, [word for word, _ in said[start:end]], [
+        (word["word"].strip(), word["end"] - zero) for word, _ in said[start:]]
 
 
-def _find(words, phrase):
-    tokens, wanted = [_token(word) for word in words], [_token(word) for word in _spoken(phrase)]
-    return next((index for index in range(len(tokens) - len(wanted) + 1)
-                 if wanted and tokens[index:index + len(wanted)] == wanted), None)
+def spoken_phrase(words, phrase):
+    """Find a selected phrase in the dialogue. A quoted direction may itself be spoken."""
+    tokens = [_token(word) for word in words]
+    literal = visible_text(phrase)
+    for candidate in (literal, without_directions(literal)):
+        wanted = [_token(word) for word in words_in_dialogue(candidate)]
+        if not wanted:
+            continue
+        for index in range(len(tokens) - len(wanted) + 1):
+            if tokens[index:index + len(wanted)] == wanted:
+                return index, len(wanted), one_line(candidate)
+    return None
 
 
 def opening_times(script, opening, pace, value=None, take=None):
     """Time one opening. `value` is the literal phrase that carries the proposal and `take`, its transcribed words."""
-    words = _spoken(opening.get("dice"))
+    words = spoken_words(opening.get("dice"))
     if not words:
         raise OpeningTimesError("Esta apertura no tiene voz para medir.")
-    index = _find(words, value) if value else None
-    if value and index is None:
+    selection = spoken_phrase(words, value) if value else None
+    if value and selection is None:
         raise OpeningTimesError(f"«{visible_text(value)}» no está en esta apertura. Copiá las palabras exactas.")
-    blocks = [(_spoken(text), _picture(card, shots)) for text, card, shots in _blocks(script, opening)]
+    blocks = [(spoken_words(text), _picture(card, shots)) for text, card, shots in _blocks(script, opening)]
+    count, pauses = len(words), None
     if take is None:
         everything = [word for spoken, _ in blocks for word in spoken]
         places = {position: (position / pace, (position + 1) / pace) for position in range(len(words))}
@@ -105,7 +147,14 @@ def opening_times(script, opening, pace, value=None, take=None):
         measured = _measured(words, [word for spoken, _ in blocks[1:] for word in spoken], take)
         if measured is None:
             raise OpeningTimesError("La toma no dice esta apertura. Elegí la que corresponde o medí sin --take.")
-        places, seconds, heard = measured
+        places, recorded, heard = measured
+        zero = recorded[0]["start"]
+        count = sum(len(word["word"].split()) for word in recorded)
+        seconds = recorded[-1]["end"] - zero
+        pace = count / seconds if seconds > 0 else None
+        pauses = [{"start": round(before["end"] - zero, 2), "end": round(after["start"] - zero, 2)}
+                  for before, after in zip(recorded, recorded[1:])
+                  if round(after["start"] - zero, 2) > round(before["end"] - zero, 2)]
     pictures = [(0, blocks[0][1])]
     begin = seconds
     for position, (spoken, picture) in enumerate(blocks[1:], 1):
@@ -114,15 +163,20 @@ def opening_times(script, opening, pace, value=None, take=None):
             break
         if spoken:
             pictures.append((begin, picture))
-            begin += len(spoken) / pace
+            if take is None:
+                begin += len(spoken) / pace
     moments = [{"seconds": moment,
                 # hundredths: a word that ends right on the second was heard
                 "heard": " ".join(word for word, end in heard if round(end, 2) <= moment),
                 **[picture for start, picture in pictures if start <= moment][-1]}
                for moment in CHECKPOINTS_SECONDS]
     # the first word alone is not the proposal
-    said = value and all(position in places for position in range(index, index + len(_spoken(value))))
-    place = places[index] if said else None
-    return {"source": ESTIMATED if take is None else MEASURED, "words": len(words), "seconds": round(seconds, 2),
-            "value": {"quote": visible_text(value), "at": None if place is None else round(place[0], 2)} if value else None,
+    timed_value = None
+    if selection:
+        index, length, quote = selection
+        place = places[index] if all(position in places for position in range(index, index + length)) else None
+        timed_value = {"quote": quote, "at": None if place is None else round(place[0], 2)}
+    return {"source": ESTIMATED if take is None else MEASURED, "words": count, "seconds": round(seconds, 2),
+            "pace": None if pace is None else round(pace, 2), "pauses": pauses,
+            "value": timed_value,
             "moments": moments}

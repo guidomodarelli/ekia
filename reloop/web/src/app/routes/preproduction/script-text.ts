@@ -3,6 +3,7 @@
  * line saves, what «Copiar guion» copies, the requests for Claude and the short dates of the list.
  */
 
+import { countSpokenWords } from "../../../comun/spoken-text.ts";
 import { countWords, isShortText } from "../../../server/storage/short-text.ts";
 import { FREE_DURATION } from "./preproduction-constants.ts";
 import { isIntent, isShape, SCRIPT_INTENTS, SCRIPT_SHAPES } from "./script-intent-model.ts";
@@ -99,7 +100,7 @@ export function plainTextOf(html: string | null | undefined): string {
   return decodeEntities(
     String(html ?? "")
       .replace(/<br>/g, " ")
-      .replace(/<[^>]+>/g, ""),
+      .replace(/<\/?[a-z][\w-]*(?:\s[^<>]*)?\s*\/?>/gi, ""),
   );
 }
 
@@ -111,7 +112,9 @@ export function plainTextOf(html: string | null | undefined): string {
  * @returns HTML with only `<em>` and `<br>`.
  */
 export function scriptHtml(html: string | null | undefined): string {
-  return String(html ?? "").replace(/<(?!\/?em>|br>)[^>]*>/g, "");
+  return String(html ?? "")
+    .replace(/<(?!\/?em>|br>)[a-z!/?][^<>]*>/gi, "")
+    .replace(/<\/?em>|<br>|[<>]/g, (token) => (token === "<" ? "&lt;" : token === ">" ? "&gt;" : token));
 }
 
 /**
@@ -156,7 +159,7 @@ export function measureScript(
   let words = 0;
   const starts = lines.map((line) => {
     const start = spokenSeconds(words, wordsPerSecond);
-    words += countWords(line);
+    words += countSpokenWords(line);
     return start;
   });
   const range = durationRange(requestedSeconds);

@@ -32,6 +32,36 @@ const save = (revision: number, day: string, extra: Partial<Revision> = {}): Rev
   ...extra,
 });
 
+it("conserva el tiempo previsto y la coincidencia de voz si agregan una indicación", () => {
+  const transcript = [said(HOOK, 1, 3), said(LINES[0]!, 3, 6)];
+  const expected = momentsOf(forecast, [], transcript);
+  const directed = { ...forecast, hook: `[mirá a cámara] ${HOOK}`, lines: [`[pausa] ${LINES[0]}`, LINES[1]!] };
+  expect(momentsOf(directed, [], transcript)).toEqual(expected);
+});
+
+it("conserva los operadores y los riesgos de una cita con una acotación", () => {
+  const text = "Si a < 3 y b > 2 funciona.";
+  const hook = "Si a [pausa] < 3 y b > 2 funciona.";
+  const [moment] = momentsOf(
+    { ...forecast, hook, risk: { quote: hook, reason: "La condición necesita contexto." } },
+    [],
+    [said(text, 0, 3.5)],
+  );
+  expect(moment?.text.replace(/ +/g, " ")).toBe(text);
+  expect(moment?.planned).toEqual({ start: 0, end: 3.5 });
+  expect(moment?.heard?.whole).toBe(true);
+  expect(moment?.risks).toHaveLength(1);
+});
+
+it("ubica una cita pronunciada aunque tenga la forma de una acotación", () => {
+  const quote = "[mirá a cámara]";
+  const risk = { quote, reason: "La cita tiene que leerse de corrido." };
+  const [literal] = momentsOf({ ...forecast, hook: `Copiá el texto «${quote}» en la columna.`, risk }, [], []);
+  const [direction] = momentsOf({ ...forecast, hook: `${quote} Copiá el texto.`, risk }, [], []);
+  expect(literal?.risks).toEqual([{ by: "forecast", reason: risk.reason }]);
+  expect(direction?.risks).toEqual([]);
+});
+
 it("moves a phrase to where the cut left it and keeps what was estimated", () => {
   // «Tenés dos con el mismo nombre» was cut
   const moments = momentsOf(

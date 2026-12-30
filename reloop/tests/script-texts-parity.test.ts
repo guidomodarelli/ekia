@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { countSpokenWords } from "../web/src/comun/spoken-text.ts";
 import { ApiFailure } from "../web/src/server/http.ts";
 import {
   MAX_DELIVERY_NOTE_LENGTH,
@@ -19,7 +20,9 @@ import {
   MAX_STYLE_NAME_LENGTH,
   MAX_WHAT_IS_SENT_LENGTH,
   newScript,
+  scriptSummary,
 } from "../web/src/server/storage/preproduction.ts";
+import { measureScript } from "../web/src/app/routes/preproduction/script-text.ts";
 import { SHOT_TEXT_LIMITS } from "../web/src/server/storage/shots.ts";
 
 const KIT_DIR = resolve(import.meta.dirname, "../..");
@@ -149,4 +152,58 @@ describe("how long the texts of a script may be, for tools/preproduction.py and 
       `ERROR: preproduction.py no dice lo mismo que el servidor con «${name}» larguísimo. CÓMO: igualá script_text_errors y shot_errors (tools/preproduction.py) con storage/preproduction.ts.`,
     ).toEqual([server]);
   });
+});
+
+describe("Tiempo de locución", () => {
+  it("el editor y la lista excluyen las marcas de dirección de todas las frases habladas", () => {
+    const lines = ["[mirá a cámara] Abrí la foto.", "[nota: señalá el menú] Buscá la hora.", "[pausa] Guardalo."];
+    const draft = newScript(
+      script({
+        ganchos: [{ dice: lines[0]! }],
+        partes: [{ texto: lines[1]! }],
+        cierre: lines[2]!,
+      }),
+      "20261230-201000",
+      null,
+    );
+    expect(measureScript(lines, 2, 0)).toMatchObject({ words: 7, starts: [0, 1.5, 3], seconds: 3.5 });
+    expect(scriptSummary(draft).palabras).toBe(7);
+  });
+});
+
+it("Python y TypeScript cuentan lo mismo al hablar, con y sin citas y marcas", () => {
+  const phrases = [
+    "[mirá a cámara] Abrí la foto.",
+    "Mirá [cámara: <em>acercate</em>] eso.",
+    "Copiá el texto «[mirá a cámara]» en la columna [N].",
+    "[pausa]",
+    "Mirá a cámara.",
+    "Poné <año> acá.",
+    'La pantalla de 6" [mirá a cámara] supera a la de 5".',
+    'La de 5½" [mirá a cámara] supera a la de 6½".',
+    'La de <em>5½</em>" [mirá a cámara] supera a la de <em>6½</em>".',
+    'Leé "mide <em>5½</em>" [pausa] y seguí.',
+    'Leé 5&lt;/em&gt;"[mirá a cámara]" y seguí.',
+    'Copiá "[mirá a cámara]" en la columna [N].',
+    "Entre 1 &amp; 2.",
+    "Si a < 3 y b > 2 funciona.",
+    "Si a &lt; 3 y b &gt; 2 funciona.",
+    "[nota: respiración] 💡",
+    "[nota: ] Hola.",
+    "[mirá &lt;em&gt;a&lt;/em&gt; cámara] Abrí la foto.",
+  ];
+  const program =
+    "import json, sys; sys.path.insert(0, 'tools'); " +
+    "from editorial.opening_times import spoken_word_count; " +
+    "sys.stdout.write(json.dumps([spoken_word_count(p) for p in json.load(sys.stdin)], separators=(',', ':')))";
+  const python = execFileSync(KIT_PYTHON, ["-I", "-c", program], {
+    cwd: KIT_DIR,
+    encoding: "utf8",
+    input: JSON.stringify(phrases),
+  });
+  const typescript = phrases.map(countSpokenWords);
+  expect(typescript).toEqual([3, 2, 10, 0, 3, 3, 9, 8, 8, 5, 6, 8, 3, 7, 7, 0, 1, 6]);
+  expect(JSON.stringify(typescript)).toBe(python);
+  const onScreen = newScript(shortText("Probá [pausa] hoy.", ""), "20261230-201001", null);
+  expect(scriptSummary(onScreen).palabras).toBe(3);
 });

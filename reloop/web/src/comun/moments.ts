@@ -8,6 +8,7 @@ import { readingOf, wordRanges } from "./document-selection.ts";
 import type { InterestPoint } from "./script-interest.ts";
 import { localDay } from "./local-day.ts";
 import type { Forecast } from "./forecasts.ts";
+import { withoutSpokenDirections } from "./spoken-text.ts";
 import type { ObservationKind, ReadingObservation } from "./script-verdicts.ts";
 
 /** One stretch of the transcript: from, to and what is said. */
@@ -82,11 +83,7 @@ const MIN_ADDED = 4;
 /** A dot inside «1.500», «10.30» or «Node.js» ends nothing. */
 const SENTENCES = /\S.*?(?:[.!?…]+["»”’)]*(?=\s|$)|$)/g;
 
-const plain = (text: string) =>
-  text
-    .replace(/<[^>]*>/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+const plain = (text: string) => text.replace(/\s+/g, " ").trim();
 const wordsOf = (text: string) =>
   plain(text)
     .toLocaleLowerCase("es")
@@ -184,7 +181,7 @@ function phrasesOf({ hook, lines, closing }: Pick<Forecast, "hook" | "lines" | "
     { place: "C", text: closing },
   ];
   return parts.flatMap(({ place, text }) => {
-    const block = plain(text);
+    const block = withoutSpokenDirections(plain(text));
     const reading = readingOf("plain", block.toLocaleLowerCase("es"));
     // A quote belongs to its first occurrence within this block, even if several sentences overlap it.
     const ranges = new Map<string, { from: number; to: number } | null>();
@@ -194,7 +191,13 @@ function phrasesOf({ hook, lines, closing }: Pick<Forecast, "hook" | "lines" | "
       // «2,7» is one word to say and two to look for
       const spokenWords = sentence.split(/\s+/).filter((part) => wordsOf(part).length).length;
       const touches = (quote: string) => {
-        if (!ranges.has(quote)) ranges.set(quote, wordRanges(reading, plain(quote).toLocaleLowerCase("es"))[0] ?? null);
+        if (!ranges.has(quote))
+          ranges.set(
+            quote,
+            wordRanges(reading, plain(quote).toLocaleLowerCase("es"))[0] ??
+              wordRanges(reading, plain(withoutSpokenDirections(quote)).toLocaleLowerCase("es"))[0] ??
+              null,
+          );
         const range = ranges.get(quote);
         return (
           !!range && reading.at[range.from]! < match.index + sentence.length && reading.at[range.to - 1]! >= match.index

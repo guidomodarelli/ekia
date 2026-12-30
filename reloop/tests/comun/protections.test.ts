@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { protectedWordCount, timesThere, wordsLost, type Protection } from "../../web/src/comun/protections.ts";
+import { countDialogueWords } from "../../web/src/comun/spoken-text.ts";
 import { countWords } from "../../web/src/server/storage/short-text.ts";
 
 const words = (part: string, quote: string, id = quote): Protection => ({ id, mode: "words", part, quote, at: "" });
@@ -70,6 +71,25 @@ describe("the protected words of a text", () => {
 });
 
 describe("the time the protected words need", () => {
+  it.each(["[mirá a cámara] Abrí la foto.", "Abrí la foto [pausa]"])(
+    "conserva el límite de la acotación al medir «%s»",
+    (phrase) => {
+      expect(protectedWordCount(script([phrase], []), [words("hook", phrase)], countDialogueWords)).toBe(3);
+    },
+  );
+  it("reconoce la acotación aunque una palabra tenga énfasis", () => {
+    const phrase = "[mirá <em>a</em> cámara] Abrí la foto.";
+    const content = script([phrase], []);
+    expect(protectedWordCount(content, [words("hook", "mirá a cámara")], countDialogueWords)).toBe(0);
+    expect(protectedWordCount(content, [words("hook", "Abrí la foto")], countDialogueWords)).toBe(3);
+  });
+
+  it("cuenta una acotación literal dentro de una cita aunque la protección no abarque las comillas", () => {
+    const content = script(["Decí «[mirá a cámara]» en voz alta."], []);
+    const protectedText = [words("hook", "mirá a cámara")];
+    expect(protectedWordCount(content, protectedText, countDialogueWords)).toBe(3);
+  });
+
   it("is the longest version: one opening, the body and the main closing", () => {
     const content = script(["uno dos", "uno dos tres"], ["cuatro cinco", "seis"], "siete ocho", [
       "nueve diez once doce",

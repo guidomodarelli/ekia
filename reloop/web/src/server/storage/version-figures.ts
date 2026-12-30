@@ -1,4 +1,5 @@
 /** The numbers of a version, counted over its own text (`comun/version-figures.ts`). */
+import { countSpokenWords } from "../../comun/spoken-text.ts";
 import type { DocumentKind, RevisionContent } from "../../comun/revisions.ts";
 import type { VersionFigures } from "../../comun/version-figures.ts";
 import type { Bindings } from "../env.ts";
@@ -18,7 +19,9 @@ export async function figuresOf(
   if (kind === "ideas") return { words: countWords(content.body), seconds: null, reading: null, signals: null };
   const script = { ...content, id } as unknown as Script;
   const phrases = [script.ganchos[0].dice, ...script.partes.map(({ texto }) => texto), script.cierre];
-  const words = phrases.reduce((total, phrase) => total + countWords(phrase), 0);
+  const shortText = isShortText(script.forma);
+  const count = shortText ? countWords : countSpokenWords;
+  const words = phrases.reduce((total, phrase) => total + count(phrase), 0);
   const [versions, verdicts, pace] = await Promise.all([versionsOf(script), listVerdicts(env, id), measuredPace(env)]);
   const [first] = versions;
   // A newer reading of identical words may belong to a different audience or source.
@@ -36,7 +39,7 @@ export async function figuresOf(
   const signals = await checkedSignalsOf(env, id, first!, versions);
   return {
     words,
-    seconds: isShortText(script.forma) ? readingSeconds(phrases) : words / pace,
+    seconds: shortText ? readingSeconds(phrases) : words / pace,
     reading: verdict
       ? {
           at: verdict.at,

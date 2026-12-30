@@ -2,6 +2,8 @@
  * Defines the script state and the owner's per-phrase feedback shared by both editors.
  * @module script-review
  */
+import { withoutSpokenDirections } from "./spoken-text.ts";
+
 export const SCRIPT_STATE = { review: "en revisión", ready: "por grabar", recorded: "grabado" } as const;
 export type ScriptState = (typeof SCRIPT_STATE)[keyof typeof SCRIPT_STATE];
 
@@ -23,4 +25,8 @@ export const REVIEW_IN_PROGRESS = "El guion está en revisión. Marcá «Listo p
 export const closingReviewId = (number: number) => (number === 1 ? "closing" : `closing-${number}`);
 
 /** Texto de la placa implícita al guardar un gancho sin placa propia. */
-export const automaticHookCard = (spoken: string) => spoken.replace(/<[^>]+>/g, "").slice(0, 40);
+export const automaticHookCard = (spoken: string) =>
+  withoutSpokenDirections(spoken.replace(/<[^>]+>/g, ""))
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 40);
