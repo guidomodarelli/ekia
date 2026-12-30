@@ -1233,8 +1233,10 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     warnings.extend(recording_warnings(g, stored))
     pace, source = saved_pace()
     # A replacement may inherit the original request and description. Review what the server will keep.
-    inherited = {key: stored[key] for key in ("intencion", "pedido", "descripcion")
-                 if stored and key in stored}
+    inherited = {key: stored[key] for key in ("intencion", "pedido") if stored and key in stored}
+    # Reloop guarda como "" una descripción omitida. Solo heredamos el texto que ya existe.
+    if stored and stored.get("descripcion"):
+        inherited["descripcion"] = stored["descripcion"]
     candidate = {**inherited, **g}
     if candidate.get("segundos") in (None, ""):
         candidate["segundos"] = (stored or {}).get("segundos", 0)

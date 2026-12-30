@@ -2647,8 +2647,11 @@ class ReloopRawIdeasTests(unittest.TestCase):
 
         for name, shape, purpose, decision in (("clase", "pasos", "educar", "candidate"), ("demo", "demo", "vender", "priority"),
                                                ("floja", "pasos", "educar", "rewrite")):
-            write(f"{name}.json", {"titulo": f"Pieza {name}", "intencion": purpose, "forma": shape, "pedido": {"tipo": "ninguno"},
-                                   "gancho": f"Mirá la {name}.", "lineas": ["Buscá la hora en la foto."]})
+            draft = {"titulo": f"Pieza {name}", "intencion": purpose, "forma": shape, "pedido": {"tipo": "ninguno"},
+                     "gancho": f"Mirá la {name}.", "lineas": ["Buscá la hora en la foto."]}
+            if name == "demo":
+                draft["descripcion"] = "La foto permite comprobar el horario."
+            write(f"{name}.json", draft)
             checked = command("save", f"{name}.json", "--check")
             self.assertTrue(checked.stdout, checked.stderr)
             write(f"{name}.review.json", {"fingerprint": json.loads(checked.stdout)["fingerprint"], "decision": decision,
@@ -2682,7 +2685,19 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.assertEqual({name: reading(script_id) for name, script_id in ids.items()}, alone,
                          "ERROR: el dictamen o su evidencia cambian según la ruta. CÓMO: save y script_batch en tools/.")
         self.assertEqual([alone["clase"][2], alone["demo"][2], alone["floja"][2]], ["candidate", "priority", "rewrite"])
-        # the batch was cut and it is repeated
+        # El caso sin descripción vuelve a comprobarse con ID. El que tiene texto lo hereda al omitir ese campo.
+        with open(os.path.join(folder, "demo.json"), encoding="utf-8") as source:
+            demo = json.load(source)
+        demo.pop("descripcion")
+        write("demo.json", demo)
+        diagnosis = ("ERROR: la reapertura cambió la huella del mismo guion. POR QUÉ: inutiliza el dictamen aunque no "
+                     "haya cambiado el texto. CÓMO: revisá los campos heredados en save de tools/preproduction.py.")
+        for name in ("clase", "demo"):
+            reopened = command("save", f"{name}.json", "--id", ids[name], "--review", f"{name}.review.json", "--check")
+            self.assertEqual(reopened.returncode, 0, diagnosis + "\n" + reopened.stdout + reopened.stderr)
+            self.assertEqual(json.loads(reopened.stdout)["fingerprint"], alone[name][0], diagnosis)
+        preflight = command("batch", "lote.json", "--check")
+        self.assertEqual(json.loads(preflight.stdout)["observed"], ["sin-leer.json"], diagnosis)
         again = command("batch", "lote.json")
         self.assertEqual((again.returncode, count() - before), (1, 3), again.stdout + again.stderr)
         self.assertEqual({name: reading(script_id) for name, script_id in ids.items()}, alone)
