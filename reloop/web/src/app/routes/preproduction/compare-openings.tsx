@@ -1,5 +1,5 @@
 /** Compares the words and first images of the openings currently in the editor. */
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { Columns2 } from "lucide-react";
 import { automaticHookCard } from "../../../comun/script-review.ts";
 import { Button } from "../../../ui/button.tsx";
@@ -41,6 +41,13 @@ export function CompareOpenings({
 }) {
   const id = useId();
   const active = useRef<HTMLAudioElement | null>(null);
+  const activate = useCallback((audio: HTMLAudioElement) => {
+    active.current?.pause();
+    active.current = audio;
+  }, []);
+  const release = useCallback((audio: HTMLAudioElement) => {
+    if (active.current === audio) active.current = null;
+  }, []);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState({ A: 0, B: 1 });
   const filled = openings.filter(({ dice }) => dice?.trim());
@@ -81,7 +88,12 @@ export function CompareOpenings({
                   <p className="m-0 text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
                     {image ? `Primera imagen · ${image}` : "El guion no dice qué se ve primero."}
                   </p>
-                  <OpeningAudio key={JSON.stringify([scriptId, position, opening])} letter={letter} active={active} />
+                  <OpeningAudio
+                    key={JSON.stringify([scriptId, position, opening])}
+                    letter={letter}
+                    activate={activate}
+                    release={release}
+                  />
                   <OpeningNotes key={opening} scriptId={scriptId} letter={letter} opening={opening} />
                 </section>
               );

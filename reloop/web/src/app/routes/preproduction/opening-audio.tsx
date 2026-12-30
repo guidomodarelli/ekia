@@ -1,12 +1,19 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
-import { Button } from "../../../ui/button.tsx";
-
+import { useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
+import { Button } from "../../../ui/button.tsx";
 
 const PREVIEW_SECONDS = 3;
 
 /** Keeps the chosen take in this panel only. Both options share the currently playing element. */
-export function OpeningAudio({ letter, active }: { letter: string; active: RefObject<HTMLAudioElement | null> }) {
+export function OpeningAudio({
+  letter,
+  activate,
+  release,
+}: {
+  letter: string;
+  activate: (audio: HTMLAudioElement) => void;
+  release: (audio: HTMLAudioElement) => void;
+}) {
   const [file, setFile] = useState<File>();
   const [error, setError] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -22,12 +29,12 @@ export function OpeningAudio({ letter, active }: { letter: string; active: RefOb
     audio.src = url;
     return () => {
       audio.pause();
-      if (active.current === audio) active.current = null;
+      release(audio);
       audio.removeAttribute("src");
       audio.load();
       URL.revokeObjectURL(url);
     };
-  }, [file, active]);
+  }, [file, release]);
 
   function checkTime(audio: HTMLAudioElement) {
     if (preview.current && audio.currentTime >= PREVIEW_SECONDS && audio.duration > PREVIEW_SECONDS) {
@@ -46,8 +53,7 @@ export function OpeningAudio({ letter, active }: { letter: string; active: RefOb
   function play(fromStart: boolean) {
     const audio = player.current;
     if (!audio) return;
-    active.current?.pause();
-    active.current = audio;
+    activate(audio);
     preview.current = fromStart;
     if (fromStart) audio.currentTime = 0;
     void audio.play().catch((reason: unknown) => {
