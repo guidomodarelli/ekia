@@ -2,7 +2,7 @@
  * Where the verdicts of a script live (`comun/script-verdicts.ts` says what they are). Each one is an object written
  * once, `preproduction/verdicts/<script>/<instant>-<id>.json`: a later edit or a later reading never touches it.
  */
-import { checkedInterest } from "./script-interest.ts";
+import { checkedInterest, hasPassage } from "./script-interest.ts";
 import { forOpening } from "../../comun/script-interest.ts";
 import { canonical } from "../../comun/document-diff.ts";
 import {
@@ -370,9 +370,10 @@ export function checkedVerdict(body: unknown, versions: readonly ScriptVersion[]
     return fail(400, "Indicá una vez cada apertura que se leyó.");
   if (best !== null && !read.some(({ opening }) => opening === best))
     return fail(400, "La mejor apertura tiene que ser una de las que se leyeron.");
-  const notes = { ...checkedNotes(sent, read), ...checkedInterest(sent, read, contentOf("scripts", text)) };
-  if (notes.observations.some(({ at }) => at.startsWith("B") && Number(at.slice(1)) > text.partes.length))
-    return fail(400, "La línea de la observación no existe en la versión que se leyó.");
+  const content = contentOf("scripts", text);
+  const notes = { ...checkedNotes(sent, read), ...checkedInterest(sent, read, content) };
+  if (notes.observations.some((point) => !hasPassage(content, point)))
+    return fail(400, "La frase de la observación no aparece en ese tramo de la versión que se leyó.");
   if ((score === null) !== notes.missing.length > 0)
     return fail(400, "Hay nota solo cuando se juzgaron todos los criterios. Si falta alguno, la nota queda en null.");
   if (isApproved(decision) && (notes.missing.length || notes.observations.some(({ kind }) => kind === "error")))

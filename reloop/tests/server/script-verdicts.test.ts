@@ -1,5 +1,6 @@
 // @vitest-environment node
 /** The verdict of a reading belongs to the exact version it read, over the real server and a real bucket. */
+import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ProtectedPreview } from "../../web/src/comun/revisions.ts";
 import {
@@ -54,6 +55,12 @@ const impression = (opening: number) => ({
   expects: "Saber cuál es la última.",
   leave: "Si no lo muestra.",
 });
+const BAD_CITATION =
+  "ERROR: el servidor aceptó una cita ajena al pasaje. POR QUÉ: el dictamen debe quedar en su versión y capa. CÓMO: revisá hasPassage y checkedVerdict en reloop/web/src/server/storage.";
+const WRONG_DESCRIPTION =
+  "ERROR: se validó una descripción fuera del texto corto leído. POR QUÉ: una descripción ajena no es evidencia de esa versión. CÓMO: revisá hasPassage en reloop/web/src/server/storage/script-interest.ts.";
+const MISSED_CITATION =
+  "ERROR: falta una cita válida del dictamen. POR QUÉ: la lectura debe conservar el pasaje exacto para poder volver a él. CÓMO: revisá checkedVerdict y readText en reloop/web/src/server/storage/script-verdicts.ts.";
 const observation = {
   at: "B1",
   field: "text" as const,
@@ -252,6 +259,9 @@ describe("Dictámenes de un guion", () => {
     ["una aprobación con un error comprobado", { observations: [{ ...observation, kind: "error" }] }],
     ["una observación sin su motivo", { observations: [{ ...observation, reason: " " }] }],
     ["una observación fuera del desarrollo", { observations: [{ ...observation, at: "B9" }] }],
+    ["una cita de otra versión en la misma línea", { observations: [{ ...observation, quote: "Compará el día." }] }],
+    ["la cita del cuerpo atribuida a una apertura", { observations: [{ ...observation, at: "G", opening: 1 }] }],
+    ["la cita de voz atribuida a una toma", { observations: [{ ...observation, field: "shot" }] }],
     ["una observación de otro tipo", { observations: [{ ...observation, kind: "nota" }] }],
     ["una observación de una apertura que nadie leyó", { observations: [{ ...observation, at: "G", opening: 3 }] }],
     ["una apertura sin su primera impresión", { impressions: { 1: impression(1) } }],
@@ -259,15 +269,88 @@ describe("Dictámenes de un guion", () => {
   ])("no guarda %s", async (_name, change) => {
     const id = "20261229-200400";
     await save(id);
-    expect((await send(id, { ...(await requestOver(id)), ...change }))[0]).toBe(400);
-    expect((await verdictsOf(id)).verdicts).toEqual([]);
+    const invalid = `ERROR: se guardó ${_name}. POR QUÉ: una lectura inválida altera la aprobación. CÓMO: revisá checkedVerdict en reloop/web/src/server/storage/script-verdicts.ts.`;
+    assert.equal((await send(id, { ...(await requestOver(id)), ...change }))[0], 400, invalid);
+    assert.deepEqual((await verdictsOf(id)).verdicts, [], invalid);
+  });
+
+  it.each([
+    ["ahora", "hora"],
+    ["5,6", "5"],
+  ])("no confunde %s con la cita %s", async (present, absent) => {
+    const id = present === "ahora" ? "20261230-201054" : "20261230-201055";
+    await save(id, { partes: [{ texto: `El valor es ${present}.` }] });
+    const verdict = await requestOver(id);
+    const reading = (quote: string) => ({
+      ...verdict,
+      observations: [{ ...observation, quote }],
+      interest: [{ at: "B1", field: "text", quote, reason: "Fija el valor.", source: "progress", change: "clue" }],
+    });
+    const rejected = reading(absent);
+    assert.equal((await send(id, { ...verdict, observations: rejected.observations }))[0], 400, BAD_CITATION);
+    assert.equal((await send(id, { ...verdict, interest: rejected.interest }))[0], 400, BAD_CITATION);
+    assert.deepEqual((await verdictsOf(id)).verdicts, [], BAD_CITATION);
+    assert.equal((await send(id, reading(present)))[0], 200, MISSED_CITATION);
+  });
+
+  it("reconoce la cita de una toma y la de una placa con formato en el lugar leído", async () => {
+    const id = "20261229-200450";
+    await save(id, {
+      partes: [{ texto: "Compará la hora.", pantalla: "La <em>hora</em>", tomas: [{ accion: "Señalá el reloj." }] }],
+    });
+    const observations = [
+      { ...observation, field: "card" as const, quote: "la hora" },
+      { ...observation, field: "shot" as const, quote: "Señalá el reloj" },
+    ];
+    const [status] = await send(id, await requestOver(id, { observations }));
+    assert.equal(status, 200, MISSED_CITATION);
+    assert.partialDeepStrictEqual(
+      (await verdictsOf(id)).versions[0]?.verdict?.observations,
+      observations,
+      MISSED_CITATION,
+    );
+  });
+
+  it.each(["observación", "mapa de interés"])("limita la descripción al texto corto en %s", async (section) => {
+    const id = section === "observación" ? "20261230-201050" : "20261230-201051";
+    const reading = (quote: string): Partial<VerdictRequest> => {
+      const point = { at: "D", field: "text" as const, quote, reason: "Aclara dónde mirar." };
+      return section === "observación"
+        ? { observations: [{ ...observation, ...point }] }
+        : { interest: [{ ...point, source: "progress", change: "clue" }] };
+    };
+    await save(id, { forma: "tip", descripcion: "Consulta la hora.", cierre: "", cierres_extra: [] });
+    const tip = await requestOver(id);
+    assert.equal((await send(id, { ...tip, ...reading("Consulta la hora.") }))[0], 400, WRONG_DESCRIPTION);
+    await edit(id, { descripcion: "Consulta la fecha." });
+    assert.equal((await send(id, { ...tip, ...reading("Consulta la fecha.") }))[0], 400, WRONG_DESCRIPTION);
+    assert.deepEqual((await verdictsOf(id)).verdicts, [], WRONG_DESCRIPTION);
+
+    const short = section === "observación" ? "20261230-201052" : "20261230-201053";
+    await save(short, { forma: "texto_corto", descripcion: "Consulta la hora.", cierre: "", cierres_extra: [] });
+    const previous = await requestOver(short);
+    await edit(short, { descripcion: "Consulta la fecha." });
+    const [rejected, refusal] = await send(short, { ...previous, ...reading("Consulta la fecha.") });
+    assert.equal(rejected, 400, `${BAD_CITATION} Respuesta: ${JSON.stringify(refusal)}`);
+    const [status, saved] = await send(short, { ...previous, ...reading("Consulta la hora.") });
+    assert.equal(status, 200, MISSED_CITATION);
+    assert.partialDeepStrictEqual(saved, reading("Consulta la hora."), MISSED_CITATION);
+    const [current] = await send(
+      short,
+      await requestOver(short, {
+        fingerprint: "huella-2",
+        ...reading("Consulta la fecha."),
+      }),
+    );
+    assert.equal(current, 200, MISSED_CITATION);
   });
 
   it("cada apertura trae lo suyo y lo común, también si después cambia el orden de los extra", async () => {
     const id = "20261229-200600";
     const extra = [...script.variantes, { dice: "Una dice ayer." }];
     await save(id, { variantes: extra });
-    const mine = (opening: number) => ({ ...observation, at: "G", opening, quote: `Apertura ${opening}` });
+    const openings = [script.ganchos[0]!, ...extra];
+    const mine = (opening: number) => ({ ...observation, at: "G", opening, quote: openings[opening - 1]!.dice });
     const sent = { ...observation, source: "Dato que no corresponde" };
     const request = { decision: "rewrite" as const, blind: false, observations: [mine(1), mine(2), mine(3), sent] };
     const [status, saved] = await send(id, await requestOver(id, request));
@@ -459,6 +542,9 @@ describe("Lo que pierde vigencia después de una lectura", () => {
     await save(id, { partes: [{ texto: "Abrí la planilla." }, ...script.partes] });
     const late = await requestOver(id, { observations: [{ ...observation, at: "B2" }] });
     await edit(id, { partes: ["Compará la hora."] });
+    const wrong = { ...late, observations: [{ ...observation, at: "B1" }] };
+    assert.equal((await send(id, wrong))[0], 400, BAD_CITATION);
+    assert.deepEqual((await verdictsOf(id)).verdicts, [], BAD_CITATION);
     const [status, kept] = await send(id, late);
     expect({ status, kept }).toMatchObject({ status: 200, kept: { late: true, revision: 1 } });
     expect(decisions(await verdictsOf(id))).toEqual([null, null]);
