@@ -3,14 +3,21 @@
  * belongs to the document and not to its text stays (its conversation, its state, its recording), and nothing here
  * approves: a script that was ready to record goes back to review when its words change.
  */
+import { automaticHookCard } from "../../comun/script-review.ts";
 import { picksFor } from "../../comun/document-diff.ts";
-import { combineParts, contentFrom, PickError, piecesOf, type Pick } from "../../comun/document-pieces.ts";
+import { combineParts, contentFrom, PickError, piecesOf, separation, type Pick } from "../../comun/document-pieces.ts";
 import type { ApplyPreview, DocumentKind, PendingPlace, RevisionContent } from "../../comun/revisions.ts";
 import { fail } from "../http.ts";
-import { visibleText } from "./document-text.ts";
-import { MAX_BODY_LENGTH, type Idea } from "./ideas.ts";
+import { oneLine, paragraphText, visibleText, withinLimit } from "./document-text.ts";
+import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH, type Idea } from "./ideas.ts";
 import type { IdeaLink } from "./idea-links.ts";
-import { MAX_POST_DESCRIPTION_LENGTH, replaceScriptContent, type Script } from "./preproduction.ts";
+import {
+  MAX_POST_DESCRIPTION_LENGTH,
+  MAX_SCRIPT_TITLE_LENGTH,
+  preClean,
+  replaceScriptContent,
+  type Script,
+} from "./preproduction.ts";
 import { boardWithContent, cleanDirection } from "./scenes.ts";
 import type { SceneBoard } from "../../comun/scenes.ts";
 
@@ -60,6 +67,26 @@ export function combineContent(
       if (!settled) pending.push({ list: pick.list, from: pick.from });
       return settled ?? [pick];
     });
+    // Resolve positions against the unedited proposal. Only its local copy receives the person's words.
+    for (const pick of picks) {
+      if (!("text" in pick) || pick.text === undefined) continue;
+      const text = kind === "scripts" ? preClean(pick.text) : paragraphText(pick.text);
+      if (!(kind === "scripts" ? visibleText(text) : text)) fail(400, "Escribí un texto para el cambio elegido.");
+      if ("field" in pick) {
+        if (pick.field !== (kind === "scripts" ? "titulo" : "title")) fail(400, "Solo podés editar el título.");
+        if (kind === "scripts" && visibleText(other.fields[pick.field]) === pick.text) continue;
+        if (kind === "scripts") withinLimit(visibleText(text), MAX_SCRIPT_TITLE_LENGTH, "El título");
+        other.fields[pick.field] =
+          kind === "scripts" ? text : withinLimit(oneLine(text), MAX_TITLE_LENGTH, "El título");
+      } else {
+        const piece = other.lists[pick.list]?.[pick.from];
+        if (!piece) return fail(400, "Esa frase no está en la propuesta.");
+        if (kind === "scripts" && visibleText(piece.text) === pick.text) continue;
+        if (pick.list === "openings" && piece.extra.placa === automaticHookCard(piece.text))
+          piece.extra.placa = automaticHookCard(text);
+        piece.text = pick.list === "body" ? text + separation(piece.text) : text;
+      }
+    }
     return { source: other, picks: settledPicks };
   });
   if (pending.length) fail(422, CHOOSE_PLACE, { places: pending });

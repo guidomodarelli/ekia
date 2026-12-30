@@ -26,6 +26,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "../../../ui/breadcrumb.tsx";
+import { Tooltip } from "../../../ui/tooltip.tsx";
 import { Button } from "../../../ui/button.tsx";
 import { EmptyState } from "../../../ui/empty-state.tsx";
 import { Notice } from "../../../ui/notice.tsx";
@@ -714,10 +715,12 @@ function ScriptWorkspace() {
                 ) : null}
               </BreadcrumbList>
             </Breadcrumb>
-            <Button variant="outline" size="sm" className="shrink-0" onClick={openComposer}>
-              <Plus aria-hidden="true" />
-              Nuevo guion
-            </Button>
+            <Tooltip label="Nuevo guion">
+              <Button variant="outline" size="sm" className="shrink-0" onClick={openComposer}>
+                <Plus aria-hidden="true" />
+                <span className="max-[390px]:sr-only">Nuevo guion</span>
+              </Button>
+            </Tooltip>
           </div>
         )
       }

@@ -977,24 +977,11 @@ export function ScriptEditor({
       </header>
       <ScriptAside
         versions={
-          <>
-            {!shortText && variants.length ? (
-              <CompareOpenings
-                scriptId={script.id}
-                durations={<ScriptDurations versions={versions} requestedSeconds={requestedSeconds} />}
-                pace={script.ritmo || wordsPerSecond}
-                openings={[
-                  { ...chosenHook, dice: lineTexts.hook },
-                  ...variants.map((row, index) => ({ ...row.saved, dice: variantTexts[index] ?? "" })),
-                ]}
-              />
-            ) : null}
-            <ScriptVersions
-              label={versionsLabel}
-              disabled={!online || changingStatus || moving || afterSave?.action === "versions"}
-              open={() => setAfterSave({ action: "versions", failures: saving.current.failures })}
-            />
-          </>
+          <ScriptVersions
+            label={versionsLabel}
+            disabled={!online || changingStatus || moving || afterSave?.action === "versions"}
+            open={() => setAfterSave({ action: "versions", failures: saving.current.failures })}
+          />
         }
         status={status}
         intencion={decisions.intencion}
@@ -1171,6 +1158,19 @@ export function ScriptEditor({
               keepMounted
             >
               <div className="grid gap-3 pt-1 pb-3">
+                <div className="justify-self-start">
+                  {!shortText && variants.length ? (
+                    <CompareOpenings
+                      scriptId={script.id}
+                      durations={<ScriptDurations versions={versions} requestedSeconds={requestedSeconds} />}
+                      pace={script.ritmo || wordsPerSecond}
+                      openings={[
+                        { ...chosenHook, dice: lineTexts.hook },
+                        ...variants.map((row, index) => ({ ...row.saved, dice: variantTexts[index] ?? "" })),
+                      ]}
+                    />
+                  ) : null}
+                </div>
                 {variants.map((row, index) => {
                   // the number a hook is saved with: its place among the hooks that have text (an empty row takes none)
                   const empty = variantFilled[index] === false;

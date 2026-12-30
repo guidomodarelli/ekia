@@ -1,5 +1,5 @@
 /**
- * What can be asked by its name, typed after a «/» or chosen from the menu next to the mode. A command writes the request
+ * What can be asked by its name, typed after a «/» or chosen from the navigation menu. A command writes the request
  * and its mode: the person reads what it is about and sends it.
  */
 import type { ChatMode } from "../../comun/chat-modes.ts";
@@ -16,10 +16,18 @@ export interface ChatCommand {
   shortcut?: Shortcut;
 }
 
+/** The mode menu sends these requests directly only when the message box is empty. */
+export const QUICK_REQUESTS = {
+  critique:
+    "Leelo como alguien del público que recién llega. Citá el punto donde perderías interés o confianza y explicá por qué. Señalá qué conservarías y proponé un cambio puntual solo si mejora la pieza.",
+  review:
+    "Pedí una lectura independiente del texto completo sin mostrar esta conversación. Que diga qué entendió, qué esperaba y qué recibió. Después contrastá el dictamen con la intención y proponé una corrección solo si hay un problema concreto.",
+};
+
 export const REVIEW_COMMAND: ChatCommand = {
   name: "revisar",
   hint: "Una lectura independiente",
-  request: { text: "Necesito otra lectura antes de seguir.", mode: "review" },
+  request: { text: QUICK_REQUESTS.review, mode: "review" },
   shortcut: "review",
 };
 
@@ -30,13 +38,43 @@ const asks = (name: string, hint: string, mode: ChatMode, text: string): ChatCom
 });
 
 export const CHAT_COMMANDS: readonly ChatCommand[] = [
-  asks("mejorar", "Una propuesta mejor", "edit", "Mejorá esto."),
-  asks("acortar", "Más corto, con la misma idea", "edit", "Acortá esto sin perder la idea."),
-  asks("simplificar", "Con palabras más simples", "edit", "Decí esto de forma más simple."),
-  asks("gancho", "Tres aperturas para elegir", "explore", "Dame tres ganchos distintos para esto."),
-  asks("alternativas", "Tres opciones para comparar", "explore", "Dame tres alternativas para esto."),
-  asks("criticar", "Qué falla y por qué", "critique", "Criticá esto: qué funciona, qué no y por qué."),
-  asks("promesa", "Si cumple lo que anuncia", "critique", "Fijate si se cumple lo que promete el principio, y dónde."),
+  asks(
+    "mejorar",
+    "Resolver el punto más débil",
+    "edit",
+    "Buscá el punto que más dificulta entender o disfrutar la idea. Proponé el cambio mínimo que lo resuelva y explicá qué gana el público. Conservá mi voz, la intención y los hechos. Si ya funciona, decime por qué.",
+  ),
+  asks(
+    "acortar",
+    "Más corto, con la misma idea",
+    "edit",
+    "Sacá repeticiones y rodeos. Conservá la idea, el ejemplo que la sostiene y los matices que evitan exagerarla. Comprobá que se pueda decir de corrido y mostrame cuántas palabras ahorramos.",
+  ),
+  asks(
+    "simplificar",
+    "Con palabras más simples",
+    "edit",
+    "Identificá qué expresión necesita explicación. Reescribila con palabras cotidianas para alguien nuevo en el tema. Usá un ejemplo del texto si ayuda y comprobá que siga diciendo lo mismo.",
+  ),
+  asks(
+    "gancho",
+    "Tres aperturas para elegir",
+    "explore",
+    "Escribí tres aperturas para el mismo público desde una escena, una pregunta y una sorpresa del propio texto. En cada una, indicá qué espera ver quien la escucha y dónde lo recibe. No adelantes resultados sin respaldo.",
+  ),
+  asks(
+    "alternativas",
+    "Tres opciones para comparar",
+    "explore",
+    "Dame tres alternativas que cambien el enfoque, no solo las palabras. Conservá el público, los hechos y la intención. Mostrá qué gana y qué pierde cada opción y recomendá una según el efecto buscado.",
+  ),
+  asks("criticar", "Qué falla y por qué", "critique", QUICK_REQUESTS.critique),
+  asks(
+    "promesa",
+    "Si cumple lo que anuncia",
+    "critique",
+    "Citá la apertura y explicá qué espera el público. Señalá el pasaje que cumple esa expectativa o qué falta. Si promete de más, ajustá la promesa a lo que se demuestra sin inventar resultados ni forzar una venta.",
+  ),
   REVIEW_COMMAND,
   { name: "comparar", hint: "Abre las versiones", shortcut: "versions" },
 ];

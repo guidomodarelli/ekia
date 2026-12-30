@@ -3,11 +3,11 @@
  * what it says now and starts unchosen: nothing the person wrote is replaced unless they choose it.
  */
 import type { ReactNode } from "react";
-import { Link2, Sparkles } from "lucide-react";
+import { Link2, Pencil, Sparkles, Undo2 } from "lucide-react";
 import { comparePieces, type FieldChange, type WordKind } from "../../comun/document-diff.ts";
 import type { DocumentPieces, Pick, PieceList, PiecePlace } from "../../comun/document-pieces.ts";
 import { Button } from "../../ui/button.tsx";
-import { Checkbox } from "../../ui/fields.tsx";
+import { AutoGrowTextarea, Checkbox } from "../../ui/fields.tsx";
 import { Notice } from "../../ui/notice.tsx";
 import { commentsAbout, type AddressedText } from "./addressed-comments.ts";
 import { excerpt, fieldName, passageKey, valueText } from "./history-model.ts";
@@ -18,6 +18,7 @@ import { VersionComparison, type ComparisonLayout } from "./version-comparison.t
 
 /** What the person already decided about a proposal. It is kept outside: looking at the preview does not forget it. */
 export interface ProposalDecisions {
+  edits?: Readonly<Record<string, string>>;
   choices: Readonly<Record<string, boolean>>;
   places: Readonly<Record<string, PiecePlace>>;
 }
@@ -65,7 +66,7 @@ export function ProposalReview({
   combination?: ReactNode;
 }) {
   const diff = comparePieces(original, proposal);
-  const { choices, places } = decided;
+  const { choices, places, edits = {} } = decided;
 
   const changes = incomingChanges(diff, original, proposal, current);
   const actionable = changes.filter((change) => !change.absent || change.picks === null);
@@ -73,9 +74,11 @@ export function ProposalReview({
   // over the text it was written from, a proposal goes in as it is unless the person leaves something out
   const chosen = (key: string) => choices[key] ?? (!combination && (!late || incoming.get(key)?.safe === true));
   const chosenKeys = [...incoming.keys()].filter(chosen);
-  const whole = !combination && !late && chosenKeys.length === incoming.size;
+  const empty = chosenKeys.some((key) => edits[key]?.trim() === "");
+  const whole =
+    !chosenKeys.some((key) => edits[key] !== undefined) && !combination && !late && chosenKeys.length === incoming.size;
   const units = late ? [] : addressed.flatMap(({ unit }) => (unit ? [unit] : []));
-  const picks = chosenPicks(actionable, chosen, places, units);
+  const picks = chosenPicks(actionable, chosen, places, units, edits);
   const missingPlace = !whole && picks === null;
   const split = splitChanges(
     linkedChanges(diff).filter(({ keys }) => keys.every((key) => incoming.has(key))),
@@ -118,6 +121,12 @@ export function ProposalReview({
         </p>
       );
     const now = change.now;
+    const draft = edits[key];
+    const editable =
+      !combination &&
+      list !== "description" &&
+      change.picks?.length !== 0 &&
+      (index != null || key === "field:title" || key === "field:titulo");
     const partners = missingPartners(key);
     const answers = commentsAbout(addressed, list ?? key, before, proposed, index);
     return (
@@ -145,11 +154,35 @@ export function ProposalReview({
               onFocus={({ currentTarget }) => {
                 if (currentTarget.matches(":focus-visible")) currentTarget.scrollIntoView({ block: "center" });
               }}
-              onCheckedChange={(checked) => onDecide({ places, choices: { ...choices, [key]: checked === true } })}
+              onCheckedChange={(checked) => onDecide({ ...decided, choices: { ...choices, [key]: checked === true } })}
               aria-label={action === "Usar esta versión" ? `Sumar el cambio de ${name}` : `${action} ${name}`}
             />
             {action}
           </label>
+          {editable ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={draft === undefined ? `Editar ${name}` : `Restablecer ${name}`}
+              onClick={() => {
+                if (draft !== undefined) {
+                  const next = { ...edits };
+                  delete next[key];
+                  onDecide({ ...decided, edits: next });
+                } else {
+                  const initial = list ? proposed : String(proposal.fields[key.slice("field:".length)] ?? "");
+                  onDecide({
+                    ...decided,
+                    choices: { ...choices, [key]: true },
+                    edits: { ...edits, [key]: plainWords(initial) },
+                  });
+                }
+              }}
+            >
+              {draft === undefined ? <Pencil aria-hidden="true" /> : <Undo2 aria-hidden="true" />}
+              {draft === undefined ? "Editar" : "Restablecer"}
+            </Button>
+          ) : null}
           {now !== null && onAskAgain ? (
             <Button
               variant="outline"
@@ -165,6 +198,22 @@ export function ProposalReview({
             </Button>
           ) : null}
         </div>
+        {draft !== undefined && chosen(key) ? (
+          <>
+            <AutoGrowTextarea
+              autoFocus
+              aria-label={`Tu versión de ${name}`}
+              value={draft}
+              aria-invalid={!draft.trim()}
+              onChange={(event) => onDecide({ ...decided, edits: { ...edits, [key]: event.currentTarget.value } })}
+            />
+            {!draft.trim() ? (
+              <p role="alert" className="m-0 text-sm text-destructive">
+                Escribí un texto o desmarcá el cambio.
+              </p>
+            ) : null}
+          </>
+        ) : null}
         {partners.length ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-l-2 border-warning pl-3 text-sm [overflow-wrap:anywhere]">
             <p className="m-0">
@@ -178,7 +227,7 @@ export function ProposalReview({
               size="sm"
               onClick={() =>
                 onDecide({
-                  places,
+                  ...decided,
                   choices: { ...choices, ...Object.fromEntries(partners.map((partner) => [partner.key, true])) },
                 })
               }
@@ -194,7 +243,7 @@ export function ProposalReview({
             list={list}
             current={current.lists[list] ?? []}
             value={places[key] ?? null}
-            onChange={(place) => onDecide({ choices, places: { ...places, [key]: place } })}
+            onChange={(place) => onDecide({ ...decided, places: { ...places, [key]: place } })}
           />
         ) : null}
       </div>
@@ -254,7 +303,7 @@ export function ProposalReview({
         {combination ?? (
           <>
             <Button
-              disabled={!chosenKeys.length || missingPlace || needed.size > 0 || (!whole && !picks?.length)}
+              disabled={empty || !chosenKeys.length || missingPlace || needed.size > 0 || (!whole && !picks?.length)}
               onClick={() => onPreview(whole ? undefined : (picks ?? []), split)}
             >
               Ver cómo queda

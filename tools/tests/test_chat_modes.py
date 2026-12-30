@@ -28,9 +28,20 @@ class ChatModesTests(unittest.TestCase):
     def test_the_same_question_is_handed_with_a_different_task_in_each_mode(self):
         texts = {mode: shown("scripts", {"id": "m1", **({"mode": mode} if mode else {})}) for mode in document_chats.MODE_GUIDES}
         self.assertEqual(len(set(texts.values())), 6, diagnostic("Dos modos piden lo mismo", "La persona eligió uno distinto", HOW))
-        for mode, expected in ((None, "--clarify"), ("talk", "Solo conversá"), ("critique", "no la reemplaza"),
+        for mode, expected in ((None, "--clarify"), ("talk", "Solo conversá"), ("critique", "opinión informal"),
                                ("review", "otro agente"), ("edit", "una sola propuesta"), ("explore", "--alternative")):
             self.assertIn(expected, texts[mode], diagnostic(f"El modo {mode} no dice qué hacer", "Quien contesta trabaja con eso", HOW))
+
+    def test_proposals_follow_the_diagnosis_and_respect_the_requested_scope(self):
+        for kind, option in (("scripts", "--alternative"), ("ideas", "--body")):
+            for mode in ("critique", "review"):
+                text = shown(kind, {"id": "m1", "mode": mode})
+                issue = diagnostic(f"Falta la propuesta de {mode}", "La persona tendría que pedirla de nuevo", HOW)
+                for expected in ("una sola propuesta", "sin aplicarla", option):
+                    self.assertIn(expected, text, issue)
+                if mode == "review":
+                    self.assertLess(text.index("otro agente"), text.index("una sola propuesta"), issue)
+                    self.assertIn("pendiente", text, issue)
 
     def test_only_what_waits_says_its_mode(self):
         text = shown("scripts", {"id": "m1", "mode": "edit", "cancelled": True}, {"id": "m2", "mode": "talk"})

@@ -225,13 +225,17 @@ Convenciones:
     Cancelar y reintentar usan `?thread=…` o ninguna query para la inicial.
     `pending-chats` entrega por documento la conversación con el pedido más antiguo para el asistente activo.
     Al contestar, `answers` identifica el pedido y su conversación. Si queda otra pendiente, el servidor avisa a Faro.
-  - Sobre la caja se elige el modo (`comun/chat-modes.ts`, `document-chat/chat-mode-line.tsx`) y se lee qué va a hacer Faro
-    y sobre qué parte. Vale para el próximo mensaje. Sin elegir es Automático, que interpreta el pedido y, si no queda
+  - Debajo del campo se elige el modo (`comun/chat-modes.ts`, `document-chat/chat-mode-line.tsx`) y se muestra el fragmento elegido.
+    El teclado junto al selector de tema abre los comandos y atajos. También podés escribir `/` en el chat. Vale para el próximo mensaje. Sin elegir es Automático, que interpreta el pedido y, si no queda
     claro, pregunta con `reply … --clarify` y no propone nada.
-  - Conversar, Criticar y Revisar no admiten propuestas, y Explorar solo admite alternativas. El servidor rechaza lo demás
+  - Con el campo vacío, «Enviar ahora» permite criticar la selección o revisar el documento completo en un solo paso.
+    Con un borrador o una respuesta en curso, elegir el modo conserva lo escrito y espera el envío manual.
+  - Conversar no admite propuestas, y Explorar solo admite alternativas. El servidor rechaza lo demás
     (`checkModes` en `server/storage/proposal-answers.ts`). Los pedidos sobre un fragmento ya mandan el suyo.
-  - Criticar es una opinión informal. Revisar pide una lectura independiente de todo el documento, y el dictamen de un
-    guion se guarda aparte (ver «Lecturas de un guion»). Nada de lo que se conversa lo cambia.
+  - Criticar es una opinión informal. Revisar pide primero una lectura independiente del documento completo.
+    Para proponer en Revisar sobre un guion hace falta un dictamen a ciegas del pedido actual para todas sus aperturas.
+    En Ideas la lectura se comunica en la respuesta. En ambos modos, si hay algo que mejorar, Faro explica el problema,
+    el efecto y la solución y adjunta una propuesta. El original y el dictamen se conservan hasta que decidas qué aceptar.
   - Quien contesta lee qué hacer en cada modo en `MODE_GUIDES` (`tools/document_chats.py`).
 - **Selección y preferencias**
   - Si lo elegido está dentro de un solo texto (`data-chat-field`), aparecen Mejorar, Acortar, Alternativas, Preguntar y
@@ -290,7 +294,7 @@ Convenciones:
     explícitas de cantidad entre apertura y desarrollo, por ejemplo dos títulos frente a uno solo. Verificá la prueba
     en la toma y las conexiones con el cierre. Guardar crea otra versión. La lectura del texto anterior queda con él.
     «Deshacer» recupera el contenido como una versión nueva, con su historial.
-- **Comparar aperturas** (`routes/preproduction/compare-openings.tsx`): desde el guion con variantes, elegí dos
+- **Comparar aperturas** (`routes/preproduction/compare-openings.tsx`): desde «Otros ganchos», elegí dos
   ganchos para ver su texto y la primera imagen. Las notas sobre lo que se entiende al decirlo y lo que suma la
   imagen se guardan por separado para las palabras exactas de cada gancho (`server/storage/opening-notes.ts`).
   Podés elegir una grabación local por opción, probar los primeros tres segundos y continuar desde la pausa.
@@ -384,7 +388,7 @@ Convenciones:
 Solo la persona puede pasar un guion a «Por grabar». Si el asistente cambia las palabras que se van a grabar, el guion vuelve a revisión. Un cambio de título conserva el estado. El servidor verifica el autor declarado en cada intento de escritura y rechaza el pase automático incluso al crear el guion.
 
 En Guiones, el resumen del guion abierto reúne estado, intención, formato e idea a la derecha.
-Con varios ganchos, los tiempos por versión se ven en «Comparar aperturas».
+Con varios ganchos, los tiempos por versión se ven en «Otros ganchos» → «Comparar aperturas».
 Con poco ancho, «Detalles del guion» permite consultarlos sin achicar las frases.
 
 En el historial, cada versión numerada muestra la lectura de esa revisión. Si se repite la locución con otro público, se espera su lectura antes de comparar. La estrella solo sirve para encontrarla.

@@ -43,7 +43,7 @@ const joinProse = (pieces: readonly Piece[]) =>
     .join("")
     .trimEnd();
 
-const separation = (text: string) => /\s*$/.exec(text)![0];
+export const separation = (text: string) => /\s*$/.exec(text)![0];
 /** The sentence with the space or the line break that was in its place. */
 const separatedAs = (piece: Piece, place: Piece): Piece => ({
   ...piece,
@@ -134,7 +134,9 @@ export function contentFrom(kind: DocumentKind, { fields, lists }: DocumentPiece
 export type PiecePlace = { over: number } | { before: number };
 /** What to bring from the other version, or to take out of the open one. */
 export type Pick =
-  { field: string } | { list: PieceList; from: number; place?: PiecePlace } | { list: PieceList; remove: number };
+  | { field: string; text?: string }
+  | { list: PieceList; from: number; place?: PiecePlace; text?: string }
+  | { list: PieceList; remove: number };
 
 const isIndex = (value: unknown): value is number => Number.isInteger(value);
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -143,7 +145,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /** Whether what was sent is a pick: its indexes are checked against the documents later. */
 export function isPick(value: unknown): value is Pick {
   if (!isRecord(value)) return false;
-  if (typeof value.field === "string") return true;
+  if (
+    value.text !== undefined &&
+    (typeof value.text !== "string" || !value.text.trim() || value.remove !== undefined || value.list === "description")
+  )
+    return false;
+  if (typeof value.field === "string")
+    return value.text === undefined || value.field === "title" || value.field === "titulo";
   if (typeof value.list !== "string") return false;
   if (value.remove !== undefined) return isIndex(value.remove) && value.from === undefined;
   const { place } = value;

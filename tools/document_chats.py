@@ -36,8 +36,8 @@ REPLACE_GUIDE = """\
   --leave <id> "<por qué lo dejás o qué te falta saber>". El texto reemplaza exactamente las palabras comentadas. Si varios
   piden lo mismo sobre las mismas palabras, juntalos: --resolve <id>,<id> "…". Si se contradicen, no elijas por tu cuenta:
   dejá los que no puedas cumplir y explicá el conflicto. Si las palabras ya no están, usá --leave.
-· Si sobre el fragmento pide una crítica o te hace una pregunta, contestá en --message, sin cambios. Es tu opinión en la
-  conversación: no cuenta como lectura independiente, no aprueba el texto ni levanta un error que encontró una lectura.
+· Si solo pide una explicación, contestá en --message, sin cambios. Una crítica informal en la
+  conversación no cuenta como lectura independiente, no aprueba el texto ni levanta un error que encontró una lectura.
 · Si pide el cambio de una observación de la lectura, resolvé el motivo aunque uses otras palabras que las sugeridas. Si el
   motivo no se sostiene, decilo en --message y no propongas nada.
 """
@@ -49,11 +49,11 @@ MODE_GUIDES = {
                          "tomaste y sobre qué parte. Si el pedido admite lecturas distintas o no dice qué parte cambiar, no elijas "
                          "por tu cuenta: contestá solo con la pregunta y --clarify."),
     "talk": ("Conversar", "Solo conversá. Contestá en --message, sin propuesta. Si conviene un cambio, contalo y que elija Editar."),
-    "critique": ("Criticar", "Señalá las debilidades con su pasaje, su efecto y el motivo, sin reescribir. Es una opinión informal: "
-                             "no pongas nota ni digas que está aprobado. La lectura formal es Revisar y tu crítica no la reemplaza."),
-    "review": ("Revisar", "Pedile la lectura a otro agente que no haya visto esta conversación, sin contarle tu opinión, y no la hagas "
-                          "vos. {task} En --message contá qué decidió y qué encontró. Si no hay otro lector, decí que queda "
-                          "pendiente. No traigas propuesta."),
+    "critique": ("Criticar", "En --message citá el pasaje, explicá qué falla, por qué importa y cómo lo mejorarías. Es una opinión informal. "
+                             "No pongas nota ni digas que está aprobado. {proposal}"),
+    "review": ("Revisar", "Primero pedile una lectura a ciegas de la versión actual a otro agente sin esta conversación ni tu opinión. No la hagas "
+                          "vos. Si no hay lector o falta el dictamen, respondé solo que queda pendiente. {task} Después, en --message separá "
+                          "el dictamen y sus motivos de tu solución. Explicá qué falla, dónde, su efecto y cómo lo mejorarías. {proposal}"),
     "edit": ("Editar", "Prepará una sola propuesta, con lo que pidió y nada más. {task} Si no queda claro qué cambiar, preguntalo "
                        "con --clarify."),
     "explore": ("Explorar", "Mandá opciones con --alternative, distintas entre sí. No reemplaces el original con --replace ni con "
@@ -62,7 +62,7 @@ MODE_GUIDES = {
 # What changes between a script and an idea.
 MODE_TASKS = {
     ("review", "scripts"): "Que siga la guía de lectura de guiones de la carpeta de trabajo. Guardá su dictamen con "
-                           "preproduction.py save <archivo> --id <id> --review <lectura.json>, sin tocar el texto.",
+                           "preproduction.py save <archivo> --id <id> --review <lectura.json>, sin tocar el texto. Si no se guardó, respondé sin propuesta. Volvé a leer pending-chats para usar el --version vigente. Si cambió el texto, pedí otra lectura.",
     ("review", "ideas"): "Que diga qué entendió, si alguien haría eso y qué le falta. Una idea no tiene dictamen para guardar.",
     ("edit", "scripts"): "Si eligió un fragmento va con --replace. Si es todo el guion, con un solo --alternative.",
     ("edit", "ideas"): "Si eligió un fragmento va con --replace. Si es toda la idea, con --title, --body o --tag.",
@@ -71,7 +71,9 @@ MODE_TASKS = {
 
 def mode_line(mode, kind):
     label, guide = MODE_GUIDES[mode]
-    return f"    Modo {label}: {guide.format(task=MODE_TASKS.get((mode, kind), ''))}"
+    proposal = ("Si hay una mejora concreta, adjuntá en la misma respuesta una sola propuesta que resuelva los hallazgos "
+                "sin aplicarla. Si no hace falta cambiar nada, explicá por qué sin inventar cambios. " + MODE_TASKS[("edit", kind)])
+    return f"    Modo {label}: {guide.format(task=MODE_TASKS.get((mode, kind), ''), proposal=proposal)}"
 
 
 def add_clarify_option(command):

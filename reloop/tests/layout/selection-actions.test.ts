@@ -147,6 +147,14 @@ describe.each(Object.entries(BROWSERS))("Los pedidos sobre un fragmento en %s", 
       await ask(page, "Más").focus();
       await page.keyboard.press("Enter");
       const menu = page.getByRole("menu");
+      expect(
+        await page
+          .getByRole("menu")
+          .getByRole("menuitem")
+          .filter({ has: page.locator('svg[aria-hidden="true"]') })
+          .count(),
+        "ERROR: faltan íconos del menú. POR QUÉ: distinguen acciones de Faro. CÓMO: revisá selection-actions.test.ts.",
+      ).toBe(9);
       expect(await menu.getByRole("menuitem").allInnerTexts(), `${issue}`).toEqual([
         "Más atrapante",
         "Más simple",

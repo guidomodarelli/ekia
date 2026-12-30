@@ -6,20 +6,20 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/cierre-paralelo-plegables",
-      "commit": "6c9625122ce1250f248cb9f0cf9c3ea2b758c3a5",
+      "branch": "feature/cierre-paralelo-propuestas-critica",
+      "commit": "d9c6d973d86269ea9058a55aae3ef94ee9733778",
       "files": {
         "reloop/web/src/app/history/document-history-dialog.tsx": "f06b9d2df51fb471",
         "reloop/web/src/app/history/version-comparison.tsx": "1746a390485e0da9",
-        "reloop/web/src/app/history/proposal-review.tsx": "48e71bf562a94168",
+        "reloop/web/src/app/history/proposal-review.tsx": "c2266072f20d8c3f",
         "reloop/web/src/app/history/place-field.tsx": "7f3aa3f6fc705f88",
         "reloop/web/src/app/history/history-queries.ts": "e9d0dbc839bea18d",
-        "reloop/web/src/server/routes/history.ts": "fdd0c65de72f8b2b",
+        "reloop/web/src/server/routes/history.ts": "73f0be9adf9902a5",
         "reloop/web/src/app/history/scene-impact.tsx": "01a1911f61063819",
         "reloop/web/src/comun/content-id.ts": "319e08e184940aae",
         "reloop/web/src/comun/document-comments.ts": "29c57ff10f993a98",
         "reloop/web/src/comun/document-diff.ts": "52dca82cf11cec92",
-        "reloop/web/src/comun/document-pieces.ts": "33568c2f8be807ed",
+        "reloop/web/src/comun/document-pieces.ts": "b09207b33958fc05",
         "reloop/web/src/comun/revisions.ts": "85cf23ef85394134",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/dialog.tsx": "0b9ea0c2ac12d665",
@@ -38,7 +38,7 @@
         "reloop/web/src/app/history/protected-review.tsx": "71d8899e0bcdabbd",
         "reloop/web/src/app/history/option-bar.tsx": "c1ea653e07a03388",
         "reloop/web/src/app/history/addressed-comments.ts": "c1d4a017480b1073",
-        "reloop/web/src/app/history/proposal-picks.ts": "57ea4991c394ccb3",
+        "reloop/web/src/app/history/proposal-picks.ts": "b2fb9f22fb92dca9",
         "reloop/web/src/app/history/version-figures.tsx": "477ff7f7cc805a30",
         "reloop/web/src/app/history/creative-paths.tsx": "0e0decd9b69cbcae",
         "reloop/web/src/ui/timeline.tsx": "ea592c8f7be2253c",
@@ -51,7 +51,7 @@
         "reloop/web/src/server/env.ts": "ed7cfd6fdb0955a6",
         "reloop/web/src/server/http.ts": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/middleware.ts": "bf9659c877aadf8f",
-        "reloop/web/src/server/storage/apply-content.ts": "85c953502a0e7496",
+        "reloop/web/src/server/storage/apply-content.ts": "497b6a221662b139",
         "reloop/web/src/server/storage/candidates.ts": "761a871ada83b850",
         "reloop/web/src/server/storage/document-comments.ts": "41dc85c76c21e05c",
         "reloop/web/src/server/storage/ideas.ts": "c3ef82fb5a883318",
@@ -125,7 +125,7 @@
         "reloop/web/src/server/storage/series-limits.ts": "b78acc8e295386fc",
         "reloop/web/src/server/storage/versioned-documents.ts": "56fbf5afcfc75de6",
         "reloop/web/src/comun/assistant-provider.ts": "2da2b896fe2fbad1",
-        "reloop/web/src/comun/chat-modes.ts": "9fbbd4ace2eb5855",
+        "reloop/web/src/comun/chat-modes.ts": "ebeb403b9c60111f",
         "reloop/web/src/comun/script-signals.ts": "afd622e8670300bb",
         "reloop/web/src/ui/reui/tooltip.tsx": "7a416adccffab621",
         "reloop/web/src/server/routes/compare.ts": "325b3a16b7370586",
@@ -153,7 +153,7 @@
         "reloop/web/src/server/routes/studio.ts": "fc19cd957d0782f6",
         "reloop/web/src/server/routes/upload.ts": "c31b11bdaa708706",
         "reloop/web/src/server/routes/watch.ts": "da84f2e5bead2258",
-        "reloop/web/src/ui/choice-menu.tsx": "9355358c3a89521d",
+        "reloop/web/src/ui/choice-menu.tsx": "983da47f8bf02c2d",
         "reloop/web/src/app/shortcuts/shortcut-keys.ts": "9083283e57247b95",
         "reloop/web/src/app/api/queries/scripts.ts": "8fd9074e5f23aaaa",
         "reloop/web/src/ui/reui/collapsible.tsx": "980805039df3835b",
@@ -170,7 +170,7 @@
         "reloop/web/src/server/storage/comparison-brief.ts": "c83659790a805138",
         "reloop/web/src/server/storage/comparison-data.ts": "458ea3d83311b6f6",
         "reloop/web/src/server/routes/chat-thread.ts": "1419ca2423f3e52b",
-        "reloop/web/src/server/storage/proposal-answers.ts": "95dc2adc0cc901bb",
+        "reloop/web/src/server/storage/proposal-answers.ts": "4978d949c7308043",
         "reloop/web/src/server/storage/watch-state.ts": "5df2ef4da89ad9c1",
         "reloop/web/src/server/storage/folders.ts": "fe1c0a6bb35b320b",
         "reloop/web/src/comun/evaluations.ts": "cfac7c2152b27801",
@@ -214,7 +214,7 @@
         "reloop/web/src/comun/local-day.ts": "47e8c0f3a4ed9060",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:433083b286aecf4317076d058d9f0c291e6dc39be62853f1eaf2fe5b5ec2a690",
+      "fingerprint": "sha256:df14a93d7a3812b50882a485284ae99f94b6923b27d1064d758757a9d97d15e6",
       "inputs": {
         "reloop/web/src/app/history/document-history-dialog.tsx#*": "f06b9d2df51fb471",
         "pkg:react": "8564c18c9e62c01d",
@@ -222,16 +222,16 @@
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "pkg:lucide-react": "c9f8c585b62b74c0",
         "reloop/web/src/app/history/version-comparison.tsx#*": "1746a390485e0da9",
-        "reloop/web/src/app/history/proposal-review.tsx#*": "48e71bf562a94168",
+        "reloop/web/src/app/history/proposal-review.tsx#*": "c2266072f20d8c3f",
         "reloop/web/src/app/history/place-field.tsx#*": "7f3aa3f6fc705f88",
         "reloop/web/src/app/history/history-queries.ts#*": "e9d0dbc839bea18d",
-        "reloop/web/src/server/routes/history.ts#*": "fdd0c65de72f8b2b",
+        "reloop/web/src/server/routes/history.ts#*": "73f0be9adf9902a5",
         "pkg:hono": "74d5dd0c7aebb9b3",
         "reloop/web/src/app/history/scene-impact.tsx#*": "01a1911f61063819",
         "reloop/web/src/comun/content-id.ts#*": "319e08e184940aae",
         "reloop/web/src/comun/document-comments.ts#*": "29c57ff10f993a98",
         "reloop/web/src/comun/document-diff.ts#*": "52dca82cf11cec92",
-        "reloop/web/src/comun/document-pieces.ts#*": "33568c2f8be807ed",
+        "reloop/web/src/comun/document-pieces.ts#*": "b09207b33958fc05",
         "reloop/web/src/comun/revisions.ts#*": "85cf23ef85394134",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/dialog.tsx#*": "0b9ea0c2ac12d665",
@@ -251,7 +251,7 @@
         "reloop/web/src/app/history/protected-review.tsx#*": "71d8899e0bcdabbd",
         "reloop/web/src/app/history/option-bar.tsx#*": "c1ea653e07a03388",
         "reloop/web/src/app/history/addressed-comments.ts#*": "c1d4a017480b1073",
-        "reloop/web/src/app/history/proposal-picks.ts#*": "57ea4991c394ccb3",
+        "reloop/web/src/app/history/proposal-picks.ts#*": "b2fb9f22fb92dca9",
         "reloop/web/src/app/history/version-figures.tsx#*": "477ff7f7cc805a30",
         "reloop/web/src/app/history/creative-paths.tsx#*": "0e0decd9b69cbcae",
         "reloop/web/src/ui/timeline.tsx#*": "ea592c8f7be2253c",
@@ -265,7 +265,7 @@
         "pkg:@cloudflare/workers-types": "6b2caf59958d9ad1",
         "reloop/web/src/server/http.ts#*": "0b2e3c58c7e2d53d",
         "reloop/web/src/server/middleware.ts#*": "bf9659c877aadf8f",
-        "reloop/web/src/server/storage/apply-content.ts#*": "85c953502a0e7496",
+        "reloop/web/src/server/storage/apply-content.ts#*": "497b6a221662b139",
         "reloop/web/src/server/storage/candidates.ts#*": "761a871ada83b850",
         "reloop/web/src/server/storage/document-comments.ts#*": "41dc85c76c21e05c",
         "reloop/web/src/server/storage/ideas.ts#*": "c3ef82fb5a883318",
@@ -342,7 +342,7 @@
         "reloop/web/src/server/storage/series-limits.ts#*": "b78acc8e295386fc",
         "reloop/web/src/server/storage/versioned-documents.ts#*": "56fbf5afcfc75de6",
         "reloop/web/src/comun/assistant-provider.ts#*": "2da2b896fe2fbad1",
-        "reloop/web/src/comun/chat-modes.ts#*": "9fbbd4ace2eb5855",
+        "reloop/web/src/comun/chat-modes.ts#*": "ebeb403b9c60111f",
         "reloop/web/src/comun/script-signals.ts#*": "afd622e8670300bb",
         "reloop/web/src/ui/reui/tooltip.tsx#*": "7a416adccffab621",
         "reloop/web/src/server/routes/compare.ts#*": "325b3a16b7370586",
@@ -371,7 +371,7 @@
         "reloop/web/src/server/routes/studio.ts#*": "fc19cd957d0782f6",
         "reloop/web/src/server/routes/upload.ts#*": "c31b11bdaa708706",
         "reloop/web/src/server/routes/watch.ts#*": "da84f2e5bead2258",
-        "reloop/web/src/ui/choice-menu.tsx#*": "9355358c3a89521d",
+        "reloop/web/src/ui/choice-menu.tsx#*": "983da47f8bf02c2d",
         "reloop/web/src/app/shortcuts/shortcut-keys.ts#*": "9083283e57247b95",
         "reloop/web/src/app/api/queries/scripts.ts#*": "8fd9074e5f23aaaa",
         "reloop/web/src/ui/reui/collapsible.tsx#*": "980805039df3835b",
@@ -388,7 +388,7 @@
         "reloop/web/src/server/storage/comparison-brief.ts#*": "c83659790a805138",
         "reloop/web/src/server/storage/comparison-data.ts#*": "458ea3d83311b6f6",
         "reloop/web/src/server/routes/chat-thread.ts#*": "1419ca2423f3e52b",
-        "reloop/web/src/server/storage/proposal-answers.ts#*": "95dc2adc0cc901bb",
+        "reloop/web/src/server/storage/proposal-answers.ts#*": "4978d949c7308043",
         "reloop/web/src/server/storage/watch-state.ts#*": "5df2ef4da89ad9c1",
         "reloop/web/src/server/storage/folders.ts#*": "fe1c0a6bb35b320b",
         "reloop/web/src/comun/evaluations.ts#*": "cfac7c2152b27801",
@@ -433,57 +433,107 @@
         "reloop/web/src/comun/pause-review.ts#*": "08830477c28301de"
       },
       "uncommittedFiles": [
-        "reloop/web/src/app/history/place-field.tsx"
+        "reloop/web/src/app/history/proposal-picks.ts",
+        "reloop/web/src/app/history/proposal-review.tsx",
+        "reloop/web/src/comun/chat-modes.ts",
+        "reloop/web/src/comun/document-pieces.ts",
+        "reloop/web/src/server/routes/history.ts",
+        "reloop/web/src/server/storage/apply-content.ts",
+        "reloop/web/src/server/storage/proposal-answers.ts",
+        "reloop/web/src/ui/choice-menu.tsx"
       ]
     },
     "evidence": [
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T23:04:15.105Z",
+        "recordedAt": "2026-12-30T14:47:51.948Z",
         "source": "attested",
-        "summary": "La posición se elige con arrastre o teclado y se previsualiza sin guardar."
+        "summary": "Se puede editar una corrección y restablecer el texto original de la propuesta antes de guardar."
       },
       {
-        "command": "cd reloop && bun run test tests/app/option-placement.test.tsx",
-        "durationMs": 1245,
+        "command": "cd reloop && bun run test tests/server/history-apply.test.ts -t 'previsualiza y guarda|conserva los párrafos'",
+        "durationMs": 5837,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "fc95f57f416f6dd0ccc19b8a3cafb1236c837a3bc7aab6a180f7bfede357cb81",
-        "recordedAt": "2026-12-29T23:04:16.413Z",
+        "outputSha256": "73d81687077dc1391c228d7bd5073f8734dfc3c4e1542616cf921efb067f0ec7",
+        "recordedAt": "2026-12-30T14:47:57.956Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T23:04:16.475Z",
+        "recordedAt": "2026-12-30T14:47:58.077Z",
         "source": "attested",
-        "summary": "Recorrido con teclado a 375 y 1280 px.",
+        "summary": "Propuesta corregida antes de aceptar, previsualización y conservación del borrador al volver.",
         "tool": "Playwright con Chromium y WebKit"
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T23:04:16.591Z",
+    "recordedAt": "2026-12-30T14:47:58.456Z",
     "result": "verified",
-    "runId": "20261229T230415Z-426b96",
+    "runId": "20261230T144751Z-38a103",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "1 relevant change(s) since the verified run"
+        "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+        "8 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/app/history/place-field.tsx#*",
+          "key": "reloop/web/src/app/history/proposal-picks.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/history/proposal-review.tsx#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/comun/chat-modes.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/comun/document-pieces.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/routes/history.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/storage/apply-content.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/server/storage/proposal-answers.ts#*",
+          "reason": "code modified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/ui/choice-menu.tsx#*",
           "reason": "code modified"
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/app/history/place-field.tsx (whole file)"
+        "reloop/web/src/app/history/proposal-picks.ts (whole file)",
+        "reloop/web/src/app/history/proposal-review.tsx (whole file)",
+        "reloop/web/src/comun/chat-modes.ts (whole file)",
+        "reloop/web/src/comun/document-pieces.ts (whole file)",
+        "reloop/web/src/server/routes/history.ts (whole file)",
+        "reloop/web/src/server/storage/apply-content.ts (whole file)",
+        "reloop/web/src/server/storage/proposal-answers.ts (whole file)",
+        "reloop/web/src/ui/choice-menu.tsx (whole file)"
       ]
     },
     "skill": {
@@ -501,7 +551,7 @@
       "name": "ui-simplification",
       "version": "2.0.0"
     },
-    "summary": "La posición se elige con arrastre o teclado y se previsualiza sin guardar.",
-    "report": "runs/20261229T230415Z-426b96.json"
+    "summary": "Se puede editar una corrección y restablecer el texto original de la propuesta antes de guardar.",
+    "report": "runs/20261230T144751Z-38a103.json"
   }
 }

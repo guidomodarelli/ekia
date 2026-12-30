@@ -2358,8 +2358,8 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.assertIn("Explorá desde V1", shown)
         self.assertIn("Compará dos títulos.", shown)
 
-    def test_a_mode_that_does_not_edit_refuses_the_change_and_takes_the_opinion(self):
-        """What the person chose reaches whoever answers, and a proposal it does not bring is refused."""
+    def test_critique_offers_a_replacement_without_editing_the_script(self):
+        """A critique can return a concrete replacement in the same reply."""
         script_id, message = "20261229-130200", "a1b2c3d4e5f9"
         path = f"/api/preproduction/scripts/{script_id}"
         status, script = self.server.request("PUT", path, {"titulo": "La hora de la foto", "ganchos": [{"dice": "Mirá la hora."}],
@@ -2372,10 +2372,15 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.assertIn("Modo Criticar", run_kit_tool(self, "preproduction.py", "pending-chats").stdout,
                       "ERROR: quien contesta no sabe el modo. CÓMO: print_conversation en tools/document_chats.py.")
         answer = ("preproduction.py", "reply", script_id, "--answers", message, "--message", "Falta decir cuál.")
-        refused = run_kit_tool(self, *answer, "--replace", message, "el ticket")
-        self.assertNotEqual(refused.returncode, 0, "ERROR: Criticar trajo un cambio. CÓMO: checkModes en proposal-answers.ts.")
-        self.assertIn("La persona eligió Criticar", refused.stdout + refused.stderr)
-        self.assertEqual(run_kit_tool(self, *answer).returncode, 0, "ERROR: no entra la opinión sola.")
+        issue = ("ERROR: la crítica no dejó una propuesta pendiente. POR QUÉ: la persona elige si la acepta. "
+                 "CÓMO: revisá checkModes en proposal-answers.ts.")
+        proposed = run_kit_tool(self, *answer, "--replace", message, "el ticket")
+        self.assertEqual(proposed.returncode, 0, issue + proposed.stderr)
+        self.assertEqual(self.server.request("GET", path)[1], script, issue)
+        candidates = self.server.request("GET", f"/api/history/scripts/{script_id}")[1]["candidates"]
+        self.assertEqual(len(candidates), 1, issue)
+        _, candidate = self.server.request("GET", f"/api/history/scripts/{script_id}/candidates/{candidates[0]['id']}")
+        self.assertEqual(candidate["content"]["partes"][0]["texto"], "Compará con el ticket.", issue)
 
     def test_alternatives_are_numbered_and_another_take_joins_them(self):
         """`--alternative` keeps each option whole. Asking for another take shows Claude the option and adds one more."""

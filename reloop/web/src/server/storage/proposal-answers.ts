@@ -29,6 +29,7 @@ import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
 import { allCandidates, decideCandidate, saveCandidate } from "./candidates.ts";
 import { answeredBy, cleanMessage, withReply } from "./document-chat.ts";
+import { verdictsOf } from "./script-verdicts.ts";
 import { visibleText } from "./document-text.ts";
 import { readComments, replyToComments } from "./document-comments.ts";
 import { checkedProposal, liveBase, propose, type LiveDocument, type ProposalBase } from "./proposals.ts";
@@ -121,6 +122,27 @@ export async function answerWithProposal<Answer>(
   const answer = withReply(messages, sent, at).at(-1)!;
   const answered = answeredBy(messages, answer).filter(({ cancelled }) => !cancelled);
   checkModes(answered, sent);
+  const review = answered.filter(({ mode }) => mode === "review").at(-1);
+  if (
+    review &&
+    live.kind === "scripts" &&
+    "ganchos" in live.document &&
+    (hasDirectChange(sent) || sent.alternatives !== undefined)
+  ) {
+    const { versions } = await verdictsOf(env, live.document);
+    const reading = versions[0]?.verdict;
+    if (
+      !reading?.blind ||
+      reading.decision === "pending" ||
+      reading.readAt < review.at ||
+      versions.some(({ verdict }) => verdict?.id !== reading.id)
+    ) {
+      fail(
+        409,
+        "Primero guardá la lectura independiente de este pedido sobre el guion actual. Si sigue pendiente, respondé sin propuesta.",
+      );
+    }
+  }
   const exploring = answered.filter(({ exploreFrom }) => exploreFrom !== undefined);
   if (exploring.length) {
     if (hasDirectChange(sent)) fail(400, ONLY_BODY);

@@ -1,6 +1,6 @@
-/** The commands of the chat, in both ways: the menu next to the mode, and the list that opens while one is typed. */
+/** The commands of the chat, in both ways: the navigation menu, and the list that opens while one is typed. */
 import { useEffect, useRef, useState } from "react";
-import { Slash } from "lucide-react";
+import { Keyboard } from "lucide-react";
 import { cn } from "cn";
 import { IconButton } from "../../ui/button.tsx";
 import { Kbd } from "../../ui/feedback.tsx";
@@ -29,15 +29,10 @@ export function ChatCommandMenu({ onChoose }: { onChoose: (command: ChatCommand)
     <>
       <Menu>
         <MenuTrigger asChild>
-          <IconButton
-            label="Comandos y atajos"
-            variant="outline"
-            size="icon-sm"
-            icon={<Slash className="size-3.5" />}
-          />
+          <IconButton label="Comandos y atajos" tooltipSide="bottom" icon={<Keyboard />} />
         </MenuTrigger>
         <MenuContent
-          align="start"
+          align="end"
           className="w-72 max-w-[calc(100vw-24px)]"
           onCloseAutoFocus={(event) => {
             if (!chosen.current) return;

@@ -16,6 +16,7 @@ import {
   MessageCircle,
   MessageSquarePlus,
   RotateCcw,
+  Undo2,
   Sparkles,
   Square,
   X,
@@ -47,8 +48,9 @@ import { DictatedBox, type DictatedBoxTexts } from "../components/dictated-box.t
 import { IS_PHONE } from "../lib/device.ts";
 import { formatScriptDate } from "../routes/preproduction/script-text.ts";
 import { activeThread, readDraft, saveDraft, withoutSent, type ChatDocument, type ChatDraft } from "./chat-draft.ts";
-import { ChatCommandList, commandOptionId } from "./chat-command-menu.tsx";
-import { commandsFor, REVIEW_COMMAND, withCommand, type ChatCommand } from "./chat-commands.ts";
+import { HeaderActions } from "../components/sidebar-layout.tsx";
+import { ChatCommandMenu, ChatCommandList, commandOptionId } from "./chat-command-menu.tsx";
+import { commandsFor, QUICK_REQUESTS, REVIEW_COMMAND, withCommand, type ChatCommand } from "./chat-commands.ts";
 import { ChatModeLine, readsEverything } from "./chat-mode-line.tsx";
 import { CommentForm, DocumentComments, useComments } from "./document-comments.tsx";
 import { DocumentPreferencesPanel } from "./document-preferences.tsx";
@@ -573,6 +575,18 @@ export function DocumentChat({
     notify.info(mode === "words" ? "Esas palabras quedan como están." : "Faro va a cuidar esa idea.");
   }
 
+  function closeComment(quote: string) {
+    commentAttempt.current = null;
+    setAnchor(null);
+    if (failure?.what === "comment") setFailure(null);
+    change((current) => ({
+      ...current,
+      comment: undefined,
+      observation: undefined,
+      ...(current.quote === quote ? { quote: "", place: undefined } : {}),
+    }));
+  }
+
   /** Keeps a comment about what is selected. What was written stays when it could not be saved. */
   async function comment(text: string): Promise<void> {
     const { quote, place, observation } = draft;
@@ -591,14 +605,7 @@ export function DocumentChat({
       });
     });
     if (!done) return;
-    commentAttempt.current = null;
-    setAnchor(null);
-    change((current) => ({
-      ...current,
-      comment: undefined,
-      observation: undefined,
-      ...(current.quote === quote ? { quote: "", place: undefined } : {}),
-    }));
+    closeComment(quote);
     if (observation) notify.info("Guardaste tu respuesta a la lectura.");
   }
 
@@ -670,6 +677,26 @@ export function DocumentChat({
     elsewhere && provider
       ? `${here ? "Un mensaje anterior espera a" : "Se lo mandaste a"} ${ASSISTANT_PROVIDERS[elsewhere]} y ahora Faro usa ${ASSISTANT_PROVIDERS[provider]}.`
       : "";
+  const quick =
+    !!provider &&
+    !pending &&
+    !waiting.length &&
+    !draft.text.trim() &&
+    !draft.instructions &&
+    draft.comment === undefined &&
+    !meaning &&
+    messages !== undefined &&
+    !loadError;
+  function chooseMode(mode: ChatMode | undefined) {
+    if (!quick || (mode !== "critique" && mode !== "review")) {
+      changeMode(mode);
+      return;
+    }
+    const text = QUICK_REQUESTS[mode];
+    // Keep the request available to retry if sending fails.
+    change((current) => ({ ...current, mode, text }));
+    void send(text, mode);
+  }
   const stopInBox = waiting.length > 0 && !draft.text.trim() && !draft.instructions;
   const stopLabel = pending === "cancel" ? "Cancelando…" : "Cancelar";
   const cancelRequest = () => void run("cancel", () => actions.cancel(conversation.thread));
@@ -692,24 +719,22 @@ export function DocumentChat({
         save={draft.observation ? "Guardar respuesta" : "Guardar comentario"}
         saving={pending === "comment"}
         onSave={(text) => void comment(text)}
-        onCancel={() => {
-          commentAttempt.current = null;
-          setAnchor(null);
-          if (failure?.what === "comment") setFailure(null);
-          change((current) => ({ ...current, comment: undefined, observation: undefined }));
-        }}
+        onCancel={() => closeComment(draft.quote)}
       />
     ) : null;
   return (
     <>
+      <HeaderActions>
+        <ChatCommandMenu onChoose={runCommand} />
+      </HeaderActions>
       {anchor && draft.quote && draft.place && !meaning ? (
         <SelectionComment
           dock={chat}
           range={anchor}
           onDismiss={() => {
             if (draft.comment?.trim() || pending === "comment") return;
-            setAnchor(null);
-            if (commentForm) change((current) => ({ ...current, comment: undefined }));
+            if (commentForm) closeComment(draft.quote);
+            else setAnchor(null);
           }}
           onComment={() => openComment(draft)}
         >
@@ -732,6 +757,7 @@ export function DocumentChat({
       <div aria-hidden className="min-h-6 flex-1 [overflow-anchor:none]" />
       <section
         ref={chat}
+        data-attentive-chat=""
         aria-label="Chat con Faro"
         className={cn(
           "sticky bottom-0 z-(--layer-page-raised) border-t border-border bg-background pt-2.5",
@@ -787,26 +813,14 @@ export function DocumentChat({
               )}
             </Button>
           ) : null}
-          {count || fresh ? (
-            compact ? (
-              <IconButton
-                label={threadLabel}
-                icon={fresh ? <RotateCcw /> : <MessageSquarePlus />}
-                disabled={!!pending}
-                onClick={switchConversation}
-              />
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="shrink-0 gap-1 px-1 text-xs"
-                onClick={switchConversation}
-                disabled={!!pending}
-              >
-                {fresh ? <RotateCcw aria-hidden /> : <MessageSquarePlus aria-hidden />}
-                {threadLabel}
-              </Button>
-            )
+          {count > 0 && !minimized ? (
+            <IconButton
+              label={threadLabel}
+              size="icon-sm"
+              icon={<MessageSquarePlus />}
+              disabled={!!pending}
+              onClick={switchConversation}
+            />
           ) : null}
           {onClose ? (
             <IconButton label="Cerrar el chat" size="icon-sm" icon={<X className="size-4" />} onClick={onClose} />
@@ -869,18 +883,6 @@ export function DocumentChat({
             {failure.reason}
           </p>
         ) : null}
-        <ChatModeLine
-          preferences={<DocumentPreferencesPanel target={target} seen={allMessages?.length ?? 0} />}
-          kind={kind}
-          mode={draft.mode}
-          onModeChange={changeMode}
-          onCommand={runCommand}
-          selected={fragment ? draft : null}
-          keepSelection={!!draft.comment?.trim()}
-          onDropSelection={() =>
-            change((current) => ({ ...current, quote: "", place: undefined, observation: undefined }))
-          }
-        />
         {/* The message may address the whole document while the comment still belongs to one phrase. */}
         {!anchor && !fragment && draft.quote && draft.place && draft.comment !== undefined ? (
           <blockquote className="mb-1 line-clamp-2 text-sm text-muted-foreground wrap-anywhere">
@@ -908,7 +910,7 @@ export function DocumentChat({
             onProtect={(mode) => (mode === "words" ? void protect(mode) : setMeaning(true))}
           />
         ) : null}
-        <div className="flex items-end gap-1">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-1">
           <div className="min-w-0 flex-1">
             {draft.instructions ? (
               <InstructionList
@@ -999,46 +1001,75 @@ export function DocumentChat({
                 }))
               }
             />
+          ) : fresh ? (
+            <IconButton
+              label={threadLabel}
+              className="size-10 shrink-0"
+              icon={<Undo2 />}
+              disabled={!!pending}
+              onClick={switchConversation}
+            />
           ) : (
             <span aria-hidden className="size-10 shrink-0" />
           )}
-        </div>
-        <div role="status" className="flex min-h-7 flex-col justify-center text-xs leading-snug text-muted-foreground">
-          {status || waiting.length ? (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <p>{status}</p>
-              {provider && (elsewhere || cancelled) ? (
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="h-7 shrink-0 px-0"
-                  disabled={pending !== null}
-                  onClick={() => void run("again", () => actions.askAgain(provider, conversation.thread))}
-                >
-                  <RotateCcw aria-hidden />
-                  {pending === "again"
-                    ? "Pidiendo…"
-                    : cancelled
-                      ? "Reintentar"
-                      : `Pedírselo a ${ASSISTANT_PROVIDERS[provider]}`}
-                </Button>
-              ) : null}
+          <div className="@container col-start-1">
+            <div className="flex flex-col-reverse items-end gap-x-3 @min-[28rem]:flex-row @min-[28rem]:items-center">
+              <div
+                role="status"
+                className="flex min-h-7 w-full min-w-0 flex-1 flex-col justify-center text-xs leading-3.5 text-muted-foreground"
+              >
+                {status || waiting.length ? (
+                  <div className="flex items-center gap-2">
+                    <p>{status}</p>
+                    {provider && (elsewhere || cancelled) ? (
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="h-7 shrink-0 px-0"
+                        disabled={pending !== null}
+                        onClick={() => void run("again", () => actions.askAgain(provider, conversation.thread))}
+                      >
+                        <RotateCcw aria-hidden />
+                        {pending === "again"
+                          ? "Pidiendo…"
+                          : cancelled
+                            ? "Reintentar"
+                            : `Pedírselo a ${ASSISTANT_PROVIDERS[provider]}`}
+                      </Button>
+                    ) : null}
 
-              {waiting.length && !stopInBox ? (
-                <IconButton
-                  size="icon-sm"
-                  className="ml-auto size-7 shrink-0"
-                  label={stopLabel}
-                  disabled={pending !== null}
-                  onClick={cancelRequest}
-                  icon={<Square className="size-3 fill-current" />}
-                />
-              ) : null}
+                    {waiting.length && !stopInBox ? (
+                      <IconButton
+                        size="icon-sm"
+                        className="ml-auto size-7 shrink-0"
+                        label={stopLabel}
+                        disabled={pending !== null}
+                        onClick={cancelRequest}
+                        icon={<Square className="size-3 fill-current" />}
+                      />
+                    ) : null}
+                  </div>
+                ) : null}
+                {limit ? (
+                  <ProtectedTimeNotice protections={protections.protections} content={content} limit={limit} />
+                ) : null}
+                {!provider ? <p className="mb-1.5">{CHAT_TEXTS.unknown}</p> : null}
+                {messages === undefined && !loadError ? <p className="mb-1.5">Trayendo la conversación…</p> : null}
+              </div>
+              <ChatModeLine
+                preferences={<DocumentPreferencesPanel target={target} seen={allMessages?.length ?? 0} />}
+                kind={kind}
+                mode={draft.mode}
+                quick={quick}
+                onModeChange={chooseMode}
+                selected={fragment ? draft : null}
+                keepSelection={!!draft.comment?.trim()}
+                onDropSelection={() =>
+                  change((current) => ({ ...current, quote: "", place: undefined, observation: undefined }))
+                }
+              />
             </div>
-          ) : null}
-          {limit ? <ProtectedTimeNotice protections={protections.protections} content={content} limit={limit} /> : null}
-          {!provider ? <p className="mb-1.5">{CHAT_TEXTS.unknown}</p> : null}
-          {messages === undefined && !loadError ? <p className="mb-1.5">Trayendo la conversación…</p> : null}
+          </div>
         </div>
       </section>
     </>

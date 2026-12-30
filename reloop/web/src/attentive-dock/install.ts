@@ -291,6 +291,9 @@ export function mountDockOnPage(
     if (around !== watched) {
       seatMoves?.disconnect();
       if (around) seatMoves?.observe(around);
+      // The footer can move the field without resizing the field itself.
+      const chat = seat?.closest("[data-attentive-chat]");
+      if (chat) seatMoves?.observe(chat);
       watched = around;
     }
     if (seat && !dock.root.hidden) return sit(doc, dock, seat);

@@ -529,6 +529,51 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
     90_000,
   );
 
+  it("edita una frase propuesta y conserva el borrador al volver de la vista previa", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: PHONE });
+      page.setDefaultTimeout(5000);
+      const id = name === "webkit" ? "20261229-921111" : "20261229-921112";
+      const path = app.url + "/api/preproduction/scripts/" + id;
+      const put = await page.request.put(path, { data: script([FIRST, LAST]), headers: asClaude });
+      expect(put.status(), `${issue}`).toBe(200);
+      const candidate = await page.request.post(app.url + "/api/history/scripts/" + id + "/candidates", {
+        data: { ganchos: [{ dice: "¿Cuál es la más nueva?" }] },
+        headers: asClaude,
+      });
+      expect(candidate.status(), `${issue}`).toBe(200);
+      await page.goto(app.url + "/preproduction#/g/" + id);
+      await page.getByRole("button", { name: /^Versiones, V1/ }).press("Enter");
+      const dialog = dialogOf(page);
+      await dialog.getByRole("button", { name: /^Propuesta sobre V1/ }).press("Enter");
+      await dialog.getByRole("button", { name: /Editar .*más nueva/ }).press("Enter");
+      const field = dialog.getByRole("textbox", { name: /Tu versión de/ });
+      expect(await field.inputValue(), `${issue}`).toBe("¿Cuál es la más nueva?");
+      const preview = dialog.getByRole("button", { name: "Ver cómo queda" });
+      await field.fill(" ");
+      expect(await preview.isDisabled(), `${issue}`).toBe(true);
+      const manual = "¿Cuál tiene la última fecha?";
+      await field.fill(manual);
+      expect(await overflow(page), `${issue}`).toBeLessThanOrEqual(0);
+      if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/manual-" + name + ".png" });
+      await preview.press("Enter");
+      await dialog.getByRole("article", { name: "Guion para leer" }).getByText(manual).waitFor();
+      expect((await (await page.request.get(path)).json()).ganchos[0].dice, `${issue}`).toBe("¿Cuál es la última?");
+      await dialog.getByRole("button", { name: "Volver" }).press("Enter");
+      expect(await field.inputValue(), `${issue}`).toBe(manual);
+      await field.fill("¿Cuál tiene la fecha más reciente?");
+      await preview.press("Enter");
+      await dialog.getByRole("button", { name: "Guardar como V2" }).press("Enter");
+      await dialog.getByText("Guardaste V2.").waitFor();
+      expect((await (await page.request.get(path)).json()).ganchos[0].dice, `${issue}`).toBe(
+        "¿Cuál tiene la fecha más reciente?",
+      );
+    } finally {
+      await browser.close();
+    }
+  }, 30000);
+
   it("omite la acción de quitar una frase ausente en una propuesta anterior", async () => {
     const browser = await engine.launch();
     try {

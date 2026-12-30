@@ -6,93 +6,78 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/unified-responsive",
-      "commit": "2fc621269f4294d5fbfc1ca07f06df4c549dbefa",
+      "branch": "feature/cierre-paralelo-propuestas-critica",
+      "commit": "d9c6d973d86269ea9058a55aae3ef94ee9733778",
       "files": {
-        "reloop/web/src/attentive-dock/install.ts": "fb96866f0d469250",
-        "reloop/web/src/attentive-dock/view.ts": "87fd29f3c89d8990",
-        "reloop/web/src/attentive-dock/styles.ts": "fb0e6f616ed48b52",
+        "reloop/web/src/attentive-dock/install.ts": "ce784701e0933f8b",
+        "reloop/web/src/attentive-dock/view.ts": "4342e5668cc51328",
+        "reloop/web/src/attentive-dock/styles.ts": "fa5831fbaf3a0e34",
         "reloop/web/src/app/components/faro-dock.tsx": "58eafde47d6b053b",
         "reloop/web/src/attentive-dock/store.ts": "f61c8c85032b421f",
+        "reloop/web/src/comun/faro-codex.json": "458a8ef4544f14b8",
         "reloop/web/src/comun/attentive-status.ts": "f75ca41dabe76e58",
-        "reloop/web/src/comun/assistant-provider.ts": "ee493b0519f8b9db",
+        "reloop/web/src/comun/assistant-provider.ts": "2da2b896fe2fbad1",
         "reloop/web/src/attentive-dock/model.ts": "6196309819e63d42"
       },
-      "fingerprint": "sha256:bd2b6b64dfa5031f866b85d760ea416f1dcbdfff457e51e76d319ed85236bc2b",
+      "fingerprint": "sha256:723e10d70f25d02a83a023794e329f41b48e3fe18e1c1349c972f0c1e1c93feb",
       "inputs": {
-        "reloop/web/src/attentive-dock/install.ts#*": "fb96866f0d469250",
-        "reloop/web/src/attentive-dock/view.ts#*": "87fd29f3c89d8990",
-        "reloop/web/src/attentive-dock/styles.ts#*": "fb0e6f616ed48b52",
+        "reloop/web/src/attentive-dock/install.ts#*": "ce784701e0933f8b",
+        "reloop/web/src/attentive-dock/view.ts#*": "4342e5668cc51328",
+        "reloop/web/src/attentive-dock/styles.ts#*": "fa5831fbaf3a0e34",
         "reloop/web/src/app/components/faro-dock.tsx#*": "58eafde47d6b053b",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:@tanstack/react-router": "b8ee84cdd2d2b398",
         "reloop/web/src/attentive-dock/store.ts#*": "f61c8c85032b421f",
+        "reloop/web/src/comun/faro-codex.json#*": "458a8ef4544f14b8",
         "reloop/web/src/comun/attentive-status.ts#*": "f75ca41dabe76e58",
-        "reloop/web/src/comun/assistant-provider.ts#*": "ee493b0519f8b9db",
+        "reloop/web/src/comun/assistant-provider.ts#*": "2da2b896fe2fbad1",
         "reloop/web/src/attentive-dock/model.ts#*": "6196309819e63d42"
       },
       "signals": {},
       "uncommittedFiles": [
-        "reloop/web/src/app/components/faro-dock.tsx",
-        "reloop/web/src/attentive-dock/install.ts",
-        "reloop/web/src/attentive-dock/styles.ts"
+        "reloop/web/src/attentive-dock/install.ts"
       ]
     },
     "evidence": [
       {
-        "command": "cd reloop && bun run test tests/layout/assistant-dock.test.ts tests/attentive-dock.test.ts --maxWorkers=3",
-        "durationMs": 12798,
+        "kind": "review",
+        "outcome": "pass",
+        "recordedAt": "2026-12-30T14:57:06.074Z",
+        "source": "attested",
+        "summary": "El selector de proveedor sigue los cambios de alto del chat sin tapar el modo."
+      },
+      {
+        "command": "cd reloop && bun run test tests/attentive-dock.test.ts",
+        "durationMs": 2023,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "800a6c5659d59bd147c88f8147f01cc0d5da3cd041ea2f8680aee7727f341e12",
-        "recordedAt": "2026-12-26T21:04:52.010Z",
+        "outputSha256": "3b605fae61a7290fe338f93e5ded951491a9e70e44c6ba269f54b357bf85b98b",
+        "recordedAt": "2026-12-30T14:57:08.189Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
-        "kind": "review",
-        "outcome": "pass",
-        "recordedAt": "2026-12-26T21:04:52.088Z",
-        "source": "attested",
-        "summary": "Faro mantiene la selección y el foco al elegir asistente. El cambio de ruta reposiciona el control sin esperar a la consulta periódica y libera al desmontar los listeners de la vista."
-      },
-      {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-26T21:04:52.190Z",
+        "recordedAt": "2026-12-30T14:57:08.289Z",
         "source": "attested",
-        "summary": "Al pasar de la lista al guion a 320 px el control vuelve a la esquina inferior. En la computadora no se desplazó el selector al cambiar de asistente.",
-        "tool": "Playwright"
+        "summary": "En 320, 375 y 1280 px el selector acompaña al campo sin impedir el cambio de modo.",
+        "tool": "Playwright con Chromium y WebKit"
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-26T21:05:05.794Z",
+    "recordedAt": "2026-12-30T14:57:08.434Z",
     "result": "verified",
-    "runId": "20261226T210439Z-6618d4",
+    "runId": "20261230T145705Z-2d60c1",
     "scope": {
       "decision": "incremental",
       "reasons": [
         "5 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
-        {
-          "change": "added",
-          "key": "pkg:@tanstack/react-router",
-          "reason": "new package in the flow (data, cache or mutation primitives)"
-        },
-        {
-          "change": "added",
-          "key": "pkg:react",
-          "reason": "new package in the flow (data, cache or mutation primitives)"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/components/faro-dock.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
         {
           "change": "modified",
           "key": "reloop/web/src/attentive-dock/install.ts#*",
@@ -102,14 +87,29 @@
           "change": "modified",
           "key": "reloop/web/src/attentive-dock/styles.ts#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/attentive-dock/view.ts#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/comun/assistant-provider.ts#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+        },
+        {
+          "change": "added",
+          "key": "reloop/web/src/comun/faro-codex.json#*",
+          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         }
       ],
       "suggestedScope": [
-        "package @tanstack/react-router — mutation, cache and cancellation primitives of this package after the change (onMutate, rollback, invalidation, retries)",
-        "package react — mutation, cache and cancellation primitives of this package after the change (onMutate, rollback, invalidation, retries)",
-        "reloop/web/src/app/components/faro-dock.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
         "reloop/web/src/attentive-dock/install.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/attentive-dock/styles.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
+        "reloop/web/src/attentive-dock/styles.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/attentive-dock/view.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/comun/assistant-provider.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+        "reloop/web/src/comun/faro-codex.json (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
       ]
     },
     "skill": {
@@ -125,6 +125,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "report": "runs/20261226T210439Z-6618d4.json"
+    "summary": "El selector de proveedor sigue los cambios de alto del chat sin tapar el modo.",
+    "report": "runs/20261230T145705Z-2d60c1.json"
   }
 }

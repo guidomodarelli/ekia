@@ -89,6 +89,7 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await page.getByRole("button", { name: "Otro gancho", exact: true }).click();
       await page.getByRole("button", { name: "Otro cierre", exact: true }).click();
+      await page.getByRole("textbox", { name: "Tu mensaje para Faro" }).fill("Leé el guion");
       await chatOf(page).getByRole("button", { name: "Modo: Automático" }).click();
       await page.getByRole("menuitemradio", { name: /^Revisar/ }).click();
       const dragText = async (field: string, words: string) => {
@@ -210,6 +211,42 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
       await browser.close();
     }
   }, 30000);
+  it("cancelar un comentario limpia la selección sin perder el borrador de Faro", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await openScript(page, `20261230-1${tag}3217`);
+      const draft = page.getByRole("textbox", { name: "Tu mensaje para Faro" });
+      const problem =
+        "ERROR: cancelar dejó una selección invisible. POR QUÉ: el próximo pedido se aplica a otra frase. CÓMO: revisá el cierre de CommentForm en document-chat.tsx.";
+      await draft.fill("Revisá todo el guion");
+      for (const action of ["Cancelar", "Escape"]) {
+        await select(page.getByRole("textbox", { name: "Línea 1", exact: true }));
+        await bubble(page).click();
+        await box(page).fill("Descartar esto");
+        if (action === "Escape") await box(page).press("Escape");
+        else
+          await page
+            .getByRole("dialog", { name: "Selección de texto" })
+            .getByRole("button", { name: "Cancelar" })
+            .click();
+        await box(page).waitFor({ state: "detached" });
+        expect(await page.evaluate(() => getSelection()?.toString()), `${problem}`).toBe("");
+        expect(
+          await chatOf(page).getByRole("group", { name: "Pedidos sobre el fragmento" }).count(),
+          `${problem}`,
+        ).toBe(0);
+        expect(
+          await chatOf(page).getByRole("status", { name: "Qué va a hacer Faro" }).innerText(),
+          `${problem}`,
+        ).toContain("todo el guion");
+        expect(await draft.inputValue(), `${problem}`).toBe("Revisá todo el guion");
+      }
+    } finally {
+      await browser.close();
+    }
+  }, 30000);
+
   it("comenta el gancho y las líneas en Revisar aunque se minimice la respuesta o se cambie de conversación", async () => {
     const browser = await engine.launch();
     const missingForm =
@@ -229,6 +266,7 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
       await page.reload();
       const chat = chatOf(page);
       const button = (label: string) => chat.getByRole("button", { name: label, exact: true });
+      await page.getByRole("textbox", { name: "Tu mensaje para Faro" }).fill("Leé el guion");
       await button("Modo: Automático").click();
       await page.getByRole("menuitemradio", { name: /^Revisar/ }).click();
       await button("Minimizar la última respuesta").click();
@@ -269,6 +307,7 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
       await checkComment("¿Cuál es la última?");
       await shoot(page, "hook");
       await page.keyboard.press("Escape");
+      await button("Mostrar la última respuesta").press("Enter");
       await button("Nueva conversación").press("Enter");
       await button("Volver a la conversación anterior").waitFor();
       await page.setViewportSize({ width: 390, height: 844 });

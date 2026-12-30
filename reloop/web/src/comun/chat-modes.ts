@@ -8,8 +8,8 @@ import type { ChatMessage } from "./document-chat.ts";
 /** `brings`: what an answer can leave waiting for the person. An option is one of several, never the change itself. */
 export const CHAT_MODES = {
   talk: { label: "Conversar", brings: "nothing" },
-  critique: { label: "Criticar", brings: "nothing" },
-  review: { label: "Revisar", brings: "nothing" },
+  critique: { label: "Criticar", brings: "changes" },
+  review: { label: "Revisar", brings: "changes" },
   edit: { label: "Editar", brings: "changes" },
   explore: { label: "Explorar", brings: "options" },
 } as const;

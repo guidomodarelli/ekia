@@ -592,3 +592,61 @@ describe("Propuestas y escrituras cruzadas", () => {
     expect((await historyOf(path)).candidates).toEqual([]);
   });
 });
+
+describe("Edición antes de aceptar una propuesta", () => {
+  const issue =
+    "ERROR: la edición modificó otra parte. POR QUÉ: el cambio es local a la propuesta elegida. CÓMO: revisá mergeContent en server/storage/apply-content.ts.";
+  it("previsualiza y guarda el guion editado sin perder placa ni tomas", async () => {
+    const id = nextId();
+    const path = "scripts/" + id;
+    await save(id);
+    const { id: candidate } = await propose(path, {
+      titulo: "Con fecha",
+      ganchos: [{ ...script.ganchos[0], dice: "¿Cuál es la más nueva?" }],
+      partes: lines("Abrí las dos.", "Compará la hora.", "Quedate con la más nueva."),
+      cierre: "¿Cómo las ordenás?",
+    });
+    const request = await requestFor(path, { candidate }, [
+      { field: "titulo", text: "Fecha & hora" },
+      { list: "openings", from: 0, place: { over: 0 }, text: "¿Qué <em>fecha</em> tiene?" },
+      { list: "lines", from: 0, place: { over: 0 }, text: "Mirá las dos." },
+      { list: "closings", from: 0, place: { over: 0 }, text: "¿Cuál guardás?" },
+    ]);
+    const [status, preview] = await apply<ApplyPreview>(path, { ...request, preview: true });
+    expect({ status, preview }, `${issue}`).toMatchObject({
+      status: 200,
+      preview: {
+        content: {
+          titulo: "Fecha &amp; hora",
+          ganchos: [{ dice: "¿Qué <em>fecha</em> tiene?", placa: "¿Cuál?", tomas: [{ plano: "medio" }] }],
+          cierre: "¿Cuál guardás?",
+        },
+      },
+    });
+    expect((await live(id)).titulo, `${issue}`).toBe(script.titulo);
+    const { document, revision } = await send<Applied>("POST", "/api/history/" + path + "/apply", request);
+    expect(revision.content, `${issue}`).toEqual(preview.content);
+    expect(texts(document), `${issue}`).toEqual(["Mirá las dos.", "Compará la hora.", "Quedate con la más nueva."]);
+  });
+  it("conserva los párrafos de una idea y rechaza ediciones vacías, extensas o ajenas al texto", async () => {
+    const idea = await send<Idea>("POST", "/api/ideas", {
+      title: "La hora",
+      body: "Abrí la planilla.\n\nMirá el año.",
+    });
+    const path = "ideas/" + idea.id;
+    const { id: candidate } = await propose(path, { title: "La fecha", body: "Abrí la carpeta.\n\nMirá el año." });
+    for (const pick of [
+      { field: "title", text: " " },
+      { field: "title", text: "x".repeat(161) },
+      { field: "tags", text: "algo" },
+    ]) {
+      const [status] = await apply(path, await requestFor(path, { candidate }, [pick]));
+      expect(status, `${issue}`).toBe(400);
+    }
+    const { revision } = await applied(path, { candidate }, [
+      { field: "title", text: "El mes" },
+      { list: "body", from: 0, place: { over: 0 }, text: "Abrí enero." },
+    ]);
+    expect(revision.content, `${issue}`).toMatchObject({ title: "El mes", body: "Abrí enero.\n\nMirá el año." });
+  });
+});

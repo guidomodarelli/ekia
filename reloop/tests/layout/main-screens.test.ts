@@ -859,7 +859,8 @@ describe("Resumen del guion", () => {
     expect((await summary.boundingBox())!.height, `${issue}`).toBeLessThan(172);
     await expand.click();
     expect(await times.isVisible(), `${issue}`).toBe(false);
-    expect(await summary.getByRole("button", { name: "Comparar aperturas" }).isVisible(), `${issue}`).toBe(true);
+    expect(await summary.getByRole("button", { name: "Comparar aperturas" }).count(), `${issue}`).toBe(0);
+    expect(await summary.getByRole("button", { name: /^Versiones/ }).isVisible(), `${issue}`).toBe(true);
     expect(await summary.getByText("Mostrar el ejercicio.").filter({ visible: true }).count(), `${issue}`).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `${issue}`).toBeLessThanOrEqual(width);
     await expand.click();
@@ -891,7 +892,8 @@ describe("Resumen del guion", () => {
 
     expect(await expand.isVisible(), `${issue}`).toBe(false);
     expect(await times.isVisible(), `${issue}`).toBe(false);
-    expect(await summary.getByRole("button", { name: "Comparar aperturas" }).isVisible(), `${issue}`).toBe(true);
+    expect(await summary.getByRole("button", { name: "Comparar aperturas" }).count(), `${issue}`).toBe(0);
+    expect(await summary.getByRole("button", { name: /^Versiones/ }).isVisible(), `${issue}`).toBe(true);
     const line = (await hook.boundingBox())!;
     const position = (await summary.boundingBox())!;
     expect(position.x, `${issue}`).toBeGreaterThanOrEqual(line.x + line.width);
