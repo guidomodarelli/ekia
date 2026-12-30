@@ -21,6 +21,8 @@ const NOT_COMPARABLE: Record<Extract<ScoreComparison, { comparable: false }>["re
   unscored: "Falta una nota",
   rubric: "No se comparan: usaron rúbricas distintas",
   audience: "No se comparan: se leyeron para públicos distintos",
+  pace: "Ritmos de lectura distintos",
+  unknownPace: "Falta el ritmo de lectura",
 };
 
 interface FigureRow {
@@ -97,7 +99,8 @@ export function VersionFiguresTable({
       />
     );
   if (!first.data || !second.data) return null;
-  const cell = "py-1.5 pr-2 last:pr-0 align-top [overflow-wrap:anywhere]";
+  const cell = "py-1.5 pr-2 last:pr-0 align-top";
+  const valueCell = `${cell} tabular-nums [overflow-wrap:anywhere]`;
   return (
     <>
       <table className="mt-3 w-full text-left text-[13px]">
@@ -118,16 +121,16 @@ export function VersionFiguresTable({
               <th scope="row" className={`${cell} font-normal text-muted-foreground`}>
                 {name}
               </th>
-              <td className={`${cell} tabular-nums`}>{values[0]}</td>
-              <td className={`${cell} tabular-nums`}>{values[1]}</td>
-              <td className={`${cell} tabular-nums`}>{difference}</td>
+              <td className={valueCell}>{values[0]}</td>
+              <td className={valueCell}>{values[1]}</td>
+              <td className={valueCell}>{difference}</td>
             </tr>
           ))}
         </tbody>
       </table>
       {target.kind === "scripts" ? (
         <p className="mt-1 mb-0 text-xs text-muted-foreground">
-          Con la primera apertura de cada versión y tu ritmo de ahora.
+          La duración usa la primera apertura de cada versión y tu ritmo de lectura actual.
         </p>
       ) : null}
     </>
