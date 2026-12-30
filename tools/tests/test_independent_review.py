@@ -14,6 +14,8 @@ class ReviewerContractTests(unittest.TestCase):
         self.assertEqual(set(codex), expected)
         self.assertEqual(set(claude), expected)
         policy = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        entry = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+        self.assertIn("@AGENTS.md", entry.splitlines())
         rules = [line for line in policy.splitlines() if line.startswith("Fijá tu dictamen")]
         self.assertEqual(len(rules), 1)
         self.assertIn("contraprueba", rules[0])
@@ -24,6 +26,8 @@ class ReviewerContractTests(unittest.TestCase):
                 instructions = tomllib.loads(codex[name].read_text(encoding="utf-8"))["developer_instructions"]
                 body = claude[name].read_text(encoding="utf-8").split("\n---\n", 1)[1]
                 if name == "ui-critic":
+                    fallback = (ROOT / ".agents/agents/ui-critic.md").read_text(encoding="utf-8")
+                    self.assertEqual(instructions.strip(), fallback.split("\n---\n", 1)[1].strip())
                     self.assertEqual(instructions.strip(), body.strip())
                     self.assertIn("Impeccable", instructions)
                     self.assertIn("contraprueba", instructions)
