@@ -1012,7 +1012,7 @@ def values_by_opening(script, values):
     return chosen
 
 
-def show_opening(gid, take_path=None, values=(), as_json=False):
+def show_opening(gid, take_path=None, values=(), as_json=False, *, language=None):
     """Print or return the first seconds of a saved script. It never writes."""
     reloop.ensure_running()
     script = reloop.request("GET", f"/api/preproduction/scripts/{gid}")
@@ -1022,12 +1022,15 @@ def show_opening(gid, take_path=None, values=(), as_json=False):
     pace, source = saved_pace()
     take = None if take_path is None else words_of(take_path)
     timed = list(timed_openings(script, pace, chosen, take))
+    declared_language = {"code": language, "source": "declared"} if language else None
     if as_json:
         print(json.dumps({"id": gid, "take": None if take is None else os.path.basename(take_path),
-                          "openings": timed}, ensure_ascii=False))
+                          "language": declared_language, "openings": timed}, ensure_ascii=False))
         return
     clock = (f"medido en la voz de {os.path.basename(take_path)}" if take is not None else
              f"estimado sin pausas con {decimal_comma(pace, 2)} palabras por segundo, {source or 'el promedio'}")
+    if take is not None:
+        clock += f" · idioma declarado {language}" if language else " · idioma sin registrar"
     print(f"«{visible_text(script['titulo'])}» · {clock}")
     console = Console(sys.stdout)
     for row in timed:
@@ -1673,6 +1676,7 @@ if __name__ == "__main__":
                             description=f"Mide cada apertura a los {', '.join(map(str, CHECKPOINTS_SECONDS))} s. No modifica el guion.",
                             epilog='Ejemplo · preproduction.py opening 20261108-153000 --take toma.mov --value "se ve la hora"')
     s.add_argument("id"); s.add_argument("--take", metavar="TOMA", help="un video o su .words.json, para medir la voz real")
+    s.add_argument("--language", metavar="CÓDIGO", help="idioma declarado de la toma, por ejemplo es-AR o en")
     s.add_argument("--value", action="append", default=[], metavar="FRASE", help="las palabras exactas de la propuesta, una por apertura")
     s.add_argument("--json", action="store_true", help="devolvé solo el informe estructurado")
     s = commands.add_parser("show", help="un guion completo"); s.add_argument("id")
@@ -1749,7 +1753,13 @@ if __name__ == "__main__":
     elif a.command == "opening":
         if not ID_PATTERN.fullmatch(a.id):
             sys.exit("El id tiene que ser como 20261108-153000")
-        show_opening(a.id, a.take, a.value, a.json)
+        if a.language is not None:
+            if not a.take:
+                s_opening = commands.choices["opening"]
+                s_opening.error("--language registra el idioma de la toma indicada con --take")
+            if not re.fullmatch(r"[a-z]{2,3}(?:-[a-z0-9]{2,8})*", a.language, re.I) or a.language.lower() == "und":
+                commands.choices["opening"].error("--language necesita un idioma identificado, por ejemplo es-AR o en")
+        show_opening(a.id, a.take, a.value, a.json, language=a.language)
     elif a.command == "show":
         show(a.id)
     elif a.command == "pending-chats":

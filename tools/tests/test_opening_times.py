@@ -217,6 +217,27 @@ def test_the_command_measures_a_take_and_never_estimates_the_opening_it_lacks(tm
     assert [opening.get("source") for opening in report["openings"]] == ["measured", None], SHOWN
 
 
+def test_the_command_records_the_declared_language_of_the_take(tmp_path, service):
+    (tmp_path / "voice.words.json").write_text(json.dumps(spoken(LONG)), encoding="utf-8")
+    arguments = ("--take", "voice.words.json")
+    unknown = run(tmp_path, service, *arguments)
+    assert "idioma sin registrar" in unknown.stdout, SHOWN
+    assert json.loads(run(tmp_path, service, *arguments, "--json").stdout)["language"] is None, SHOWN
+    declared = run(tmp_path, service, *arguments, "--language", "es-AR", "--json")
+    assert declared.returncode == 0, declared.stderr
+    report = json.loads(declared.stdout)
+    assert report["language"] == {"code": "es-AR", "source": "declared"}, SHOWN
+    assert report["openings"][0]["source"] == "measured", MIXED
+    assert "idioma declarado es-AR" in run(tmp_path, service, *arguments, "--language", "es-AR").stdout, SHOWN
+
+
+@pytest.mark.parametrize("arguments", [("--language", "es"), ("--take", "voice.words.json", "--language", "und")])
+def test_the_command_rejects_an_unbound_or_unknown_language(tmp_path, service, arguments):
+    result = run(tmp_path, service, *arguments)
+    assert result.returncode == 2 and "--language" in result.stderr, SHOWN
+    assert not service.requests, "ERROR: una opción inválida inició una consulta al servidor."
+
+
 def test_the_command_refuses_a_phrase_that_no_opening_says(tmp_path, service):
     shown = run(tmp_path, service, "--value", "el mejor truco")
     assert shown.returncode == 1, SHOWN
