@@ -1,13 +1,13 @@
 /** Spoken dialogue. Keep the same rules as tools/editorial/opening_times.py (tests/script-texts-parity.test.ts). */
-const quotedOrDirection =
-  /(«[^»]*»|“[^”]*”|"[^"]*")|\[\s*(?:mir(?:á|a|ar) a (?:la )?cámara|pausa|(?:cámara|edición|nota)\s*:[^[\]]+)\s*\]/gi;
+const quotesOrBrackets = /(«[^»]*»|“[^”]*”|"[^"]*")|\[([^[\]]*)\]/g;
+const stageDirection = /^(?:mir(?:á|a|ar) a (?:la )?cámara|pausa|(?:cámara|edición|nota)\s*:.+)$/i;
 
 /** Remove explicit directions from dialogue without changing the remaining text. */
 export const withoutSpokenDirections = (text: string, preserveOffsets = false): string =>
-  text.replace(
-    quotedOrDirection,
-    (match, quote: string | undefined) => quote ?? (preserveOffsets ? " ".repeat(match.length) : " "),
-  );
+  text.replace(quotesOrBrackets, (match, quote: string | undefined, bracket: string | undefined) => {
+    if (quote || !stageDirection.test(visibleText(bracket ?? "").trim())) return match;
+    return preserveOffsets ? " ".repeat(match.length) : " ";
+  });
 
 const visibleText = (text: string): string =>
   text

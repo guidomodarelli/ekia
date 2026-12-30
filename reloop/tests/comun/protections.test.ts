@@ -77,6 +77,13 @@ describe("the time the protected words need", () => {
       expect(protectedWordCount(script([phrase], []), [words("hook", phrase)], countDialogueWords)).toBe(3);
     },
   );
+  it("reconoce la acotación aunque una palabra tenga énfasis", () => {
+    const phrase = "[mirá <em>a</em> cámara] Abrí la foto.";
+    const content = script([phrase], []);
+    expect(protectedWordCount(content, [words("hook", "mirá a cámara")], countDialogueWords)).toBe(0);
+    expect(protectedWordCount(content, [words("hook", "Abrí la foto")], countDialogueWords)).toBe(3);
+  });
+
   it("cuenta una acotación literal dentro de una cita aunque la protección no abarque las comillas", () => {
     const content = script(["Decí «[mirá a cámara]» en voz alta."], []);
     const protectedText = [words("hook", "mirá a cámara")];
