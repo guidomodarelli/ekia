@@ -2479,7 +2479,7 @@ class ReloopRawIdeasTests(unittest.TestCase):
         impossible = run_kit_tool(self, "preproduction.py", "protected", script_id, "--seconds", "1")
         self.assertEqual(impossible.returncode, 1, impossible.stdout)
         self.assertIn("No entra en 1,0 s sin tocar lo protegido", impossible.stderr)
-        self.assertIn("dos recortes en los tramos libres", impossible.stderr,
+        self.assertIn("hasta dos recortes viables en los tramos libres", impossible.stderr,
                       "ERROR: el aviso deja sin opciones a quien pidió acortar. POR QUÉ: los fragmentos libres "
                       "todavía se pueden recortar. CÓMO: revisá show_protected en tools/preproduction.py.")
         self.assertIn("dos recortes distintos", shown,

@@ -1620,7 +1620,7 @@ def show_protected(gid, seconds=None):
     print(f"  Decir solo las palabras protegidas lleva ≈ {decimal_comma(needed)} s a su ritmo.")
     if seconds is not None and needed > seconds:
         sys.exit(f"✗ No entra en {decimal_comma(seconds)} s sin tocar lo protegido: faltan ≈ {decimal_comma(needed - seconds)} s. "
-                 "Contáselo con estos números. Buscá dos recortes en los tramos libres, con su duración y todas las "
+                 "Contáselo con estos números. Buscá hasta dos recortes viables en los tramos libres, con su duración y todas las "
                  "protecciones intactas. Para llegar al tiempo pedido, la persona tendría que revisar qué desbloquear.")
 
 
