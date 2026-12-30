@@ -231,7 +231,13 @@ def test_the_command_records_the_declared_language_of_the_take(tmp_path, service
     assert "idioma declarado es-AR" in run(tmp_path, service, *arguments, "--language", "es-AR").stdout, SHOWN
 
 
-@pytest.mark.parametrize("arguments", [("--language", "es"), ("--take", "voice.words.json", "--language", "und")])
+@pytest.mark.parametrize("arguments", [
+    ("--language", "es"),
+    ("--take", "voice.words.json", "--language", "und"),
+    ("--take", "voice.words.json", "--language", "und-Latn"),
+    ("--take", "voice.words.json", "--language", "zxx"),
+    ("--take", "voice.words.json", "--language", "mis"),
+])
 def test_the_command_rejects_an_unbound_or_unknown_language(tmp_path, service, arguments):
     result = run(tmp_path, service, *arguments)
     assert result.returncode == 2 and "--language" in result.stderr, SHOWN

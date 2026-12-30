@@ -1754,11 +1754,12 @@ if __name__ == "__main__":
         if not ID_PATTERN.fullmatch(a.id):
             sys.exit("El id tiene que ser como 20261108-153000")
         if a.language is not None:
+            opening_command = commands.choices["opening"]
             if not a.take:
-                s_opening = commands.choices["opening"]
-                s_opening.error("--language registra el idioma de la toma indicada con --take")
-            if not re.fullmatch(r"[a-z]{2,3}(?:-[a-z0-9]{2,8})*", a.language, re.I) or a.language.lower() == "und":
-                commands.choices["opening"].error("--language necesita un idioma identificado, por ejemplo es-AR o en")
+                opening_command.error("--language registra el idioma de la toma indicada con --take")
+            primary = a.language.partition("-")[0].lower()
+            if primary in {"und", "zxx", "mis"} or not re.fullmatch(r"[a-z]{2,3}(?:-[a-z0-9]{2,8})*", a.language, re.I):
+                opening_command.error("--language necesita un idioma identificado, por ejemplo es-AR o en")
         show_opening(a.id, a.take, a.value, a.json, language=a.language)
     elif a.command == "show":
         show(a.id)
