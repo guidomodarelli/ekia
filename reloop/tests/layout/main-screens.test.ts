@@ -705,11 +705,11 @@ it("muestra las acciones de cada frase al señalarla o enfocarla", async ({ onTe
   expect(await visible(), `${visibilityIssue}`).toBe(true);
 });
 
-it("reordena ganchos y cierres desde el texto, permite deshacer y conserva el orden al volver", async ({
+it("reordena ganchos y cierres desde el tirador, permite deshacer y conserva el orden al volver", async ({
   onTestFinished,
 }) => {
   const issue =
-    "ERROR: Se perdió el orden de los ganchos o cierres. POR QUÉ: El bloque completo debe mover la opción y conservar su contenido. CÓMO: Probá el arrastre, el menú y el guardado en ScriptEditor.";
+    "ERROR: Se perdió el orden de los ganchos o cierres. POR QUÉ: El tirador debe mover la opción y conservar su contenido. CÓMO: Probá el arrastre, el menú y el guardado en ScriptEditor.";
   // tall enough for the last closing to be away from the edge: a drag that starts there scrolls the page
   const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
   onTestFinished(() => page.close());
@@ -735,7 +735,7 @@ it("reordena ganchos y cierres desde el texto, permite deshacer y conserva el or
   const hooks = page.getByRole("button", { name: "Otros 2 ganchos" });
   const closings = page.getByRole("button", { name: "Otros 2 cierres" });
   const second = page.getByRole("textbox", { name: "Gancho 2", exact: true });
-  const third = page.getByRole("textbox", { name: "Gancho 3", exact: true });
+  const third = page.getByTitle("Arrastrar gancho 3");
   expect(await page.getByText("Tiempos de esta versión").count(), `${issue}`).toBe(0);
   await hooks.click();
   await closings.click();
@@ -787,10 +787,12 @@ it("reordena ganchos y cierres desde el texto, permite deshacer y conserva el or
   await expect
     .poll(() => page.getByRole("button", { name: "Copiar guion" }).isDisabled(), { message: issue })
     .toBe(false);
-  await second.dragTo(first, { sourcePosition: { x: 10, y: 12 }, targetPosition: { x: 8, y: 2 } });
+  await page
+    .getByTitle("Arrastrar gancho 2")
+    .dragTo(first, { sourcePosition: { x: 10, y: 12 }, targetPosition: { x: 8, y: 2 } });
   await expect.poll(() => first.innerText(), { message: issue }).toBe("Otra apertura");
   const closing = page.getByRole("textbox", { name: "Cierre", exact: true });
-  await page.getByText("Tercera despedida").dragTo(closing, { targetPosition: { x: 8, y: 2 } });
+  await page.getByTitle("Arrastrar cierre 3").dragTo(closing, { targetPosition: { x: 8, y: 2 } });
   await expect.poll(() => closing.innerText(), { message: issue }).toBe("Tercera despedida");
   const move = page.getByRole("button", { name: "Ordenar cierre 3" });
   await move.focus();

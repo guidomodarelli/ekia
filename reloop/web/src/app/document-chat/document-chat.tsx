@@ -14,6 +14,7 @@ import {
   GitCompare,
   Info,
   MessageCircle,
+  MessageSquare,
   MessageSquarePlus,
   RotateCcw,
   Sparkles,
@@ -336,10 +337,35 @@ export function DocumentChat({
     );
   });
   useEffect(() => {
-    const listen = () => onSelection();
-    window.document.addEventListener("selectionchange", listen);
-    return () => window.document.removeEventListener("selectionchange", listen);
-  }, []);
+    // Changing the dock height during a drag moves the last lines out from under the pointer.
+    let selecting = false;
+    const start = (event: MouseEvent) => {
+      selecting =
+        event.button === 0 &&
+        event.target instanceof Node &&
+        !!document.getElementById(regionId)?.contains(event.target);
+    };
+    const listen = () => {
+      if (!selecting) onSelection();
+    };
+    const finish = () => {
+      if (!selecting) return;
+      selecting = false;
+      onSelection();
+    };
+    document.addEventListener("mousedown", start, true);
+    document.addEventListener("selectionchange", listen);
+    window.addEventListener("mouseup", finish, true);
+    window.addEventListener("blur", finish);
+    window.addEventListener("dragend", finish);
+    return () => {
+      document.removeEventListener("mousedown", start, true);
+      document.removeEventListener("selectionchange", listen);
+      window.removeEventListener("mouseup", finish, true);
+      window.removeEventListener("blur", finish);
+      window.removeEventListener("dragend", finish);
+    };
+  }, [regionId]);
 
   // Read the whole field without selecting the editable text or firing selectionchange.
   const onCommentField = useEffectEvent((field: string) => {
@@ -823,10 +849,18 @@ export function DocumentChat({
           }
         />
         {/* The message may address the whole document while the comment still belongs to one phrase. */}
-        {!fragment && draft.quote && draft.place && draft.comment !== undefined ? (
-          <blockquote className="mb-1 line-clamp-2 text-sm text-muted-foreground wrap-anywhere">
-            «{draft.quote}»
-          </blockquote>
+        {!fragment && draft.quote && draft.place ? (
+          <div className="mb-1 flex items-center gap-2">
+            {draft.comment === undefined ? (
+              <Button variant="outline" size="sm" onClick={() => openComment(draft)}>
+                <MessageSquare aria-hidden />
+                Comentar
+              </Button>
+            ) : null}
+            <blockquote className="line-clamp-2 text-sm text-muted-foreground wrap-anywhere">
+              «{draft.quote}»
+            </blockquote>
+          </div>
         ) : null}
         {fragment && draft.place && meaning ? (
           <MeaningForm
@@ -858,7 +892,7 @@ export function DocumentChat({
               changeMode("talk");
               focusBox();
             }}
-            onComment={() => change((current) => ({ ...current, comment: current.comment ?? "" }))}
+            onComment={() => openComment(draft)}
             onProtect={(mode) => (mode === "words" ? void protect(mode) : setMeaning(true))}
           />
         ) : null}

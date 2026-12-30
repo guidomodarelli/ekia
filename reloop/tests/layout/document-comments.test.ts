@@ -72,6 +72,65 @@ async function commentLine(page: Page, line: number, text: string): Promise<void
 }
 
 describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) => {
+  it("selecciona texto desde el primer arrastre sin mover el gancho ni el cierre", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      await openScript(page, `20261230-1${tag}2345`, {
+        estado: "en revisión",
+        variantes: [{ dice: "Otra forma de empezar." }],
+        cierre: "Guardá el archivo.",
+        cierres_extra: ["Cerrá la carpeta."],
+      });
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await page.getByRole("button", { name: "Otro gancho", exact: true }).click();
+      await page.getByRole("button", { name: "Otro cierre", exact: true }).click();
+      await chatOf(page).getByRole("button", { name: "Modo: Automático" }).click();
+      await page.getByRole("menuitemradio", { name: /^Revisar/ }).click();
+      const dragText = async (field: string, words: string) => {
+        const line = page.getByRole("textbox", { name: field, exact: true });
+        await line.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        const rect = await line.evaluate((el, fragment) => {
+          const text = el.firstChild!;
+          const i = text.textContent!.indexOf(fragment);
+          const range = document.createRange();
+          range.setStart(text, i);
+          range.setEnd(text, i + fragment.length);
+          const { left, right, top, height } = range.getBoundingClientRect();
+          return { left, right, y: top + height / 2 };
+        }, words);
+        await page.mouse.move(rect.left + 0.5, rect.y);
+        await page.mouse.down();
+        await page.mouse.move(rect.right - 0.5, rect.y, { steps: 16 });
+        await page.mouse.up();
+        await shoot(page, "selection-" + field);
+        expect(
+          await page.evaluate(() => String(getSelection())),
+          `ERROR: selección incompleta en ${field}. POR QUÉ: impide comentar una parte. CÓMO: revisá el gesto de arrastre en option-order.tsx y la selección del chat.`,
+        ).toBe(words);
+      };
+      await dragText("Línea 1", "las dos");
+      const comment = chatOf(page).getByRole("button", { name: "Comentar", exact: true });
+      const missing =
+        "ERROR: falta Comentar en la primera selección. POR QUÉ: Revisar debe permitir anotar un fragmento sin cambiar la lectura completa. CÓMO: revisá DocumentChat en document-chat.tsx.";
+      await expect.poll(() => comment.isVisible(), { message: missing }).toBe(true);
+      await comment.click();
+      await expect.poll(() => isFocused(box(page)), { message: missing }).toBe(true);
+      expect(await chatOf(page).innerText(), `${missing}`).toContain("«las dos»");
+      await dragText("Gancho", "es la última");
+      await dragText("Gancho 2", "forma de");
+      await dragText("Cierre", "el archivo");
+      await page.setViewportSize({ width: 375, height: 844 });
+      await page.getByRole("button", { name: "Ordenar gancho 2" }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("menuitem", { name: "Mover arriba" }).waitFor();
+      await page.getByRole("menuitem", { name: "Mover arriba" }).hover();
+      await shoot(page, "order-narrow");
+      await page.keyboard.press("Escape");
+    } finally {
+      await browser.close();
+    }
+  }, 30000);
   const tag = name === "chromium" ? "0" : "1";
   const shoot = async (page: Page, shot: string) => {
     if (SHOT) await page.screenshot({ path: `${SHOT}/comments-${shot}-${name}.png` });

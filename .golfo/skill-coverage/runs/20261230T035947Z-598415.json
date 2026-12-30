@@ -1,0 +1,105 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/cierre-paralelo-seleccion",
+    "commit": "65d03d3a62d711f558644b4f3bafd81498eb0cc4",
+    "fingerprint": "sha256:17167216f84caa5220fb355d9f7e0bba49f74c75edf0874f0959932665992bab",
+    "uncommittedFiles": [
+      "reloop/web/src/app/document-chat/document-chat.tsx",
+      "reloop/web/src/app/document-chat/document-comments.tsx",
+      "reloop/web/src/app/lib/reorder.js",
+      "reloop/web/src/app/routes/preproduction/option-order.tsx"
+    ],
+    "fileCount": 320,
+    "inputCount": 336
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T03:59:47.990Z",
+      "source": "attested",
+      "summary": "Faro espera al final de la selección y conserva el foco en el guion. Comentar abre el campo y protege el borrador."
+    },
+    {
+      "command": "cd reloop && bun run test tests/layout/document-comments.test.ts -t \"primer arrastre\"",
+      "durationMs": 43122,
+      "exitCode": 1,
+      "kind": "test",
+      "outcome": "fail",
+      "outputSha256": "c0dc63c8e3c77f9275056e20b5667ecf8d2efbcf2b627222b952e38300d221b8",
+      "recordedAt": "2026-12-30T04:00:31.237Z",
+      "source": "witnessed",
+      "summary": "exit code 1"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T04:00:31.410Z",
+      "source": "attested",
+      "summary": "Selección con mouse a 1280 px y menú con teclado a 375 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [
+    "test evidence failed: exit code 1",
+    "missing passing evidence of kind test"
+  ],
+  "recordedAt": "2026-12-30T04:00:31.686Z",
+  "result": "partial",
+  "runId": "20261230T035947Z-598415",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
+      "4 relevant change(s) since the verified run"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/document-chat/document-comments.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/lib/reorder.js#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/option-order.tsx#*",
+        "reason": "file tracked as a whole: lifecycle impact cannot be classified"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/app/document-chat/document-chat.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/document-chat/document-comments.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/lib/reorder.js (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
+      "reloop/web/src/app/routes/preproduction/option-order.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "b27c2a155455a418",
+      "references/action-catalog.md": "559f6001b563cbca",
+      "references/concurrency-reconciliation.md": "1bb4d0816b1a483d",
+      "references/framework-primitives.md": "16fc928cc9cc1f3c",
+      "references/interaction-state-machine.md": "11d1dd3f5357da5b",
+      "references/optimistic-decision.md": "62c41b62a67ed97a"
+    },
+    "definitionHash": "sha256:51a0775f30cf38598419e1ce4bc142a3a3f8ab59d5ae24025f189dac2d588f27",
+    "name": "optimistic-action-mutations",
+    "version": "1.3.0"
+  },
+  "summary": "Faro espera al final de la selección y conserva el foco en el guion. Comentar abre el campo y protege el borrador.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-30T03:59:47.864Z",
+  "unitId": "documents.chat"
+}
