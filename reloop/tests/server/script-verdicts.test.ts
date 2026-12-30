@@ -110,6 +110,34 @@ it("rechaza tiempos que no corresponden a la frase y no aprueba un hallazgo bloq
   assert.deepEqual(decisions(await verdictsOf(id)), ["rewrite", "rewrite"], diagnosis);
 });
 
+it("guarda una gravedad para cada hallazgo, incluido el error comprobado", async () => {
+  const id = "20261230-212401";
+  await save(id);
+  const request = await requestOver(id, {
+    decision: "blocked",
+    observations: [observation, { ...observation, kind: "error", severity: "advice" }],
+  });
+  const [status, saved] = await send(id, request);
+  const diagnosis =
+    "ERROR: se guarda una observación sin gravedad o se presenta un error como consejo. POR QUÉ: la gravedad debe coincidir con el bloqueo del dictamen. CÓMO: revisá checkedObservation en script-verdicts.ts.";
+  assert.equal(status, 200, diagnosis);
+  assert.deepEqual(
+    saved.observations.map(({ severity }) => severity),
+    ["advice", "blocking"],
+    diagnosis,
+  );
+  const current = await verdictsOf(id);
+  const findings = current.versions.map(({ verdict }) => verdict?.observations.map(({ severity }) => severity));
+  assert.deepEqual(
+    findings,
+    [
+      ["advice", "blocking"],
+      ["advice", "blocking"],
+    ],
+    diagnosis,
+  );
+});
+
 it("conserva la promesa y el cambio prioritario con el dictamen que las recibió", async () => {
   const id = "20261229-202950";
   await save(id);
@@ -389,7 +417,7 @@ describe("Dictámenes de un guion", () => {
       `Entendí la apertura ${opening}.`,
       false,
       [
-        { ...mine(opening), id: `${saved.id}-${opening - 1}` },
+        { ...mine(opening), severity: "advice", id: `${saved.id}-${opening - 1}` },
         { ...observation, severity: "blocking", interval: interval(opening), id: `${saved.id}-3` },
       ],
     ]);
@@ -623,12 +651,12 @@ describe("Lo que pierde vigencia después de una lectura", () => {
     const after = await verdictsOf(id);
     expect(decisions(after)).toEqual([null, null, null]);
     expect(after.versions.map(({ stale }) => stale?.observations)).toEqual([
-      [{ ...observation, id: `${saved.id}-0` }],
+      [{ ...observation, severity: "advice", id: `${saved.id}-0` }],
       [
-        { ...observation, id: `${saved.id}-0` },
-        { ...own, id: `${saved.id}-1` },
+        { ...observation, severity: "advice", id: `${saved.id}-0` },
+        { ...own, severity: "advice", id: `${saved.id}-1` },
       ],
-      [{ ...observation, id: `${saved.id}-0` }],
+      [{ ...observation, severity: "advice", id: `${saved.id}-0` }],
     ]);
   });
 

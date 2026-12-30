@@ -2,8 +2,8 @@
   "latest": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/responder-hallazgos-de-descripcion",
-      "commit": "e0d8b595c4224e8187075b7d2f7cd7198069bb34",
+      "branch": "feature/normalizar-gravedad-de-hallazgos",
+      "commit": "d3169c7f1eff8788e6953a73d8ec15f061ebee79",
       "files": {
         "reloop/web/src/app/routes/preproduction/script-editor.tsx": "00c2068f8d0bbbfb",
         "reloop/web/src/app/routes/preproduction/script-list.tsx": "e781db097824635e",
@@ -44,7 +44,7 @@
         "reloop/web/src/app/routes/preproduction/interest-summary.tsx": "bcb2f4c684cd2948",
         "reloop/web/src/app/routes/preproduction/script-cuts.tsx": "2798797c5eb68bfd",
         "reloop/web/src/app/routes/preproduction/script-decisions.tsx": "f041b427480296c0",
-        "reloop/web/src/app/routes/preproduction/passage-notes.tsx": "97ae750ce1805647",
+        "reloop/web/src/app/routes/preproduction/passage-notes.tsx": "0fc5ce2c8f7917a0",
         "reloop/web/src/app/routes/preproduction/reading-notes.ts": "0095463e6cdc00b0",
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx": "a33f19154a6648fb",
         "reloop/web/src/app/document-chat/selection-place.ts": "1dee1fb5da973c99",
@@ -69,7 +69,7 @@
         "reloop/web/src/server/storage/document-text.ts": "db1f6a54b86a0030",
         "reloop/web/src/server/storage/recording-limits.ts": "8aa156dce79d7377",
         "reloop/web/src/server/storage/recording-session.ts": "69db5a6664c6f868",
-        "reloop/web/src/comun/script-verdicts.ts": "dfde8ca42982b01d",
+        "reloop/web/src/comun/script-verdicts.ts": "627ab40d2a596129",
         "reloop/web/src/server/storage/recording-review.ts": "eaeabb8622bc4c94",
         "reloop/web/src/server/storage/script-resources.ts": "79e161d85cdc974b",
         "reloop/web/src/server/storage/script-intent.ts": "3fbacc13b75fef9f",
@@ -83,7 +83,7 @@
         "reloop/web/src/server/storage/script-documents.ts": "a3aba37603c84bb8",
         "reloop/web/src/server/storage/script-files.ts": "0fc41cdf691b9f1f",
         "reloop/web/src/server/storage/forecasts.ts": "a7110f83de53b677",
-        "reloop/web/src/server/storage/script-verdicts.ts": "b05a4428d6f7f795",
+        "reloop/web/src/server/storage/script-verdicts.ts": "5fb345308bc807b0",
         "reloop/web/src/comun/script-signals.ts": "afd622e8670300bb",
         "reloop/web/src/server/storage/speaking-pace.ts": "62e98733efa5b8fa",
         "reloop/web/src/server/storage/script-signals.ts": "5f2e321cf5d08e58",
@@ -298,7 +298,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:9cc7f9e7fcc3e5c3400ec50b3a5387cc9f2110b250218d3ed9141fd3671c0a61",
+      "fingerprint": "sha256:2cb3f2562bca9abd333b9a1db3f7358fbd9470f111204c20afa60cd3ab106867",
       "inputs": {
         "reloop/web/src/app/routes/preproduction/script-editor.tsx#*": "00c2068f8d0bbbfb",
         "pkg:react": "8564c18c9e62c01d",
@@ -347,7 +347,7 @@
         "reloop/web/src/app/routes/preproduction/interest-summary.tsx#*": "bcb2f4c684cd2948",
         "reloop/web/src/app/routes/preproduction/script-cuts.tsx#*": "2798797c5eb68bfd",
         "reloop/web/src/app/routes/preproduction/script-decisions.tsx#*": "f041b427480296c0",
-        "reloop/web/src/app/routes/preproduction/passage-notes.tsx#*": "97ae750ce1805647",
+        "reloop/web/src/app/routes/preproduction/passage-notes.tsx#*": "0fc5ce2c8f7917a0",
         "reloop/web/src/app/routes/preproduction/reading-notes.ts#*": "0095463e6cdc00b0",
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*": "a33f19154a6648fb",
         "reloop/web/src/app/document-chat/selection-place.ts#*": "1dee1fb5da973c99",
@@ -372,7 +372,7 @@
         "reloop/web/src/server/storage/document-text.ts#*": "db1f6a54b86a0030",
         "reloop/web/src/server/storage/recording-limits.ts#*": "8aa156dce79d7377",
         "reloop/web/src/server/storage/recording-session.ts#*": "69db5a6664c6f868",
-        "reloop/web/src/comun/script-verdicts.ts#*": "dfde8ca42982b01d",
+        "reloop/web/src/comun/script-verdicts.ts#*": "627ab40d2a596129",
         "reloop/web/src/server/storage/recording-review.ts#*": "eaeabb8622bc4c94",
         "reloop/web/src/server/storage/script-resources.ts#*": "79e161d85cdc974b",
         "reloop/web/src/server/storage/script-intent.ts#*": "3fbacc13b75fef9f",
@@ -387,7 +387,7 @@
         "reloop/web/src/server/storage/script-documents.ts#*": "a3aba37603c84bb8",
         "reloop/web/src/server/storage/script-files.ts#*": "0fc41cdf691b9f1f",
         "reloop/web/src/server/storage/forecasts.ts#*": "a7110f83de53b677",
-        "reloop/web/src/server/storage/script-verdicts.ts#*": "b05a4428d6f7f795",
+        "reloop/web/src/server/storage/script-verdicts.ts#*": "5fb345308bc807b0",
         "reloop/web/src/comun/script-signals.ts#*": "afd622e8670300bb",
         "reloop/web/src/server/storage/speaking-pace.ts#*": "62e98733efa5b8fa",
         "reloop/web/src/server/storage/script-signals.ts#*": "5f2e321cf5d08e58",
@@ -611,50 +611,39 @@
         "reloop/web/src/comun/pause-review.ts#*": "08830477c28301de"
       },
       "uncommittedFiles": [
-        "reloop/web/src/comun/document-comments.ts",
-        "reloop/web/src/comun/script-review.ts",
-        "reloop/web/src/comun/script-verdicts.ts",
-        "reloop/web/src/server/routes/script-chat.ts",
-        "reloop/web/src/server/storage/document-chat.ts",
-        "reloop/web/src/server/storage/document-comments.ts"
+        "reloop/web/src/app/routes/preproduction/passage-notes.tsx"
       ]
     },
     "evidence": [
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-30T21:26:32.392Z",
+        "recordedAt": "2026-12-30T21:48:24.412Z",
         "source": "attested",
-        "summary": "Se revisó el vínculo de la respuesta con el hallazgo, el sello de versión, el alcance del comentario y el rechazo de una propuesta fuera de ese alcance."
+        "summary": "La revisión independiente reprodujo cuatro casos en Chromium y WebKit. Se leen el ámbito de la placa y la advertencia de bloqueo en el mismo aviso. Conserva la navegación y distingue consejos de errores."
       },
       {
-        "command": "cd reloop && bun run test tests/server/document-comments.test.ts tests/server/script-chat.test.ts tests/server/script-verdicts.test.ts --maxWorkers=2",
-        "durationMs": 13611,
+        "command": "cd reloop && bun run test tests/server/script-verdicts.test.ts --maxWorkers=1",
+        "durationMs": 9931,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "b80c48033e9f66a16d886ead8a1e598e45970f61360d548cb30cc45aa598b4cb",
-        "recordedAt": "2026-12-30T21:26:46.103Z",
+        "outputSha256": "0e310501ac1f094d509a24a0bf7b08f6eeabbff0b844431628a8757671f212b6",
+        "recordedAt": "2026-12-30T21:48:34.432Z",
         "source": "witnessed",
         "summary": "exit code 0"
-      },
-      {
-        "kind": "browser",
-        "outcome": "pass",
-        "recordedAt": "2026-12-30T21:27:57.433Z",
-        "source": "attested",
-        "summary": "La revisión independiente repitió guardado de confianza y bloqueo, cita repetida, rechazo de otro lugar y apertura de la versión de origen en copias aisladas.",
-        "tool": "Playwright Chromium y WebKit"
       }
     ],
     "limitations": [
-      "Se acreditó el cambio y sus rutas cercanas. No se repitieron todos los estados del subflujo."
+      "Alcance incremental de severidad, lectura y navegación de los avisos de guion."
     ],
     "mode": "incremental",
-    "pendingChecks": [],
-    "recordedAt": "2026-12-30T21:27:57.578Z",
+    "pendingChecks": [
+      "Cobertura completa de la unidad fuera de este cambio."
+    ],
+    "recordedAt": "2026-12-30T21:48:34.584Z",
     "result": "partial",
-    "runId": "20261230T212632Z-4bda15",
+    "runId": "20261230T214824Z-9854c9",
     "scope": {
       "decision": "incremental",
       "reasons": [
@@ -663,43 +652,13 @@
       "relevantChangesAtBegin": [
         {
           "change": "modified",
-          "key": "reloop/web/src/comun/document-comments.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/script-review.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/script-verdicts.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/script-chat.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/document-chat.ts#*",
-          "reason": "visible or interactive code changed"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/document-comments.ts#*",
+          "key": "reloop/web/src/app/routes/preproduction/passage-notes.tsx#*",
           "reason": "visible or interactive code changed"
         }
       ],
       "suggestedScope": [
-        "pending from the previous run: Verificar en conjunto los cambios previos de la unidad.",
-        "reloop/web/src/comun/document-comments.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/script-review.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/comun/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/routes/script-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/document-chat.ts (whole file) — behavior of this code in every state of the unit that uses it",
-        "reloop/web/src/server/storage/document-comments.ts (whole file) — behavior of this code in every state of the unit that uses it"
+        "pending from the previous run: Cobertura completa de la unidad fuera del cambio de severidad.",
+        "reloop/web/src/app/routes/preproduction/passage-notes.tsx (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
@@ -716,8 +675,8 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "summary": "Recorrido de respuesta a una observación de la descripción y comprobación de su versión.",
-    "report": "runs/20261230T212632Z-4bda15.json"
+    "summary": "Severidad al guardar y presentación con su ámbito.",
+    "report": "runs/20261230T214824Z-9854c9.json"
   },
   "schemaVersion": 1,
   "skill": "ui-ux-flow-patterns",

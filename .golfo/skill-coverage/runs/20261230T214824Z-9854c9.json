@@ -1,0 +1,78 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/normalizar-gravedad-de-hallazgos",
+    "commit": "d3169c7f1eff8788e6953a73d8ec15f061ebee79",
+    "fingerprint": "sha256:2cb3f2562bca9abd333b9a1db3f7358fbd9470f111204c20afa60cd3ab106867",
+    "uncommittedFiles": [
+      "reloop/web/src/app/routes/preproduction/passage-notes.tsx"
+    ],
+    "fileCount": 292,
+    "inputCount": 309
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T21:48:24.412Z",
+      "source": "attested",
+      "summary": "La revisión independiente reprodujo cuatro casos en Chromium y WebKit. Se leen el ámbito de la placa y la advertencia de bloqueo en el mismo aviso. Conserva la navegación y distingue consejos de errores."
+    },
+    {
+      "command": "cd reloop && bun run test tests/server/script-verdicts.test.ts --maxWorkers=1",
+      "durationMs": 9931,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "0e310501ac1f094d509a24a0bf7b08f6eeabbff0b844431628a8757671f212b6",
+      "recordedAt": "2026-12-30T21:48:34.432Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    }
+  ],
+  "limitations": [
+    "Alcance incremental de severidad, lectura y navegación de los avisos de guion."
+  ],
+  "mode": "incremental",
+  "pendingChecks": [
+    "Cobertura completa de la unidad fuera de este cambio."
+  ],
+  "recordedAt": "2026-12-30T21:48:34.584Z",
+  "result": "partial",
+  "runId": "20261230T214824Z-9854c9",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "previous run was partial"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/app/routes/preproduction/passage-notes.tsx#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "pending from the previous run: Cobertura completa de la unidad fuera del cambio de severidad.",
+      "reloop/web/src/app/routes/preproduction/passage-notes.tsx (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Severidad al guardar y presentación con su ámbito.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-30T21:48:24.328Z",
+  "unitId": "scripts.review"
+}

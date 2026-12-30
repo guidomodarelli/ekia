@@ -2,12 +2,12 @@
   "latest": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/responder-hallazgos-de-descripcion",
-      "commit": "e0d8b595c4224e8187075b7d2f7cd7198069bb34",
+      "branch": "feature/normalizar-gravedad-de-hallazgos",
+      "commit": "d3169c7f1eff8788e6953a73d8ec15f061ebee79",
       "files": {
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx": "a33f19154a6648fb",
-        "reloop/web/src/server/storage/script-verdicts.ts": "b05a4428d6f7f795",
-        "reloop/web/src/comun/script-verdicts.ts": "dfde8ca42982b01d",
+        "reloop/web/src/server/storage/script-verdicts.ts": "5fb345308bc807b0",
+        "reloop/web/src/comun/script-verdicts.ts": "627ab40d2a596129",
         "reloop/web/src/ui/button.tsx": "0fa976b81d876a3c",
         "reloop/web/src/ui/collapsible.tsx": "c83e5dff75610d51",
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
@@ -172,15 +172,15 @@
         "reloop/web/src/ui/reui/dropdown-menu.tsx": "831a9614d114aa86",
         "reloop/web/src/ui/reui/popover.tsx": "205c41ae87e25cc8"
       },
-      "fingerprint": "sha256:68cef0ed75efb3f6f6faeb178b0be28aa6025127d25e891ec03007a6d2cdfa3c",
+      "fingerprint": "sha256:186124f3163e2d1731fa523532cef64c710cb52b0778045a2baf961be5bf4205",
       "inputs": {
         "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*": "a33f19154a6648fb",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:@tanstack/react-query": "a5c417054f869e77",
         "pkg:lucide-react": "c9f8c585b62b74c0",
         "pkg:cn": "e575d68641da9c15",
-        "reloop/web/src/server/storage/script-verdicts.ts#*": "b05a4428d6f7f795",
-        "reloop/web/src/comun/script-verdicts.ts#*": "dfde8ca42982b01d",
+        "reloop/web/src/server/storage/script-verdicts.ts#*": "5fb345308bc807b0",
+        "reloop/web/src/comun/script-verdicts.ts#*": "627ab40d2a596129",
         "reloop/web/src/ui/button.tsx#*": "0fa976b81d876a3c",
         "reloop/web/src/ui/collapsible.tsx#*": "c83e5dff75610d51",
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
@@ -353,96 +353,46 @@
         "reloop/web/src/ui/reui/popover.tsx#*": "205c41ae87e25cc8"
       },
       "signals": {},
-      "uncommittedFiles": [
-        "reloop/web/src/comun/document-comments.ts",
-        "reloop/web/src/comun/script-review.ts",
-        "reloop/web/src/comun/script-verdicts.ts",
-        "reloop/web/src/server/routes/script-chat.ts",
-        "reloop/web/src/server/storage/document-chat.ts",
-        "reloop/web/src/server/storage/document-comments.ts"
-      ]
+      "uncommittedFiles": []
     },
     "evidence": [
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-30T21:27:12.448Z",
+        "recordedAt": "2026-12-30T21:48:51.800Z",
         "source": "attested",
-        "summary": "Se revisó el vínculo de la respuesta con el hallazgo, el sello de versión, el alcance del comentario y el rechazo de una propuesta fuera de ese alcance."
+        "summary": "La revisión independiente reprodujo cuatro casos en Chromium y WebKit. Se leen el ámbito de la placa y la advertencia de bloqueo en el mismo aviso. Conserva la navegación y distingue consejos de errores."
       },
       {
-        "command": "cd reloop && bun run test tests/server/document-comments.test.ts tests/server/script-chat.test.ts tests/server/script-verdicts.test.ts --maxWorkers=2",
-        "durationMs": 12750,
+        "command": "cd reloop && bun run test tests/server/script-verdicts.test.ts --maxWorkers=1",
+        "durationMs": 7137,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "02a09459d5a8453313ba498c66fa8a4e76a8350d444805261d6bad47e8507820",
-        "recordedAt": "2026-12-30T21:27:25.265Z",
+        "outputSha256": "00753ecac39bd52ca28a925451da923fea865d71e45f138914c39a9b144f0a35",
+        "recordedAt": "2026-12-30T21:48:59.017Z",
         "source": "witnessed",
         "summary": "exit code 0"
-      },
-      {
-        "kind": "browser",
-        "outcome": "pass",
-        "recordedAt": "2026-12-30T21:27:58.110Z",
-        "source": "attested",
-        "summary": "La revisión independiente repitió guardado de confianza y bloqueo, cita repetida, rechazo de otro lugar y apertura de la versión de origen en copias aisladas.",
-        "tool": "Playwright Chromium y WebKit"
       }
     ],
     "limitations": [
-      "Se acreditó el cambio y sus rutas cercanas. No se repitieron todos los estados del subflujo."
+      "Alcance incremental de severidad, lectura y navegación de los avisos de guion."
     ],
     "mode": "incremental",
-    "pendingChecks": [],
-    "recordedAt": "2026-12-30T21:27:58.234Z",
+    "pendingChecks": [
+      "Cobertura completa de la unidad fuera de este cambio."
+    ],
+    "recordedAt": "2026-12-30T21:48:59.146Z",
     "result": "partial",
-    "runId": "20261230T212712Z-ce02b9",
+    "runId": "20261230T214851Z-9b35b1",
     "scope": {
       "decision": "incremental",
       "reasons": [
         "previous run was partial"
       ],
-      "relevantChangesAtBegin": [
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/document-comments.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/script-review.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/script-verdicts.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/script-chat.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/document-chat.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/document-comments.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        }
-      ],
+      "relevantChangesAtBegin": [],
       "suggestedScope": [
-        "pending from the previous run: Verificar en conjunto los cambios previos de la unidad.",
-        "reloop/web/src/comun/document-comments.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/script-review.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/script-verdicts.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/server/routes/script-chat.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/document-chat.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/document-comments.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections"
+        "pending from the previous run: Cobertura completa de la unidad fuera del cambio de severidad."
       ]
     },
     "skill": {
@@ -458,8 +408,8 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Recorrido de respuesta a una observación de la descripción y comprobación de su versión.",
-    "report": "runs/20261230T212712Z-ce02b9.json"
+    "summary": "Severidad al guardar y presentación con su ámbito.",
+    "report": "runs/20261230T214851Z-9b35b1.json"
   },
   "schemaVersion": 1,
   "skill": "optimistic-action-mutations",
