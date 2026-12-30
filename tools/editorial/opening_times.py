@@ -17,7 +17,7 @@ EXTRA_WORDS = 3
 # Keep in sync with reloop/web/src/comun/spoken-text.ts (tests/script-texts-parity.test.ts).
 # Structured directions live in tomas and como_decirlo.
 QUOTED_OR_DIRECTION = re.compile(
-    r'(?P<quote>«[^»]*»|“[^”]*”|"[^"]*")|'
+    r'(?P<quote>«[^»]*»|“[^”]*”|(?<![0-9])"[^"]*")|'
     r'\[\s*(?:mir(?:á|a|ar) a (?:la )?cámara|pausa|(?:cámara|edición|nota)\s*:[^\[\]]+)\s*\]',
     re.IGNORECASE,
 )

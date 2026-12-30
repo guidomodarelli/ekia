@@ -57,10 +57,10 @@ def test_filler_times_resolve_directions_before_splitting_the_dialogue():
     review = {**REVIEW, "proofs": {"time": {"at": "B2", "quote": "Abrí la foto"}}}
     opening = [{"dice": "[nota: respirá. Después seguí] Mirá el comprobante."}]
     signal, = found(document, opening, review)[0]["signals"]
-    assert signal["quote"] == FILLER
-    assert signal["effect"] == "La respuesta empieza a los 18,0 s. Sin este tramo, a los 2,8 s."
+    assert signal["quote"] == FILLER, ISSUE
+    assert signal["effect"] == "La respuesta empieza a los 18,0 s. Sin este tramo, a los 2,8 s.", ISSUE
     document["partes"][1]["texto"] = "[nota: Abrí la foto. Después seguí] " + document["partes"][1]["texto"]
-    assert found(document, opening, review)[0]["signals"] == [signal]
+    assert found(document, opening, review)[0]["signals"] == [signal], ISSUE
 
 
 def test_visible_comparison_symbols_do_not_hide_the_words_between_them():
@@ -127,6 +127,16 @@ def test_many_things_at_once_and_two_openings_alike_are_named():
     document = {"partes": [{"texto": "Sirve para fotos, turnos, mensajes, presupuestos, multas y recordatorios."}]}
     assert codes(found(document, OPENINGS, None)) == [["B1 filler.concepts"], ["B1 filler.concepts"]], ISSUE
     twins = [{"dice": "¿Qué horario muestra esta foto del estacionamiento?"},
+             {"dice": "¿Qué horario muestra la foto del estacionamiento?"}]
+    assert codes(found(script(), twins)) == [[], ["G2 filler.variant"]], ISSUE
+
+
+def test_comparing_openings_uses_the_dialogue_and_ignores_camera_directions():
+    direction = "[cámara: acercate despacio hasta la pantalla del celular mientras aparece el documento]"
+    different = [{"dice": f"{direction} ¿Perdés turnos?"}, {"dice": f"{direction} Buscá la hora."}]
+    assert codes(found(script(), different)) == [[], []], ISSUE
+
+    twins = [{"dice": f"{direction} ¿Qué horario muestra esta foto del estacionamiento?"},
              {"dice": "¿Qué horario muestra la foto del estacionamiento?"}]
     assert codes(found(script(), twins)) == [[], ["G2 filler.variant"]], ISSUE
 

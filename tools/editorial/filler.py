@@ -7,7 +7,7 @@ import re
 from text_limits import visible_text
 
 from .audience import normalized
-from .opening_times import without_directions, words_in_dialogue
+from .opening_times import spoken_text, without_directions, words_in_dialogue
 from .quantities import stated
 
 GREETING, DELAY, REPETITION, CONCEPTS, VARIANT = ("filler.greeting", "filler.delay", "filler.repetition",
@@ -174,9 +174,9 @@ def filler_signals(script, openings, pace, review=None):
                 signals.append({"code": code, "at": at, "quote": quote, "reason": reason, "alternative": alternative,
                                 "effect": _effect(count + len(words_in_dialogue(dialogue[:offset])), len(words_in_dialogue(heard_quote)), answer, pace)})
             count += len(words_in_dialogue(dialogue))
-        said = _subject(visible_text(opening.get("dice") or ""))
+        said = _subject(spoken_text(opening.get("dice")))
         twin = next((before for before, other in enumerate(openings[:number - 1], 1)
-                     if _alike(_subject(visible_text(other.get("dice") or "")), said) >= SAME_OPENING), None)
+                     if _alike(_subject(spoken_text(other.get("dice"))), said) >= SAME_OPENING), None)
         if twin and not _accepted(review, f"G{number}", VARIANT, visible_text(opening["dice"])):
             signals.append({"code": VARIANT, "at": f"G{number}", "quote": visible_text(opening["dice"]),
                             "reason": f"Dice casi lo mismo que el gancho {twin}.",
