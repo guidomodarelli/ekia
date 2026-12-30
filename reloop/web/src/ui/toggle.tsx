@@ -1,5 +1,5 @@
 /**
- * Reloop's toggles: ReUI's toggle (`reui/toggle.tsx`, Radix) as it is, a button that stays pressed (`aria-pressed`;
+ * Reloop's toggles: the shared toggle (`reui/toggle.tsx`, Vercel UI SDK) as it is, a button that stays pressed (`aria-pressed`;
  * pressed, ReUI's soft fill). For an on/off with its words next to it use {@link Switch}; for one choice among a few,
  * `SegmentedControl` (`tabs.tsx`).
  *
@@ -7,7 +7,7 @@
  * - {@link IconToggle}: with only an icon (a drawing tool, a color), named by its `label`, which also shows as a tooltip.
  *
  * `variant`: `default` (no line) or `outline`; `size`: `default`, `sm`, `lg`. What Reloop adds is not look: it never
- * submits a form (Radix's toggle is already `type="button"`) and {@link IconToggle} always has a name.
+ * submits a form and {@link IconToggle} always has a name.
  */
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "cn";
@@ -26,7 +26,9 @@ export const PRESSED_STATE =
   "aria-checked:bg-primary/10 aria-checked:text-primary aria-checked:inset-ring aria-checked:inset-ring-primary/60";
 
 /** The props of {@link Toggle}: ReUI's (`variant`, `size`, `pressed`, `onPressedChange`). */
-export type ToggleProps = ComponentProps<typeof ReuiToggle>;
+export type ToggleProps = Omit<ComponentProps<typeof ReuiToggle>, "onPressedChange"> & {
+  onPressedChange?: (pressed: boolean) => void;
+};
 
 /**
  * A button that stays pressed.
@@ -34,8 +36,14 @@ export type ToggleProps = ComponentProps<typeof ReuiToggle>;
  * @param props ReUI's toggle props: `pressed`, `onPressedChange`, `variant` and `size`.
  * @returns the toggle.
  */
-export function Toggle({ className, ...props }: ToggleProps) {
-  return <ReuiToggle {...props} className={cn(PRESSED_STATE, className)} />;
+export function Toggle({ className, onPressedChange, ...props }: ToggleProps) {
+  return (
+    <ReuiToggle
+      {...props}
+      className={cn(PRESSED_STATE, className)}
+      onPressedChange={(pressed) => onPressedChange?.(pressed)}
+    />
+  );
 }
 
 /** The props of {@link IconToggle}. */
@@ -57,11 +65,11 @@ export type IconToggleProps = Omit<ToggleProps, "children" | "aria-label"> & {
 export function IconToggle({ label, icon, tooltipSide = "top", className, ...props }: IconToggleProps) {
   return (
     <Tooltip label={label} side={tooltipSide}>
-      <ReuiToggle {...props} aria-label={label} className={cn(PRESSED_STATE, className)}>
+      <Toggle {...props} aria-label={label} className={className ?? ""}>
         <span aria-hidden="true" className="contents">
           {icon}
         </span>
-      </ReuiToggle>
+      </Toggle>
     </Tooltip>
   );
 }

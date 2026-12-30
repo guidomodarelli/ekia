@@ -125,7 +125,7 @@ function LoopLine() {
  */
 function PanelPane({ value, shown, children }: { value: PanelTab; shown: boolean; children: ReactNode }) {
   return (
-    <TabsContent value={value} forceMount hidden={!shown} className="flex min-h-0 flex-1 flex-col outline-none">
+    <TabsContent value={value} keepMounted hidden={!shown} className="flex min-h-0 flex-1 flex-col outline-none">
       {children}
     </TabsContent>
   );

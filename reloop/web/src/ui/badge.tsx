@@ -11,7 +11,7 @@ export type { BadgeProps };
 /**
  * The badge. It marks its variant in `data-variant`, like {@link Button}.
  *
- * @param props ReUI's badge props: `variant`, `size`, `radius` and `asChild`.
+ * @param props ReUI's badge props: `variant`, `size`, `radius` and `render`.
  * @returns the badge.
  */
 export function Badge({ variant = "default", ...props }: BadgeProps) {

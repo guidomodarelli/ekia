@@ -1,6 +1,6 @@
 /**
  * One choice among a few options that each need a line of explanation (where a piece comes from, a kind of export),
- * on ReUI's radio group (Radix): a `radiogroup` of `radio`s, the arrows move between them. Not a box per option (AGENTS.md,
+ * on Vercel UI SDK's radio group: a `radiogroup` of `radio`s, the arrows move between them. Not a box per option (AGENTS.md,
  * «Sin cards»): the options are columns with a line on top from 640 px, rows with a line on the left below; the chosen
  * one's line is the foreground. They read like tabs (they often switch what shows under them): the names go in the body
  * font, like a tab's, and the heavier display weight stays for titles (Guido, 29/11/2026). For a short choice without explanation,
@@ -41,9 +41,12 @@ export function ChoiceGroup<Value extends string>({
   const groupId = useId();
   return (
     <RadioGroup
-      value={value ?? ""}
+      value={value}
       aria-label={label}
-      onValueChange={(next) => onValueChange(next as Value)}
+      onValueChange={(next) => {
+        const option = options.find((candidate) => candidate.value === next);
+        if (option) onValueChange(option.value);
+      }}
       className={cn("grid-cols-1 gap-2.5 sm:auto-cols-fr sm:grid-flow-col sm:gap-6", className)}
     >
       {options.map((option) => {
