@@ -159,7 +159,7 @@ export function VersionVerdict({ script, opening, unsaved, onShow, onVersion }: 
       </Collapsible>
     );
   if (!version.verdict) return null;
-  const { impression, blind, observations } = version.verdict;
+  const { impression, blind, observations, direction, revision } = version.verdict;
   return (
     <Collapsible label={verdictText(version)} open={open} onOpenChange={setOpen} triggerClassName={TRIGGER}>
       {unchecked ? <p className={LINE}>{unchecked}</p> : null}
@@ -168,12 +168,28 @@ export function VersionVerdict({ script, opening, unsaved, onShow, onVersion }: 
         observations={observations}
         onOpen={({ at, opening: own, quote }) => onShow(own ? { at, opening: own } : { at }, quote)}
       />
+      {direction ? (
+        <>
+          <p className={LINE}>
+            <span className="font-medium text-foreground">Promesa de esta apertura</span>. {direction.promise}
+          </p>
+          <p className={LINE}>
+            <span className="font-medium text-foreground">Cambio prioritario</span>. {direction.priority}
+          </p>
+        </>
+      ) : null}
       {impression ? (
         <p className={cn(LINE, "mb-1")}>
           <span className="font-medium text-foreground">Primera impresión</span>
           {blind ? "" : ", de alguien que ya conocía parte del guion"}. {impression.understood} Espera descubrir:{" "}
           {impression.expects} Se iría: {impression.leave}
         </p>
+      ) : null}
+      {revision > 1 ? (
+        <Button variant="link" size="sm" className={LINK} onClick={() => onVersion({ revision: revision - 1 })}>
+          <GitCompare aria-hidden="true" />
+          Comparar con la V{revision - 1}
+        </Button>
       ) : null}
     </Collapsible>
   );

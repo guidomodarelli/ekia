@@ -13,6 +13,7 @@ import {
   isApproved,
   type FirstImpression,
   type FoundObservation,
+  type ReadingGuidance,
   type ReadingNotes,
   type ReadingObservation,
   type ScriptVerdict,
@@ -231,7 +232,8 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
         }
         // the person can change the order of the openings after the reading
         const { opening } = read;
-        const { versions: _versions, impressions, ...verdict } = last;
+        const { versions: _versions, impressions, guidance, ...verdict } = last;
+        const promise = guidance?.promises[opening];
         return {
           ...version,
           signals,
@@ -243,6 +245,7 @@ export async function verdictsOf(env: Bindings, script: Script): Promise<ScriptV
               ? { interest: forOpening(last.interest, opening, version.opening), originalOpening: opening }
               : {}),
             impression: impressions[opening] ?? null,
+            ...(guidance && promise ? { direction: { promise, priority: guidance.priority } } : {}),
             preferred: last.versions.length > 1 && last.best === opening,
             observations: observations.map((sent) => (sent.opening ? { ...sent, opening: version.opening } : sent)),
           },
@@ -285,6 +288,19 @@ function checkedObservation(value: unknown, read: readonly ScriptVersion[]): Rea
     : fail(400, "Cada observación de una apertura tiene que ser de una que se leyó.");
 }
 
+function checkedGuidance(value: unknown, read: readonly ScriptVersion[]): ReadingGuidance | undefined {
+  if (value === undefined) return;
+  if (!isPlainObject(value) || !isPlainObject(value.promises) || !isText(value.priority))
+    return fail(400, "Revisá las promesas y el cambio prioritario del dictamen.");
+  const promises: Record<string, string> = {};
+  for (const { opening } of read) {
+    const promise = value.promises[opening];
+    if (!isText(promise)) return fail(400, `Falta la promesa de la apertura ${opening}.`);
+    promises[opening] = promise.trim();
+  }
+  return { promises, priority: value.priority.trim() };
+}
+
 function checkedNotes(sent: Record<string, unknown>, read: readonly ScriptVersion[]): ReadingNotes {
   const { observations, impressions, blind, missing } = sent;
   if (!Array.isArray(observations) || observations.length > MAX_OBSERVATIONS)
@@ -307,7 +323,9 @@ function checkedNotes(sent: Record<string, unknown>, read: readonly ScriptVersio
       return fail(400, `Falta la primera impresión de la apertura ${opening}.`);
     checked[opening] = { understood, expects, leave };
   }
+  const guidance = checkedGuidance(sent.guidance, read);
   return {
+    ...(guidance ? { guidance } : {}),
     observations: observations.map((observation: unknown) => checkedObservation(observation, read)),
     impressions: checked,
     blind,

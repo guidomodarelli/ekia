@@ -80,6 +80,30 @@ async function requestOver(id: string, changes: Partial<VerdictRequest> = {}): P
 const send = (id: string, request: object) =>
   reloop.json<KeptVerdict & { error?: string }>("POST", `${pathOf(id)}/verdicts`, { json: request });
 
+it("conserva la promesa y el cambio prioritario con el dictamen que las recibió", async () => {
+  const id = "20261229-202950";
+  await save(id);
+  const guidance = {
+    promises: { "1": "Ubicar la hora.", "2": "Distinguir dos copias." },
+    priority: "Señalá dónde figura la hora.",
+  };
+  const original = await requestOver(id, { guidance });
+  expect((await send(id, { ...original, guidance: { ...guidance, promises: { "1": "Una sola." } } }))[0]).toBe(400);
+  expect((await send(id, original))[0]).toBe(200);
+  const before = await verdictsOf(id);
+  expect(before.versions[0]?.verdict).toMatchObject({
+    direction: { promise: "Ubicar la hora.", priority: guidance.priority },
+    impression: { expects: "Saber cuál es la última." },
+  });
+  expect(before.versions[1]?.verdict?.direction?.promise).toBe("Distinguir dos copias.");
+  await edit(id, { partes: ["Miralas de nuevo."] });
+  const later = await requestOver(id, { decision: "rewrite", fingerprint: "huella-2", score: 6 });
+  expect((await send(id, later))[0]).toBe(200);
+  const after = await verdictsOf(id);
+  expect(after.versions[0]?.verdict?.direction).toBeUndefined();
+  expect(after.verdicts).toContainEqual(before.verdicts[0]);
+});
+
 describe("Dictámenes de un guion", () => {
   it("al reabrir, cada apertura dice si se leyó tal como está y con qué resultado", async () => {
     const id = "20261229-200000";
