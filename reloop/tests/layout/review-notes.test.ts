@@ -305,7 +305,7 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
         ...SCRIPT,
         partes: [{ texto: "Compará la fecha.", pantalla: "Compará la fecha." }],
       });
-      const fixes = ["Mostrá el día.", "Nombrá el mes.", "Escribí el día."];
+      const fixes = ["Mostrá el día.", "Nombrá el mes.", "Escribí el día."] as const;
       await sendReading(
         page,
         id,
@@ -320,6 +320,11 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
       const groups = about(page, "Motivo de la fecha");
       await groups.first().waitFor();
       expect(await groups.allTextContents(), `${issue}`).toEqual(fixes.map((fix) => expect.stringContaining(fix)));
+      expect(await groups.filter({ hasText: fixes[0] }).getByLabel("Elegir audio del tramo").count()).toBe(1);
+      expect(
+        await groups.filter({ hasText: fixes[2] }).getByLabel("Elegir audio del tramo").count(),
+        "Una observación sobre la placa no ofrece audio de la frase.",
+      ).toBe(0);
       await shoot(page, "same-words");
     } finally {
       await browser.close();
@@ -638,6 +643,11 @@ describe.each(Object.entries(BROWSERS))("Lo que encontró una lectura, en %s", (
       expect(comments, `${issue}`).toMatchObject([{ quote: "Compará la fecha.", place: { field: "body-1" } }]);
 
       await first(page).getByRole("button", { name: "Gancho" }).press("Enter");
+      await about(page, "Motivo de dos").waitFor();
+      expect(
+        await about(page, "Motivo de dos").getByLabel("Elegir audio del tramo").count(),
+        "El gancho de un texto corto sin voz no ofrece audio.",
+      ).toBe(0);
       await press("dos", "Proponer el cambio");
       expect(await sent(2), `${issue}`).toMatchObject({ quote: "Mirá una, dos y dos.", field: "hook-1" });
       await press("una", "Proponer el cambio");

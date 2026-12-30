@@ -309,9 +309,9 @@ Convenciones:
   Los avisos sonoros son opcionales.
 - **Lecturas de un guion** (`comun/script-verdicts.ts`, `server/storage/script-verdicts.ts`): cada dictamen vale para
   una apertura con su desarrollo y su cierre, tal como se leyeron.
-  - En la observación de una frase, «Elegir audio del tramo» abre un recorte de audio que ya tengas. Podés escucharlo
-    completo y pausarlo ahí mismo. El recorte queda en el dispositivo y se descarta al cerrar la observación o editar
-    el texto que se revisó.
+  - En una observación sobre una frase hablada, «Elegir audio del tramo» te permite escuchar y pausar un recorte que
+    ya tengas. El audio queda en el dispositivo. Se descarta al cerrar la observación o cuando el guion cambia y
+    Reloop vuelve a comprobar qué lectura corresponde.
   - Si cambia el texto, para qué es, el público, las fuentes o el ritmo, la versión vuelve a borrador. La página dice qué
     cambió, qué hay que volver a mirar (`checksAfter`) y conserva el resultado anterior. Otra apertura pide volver a
     leer también el desarrollo y el cierre. Renombrar el guion o cambiar su estado no invalida nada.

@@ -14,6 +14,7 @@ import {
   type ObservationInterval,
   type ReadingObservation,
 } from "../../../comun/script-verdicts.ts";
+import { isShortText } from "../../../server/storage/short-text.ts";
 import { Button } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
 import { useApi } from "../../api/api-context.tsx";
@@ -61,11 +62,13 @@ function Finding({
   field,
   answers,
   times,
+  spoken,
 }: {
   observation: FoundObservation;
   field: string | null;
   answers: readonly LocatedComment[];
   times: ReadonlyMap<number, ObservationInterval>;
+  spoken: boolean;
 }) {
   const { kind, quote, reason, fix } = observation;
   const blocking = blocksApproval(observation);
@@ -104,7 +107,7 @@ function Finding({
           </Button>
         ) : null}
       </div>
-      {observation.at !== "D" && (
+      {spoken && observation.field === "text" && (
         <div className="mt-1">
           <TakeAudio mode="passage" />
         </div>
@@ -226,6 +229,7 @@ export function PassageNotes({ script, at, opening, unsaved, jump }: PassageNote
             key={observation.id}
             observation={observation}
             times={times}
+            spoken={at !== "D" && !isShortText(script.forma)}
             field={fieldAt(opening ? { at, opening } : { at })}
             answers={answersTo(history.data?.comments ?? [], [observation.id])}
           />
