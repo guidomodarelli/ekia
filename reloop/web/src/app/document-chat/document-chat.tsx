@@ -14,7 +14,6 @@ import {
   GitCompare,
   Info,
   MessageCircle,
-  MessageSquare,
   MessageSquarePlus,
   RotateCcw,
   Sparkles,
@@ -63,7 +62,6 @@ import {
 } from "./protected-texts.tsx";
 import { SELECTION_REQUESTS, SelectionActions } from "./selection-actions.tsx";
 import {
-  COMMENT_EVENT,
   OBSERVATION_EVENT,
   selectedIn,
   showWords,
@@ -72,6 +70,7 @@ import {
   type OpenText,
   type Selected,
 } from "./selection-place.ts";
+import { SelectionComment } from "./selection-comment.tsx";
 import { useChatDock } from "./use-chat-dock.ts";
 import { useShortcuts } from "../shortcuts/use-shortcuts.ts";
 
@@ -274,7 +273,7 @@ export function DocumentChat({
   const { kind, id } = target;
   const [draft, setDraft] = useState(() => readDraft(target));
   const [pending, setPending] = useState<Pending>(null);
-  const [failure, setFailure] = useState<{ reason: string; requestId: string | undefined } | null>(null);
+  const [failure, setFailure] = useState<{ what: Pending; reason: string; requestId: string | undefined } | null>(null);
   const [meaning, setMeaning] = useState(false);
   const protections = useProtections(target);
   const conversation = activeThread(draft, allMessages);
@@ -285,6 +284,7 @@ export function DocumentChat({
   const response = useAttentiveResponse();
   const provider = response ? providerOf(response) : null;
   const compact = useCompactLayout();
+  const [anchor, setAnchor] = useState<Range | null>(null);
   const chat = useRef<HTMLElement | null>(null);
   const scroller = useRef<HTMLOListElement | null>(null);
   const mounted = useRef(false);
@@ -311,6 +311,7 @@ export function DocumentChat({
       window.document.getElementById(commentBoxId)?.focus();
       return;
     }
+    if (observation) setAnchor(null);
     flushSync(() => {
       setMeaning(false);
       change((current) => ({ ...current, quote, place, observation, comment: current.comment ?? "" }));
@@ -327,8 +328,10 @@ export function DocumentChat({
 
   // the words selected in the document stay while the person writes about them
   const onSelection = useEffectEvent(() => {
-    if (draft.comment?.trim()) return;
+    if (draft.comment?.trim() || document.activeElement?.matches("[data-comment-selection]")) return;
     const selected = selectedIn(regionId, { kind, ...openText });
+    if (draft.comment !== undefined && !selected?.place) return;
+    setAnchor(selected?.place ? window.getSelection()!.getRangeAt(0).cloneRange() : null);
     if (!selected) return;
     change((current) =>
       !selected.quote && !current.quote
@@ -366,21 +369,6 @@ export function DocumentChat({
       window.removeEventListener("dragend", finish);
     };
   }, [regionId]);
-
-  // Read the whole field without selecting the editable text or firing selectionchange.
-  const onCommentField = useEffectEvent((field: string) => {
-    const selected = wordsIn(regionId, field, "", { kind, ...openText });
-    if (!selected?.place) {
-      notify.error(LONG_PHRASE);
-      return;
-    }
-    openComment(selected);
-  });
-  useEffect(() => {
-    const listen = (event: Event) => onCommentField((event as CustomEvent<string>).detail);
-    window.addEventListener(COMMENT_EVENT, listen);
-    return () => window.removeEventListener(COMMENT_EVENT, listen);
-  }, []);
 
   // the answer to a send was lost, but Reloop has the message
   const attemptId = draft.attempt?.id;
@@ -426,7 +414,7 @@ export function DocumentChat({
     } catch (actionError) {
       const reason = `${FAILURES[what]}: ${reasonForPerson(actionError)}`;
       // the person is already in another document
-      if (mounted.current) setFailure({ reason, requestId });
+      if (mounted.current) setFailure({ what, reason, requestId });
       else notify.error(reason);
       setPending(null);
       actions.refresh();
@@ -604,6 +592,7 @@ export function DocumentChat({
     });
     if (!done) return;
     commentAttempt.current = null;
+    setAnchor(null);
     change((current) => ({
       ...current,
       comment: undefined,
@@ -693,8 +682,52 @@ export function DocumentChat({
     .filter(Boolean)
     .join(" ");
 
+  const commentForm =
+    draft.comment !== undefined ? (
+      <CommentForm
+        id={commentBoxId}
+        label={draft.observation ? `Tu respuesta a «${draft.observation.reason}»` : "¿Qué cambiarías?"}
+        value={draft.comment}
+        onChange={(text) => change((current) => ({ ...current, comment: text }))}
+        save={draft.observation ? "Guardar respuesta" : "Guardar comentario"}
+        saving={pending === "comment"}
+        onSave={(text) => void comment(text)}
+        onCancel={() => {
+          commentAttempt.current = null;
+          setAnchor(null);
+          if (failure?.what === "comment") setFailure(null);
+          change((current) => ({ ...current, comment: undefined, observation: undefined }));
+        }}
+      />
+    ) : null;
   return (
     <>
+      {anchor && draft.quote && draft.place && !meaning ? (
+        <SelectionComment
+          dock={chat}
+          range={anchor}
+          onDismiss={() => {
+            if (draft.comment?.trim() || pending === "comment") return;
+            setAnchor(null);
+            if (commentForm) change((current) => ({ ...current, comment: undefined }));
+          }}
+          onComment={() => openComment(draft)}
+        >
+          {commentForm && (
+            <>
+              <blockquote className="line-clamp-2 shrink-0 text-sm text-muted-foreground wrap-anywhere">
+                «{draft.quote}»
+              </blockquote>
+              {failure?.what === "comment" && (
+                <p role="alert" className="text-sm text-destructive">
+                  {failure.reason}
+                </p>
+              )}
+              {commentForm}
+            </>
+          )}
+        </SelectionComment>
+      ) : null}
       {/* pushes the chat to the bottom of a short page, and leaves air under the last line of a long one */}
       <div aria-hidden className="min-h-6 flex-1 [overflow-anchor:none]" />
       <section
@@ -831,7 +864,7 @@ export function DocumentChat({
             </Button>
           </div>
         ) : null}
-        {failure ? (
+        {failure && !(anchor && failure.what === "comment") ? (
           <p role="alert" className="mb-1.5 text-[13.5px] leading-snug [overflow-wrap:anywhere]">
             {failure.reason}
           </p>
@@ -849,18 +882,10 @@ export function DocumentChat({
           }
         />
         {/* The message may address the whole document while the comment still belongs to one phrase. */}
-        {!fragment && draft.quote && draft.place ? (
-          <div className="mb-1 flex items-center gap-2">
-            {draft.comment === undefined ? (
-              <Button variant="outline" size="sm" onClick={() => openComment(draft)}>
-                <MessageSquare aria-hidden />
-                Comentar
-              </Button>
-            ) : null}
-            <blockquote className="line-clamp-2 text-sm text-muted-foreground wrap-anywhere">
-              «{draft.quote}»
-            </blockquote>
-          </div>
+        {!anchor && !fragment && draft.quote && draft.place && draft.comment !== undefined ? (
+          <blockquote className="mb-1 line-clamp-2 text-sm text-muted-foreground wrap-anywhere">
+            «{draft.quote}»
+          </blockquote>
         ) : null}
         {fragment && draft.place && meaning ? (
           <MeaningForm
@@ -869,19 +894,7 @@ export function DocumentChat({
             onCancel={() => setMeaning(false)}
           />
         ) : draft.quote && draft.place && draft.comment !== undefined ? (
-          <CommentForm
-            id={commentBoxId}
-            label={draft.observation ? `Tu respuesta a «${draft.observation.reason}»` : "¿Qué cambiarías?"}
-            value={draft.comment}
-            onChange={(text) => change((current) => ({ ...current, comment: text }))}
-            save={draft.observation ? "Guardar respuesta" : "Guardar comentario"}
-            saving={pending === "comment"}
-            onSave={(text) => void comment(text)}
-            onCancel={() => {
-              commentAttempt.current = null;
-              change((current) => ({ ...current, comment: undefined, observation: undefined }));
-            }}
-          />
+          !anchor && commentForm
         ) : fragment && draft.place && !draft.instructions ? (
           <SelectionActions
             kind={kind}
@@ -892,7 +905,6 @@ export function DocumentChat({
               changeMode("talk");
               focusBox();
             }}
-            onComment={() => openComment(draft)}
             onProtect={(mode) => (mode === "words" ? void protect(mode) : setMeaning(true))}
           />
         ) : null}

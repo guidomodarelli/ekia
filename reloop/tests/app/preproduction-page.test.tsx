@@ -1514,7 +1514,7 @@ describe("Guiones", () => {
     await unfold("Otro gancho");
     expect(screen.getByRole("button", { name: "No me gusta el gancho 2" }), `${reviewFailure}`).toBeTruthy();
     await unfold("Otro cierre");
-    expect(screen.getByRole("button", { name: "Comentar el cierre 2" }), `${reviewFailure}`).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Me gusta el cierre 2" }), `${reviewFailure}`).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Listo para grabar" }));
     expect(await screen.findByRole("button", { name: "Leer mientras grabo" }), `${reviewFailure}`).toBeTruthy();
     expect(bodiesOf(reloop, "POST", path).at(-1), `${reviewFailure}`).toStrictEqual({
@@ -1577,14 +1577,32 @@ describe("Guiones", () => {
     expect(pressed("No me gusta la línea 2"), `${reviewFailure}`).toBe("true");
   });
 
-  it("comenta una frase entera desde su botón, sin perder lo escrito si falla ni si el guion se actualiza", async () => {
+  it("comenta una frase entera seleccionada, sin perder lo escrito si falla ni si el guion se actualiza", async ({
+    onTestFinished,
+  }) => {
     const path = `/api/preproduction/scripts/${OPEN_ID}`;
     const comments = `/api/history/scripts/${OPEN_ID}/comments`;
     const draft = { ...SCRIPT, estado: "en revisión" };
     routes[`GET ${path}`] = { status: 200, body: draft };
     routes[`POST ${comments}`] = { status: 503, body: { error: "Reloop se está reiniciando." } };
     mountAt(`/preproduction#/g/${OPEN_ID}`, reloop.baseUrl);
-    fireEvent.click(await screen.findByRole("button", { name: "Comentar la línea 1" }));
+    const line = await screen.findByRole("textbox", { name: "Línea 1" });
+    // jsdom has no layout. The real-browser suite measures the popover against the selection.
+    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280);
+    vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(900);
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    Object.defineProperty(Range.prototype, "getBoundingClientRect", {
+      configurable: true,
+      value: () => new DOMRect(50, 120, 200, 20),
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+    });
+    window.getSelection()!.selectAllChildren(line);
+    fireEvent(document, new Event("selectionchange"));
+    fireEvent.click(await screen.findByRole("button", { name: "Comentar" }));
     expect(document.activeElement, `${reviewFailure}`).toBe(commentBox());
     fireEvent.change(commentBox(), { target: { value: "Mostrá el resultado." } });
 

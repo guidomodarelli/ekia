@@ -101,7 +101,6 @@ describe.each(Object.entries(BROWSERS))("Los pedidos sobre un fragmento en %s", 
         "Acortar",
         "Alternativas",
         "Preguntar",
-        "Comentar",
         "Más",
       ]);
       await ask(page, "Acortar").click();

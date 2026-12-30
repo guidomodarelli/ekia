@@ -1,20 +1,16 @@
 /**
- * What the owner says about each phrase in Guiones: a vote, or a comment, which they write in the chat like any other
- * about the document. Votes never include the script text.
+ * Votes for individual phrases. Comments belong to the selected words.
  * @module phrase-review
  */
 import { useRef, useState } from "react";
-import { MessageSquare, RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react";
+import { RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react";
 import { cn } from "cn";
 import type { PhraseFeedback, PhraseReviewEdit } from "../../../comun/script-review.ts";
 import { Button, IconButton } from "../../../ui/button.tsx";
-import { askToComment } from "../../document-chat/selection-place.ts";
 import { plainTextOf } from "./script-text.ts";
 
 export interface ReviewTools {
   values: Record<string, PhraseFeedback> | undefined;
-  /** How many open comments each phrase has. */
-  comments: ReadonlyMap<string, number>;
   disabled: boolean;
   /** Resolves once the editor has reconciled the version and its feedback. */
   save: (change: PhraseReviewEdit) => Promise<boolean>;
@@ -53,7 +49,7 @@ function ReviewRow({
   const lastVote = useRef<HTMLButtonElement>(null);
   const locked = tools.disabled || !!pending;
   const vote = pending ? pending.vote : saved;
-  const comments = tools.comments.get(id) ?? 0;
+
   async function submit(change: PhraseReviewEdit) {
     if (locked) return;
     setPending(change);
@@ -73,7 +69,6 @@ function ReviewRow({
         "mt-1 min-w-0",
         failed ? "col-span-full" : "@min-[34rem]/script:mt-0 @min-[34rem]/script:ml-2",
         !vote &&
-          !comments &&
           !pending &&
           !failed &&
           "[@media(hover:hover)_and_(pointer:fine)]:group-[:not(:hover):not(:focus-within)]/phrase:opacity-0",
@@ -97,19 +92,6 @@ function ReviewRow({
           aria-pressed={vote === "down"}
           aria-disabled={locked}
           onClick={(event) => choose("down", event.currentTarget)}
-        />
-        <IconButton
-          size="icon-sm"
-          label={`Comentar ${name}`}
-          icon={<MessageSquare fill={comments ? "currentColor" : "none"} />}
-          className={cn("max-sm:size-10", comments && "text-primary")}
-          {...(comments
-            ? {
-                "aria-description":
-                  comments === 1 ? "Tiene un comentario abierto" : `Tiene ${comments} comentarios abiertos`,
-              }
-            : {})}
-          onClick={() => askToComment(id)}
         />
       </div>
       {failed ? (

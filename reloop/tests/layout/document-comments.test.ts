@@ -30,6 +30,8 @@ const LINES = [
   "Guardá la nueva.",
 ];
 const chatOf = (page: Page) => page.getByRole("region", { name: "Chat con Faro" });
+const bubble = (page: Page) =>
+  page.getByRole("dialog", { name: "Selección de texto" }).getByRole("button", { name: "Comentar", exact: true });
 const listButton = (page: Page) => chatOf(page).getByRole("button", { name: /Comentarios/ });
 const openList = (page: Page) => page.getByRole("list", { name: "Comentarios abiertos" });
 const box = (page: Page) => page.getByRole("textbox", { name: "¿Qué cambiarías?" });
@@ -63,7 +65,9 @@ async function openScript(page: Page, id: string, extra: object = {}): Promise<v
 /** Comments a whole line with the keyboard. */
 async function commentLine(page: Page, line: number, text: string): Promise<void> {
   await select(page.getByRole("textbox", { name: `Línea ${line}`, exact: true }));
-  await chatOf(page).getByRole("button", { name: "Comentar", exact: true }).focus();
+  await bubble(page).waitFor();
+  await page.keyboard.press("Tab");
+  await expect.poll(() => isFocused(bubble(page)), { message: issue }).toBe(true);
   await page.keyboard.press("Enter");
   await expect.poll(() => isFocused(box(page)), { message: issue }).toBe(true);
   await page.keyboard.type(text);
@@ -110,13 +114,30 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
         ).toBe(words);
       };
       await dragText("Línea 1", "las dos");
-      const comment = chatOf(page).getByRole("button", { name: "Comentar", exact: true });
+      const comment = bubble(page);
       const missing =
         "ERROR: falta Comentar en la primera selección. POR QUÉ: Revisar debe permitir anotar un fragmento sin cambiar la lectura completa. CÓMO: revisá DocumentChat en document-chat.tsx.";
       await expect.poll(() => comment.isVisible(), { message: missing }).toBe(true);
+      await comment.hover();
+      const marked = await page.evaluate(() => {
+        const { bottom, left, right } = getSelection()!.getRangeAt(0).getBoundingClientRect();
+        return { bottom, left, right };
+      });
+      const bounds = (await comment.boundingBox())!;
+      expect(bounds.y - marked.bottom, `${missing}`).toBeGreaterThanOrEqual(0);
+      expect(bounds.y - marked.bottom, `${missing}`).toBeLessThan(16);
+      expect(Math.abs(bounds.x + bounds.width / 2 - (marked.left + marked.right) / 2), `${missing}`).toBeLessThan(2);
+      expect(await page.getByRole("button", { name: /^Comentar (el|la) / }).count(), `${missing}`).toBe(0);
+      expect(await chatOf(page).getByRole("button", { name: "Comentar", exact: true }).count(), `${missing}`).toBe(0);
+      await shoot(page, "bubble");
       await comment.click();
       await expect.poll(() => isFocused(box(page)), { message: missing }).toBe(true);
-      expect(await chatOf(page).innerText(), `${missing}`).toContain("«las dos»");
+      expect(await page.getByRole("dialog", { name: "Selección de texto" }).innerText(), `${missing}`).toContain(
+        "«las dos»",
+      );
+      expect(await chatOf(page).getByRole("textbox", { name: "¿Qué cambiarías?" }).count(), `${missing}`).toBe(0);
+      await shoot(page, "inline");
+      await box(page).press("Escape");
       await dragText("Gancho", "es la última");
       await dragText("Gancho 2", "forma de");
       await dragText("Cierre", "el archivo");
@@ -136,6 +157,59 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
     if (SHOT) await page.screenshot({ path: `${SHOT}/comments-${shot}-${name}.png` });
   };
 
+  it("mantiene el comentario al seleccionar una frase completa de dos líneas y libera Tab al salir de pantalla", async () => {
+    const browser = await engine.launch();
+    const failure =
+      "ERROR: el globo desaparece o captura el teclado fuera de pantalla. POR QUÉ: se pierde el acceso al comentario o al guion. CÓMO: probá el arrastre y Tab en selection-comment.tsx.";
+    try {
+      const page = await browser.newPage({ viewport: { width: 320, height: 720 } });
+      const texto = "Compará la hora y el nombre de cada archivo.";
+      await openScript(page, `20261230-2${tag}2338`, {
+        estado: "en revisión",
+        partes: Array.from({ length: 20 }, () => ({ texto })),
+      });
+      const line = page.getByRole("textbox", { name: "Línea 1", exact: true });
+      const points = await line.evaluate(async (el) => {
+        await document.fonts.ready;
+        el.scrollIntoView({ block: "center" });
+        window.scrollBy(0, el.getBoundingClientRect().top - 150);
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const rects = Array.from(range.getClientRects());
+        const first = rects[0]!,
+          last = rects.at(-1)!;
+        return {
+          start: first.left + 1,
+          top: first.top + first.height / 2,
+          end: last.right + 2,
+          bottom: last.top + last.height / 2,
+        };
+      });
+      expect(points.bottom, `${failure}`).toBeGreaterThan(points.top);
+      await page.mouse.move(points.start, points.top);
+      await page.mouse.down();
+      await page.mouse.move(points.end, points.bottom, { steps: 16 });
+      await page.mouse.up();
+      await bubble(page).hover();
+      expect(await page.evaluate(() => String(getSelection()).trim()), `${failure}`).toBe(texto);
+      await shoot(page, "full-narrow");
+      await page.evaluate(() => window.scrollBy({ top: 510, behavior: "instant" }));
+      await expect.poll(() => bubble(page).isVisible(), { message: failure }).toBe(false);
+      await page.keyboard.press("Tab");
+      await expect
+        .poll(() => isFocused(page.getByRole("button", { name: "Me gusta la línea 1", exact: true })), {
+          message: failure,
+        })
+        .toBe(true);
+      await page.keyboard.press("Escape");
+      const dislike = page.getByRole("button", { name: "No me gusta la línea 1", exact: true });
+      await dislike.scrollIntoViewIfNeeded();
+      await dislike.click();
+      await expect.poll(() => dislike.getAttribute("aria-pressed"), { message: failure }).toBe("true");
+    } finally {
+      await browser.close();
+    }
+  }, 30000);
   it("comenta el gancho y las líneas en Revisar aunque se minimice la respuesta o se cambie de conversación", async () => {
     const browser = await engine.launch();
     const missingForm =
@@ -158,11 +232,17 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
       await button("Modo: Automático").click();
       await page.getByRole("menuitemradio", { name: /^Revisar/ }).click();
       await button("Minimizar la última respuesta").click();
-      await page.getByRole("button", { name: "Comentar el gancho", exact: true }).click();
+      await page
+        .getByRole("textbox", { name: "Gancho", exact: true })
+        .click({ clickCount: 3, position: { x: 20, y: 10 } });
+      await shoot(page, "whole");
+      await bubble(page).click();
       const checkComment = async (quote: string) => {
         await expect.poll(() => box(page).count(), { message: missingForm }).toBe(1);
         await expect.poll(() => isFocused(box(page)), { message: missingForm }).toBe(true);
-        expect(await chat.innerText(), `${missingForm}`).toContain(quote);
+        expect(await page.getByRole("dialog", { name: "Selección de texto" }).innerText(), `${missingForm}`).toContain(
+          quote,
+        );
         expect(await page.evaluate(() => String(getSelection())), `${missingForm}`).toBe("");
         expect(
           await box(page).evaluate(
@@ -177,7 +257,8 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
       await button("Nueva conversación").press("Enter");
       await button("Volver a la conversación anterior").waitFor();
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.getByRole("button", { name: "Comentar la línea 1", exact: true }).press("Enter");
+      await select(page.getByRole("textbox", { name: "Línea 1", exact: true }));
+      await bubble(page).press("Enter");
       await checkComment(LINES[0]!);
       await page.keyboard.type("Mostrá las dos");
       await button("Volver a la conversación anterior").press("Enter");
@@ -282,16 +363,23 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
       const page = await browser.newPage({ viewport: { width: 320, height: 640 } });
       const id = `20261229-5${tag}0100`;
       await openScript(page, id, { estado: "en revisión" });
-      await page.getByRole("button", { name: "Comentar la línea 2", exact: true }).click();
+      await select(page.getByRole("textbox", { name: "Línea 2", exact: true }));
+      await shoot(page, "small-selection");
+      await bubble(page).click();
       await expect.poll(() => isFocused(box(page)), { message: issue }).toBe(true);
       await box(page).fill("Falta el tamaño");
       await shoot(page, "form");
-      await page.getByRole("button", { name: "Comentar la línea 4", exact: true }).click();
-      expect(await chatOf(page).innerText(), `${issue}`).toContain(LINES[1]);
+      await select(page.getByRole("textbox", { name: "Línea 4", exact: true }));
+      expect(await bubble(page).count(), `${issue}`).toBe(0);
+      expect(await page.getByRole("dialog", { name: "Selección de texto" }).innerText(), `${issue}`).toContain(
+        LINES[1],
+      );
       expect(await box(page).inputValue(), `${issue}`).toBe("Falta el tamaño");
-      await page.keyboard.press("Escape");
+      await box(page).press("Escape");
       await box(page).waitFor({ state: "detached" });
-      await chatOf(page).getByRole("button", { name: "Comentar", exact: true }).click();
+      await select(page.getByRole("textbox", { name: "Línea 2", exact: true }));
+      await shoot(page, "small-selection");
+      await bubble(page).click();
       await box(page).fill("Falta el tamaño");
       await page.getByRole("button", { name: "Guardar comentario" }).click();
       await listButton(page).click();

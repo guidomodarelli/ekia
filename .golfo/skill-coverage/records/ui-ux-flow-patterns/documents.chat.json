@@ -6,10 +6,10 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/cierre-paralelo-seleccion",
-      "commit": "65d03d3a62d711f558644b4f3bafd81498eb0cc4",
+      "branch": "feature/cierre-paralelo-globo",
+      "commit": "b363c8a4934e97b3ef009477f63773dd45d02ef3",
       "files": {
-        "reloop/web/src/app/document-chat/document-chat.tsx": "edfe7706ad7a45b5",
+        "reloop/web/src/app/document-chat/document-chat.tsx": "65650df0ff4a080c",
         "reloop/web/src/app/routes/preproduction/script-chat.tsx": "77fed50e0adff726",
         "reloop/web/src/server/routes/script-chat.ts": "3342685179bd85ca",
         "reloop/web/src/server/storage/document-chat.ts": "d861296311d35e11",
@@ -40,15 +40,16 @@
         "reloop/web/src/app/document-chat/document-preferences.tsx": "872847eac6bed16e",
         "reloop/web/src/app/document-chat/instruction-list.tsx": "f0358768109a158e",
         "reloop/web/src/app/document-chat/protected-texts.tsx": "b1fe163c621b44cb",
-        "reloop/web/src/app/document-chat/selection-actions.tsx": "57fd3f71aa49c0cd",
-        "reloop/web/src/app/document-chat/selection-place.ts": "2a8565d78cea3daf",
+        "reloop/web/src/app/document-chat/selection-actions.tsx": "baae3a5b3581ecad",
+        "reloop/web/src/app/document-chat/selection-place.ts": "1dee1fb5da973c99",
+        "reloop/web/src/app/document-chat/selection-comment.tsx": "14bee60f23146617",
         "reloop/web/src/app/document-chat/use-chat-dock.ts": "f62b090139594cfb",
         "reloop/web/src/app/shortcuts/use-shortcuts.ts": "745321090dd43ac1",
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/document-chat.ts": "3bfb9e4b4af78c0c",
         "reloop/web/src/app/history/creative-paths.tsx": "0e0decd9b69cbcae",
         "reloop/web/src/app/history/history-queries.ts": "e9d0dbc839bea18d",
-        "reloop/web/src/app/routes/preproduction/script-editor.tsx": "368760c600f565fa",
+        "reloop/web/src/app/routes/preproduction/script-editor.tsx": "90619fb17fd505e4",
         "reloop/web/src/server/routes/chat-thread.ts": "1419ca2423f3e52b",
         "reloop/web/src/comun/document-selection.ts": "aaeedca1e0924937",
         "reloop/web/src/server/env.ts": "ed7cfd6fdb0955a6",
@@ -97,7 +98,7 @@
         "reloop/web/src/app/routes/preproduction/script-agent.ts": "940257e006077890",
         "reloop/web/src/app/routes/preproduction/option-order.tsx": "c225c59d2883e788",
         "reloop/web/src/app/routes/preproduction/script-overview.tsx": "e6f797a3d74b7a81",
-        "reloop/web/src/app/routes/preproduction/phrase-review.tsx": "ace603de8c0c13cc",
+        "reloop/web/src/app/routes/preproduction/phrase-review.tsx": "efc94f4233924131",
         "reloop/web/src/app/components/delivery-notes.tsx": "58c05bf0e628ce9f",
         "reloop/web/src/app/components/project-dialogs.tsx": "7259c537fdb8257b",
         "reloop/web/src/app/lib/share.ts": "5bbe1b67e101521e",
@@ -106,7 +107,7 @@
         "reloop/web/src/app/routes/preproduction/camera/camera-viewer.tsx": "2a512efd0d418b75",
         "reloop/web/src/app/routes/preproduction/preproduction-icons.tsx": "80f1adb4f35453cb",
         "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx": "2f9b13ccb645a57e",
-        "reloop/web/src/app/routes/preproduction/compare-openings.tsx": "cbc1948d7c05ad0b",
+        "reloop/web/src/app/routes/preproduction/compare-openings.tsx": "65cfefc5cea0e151",
         "reloop/web/src/app/routes/production/related-pieces.tsx": "04fac1b4a35a9ec6",
         "reloop/web/src/app/routes/preproduction/script-actions.tsx": "c8f9c09819e1d3d4",
         "reloop/web/src/app/routes/preproduction/copyable-text.tsx": "5b2b348f02374c24",
@@ -198,6 +199,7 @@
         "reloop/web/src/app/routes/preproduction/reading/reading-audio.ts": "4a74815dcfd577f3",
         "reloop/web/src/app/routes/preproduction/reading/reading-engine.ts": "7821f45168a64bba",
         "reloop/web/src/app/routes/preproduction/reading/reading-match.ts": "636a73cc8334c84a",
+        "reloop/web/src/app/routes/preproduction/opening-audio.tsx": "9c727b37b6556dcc",
         "reloop/web/src/app/routes/preproduction/opening-notes.tsx": "ba875ca3a7872845",
         "reloop/web/src/comun/production/catalog.ts": "f46903422be804db",
         "reloop/web/src/app/routes/production/data.ts": "9c694b66d04527ba",
@@ -330,9 +332,9 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:7a77448752252ffd2c7831a09780955fed9e0b8d40178f0a71425196cd26ead6",
+      "fingerprint": "sha256:71e5953909603dde79cf7db6d4561b879f95497e0997f5c6ac21eaf703cf04e1",
       "inputs": {
-        "reloop/web/src/app/document-chat/document-chat.tsx#*": "edfe7706ad7a45b5",
+        "reloop/web/src/app/document-chat/document-chat.tsx#*": "65650df0ff4a080c",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:react-dom": "0714ecd270252a3b",
         "pkg:lucide-react": "c9f8c585b62b74c0",
@@ -371,15 +373,16 @@
         "pkg:@tanstack/react-router": "b8ee84cdd2d2b398",
         "reloop/web/src/app/document-chat/instruction-list.tsx#*": "f0358768109a158e",
         "reloop/web/src/app/document-chat/protected-texts.tsx#*": "b1fe163c621b44cb",
-        "reloop/web/src/app/document-chat/selection-actions.tsx#*": "57fd3f71aa49c0cd",
-        "reloop/web/src/app/document-chat/selection-place.ts#*": "2a8565d78cea3daf",
+        "reloop/web/src/app/document-chat/selection-actions.tsx#*": "baae3a5b3581ecad",
+        "reloop/web/src/app/document-chat/selection-place.ts#*": "1dee1fb5da973c99",
+        "reloop/web/src/app/document-chat/selection-comment.tsx#*": "14bee60f23146617",
         "reloop/web/src/app/document-chat/use-chat-dock.ts#*": "f62b090139594cfb",
         "reloop/web/src/app/shortcuts/use-shortcuts.ts#*": "745321090dd43ac1",
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
         "reloop/web/src/app/api/queries/document-chat.ts#*": "3bfb9e4b4af78c0c",
         "reloop/web/src/app/history/creative-paths.tsx#*": "0e0decd9b69cbcae",
         "reloop/web/src/app/history/history-queries.ts#*": "e9d0dbc839bea18d",
-        "reloop/web/src/app/routes/preproduction/script-editor.tsx#*": "368760c600f565fa",
+        "reloop/web/src/app/routes/preproduction/script-editor.tsx#*": "90619fb17fd505e4",
         "reloop/web/src/server/routes/chat-thread.ts#*": "1419ca2423f3e52b",
         "reloop/web/src/comun/document-selection.ts#*": "aaeedca1e0924937",
         "reloop/web/src/server/env.ts#*": "ed7cfd6fdb0955a6",
@@ -431,7 +434,7 @@
         "reloop/web/src/app/routes/preproduction/script-agent.ts#*": "940257e006077890",
         "reloop/web/src/app/routes/preproduction/option-order.tsx#*": "c225c59d2883e788",
         "reloop/web/src/app/routes/preproduction/script-overview.tsx#*": "e6f797a3d74b7a81",
-        "reloop/web/src/app/routes/preproduction/phrase-review.tsx#*": "ace603de8c0c13cc",
+        "reloop/web/src/app/routes/preproduction/phrase-review.tsx#*": "efc94f4233924131",
         "reloop/web/src/app/components/delivery-notes.tsx#*": "58c05bf0e628ce9f",
         "reloop/web/src/app/components/project-dialogs.tsx#*": "7259c537fdb8257b",
         "reloop/web/src/app/lib/share.ts#*": "5bbe1b67e101521e",
@@ -440,7 +443,7 @@
         "reloop/web/src/app/routes/preproduction/camera/camera-viewer.tsx#*": "2a512efd0d418b75",
         "reloop/web/src/app/routes/preproduction/preproduction-icons.tsx#*": "80f1adb4f35453cb",
         "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx#*": "2f9b13ccb645a57e",
-        "reloop/web/src/app/routes/preproduction/compare-openings.tsx#*": "cbc1948d7c05ad0b",
+        "reloop/web/src/app/routes/preproduction/compare-openings.tsx#*": "65cfefc5cea0e151",
         "reloop/web/src/app/routes/production/related-pieces.tsx#*": "04fac1b4a35a9ec6",
         "reloop/web/src/app/routes/preproduction/script-actions.tsx#*": "c8f9c09819e1d3d4",
         "reloop/web/src/app/routes/preproduction/copyable-text.tsx#*": "5b2b348f02374c24",
@@ -535,6 +538,7 @@
         "reloop/web/src/app/routes/preproduction/reading/reading-audio.ts#*": "4a74815dcfd577f3",
         "reloop/web/src/app/routes/preproduction/reading/reading-engine.ts#*": "7821f45168a64bba",
         "reloop/web/src/app/routes/preproduction/reading/reading-match.ts#*": "636a73cc8334c84a",
+        "reloop/web/src/app/routes/preproduction/opening-audio.tsx#*": "9c727b37b6556dcc",
         "reloop/web/src/app/routes/preproduction/opening-notes.tsx#*": "ba875ca3a7872845",
         "reloop/web/src/comun/production/catalog.ts#*": "f46903422be804db",
         "reloop/web/src/app/routes/production/data.ts#*": "9c694b66d04527ba",
@@ -671,34 +675,36 @@
       },
       "uncommittedFiles": [
         "reloop/web/src/app/document-chat/document-chat.tsx",
-        "reloop/web/src/app/document-chat/document-comments.tsx",
-        "reloop/web/src/app/lib/reorder.js",
-        "reloop/web/src/app/routes/preproduction/option-order.tsx"
+        "reloop/web/src/app/document-chat/selection-actions.tsx",
+        "reloop/web/src/app/document-chat/selection-comment.tsx",
+        "reloop/web/src/app/document-chat/selection-place.ts",
+        "reloop/web/src/app/routes/preproduction/phrase-review.tsx",
+        "reloop/web/src/app/routes/preproduction/script-editor.tsx"
       ]
     },
     "evidence": [
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-30T04:02:21.724Z",
+        "recordedAt": "2026-12-30T12:41:05.328Z",
         "source": "attested",
-        "summary": "Selección y comentario desde el primer gesto, con el alcance de Revisar intacto. Foco explícito al comentar."
+        "summary": "Comentar abre el editor en el globo anclado al texto. El teclado permite llegar al globo. Se mantienen los votos, el comentario y el borrador."
       },
       {
-        "command": "cd reloop && bun run test tests/layout/document-comments.test.ts -t \"primer arrastre\"",
-        "durationMs": 18650,
+        "command": "cd reloop && bun run test tests/layout/document-comments.test.ts -t \"primer arrastre|libera Tab\"",
+        "durationMs": 16192,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "253355d96b18f3fc67e3f7c6f544d4cb83ea3cb2f5cd1bdf7d87636da70c5385",
-        "recordedAt": "2026-12-30T04:02:40.522Z",
+        "outputSha256": "ccd52ea203ad7fe2dccb7f21d482cece1abe4b5501ed9f3a221ef0978d8568e2",
+        "recordedAt": "2026-12-30T12:41:21.718Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-30T04:02:40.616Z",
+        "recordedAt": "2026-12-30T12:41:21.839Z",
         "source": "attested",
         "summary": "Selección con mouse a 1280 px y menú con teclado a 375 px.",
         "tool": "Playwright con Chromium y WebKit"
@@ -707,18 +713,29 @@
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-30T04:02:40.846Z",
+    "recordedAt": "2026-12-30T12:41:22.094Z",
     "result": "verified",
-    "runId": "20261230T040221Z-39e7c6",
+    "runId": "20261230T124105Z-8ec4c6",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "previous run was partial"
+        "2 relevant change(s) since the verified run"
       ],
-      "relevantChangesAtBegin": [],
+      "relevantChangesAtBegin": [
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
+          "reason": "visible or interactive code changed"
+        },
+        {
+          "change": "modified",
+          "key": "reloop/web/src/app/document-chat/selection-comment.tsx#*",
+          "reason": "visible or interactive code changed"
+        }
+      ],
       "suggestedScope": [
-        "pending from the previous run: test evidence failed: exit code 1",
-        "pending from the previous run: missing passing evidence of kind test"
+        "reloop/web/src/app/document-chat/document-chat.tsx (whole file) — behavior of this code in every state of the unit that uses it",
+        "reloop/web/src/app/document-chat/selection-comment.tsx (whole file) — behavior of this code in every state of the unit that uses it"
       ]
     },
     "skill": {
@@ -735,7 +752,7 @@
       "name": "ui-ux-flow-patterns",
       "version": "1.7.1"
     },
-    "summary": "Selección y comentario desde el primer gesto, con el alcance de Revisar intacto. Foco explícito al comentar.",
-    "report": "runs/20261230T040221Z-39e7c6.json"
+    "summary": "Comentar abre el editor en el globo anclado al texto. El teclado permite llegar al globo. Se mantienen los votos, el comentario y el borrador.",
+    "report": "runs/20261230T124105Z-8ec4c6.json"
   }
 }
