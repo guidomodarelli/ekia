@@ -6,8 +6,8 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/cierre-paralelo-globo",
-      "commit": "b363c8a4934e97b3ef009477f63773dd45d02ef3",
+      "branch": "feature/cierre-paralelo-doble-click",
+      "commit": "c45c231883c78e813f647d0b7d65a6f904df1e87",
       "files": {
         "reloop/web/src/app/document-chat/document-chat.tsx": "65650df0ff4a080c",
         "reloop/web/src/app/routes/preproduction/script-chat.tsx": "77fed50e0adff726",
@@ -42,7 +42,7 @@
         "reloop/web/src/app/document-chat/protected-texts.tsx": "b1fe163c621b44cb",
         "reloop/web/src/app/document-chat/selection-actions.tsx": "baae3a5b3581ecad",
         "reloop/web/src/app/document-chat/selection-place.ts": "1dee1fb5da973c99",
-        "reloop/web/src/app/document-chat/selection-comment.tsx": "14bee60f23146617",
+        "reloop/web/src/app/document-chat/selection-comment.tsx": "ebb4783140a7669c",
         "reloop/web/src/app/document-chat/use-chat-dock.ts": "f62b090139594cfb",
         "reloop/web/src/app/shortcuts/use-shortcuts.ts": "745321090dd43ac1",
         "reloop/web/src/app/api/api-context.tsx": "79e69e3aca9040b3",
@@ -332,7 +332,7 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:71e5953909603dde79cf7db6d4561b879f95497e0997f5c6ac21eaf703cf04e1",
+      "fingerprint": "sha256:c6e9115fc0183ed4979babd66442d4109cd42604eb9f5a2457625e82c4eb7b4f",
       "inputs": {
         "reloop/web/src/app/document-chat/document-chat.tsx#*": "65650df0ff4a080c",
         "pkg:react": "8564c18c9e62c01d",
@@ -375,7 +375,7 @@
         "reloop/web/src/app/document-chat/protected-texts.tsx#*": "b1fe163c621b44cb",
         "reloop/web/src/app/document-chat/selection-actions.tsx#*": "baae3a5b3581ecad",
         "reloop/web/src/app/document-chat/selection-place.ts#*": "1dee1fb5da973c99",
-        "reloop/web/src/app/document-chat/selection-comment.tsx#*": "14bee60f23146617",
+        "reloop/web/src/app/document-chat/selection-comment.tsx#*": "ebb4783140a7669c",
         "reloop/web/src/app/document-chat/use-chat-dock.ts#*": "f62b090139594cfb",
         "reloop/web/src/app/shortcuts/use-shortcuts.ts#*": "745321090dd43ac1",
         "reloop/web/src/app/api/api-context.tsx#*": "79e69e3aca9040b3",
@@ -674,59 +674,49 @@
         "reloop/web/src/comun/pause-review.ts#*": "08830477c28301de"
       },
       "uncommittedFiles": [
-        "reloop/web/src/app/document-chat/document-chat.tsx",
-        "reloop/web/src/app/document-chat/selection-actions.tsx",
-        "reloop/web/src/app/document-chat/selection-comment.tsx",
-        "reloop/web/src/app/document-chat/selection-place.ts",
-        "reloop/web/src/app/routes/preproduction/phrase-review.tsx",
-        "reloop/web/src/app/routes/preproduction/script-editor.tsx"
+        "reloop/web/src/app/document-chat/selection-comment.tsx"
       ]
     },
     "evidence": [
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-30T12:41:22.411Z",
+        "recordedAt": "2026-12-30T13:36:15.880Z",
         "source": "attested",
-        "summary": "Comentar abre el editor en el globo anclado al texto. El teclado permite llegar al globo. Se mantienen los votos, el comentario y el borrador."
+        "summary": "Se conserva la acción al ampliar la selección del mismo campo. Un clic afuera cierra el globo."
       },
       {
-        "command": "cd reloop && bun run test tests/layout/document-comments.test.ts -t \"primer arrastre|libera Tab\"",
-        "durationMs": 13717,
+        "command": "cd reloop && bun run test tests/layout/document-comments.test.ts -t \"comenta el gancho\"",
+        "durationMs": 10561,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "e5404da05c298978f4a8880a49dbe6b8acffdfab56325dcac1aa353171451e3a",
-        "recordedAt": "2026-12-30T12:41:36.240Z",
+        "outputSha256": "b74cb8170a379df881e8b9684f1fc8d354a9012b456549393f76373ea3e1ab1d",
+        "recordedAt": "2026-12-30T13:36:26.578Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-30T12:41:36.357Z",
+        "recordedAt": "2026-12-30T13:36:26.664Z",
         "source": "attested",
-        "summary": "Selección con mouse a 1280 px y menú con teclado a 375 px.",
+        "summary": "Doble clic sobre el gancho, ampliación a toda la frase y comentario a 1366 y 390 px.",
         "tool": "Playwright con Chromium y WebKit"
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-30T12:41:36.617Z",
+    "recordedAt": "2026-12-30T13:36:26.876Z",
     "result": "verified",
-    "runId": "20261230T124122Z-7105cb",
+    "runId": "20261230T133615Z-64cdce",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "2 relevant change(s) since the verified run"
+        "1 relevant change(s) since the verified run"
       ],
       "relevantChangesAtBegin": [
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
-          "reason": "code modified"
-        },
         {
           "change": "modified",
           "key": "reloop/web/src/app/document-chat/selection-comment.tsx#*",
@@ -734,7 +724,6 @@
         }
       ],
       "suggestedScope": [
-        "reloop/web/src/app/document-chat/document-chat.tsx (whole file)",
         "reloop/web/src/app/document-chat/selection-comment.tsx (whole file)"
       ]
     },
@@ -753,7 +742,7 @@
       "name": "ui-simplification",
       "version": "2.0.0"
     },
-    "summary": "Comentar abre el editor en el globo anclado al texto. El teclado permite llegar al globo. Se mantienen los votos, el comentario y el borrador.",
-    "report": "runs/20261230T124122Z-7105cb.json"
+    "summary": "Se conserva la acción al ampliar la selección del mismo campo. Un clic afuera cierra el globo.",
+    "report": "runs/20261230T133615Z-64cdce.json"
   }
 }

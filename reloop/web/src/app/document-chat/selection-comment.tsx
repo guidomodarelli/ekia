@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { MessageSquare } from "lucide-react";
+import { CHAT_FIELD_ATTRIBUTE } from "./selection-place.ts";
 import { Button } from "../../ui/button.tsx";
 import { Popover, PopoverAnchor, PopoverContent } from "../../ui/popover.tsx";
 
@@ -69,6 +70,15 @@ export function SelectionComment({
         side={side}
         sideOffset={6}
         collisionPadding={{ top: 12, right: 12, bottom: bottom + 8, left: 12 }}
+        onPointerDownOutside={(event) => {
+          // Radix defers dismissal until click, after the browser has expanded the selection.
+          if (editing || !(event.target instanceof Element)) return;
+          const field = event.target.closest(`[${CHAT_FIELD_ATTRIBUTE}]`);
+          const selection = window.getSelection();
+          if (selection && !selection.isCollapsed && field?.contains(selection.anchorNode)) {
+            event.preventDefault();
+          }
+        }}
         onEscapeKeyDown={() => {
           if (document.activeElement === button.current) {
             const node = range.startContainer;
