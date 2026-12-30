@@ -3,8 +3,11 @@ const quotedOrDirection =
   /(«[^»]*»|“[^”]*”|"[^"]*")|\[\s*(?:mir(?:á|a|ar) a (?:la )?cámara|pausa|(?:cámara|edición|nota)\s*:[^[\]]+)\s*\]/gi;
 
 /** Remove explicit directions from dialogue without changing the remaining text. */
-export const withoutSpokenDirections = (text: string): string =>
-  text.replace(quotedOrDirection, (_match, quote: string | undefined) => quote ?? " ");
+export const withoutSpokenDirections = (text: string, preserveOffsets = false): string =>
+  text.replace(
+    quotedOrDirection,
+    (match, quote: string | undefined) => quote ?? (preserveOffsets ? " ".repeat(match.length) : " "),
+  );
 
 const visibleText = (text: string): string =>
   text

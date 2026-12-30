@@ -5,14 +5,14 @@
  *
  * It is a layer over the whole phone screen, dark like a teleprompter.
  */
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Check, Minus, Plus, Rows3 } from "lucide-react";
 import { Button, IconButton } from "../../../../ui/button.tsx";
 import { KEEP_AWAKE_VIDEO } from "./keep-awake-video.ts";
 import { readPreference, savePreference } from "../../../lib/preferences.ts";
 import { PREPRODUCTION_STORAGE_KEYS } from "../preproduction-constants.ts";
 import { plainTextOf, scriptHtml } from "../script-text.ts";
-import { countSpokenWords } from "../../../../comun/spoken-text.ts";
+import { countDialogueWords, withoutSpokenDirections } from "../../../../comun/spoken-text.ts";
 import { notify } from "../../../../ui/toaster.tsx";
 
 /** The slowest and fastest speed, and each − or + step. */
@@ -58,6 +58,10 @@ export function Teleprompter({
 }) {
   const [paused, setPaused] = useState(false);
   const [finished, setFinished] = useState(false);
+  const dialogue = useMemo(() => {
+    const spokenLine = (line: string) => withoutSpokenDirections(scriptHtml(line)).trim();
+    return { hook: spokenLine(text.hook), lines: text.lines.map(spokenLine).filter(Boolean) };
+  }, [text]);
   const speed = useRef(clampSpeed(Number(readPreference(PREPRODUCTION_STORAGE_KEYS.readerSpeed)) || 1));
   const scrollWindow = useRef<HTMLDivElement | null>(null);
   const textBox = useRef<HTMLDivElement | null>(null);
@@ -88,7 +92,7 @@ export function Teleprompter({
     let frame = 0;
     let wakeLock: WakeLockSentinel | null = null;
     let released = false;
-    const wordCount = [text.hook, ...text.lines].reduce((count, line) => count + countSpokenWords(line), 0);
+    const wordCount = [dialogue.hook, ...dialogue.lines].reduce((count, line) => count + countDialogueWords(line), 0);
 
     const advance = (now: number): void => {
       const elapsed = Math.min(MAX_FRAME_SECONDS, (now - lastFrame) / 1000);
@@ -172,7 +176,7 @@ export function Teleprompter({
       windowElement.removeEventListener("scroll", onScroll);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [text]);
+  }, [dialogue, text.wordsPerSecond]);
 
   const changeSpeed = (faster: boolean): void => {
     speed.current = clampSpeed(speed.current * (faster ? SPEED_STEP : 1 / SPEED_STEP));
@@ -215,13 +219,13 @@ export function Teleprompter({
           ref={textBox}
           className="mx-auto max-w-3xl px-6 pt-[26svh] pb-[70svh] text-[31px] leading-[1.36] font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] [&_em]:text-foreground [&_em]:not-italic [&_em]:underline [&_em]:decoration-warning/60 [&_em]:underline-offset-[5px] [&_p]:mb-[22px]"
         >
-          {text.hook ? (
+          {dialogue.hook ? (
             <p className="text-warning [&_em]:text-warning">
-              <span dangerouslySetInnerHTML={{ __html: scriptHtml(text.hook) }} />
+              <span dangerouslySetInnerHTML={{ __html: dialogue.hook }} />
             </p>
           ) : null}
-          {text.lines.map((line, index) => (
-            <p key={`line-${index}`} dangerouslySetInnerHTML={{ __html: scriptHtml(line) }} />
+          {dialogue.lines.map((line, index) => (
+            <p key={`line-${index}`} dangerouslySetInnerHTML={{ __html: line }} />
           ))}
         </div>
       </div>

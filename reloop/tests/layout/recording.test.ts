@@ -38,6 +38,31 @@ afterAll(async () => {
   await app?.stop();
 });
 
+it("muestra en el teleprónter las comparaciones y omite las indicaciones de cámara", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const id = "20261230-115025";
+  try {
+    const saved = await page.request.put(`${app.url}/api/preproduction/scripts/${id}`, {
+      headers: { "x-reloop-author": "claude" },
+      data: {
+        titulo: "Comparar números",
+        ganchos: [{ dice: "[mirá a cámara] Si a < 3 y b > 2 funciona." }],
+        partes: [{ texto: "[pausa] Probá otra vez." }],
+      },
+    });
+    expect(saved.status()).toBe(200);
+    await page.goto(`${app.url}/preproduction#/g/${id}`);
+    await page.getByRole("button", { name: "Listo para grabar" }).click();
+    await page.getByRole("button", { name: "Leer mientras grabo" }).click();
+    const reader = page.getByRole("dialog", { name: "Leer mientras grabo" });
+    await reader.getByText("Si a < 3 y b > 2 funciona.", { exact: true }).waitFor();
+    await reader.getByText("Probá otra vez.", { exact: true }).waitFor();
+    expect(await reader.innerText()).not.toMatch(/\[mirá a cámara\]|\[pausa\]/);
+  } finally {
+    await page.close();
+  }
+}, 30000);
+
 function fixtures() {
   return {
     ...screenRoutes("scripts"),

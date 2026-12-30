@@ -29,12 +29,17 @@ class OpeningTimesError(ValueError):
 
 def dialogue_words(plain):
     """Words in visible dialogue. The caller has already resolved HTML and entities."""
-    return [word for word in one_line(without_directions(plain)).split(" ") if any(char.isalnum() for char in word)]
+    return words_in_dialogue(without_directions(plain))
 
 
-def without_directions(plain):
+def words_in_dialogue(plain):
+    """Count words in text whose directions were already resolved in the whole line."""
+    return [word for word in one_line(plain).split(" ") if any(char.isalnum() for char in word)]
+
+
+def without_directions(plain, preserve_offsets=False):
     """Leave quoted dialogue intact when removing explicitly marked directions."""
-    return QUOTED_OR_DIRECTION.sub(lambda match: match["quote"] or " ", plain)
+    return QUOTED_OR_DIRECTION.sub(lambda match: match["quote"] or (" " * len(match[0]) if preserve_offsets else " "), plain)
 
 
 def spoken_text(text):

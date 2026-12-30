@@ -16,7 +16,7 @@ import {
   type ProtectionDraft,
 } from "../../comun/protections.ts";
 import type { DocumentHistory, RevisionContent } from "../../comun/revisions.ts";
-import { countSpokenWords } from "../../comun/spoken-text.ts";
+import { countDialogueWords } from "../../comun/spoken-text.ts";
 import { Button } from "../../ui/button.tsx";
 import { Label, TextInput } from "../../ui/fields.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../ui/popover.tsx";
@@ -148,7 +148,7 @@ export function ProtectedTimeNotice({
 }) {
   // to the tenth, as `preproduction.py protected` tells it
   const seconds =
-    Math.round((10 * protectedWordCount(content, protections, countSpokenWords)) / limit.wordsPerSecond) / 10;
+    Math.round((10 * protectedWordCount(content, protections, countDialogueWords)) / limit.wordsPerSecond) / 10;
   if (!limit.seconds || seconds <= limit.seconds) return null;
   return (
     <p className="mb-1.5">

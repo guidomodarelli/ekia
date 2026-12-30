@@ -7,6 +7,7 @@
  *
  * They belong to the document and not to its text: they are not in its history and going back does not bring them.
  */
+import { withoutSpokenDirections } from "./spoken-text.ts";
 import { readingOf, syntaxOf, textFields, wordRanges } from "./document-selection.ts";
 import type { DocumentKind, RevisionContent } from "./revisions.ts";
 
@@ -105,13 +106,11 @@ export function protectedWordCount(
       if (last && range.from < last.to) last.to = Math.max(last.to, range.to);
       else said.push({ ...range });
     }
+    // Keep offsets in the original text so directions inside a complete quote stay literal.
+    const dialogue = withoutSpokenDirections(text, true);
     return said.reduce((count, { from, to }) => {
-      let start = reading.at[from]!;
-      let end = reading.at[to - 1]! + 1;
-      // The reading index drops punctuation, including the brackets of a direction.
-      if (text[start - 1] === "[") start--;
-      if (text[end] === "]") end++;
-      return count + countWords(text.slice(start, end));
+      const selected = dialogue.slice(reading.at[from], reading.at[to - 1]! + 1).replaceAll(/<[^>]*>/g, "");
+      return count + countWords(selected);
     }, 0);
   };
   const fields = textFields("scripts", content);

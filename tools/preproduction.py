@@ -172,7 +172,7 @@ from director.profile_data import identifier, profile_path, read_record
 from editorial.audience import normalized, unexplained, validate_audience
 from editorial.filler import filler_signals, signal_lines
 from editorial.narrative import review_script
-from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, dialogue_words, opening_times, spoken_text, spoken_word_count
+from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, opening_times, spoken_text, spoken_word_count, without_directions, words_in_dialogue
 from editorial.reel_context import PRIVATE_FIELDS, context_path, private_fields, publication_context, save_context
 import script_batch
 from script_review import ScriptReviewError, add_review_options, reading_basis, verify_caption, verify_script
@@ -1604,7 +1604,8 @@ def protected_seconds(script, protections, pace):
                 said[-1] = (said[-1][0], max(said[-1][1], end))
             else:
                 said.append((start, end))
-        return sum(len(dialogue_words(spoken[places[start]:places[end - 1] + 1])) for start, end in said)
+        dialogue = without_directions(spoken, preserve_offsets=True)
+        return sum(len(words_in_dialogue(dialogue[places[start]:places[end - 1] + 1])) for start, end in said)
     words = (max((in_text("hook", hook.get("dice")) for hook in recording_hooks(script)), default=0)
              + sum(in_text("body", part.get("texto")) for part in script["partes"]) + in_text("closing", script.get("cierre")))
     return round_ratio(10 * words * PACE_SCALE, round(pace * PACE_SCALE)) / 10
