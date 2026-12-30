@@ -232,9 +232,24 @@ describe.each(Object.entries(BROWSERS))("Los comentarios en %s", (name, engine) 
       await button("Modo: Automático").click();
       await page.getByRole("menuitemradio", { name: /^Revisar/ }).click();
       await button("Minimizar la última respuesta").click();
-      await page
-        .getByRole("textbox", { name: "Gancho", exact: true })
-        .click({ clickCount: 3, position: { x: 20, y: 10 } });
+      const hook = page.getByRole("textbox", { name: "Gancho", exact: true });
+      await hook.dblclick({ position: { x: 20, y: 10 } });
+      const comment = bubble(page);
+      await expect.poll(() => comment.isVisible(), { message: missingForm }).toBe(true);
+      await comment.hover();
+      await shoot(page, "word");
+      await page.getByRole("heading", { name: "Dos planillas", exact: true }).click();
+      await expect.poll(() => comment.isVisible(), { message: missingForm }).toBe(false);
+      await hook.dblclick({ position: { x: 20, y: 10 } });
+      await expect.poll(() => comment.isVisible(), { message: missingForm }).toBe(true);
+      // The next click expands the native selection while the word's popover is already listening.
+      await page.mouse.down({ clickCount: 3 });
+      await expect
+        .poll(() => page.evaluate(() => String(getSelection()).trim()), { message: missingForm })
+        .toBe("¿Cuál es la última?");
+      await page.mouse.up({ clickCount: 3 });
+      expect(await page.evaluate(() => String(getSelection()).trim()), `${missingForm}`).toBe("¿Cuál es la última?");
+      await expect.poll(() => comment.isVisible(), { message: missingForm }).toBe(true);
       await shoot(page, "whole");
       await bubble(page).click();
       const checkComment = async (quote: string) => {
