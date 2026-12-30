@@ -132,7 +132,7 @@ def reading_basis(audience, review):
     """
     if not isinstance(review, dict):
         return None
-    openings = review.get("openings") if isinstance(review, dict) else None if isinstance(review.get("openings"), list) else []
+    openings = review.get("openings") if isinstance(review.get("openings"), list) else []
     shared, *own = [[owner.get(key) for key in ("proofs", "claims")] + _proofs_used(owner)
                     for owner in [review, *(opening if isinstance(opening, dict) else {} for opening in openings)]]
     return {"audience": _hash([audience, *(review.get(key) for key in ("viewer", "scope", "subniche"))]),

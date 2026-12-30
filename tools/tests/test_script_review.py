@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from diagnostics import diagnostic
-from script_review import ScriptReviewError, reading_verdict
+from script_review import ScriptReviewError, reading_basis, reading_verdict
 from test_preproduction_recording_command import FakeReloop
 
 TOOL = Path(__file__).resolve().parents[1] / "preproduction.py"
@@ -318,6 +318,11 @@ NOTES = {"observations": [
      "fix": "Acortala."}],
     "impressions": {"1": {"understood": "Hay una foto.", "expects": "Encontrarla.", "leave": "Si tarda."}},
     "blind": True, "missing": []}
+
+
+@pytest.mark.parametrize("review", [{}, {"openings": None}, {"openings": "x"}])
+def test_reading_basis_does_not_create_openings_without_data(review):
+    assert reading_basis({}, review)["references"] == [], VERDICT
 
 
 def test_the_verified_summary_separates_the_promise_from_the_readers_expectation():
