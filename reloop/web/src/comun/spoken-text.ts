@@ -1,5 +1,7 @@
 /** Spoken dialogue. Keep the same rules as tools/editorial/opening_times.py (tests/script-texts-parity.test.ts). */
-const quotesOrBrackets = /(«[^»]*»|“[^”]*”|(?<![0-9¼-¾⅐-⅞])"[^"]*")|\[([^[\]]*)\]/g;
+// Match a closing inch mark through real formatting tags, so replacements keep the original offsets.
+const quotesOrBrackets =
+  /(«[^»]*»|“[^”]*”|(?<![0-9¼-¾⅐-⅞](?:<\/?[a-z][\w-]*(?:\s[^<>]*)?\s*\/?>)*)"[^"]*")|\[([^[\]]*)\]/gi;
 const stageDirection = /^\s*(?:mir(?:á|a|ar) a (?:la )?cámara|pausa|(?:cámara|edición|nota)\s*:[^[\]]+)\s*$/i;
 
 /** Remove explicit directions from dialogue without changing the remaining text. */
