@@ -242,13 +242,12 @@ def test_a_take_is_never_assigned_to_two_similar_openings(tmp_path, said, measur
         service.stop()
 
 
-@pytest.mark.parametrize(("body", "expected"), [
-    ("Buscá la primera hoja.", [2]),
-    ("Del documento copiá el título.", []),
+@pytest.mark.parametrize(("short", "long", "body", "expected"), [
+    ("Compará la hora.", "Compará la hora del documento.", "Buscá la primera hoja.", [2]),
+    ("Compará la hora.", "Compará la hora del documento.", "Del documento copiá el título.", []),
+    ("La hora.", "Compará la hora.", "Buscá la primera hoja.", [2]),
 ])
-def test_the_full_longer_opening_does_not_include_the_body_of_the_shorter(tmp_path, body, expected):
-    short = "Compará la hora."
-    long = "Compará la hora del documento."
+def test_the_full_longer_opening_does_not_include_the_body_of_the_shorter(tmp_path, short, long, body, expected):
     script = {**SCRIPT, "ganchos": [{"dice": short}], "variantes": [{"dice": long}],
               "partes": [{"texto": body}]}
     service = FakeReloop(script, pace={"valor": PACE, "fuente": "prueba"})

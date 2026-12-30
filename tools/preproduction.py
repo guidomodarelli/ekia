@@ -1002,18 +1002,18 @@ def unique_take_opening(timed, script, take):
     exact = [(number, *match[:2]) for number in possible
              if (match := spoken_phrase(spoken, " ".join(spoken_words(hooks[number - 1]["dice"]))))]
     chosen = None
-    if exact and all(start == 0 for _, start, _ in exact):
-        if len(exact) == 1:
-            chosen = exact[0][0]
-        else:
+    if len(exact) == 1 and exact[0][1] == 0:
+        chosen = exact[0][0]
+    elif len(exact) > 1:
+        full = [number for number, start, length in exact if start == 0 and length == len(spoken)]
+        if len(full) == 1:
             body = [word for part in script["partes"] for word in spoken_words(part.get("texto"))]
             body.extend(spoken_words(script.get("cierre")))
-            full = [number for number, _, length in exact if length == len(spoken)]
             shorter_with_body = any(
                 (match := spoken_phrase(body, " ".join(spoken[length:]))) and match[0] == 0
-                for _, _, length in exact if length < len(spoken)
+                for _, start, length in exact if start == 0 and length < len(spoken)
             )
-            if len(full) == 1 and not shorter_with_body:
+            if not shorter_with_body:
                 chosen = full[0]
     rejected = ("La toma coincide completa con otra apertura."
                 if chosen else "La toma coincide con más de una apertura. Usá un tramo que identifique solo una.")
