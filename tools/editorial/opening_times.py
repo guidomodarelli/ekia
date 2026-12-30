@@ -5,7 +5,7 @@ The clock is always named: the pace of the profile only estimates, and a transcr
 from difflib import SequenceMatcher
 import re
 
-from text_limits import visible_text
+from text_limits import one_line, visible_text
 
 from .audience import normalized
 
@@ -14,7 +14,8 @@ ESTIMATED, MEASURED = "estimated", "measured"
 # Below this, the take says something else. A changed word or a filler still matches.
 SAME_OPENING_RATIO = 0.75
 EXTRA_WORDS = 3
-# Keep quoted dialogue and literal bracketed references. Structured directions live in tomas and como_decirlo.
+# Keep in sync with reloop/web/src/comun/spoken-text.ts (tests/script-texts-parity.test.ts).
+# Structured directions live in tomas and como_decirlo.
 QUOTED_OR_DIRECTION = re.compile(
     r'(?P<quote>«[^»]*»|“[^”]*”|"[^"]*")|'
     r'\[\s*(?:mir(?:á|a|ar) a (?:la )?cámara|pausa|(?:cámara|edición|nota)\s*:[^\[\]]+)\s*\]',
@@ -33,7 +34,7 @@ def spoken_text(text):
 
 def _spoken(text):
     """The words that take time. Loose punctuation does not, exactly as the pace is measured."""
-    return [word for word in spoken_text(text).split() if re.search(r"\w", word)]
+    return [word for word in one_line(spoken_text(text)).split(" ") if any(char.isalnum() for char in word)]
 
 
 def spoken_word_count(text):

@@ -25,7 +25,7 @@ import type {
   ShotPosture,
   ShotTransition,
 } from "../../../../server/storage/shots.ts";
-import { countWords } from "../script-text.ts";
+import { countSpokenWords } from "../../../../comun/spoken-text.ts";
 import {
   ARM_REACH,
   BODY,
@@ -517,7 +517,7 @@ function restingArmsOf(seated: boolean, props: StageProps): { right: ArmPose; le
 
 /** How long the shot takes: what is said at the script's pace and a breath, and what the movement needs. */
 function secondsOf(shot: ResolvedShot, wordsPerSecond: number, whips: boolean, covers: boolean): number {
-  const speech = countWords(shot.dice) / Math.max(0.5, wordsPerSecond) + SPEECH_PADDING_SECONDS;
+  const speech = countSpokenWords(shot.dice) / Math.max(0.5, wordsPerSecond) + SPEECH_PADDING_SECONDS;
   const base = Math.max(MIN_SHOT_SECONDS, speech, MOVEMENT_MIN_SECONDS[shot.movimiento] ?? 0);
   return base + (whips ? WHIP_SECONDS : 0) + (covers ? COVER_SECONDS * 0.5 : 0);
 }

@@ -66,6 +66,18 @@ async function read(id: string, changes: object): Promise<void> {
   expect(status).toBe(200);
 }
 
+it("cuenta el diálogo de la versión y conserva el conteo del texto en pantalla", async () => {
+  const id = "20261229-300900";
+  await save(id, {
+    ganchos: [{ dice: "[mirá a cámara] Abrí la foto." }],
+    partes: [{ texto: "[nota: señalá el menú] Buscá la hora." }],
+    cierre: "[pausa] Guardalo.",
+  });
+  expect((await figures(`scripts/${id}`, "now")).words).toBe(7);
+  await save(id, { forma: "texto_corto", ganchos: [{ dice: "Probá [pausa] hoy." }], partes: [], cierre: "" });
+  expect((await figures(`scripts/${id}`, "now")).words).toBe(3);
+});
+
 describe("Nombre, estrella y notas de una versión", () => {
   it("se vuelven a encontrar y la versión queda igual", async () => {
     const id = "20261229-300000";

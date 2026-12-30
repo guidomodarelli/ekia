@@ -3,6 +3,7 @@
  * line saves, what «Copiar guion» copies, the requests for Claude and the short dates of the list.
  */
 
+import { countSpokenWords } from "../../../comun/spoken-text.ts";
 import { countWords, isShortText } from "../../../server/storage/short-text.ts";
 import { FREE_DURATION } from "./preproduction-constants.ts";
 import { isIntent, isShape, SCRIPT_INTENTS, SCRIPT_SHAPES } from "./script-intent-model.ts";
@@ -156,7 +157,7 @@ export function measureScript(
   let words = 0;
   const starts = lines.map((line) => {
     const start = spokenSeconds(words, wordsPerSecond);
-    words += countWords(line);
+    words += countSpokenWords(line);
     return start;
   });
   const range = durationRange(requestedSeconds);

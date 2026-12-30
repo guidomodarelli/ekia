@@ -7,6 +7,7 @@ import re
 from text_limits import visible_text
 
 from .audience import normalized
+from .opening_times import spoken_word_count
 from .quantities import stated
 
 GREETING, DELAY, REPETITION, CONCEPTS, VARIANT = ("filler.greeting", "filler.delay", "filler.repetition",
@@ -112,8 +113,8 @@ def _answer_word(script, opening, item, proofs):
     for at, text, _ in _blocks(script, opening):
         if at == proof.get("at"):
             index = text.lower().find(visible_text(str(proof.get("quote") or "")).lower().rstrip("."))
-            return count + len(_words(text[:index])) if index >= 0 else None
-        count += len(_words(text))
+            return count + spoken_word_count(text[:index]) if index >= 0 else None
+        count += spoken_word_count(text)
     return None
 
 
@@ -163,8 +164,8 @@ def filler_signals(script, openings, pace, review=None):
                 if not pictured:
                     alternative += " Todavía no hay una toma ahí. Si la imagen va a mostrar algo nuevo, anotala."
                 signals.append({"code": code, "at": at, "quote": quote, "reason": reason, "alternative": alternative,
-                                "effect": _effect(count + len(_words(text[:offset])), len(_words(quote)), answer, pace)})
-            count += len(_words(text))
+                                "effect": _effect(count + spoken_word_count(text[:offset]), spoken_word_count(quote), answer, pace)})
+            count += spoken_word_count(text)
         said = _subject(visible_text(opening.get("dice") or ""))
         twin = next((before for before, other in enumerate(openings[:number - 1], 1)
                      if _alike(_subject(visible_text(other.get("dice") or "")), said) >= SAME_OPENING), None)

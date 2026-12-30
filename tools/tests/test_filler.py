@@ -42,6 +42,13 @@ def test_the_same_filler_is_found_before_and_after_the_answer():
         assert all(signal["quote"] == FILLER and signal["reason"] and signal["alternative"] for signal in version["signals"]), ISSUE
 
 
+def test_a_camera_direction_does_not_delay_the_answer():
+    document = script(before=FILLER)
+    baseline = found(document)
+    annotated = [{"dice": f"[mirá a cámara] {opening['dice']}"} for opening in OPENINGS]
+    assert found(document, annotated) == baseline, ISSUE
+
+
 def test_a_passage_as_long_that_must_be_read_is_not_filler():
     assert abs(len(READING.split()) - len(FILLER.split())) <= 2, ISSUE
     for document in (script(before=READING), script(after=READING)):

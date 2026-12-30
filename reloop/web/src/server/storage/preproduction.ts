@@ -35,6 +35,7 @@ import {
   type ShotChoiceField,
   type ShotTextField,
 } from "./shots.ts";
+import { countSpokenWords } from "../../comun/spoken-text.ts";
 import { countWords, isShortText, shortTextProblem } from "./short-text.ts";
 
 export type { Shot } from "./shots.ts";
@@ -748,6 +749,7 @@ export function newStyle(body: unknown, id: string, existing: Style | null): Sty
 /** A row of the scripts list: the chosen hook, the lines and the closing count as words. */
 export function scriptSummary(script: Script): ScriptSummary {
   const [chosenHook] = script.ganchos;
+  const count = isShortText(script.forma) ? countWords : countSpokenWords;
   const recording = recordingSummary(script);
   return {
     id: script.id,
@@ -761,9 +763,9 @@ export function scriptSummary(script: Script): ScriptSummary {
     estado: script.estado,
     creado: script.creado,
     palabras:
-      countWords(chosenHook.dice) +
-      (script.partes || []).reduce((total, part) => total + countWords(part.texto), 0) +
-      countWords(script.cierre),
+      count(chosenHook.dice) +
+      (script.partes || []).reduce((total, part) => total + count(part.texto), 0) +
+      count(script.cierre),
     ganchos: 1 + (script.variantes || []).length,
     idea_id: script.idea_id || "",
     ...(script.idea_revision ? { idea_revision: script.idea_revision } : {}),

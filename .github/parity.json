@@ -1,0 +1,9 @@
+{
+  "groups": [
+    {
+      "name": "Conteo de locución",
+      "files": ["../tools/editorial/opening_times.py", "../reloop/web/src/comun/spoken-text.ts"],
+      "tests": ["../reloop/tests/script-texts-parity.test.ts"]
+    }
+  ]
+}
