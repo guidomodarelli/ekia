@@ -1,0 +1,84 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/normalizar-gravedad-de-hallazgos",
+    "commit": "911f371a8c8e58ef78478c5217186ad183ecce2f",
+    "fingerprint": "sha256:186124f3163e2d1731fa523532cef64c710cb52b0778045a2baf961be5bf4205",
+    "uncommittedFiles": [
+      "reloop/web/src/comun/script-verdicts.ts",
+      "reloop/web/src/server/storage/script-verdicts.ts"
+    ],
+    "fileCount": 166,
+    "inputCount": 177
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T21:38:59.087Z",
+      "source": "attested",
+      "summary": "Dictamen independiente favorable para el parche de severidad. La prueba de integración del servidor repite aprobación, rechazo y lectura persistida sobre la nueva base."
+    },
+    {
+      "command": "cd reloop && bun run test tests/server/script-verdicts.test.ts --maxWorkers=1",
+      "durationMs": 5685,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "0d684973e825240df76fcbfda276c399eec2ad1fe1a66e7bf82477440538e455",
+      "recordedAt": "2026-12-30T21:39:04.851Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    }
+  ],
+  "limitations": [
+    "Alcance incremental del contrato de severidad en el servidor. La presentación utiliza los componentes existentes."
+  ],
+  "mode": "incremental",
+  "pendingChecks": [
+    "Cobertura completa de la unidad fuera del cambio de severidad."
+  ],
+  "recordedAt": "2026-12-30T21:39:04.983Z",
+  "result": "partial",
+  "runId": "20261230T213859Z-0691d0",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "previous run was partial"
+    ],
+    "relevantChangesAtBegin": [
+      {
+        "change": "modified",
+        "key": "reloop/web/src/comun/script-verdicts.ts#*",
+        "reason": "visible or interactive code changed"
+      },
+      {
+        "change": "modified",
+        "key": "reloop/web/src/server/storage/script-verdicts.ts#*",
+        "reason": "visible or interactive code changed"
+      }
+    ],
+    "suggestedScope": [
+      "reloop/web/src/comun/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it",
+      "reloop/web/src/server/storage/script-verdicts.ts (whole file) — behavior of this code in every state of the unit that uses it"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Contrato de severidad y regresión de dictámenes.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-30T21:38:59.003Z",
+  "unitId": "scripts.verdicts"
+}

@@ -20,7 +20,9 @@ export const OBSERVATION_KINDS = ["error", "editorial", "estimate"] as const;
 export type ObservationKind = (typeof OBSERVATION_KINDS)[number];
 /** Where the words are: what is said, the card on screen or what the camera shows. */
 export const OBSERVATION_FIELDS = ["text", "card", "shot"] as const;
-export const OBSERVATION_SEVERITIES = ["blocking", "advice"] as const;
+/** The effect a finding has on whether the script is ready to record. */
+export const OBSERVATION_SEVERITY = { blocking: "blocking", advice: "advice" } as const;
+export const OBSERVATION_SEVERITIES = Object.values(OBSERVATION_SEVERITY);
 
 /** Time inferred from the words and the pace of the version read. Seconds start at its opening. */
 export interface ObservationInterval {
@@ -63,7 +65,8 @@ export interface FoundObservation extends Omit<ReadingObservation, "intervals"> 
 }
 
 /** Replying to an observation keeps its effect on the recorded verdict. */
-export const blocksApproval = ({ kind, severity }: ReadingObservation) => kind === "error" || severity === "blocking";
+export const blocksApproval = ({ kind, severity }: ReadingObservation) =>
+  kind === "error" || severity === OBSERVATION_SEVERITY.blocking;
 
 /** What an opening said to someone before they knew the rest. */
 export interface FirstImpression {

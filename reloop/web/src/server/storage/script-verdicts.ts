@@ -9,6 +9,7 @@ import {
   OBSERVATION_FIELDS,
   OBSERVATION_KINDS,
   OBSERVATION_SEVERITIES,
+  OBSERVATION_SEVERITY,
   READING_CHANGES,
   VERDICT_DECISIONS,
   blocksApproval,
@@ -323,7 +324,7 @@ function checkedObservation(value: unknown, read: readonly ScriptVersion[]): Rea
     reason,
     fix,
     ...(version ? { opening: version.opening } : {}),
-    ...(severity ? { severity } : {}),
+    severity: kind === "error" ? OBSERVATION_SEVERITY.blocking : (severity ?? OBSERVATION_SEVERITY.advice),
     ...(sent.intervals === undefined
       ? {}
       : { intervals: checkedIntervals(sent.intervals, version ? [version] : read) }),
