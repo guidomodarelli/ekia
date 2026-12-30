@@ -217,6 +217,102 @@ def test_the_command_measures_a_take_and_never_estimates_the_opening_it_lacks(tm
     assert [opening.get("source") for opening in report["openings"]] == ["measured", None], SHOWN
 
 
+@pytest.mark.parametrize(("said", "measured"), [
+    ("Compará la fecha del documento.", [2]),
+    ("Compará la firma del documento.", []),
+    ("Compará la hora del documento. Compará la fecha del documento.", []),
+    ("Compará la firma del documento. Compará la fecha del documento.", []),
+])
+def test_a_take_is_never_assigned_to_two_similar_openings(tmp_path, said, measured):
+    script = {**SCRIPT, "ganchos": [{"dice": "[pausa] Compará la hora del documento."}],
+              "variantes": [{"dice": "Compará la fecha del documento."}]}
+    service = FakeReloop(script, pace={"valor": PACE, "fuente": "prueba"})
+    try:
+        (tmp_path / "toma.words.json").write_text(json.dumps(spoken(said)), encoding="utf-8")
+        completed = run(tmp_path, service, "--take", "toma.words.json", "--language", "es-AR", "--json")
+        assert completed.returncode == 0, completed.stderr
+        report = json.loads(completed.stdout)
+        rows = report["openings"]
+        assert [row["opening"] for row in rows if row.get("source") == "measured"] == measured, SHOWN
+        assert report["language"] == {"code": "es-AR", "source": "declared"}, SHOWN
+        assert all("apertura" in row["error"] for row in rows if row["opening"] not in measured), SHOWN
+        if measured:
+            assert rows[1]["words"] == 5, MIXED
+    finally:
+        service.stop()
+
+
+@pytest.mark.parametrize(("short", "long", "body", "expected"), [
+    ("Compará la hora.", "Compará la hora del documento.", "Buscá la primera hoja.", [2]),
+    ("Compará la hora.", "Compará la hora del documento.", "Del documento copiá el título.", []),
+    ("La hora.", "Compará la hora.", "Buscá la primera hoja.", [2]),
+])
+def test_the_full_longer_opening_does_not_include_the_body_of_the_shorter(tmp_path, short, long, body, expected):
+    script = {**SCRIPT, "ganchos": [{"dice": short}], "variantes": [{"dice": long}],
+              "partes": [{"texto": body}]}
+    service = FakeReloop(script, pace={"valor": PACE, "fuente": "prueba"})
+    try:
+        (tmp_path / "toma.words.json").write_text(json.dumps(spoken(long)), encoding="utf-8")
+        completed = run(tmp_path, service, "--take", "toma.words.json", "--json")
+        assert completed.returncode == 0, f"{SHOWN} {completed.stderr}"
+        measured = [row["opening"] for row in json.loads(completed.stdout)["openings"]
+                    if row.get("source") == "measured"]
+        assert measured == expected, SHOWN
+    finally:
+        service.stop()
+
+
+@pytest.mark.parametrize(("second", "suffix"), [
+    ("Mirá el documento.", "Mirá el documento."),
+    ("Mirá el documento antes de salir.", "Mirá el documento."),
+    ("Mirá el documento.", "Mirá el documento. Guardá el resultado."),
+])
+def test_two_openings_read_in_sequence_do_not_measure_a_third(tmp_path, second, suffix):
+    first = "Compará la hora."
+    combined = f"Compará la hora, {suffix}"
+    script = {**SCRIPT, "ganchos": [{"dice": first}],
+              "variantes": [{"dice": second}, {"dice": combined}]}
+    service = FakeReloop(script, pace={"valor": PACE, "fuente": "prueba"})
+    try:
+        (tmp_path / "toma.words.json").write_text(json.dumps(spoken(f"{first} {suffix}")), encoding="utf-8")
+        completed = run(tmp_path, service, "--take", "toma.words.json", "--json")
+        assert completed.returncode == 0, f"{SHOWN} {completed.stderr}"
+        rows = json.loads(completed.stdout)["openings"]
+        assert len(rows) == 3, SHOWN
+        assert all(row.get("source") != "measured" for row in rows), SHOWN
+        assert "coincide con más de una apertura" in rows[2]["error"], SHOWN
+    finally:
+        service.stop()
+
+
+def test_the_command_records_the_declared_language_of_the_take(tmp_path, service):
+    (tmp_path / "voice.words.json").write_text(json.dumps(spoken(LONG)), encoding="utf-8")
+    arguments = ("--take", "voice.words.json")
+    unknown = run(tmp_path, service, *arguments)
+    assert "idioma sin registrar" in unknown.stdout, SHOWN
+    assert json.loads(run(tmp_path, service, *arguments, "--json").stdout)["language"] is None, SHOWN
+    declared = run(tmp_path, service, *arguments, "--language", "es-AR", "--json")
+    assert declared.returncode == 0, declared.stderr
+    report = json.loads(declared.stdout)
+    assert report["language"] == {"code": "es-AR", "source": "declared"}, SHOWN
+    assert report["openings"][0]["source"] == "measured", MIXED
+    assert "idioma declarado es-AR" in run(tmp_path, service, *arguments, "--language", "es-AR").stdout, SHOWN
+
+
+@pytest.mark.parametrize("arguments", [
+    ("--language", "es"),
+    ("--take", "voice.words.json", "--language", "und"),
+    ("--take", "voice.words.json", "--language", "und-Latn"),
+    ("--take", "voice.words.json", "--language", "zxx"),
+    ("--take", "voice.words.json", "--language", "mis"),
+    ("--take", "voice.words.json", "--language", "mul"),
+])
+def test_the_command_rejects_an_unbound_or_unknown_language(tmp_path, service, arguments):
+    result = run(tmp_path, service, *arguments)
+    assert result.returncode == 2 and "--language" in result.stderr, SHOWN
+    assert not service.requests, "ERROR: una opción inválida inició una consulta al servidor."
+
+
 def test_the_command_refuses_a_phrase_that_no_opening_says(tmp_path, service):
     shown = run(tmp_path, service, "--value", "el mejor truco")
     assert shown.returncode == 1, SHOWN

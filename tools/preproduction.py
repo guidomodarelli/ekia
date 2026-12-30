@@ -992,6 +992,48 @@ def timed_openings(script, pace, values, take=None):
             yield {"opening": number, "error": str(error)}
 
 
+def shared_start(left, right):
+    """Check whether one word sequence starts with the whole other sequence."""
+    longer, shorter = sorted((left, right), key=len, reverse=True)
+    match = spoken_phrase(longer, " ".join(shorter))
+    return match is not None and match[0] == 0
+
+
+def unique_take_opening(timed, script, take):
+    """Choose one opening only when the take distinguishes it from the alternatives."""
+    possible = [row["opening"] for row in timed if row.get("source") == MEASURED]
+    if len(possible) < 2:
+        return timed
+    hooks = recording_hooks(script)
+    spoken = [word for mark in take for word in words_in_dialogue(mark["word"])]
+    exact = [(number, *match[:2]) for number in possible
+             if (match := spoken_phrase(spoken, " ".join(spoken_words(hooks[number - 1]["dice"]))))]
+    chosen = None
+    if len(exact) == 1 and exact[0][1] == 0:
+        chosen = exact[0][0]
+    elif len(exact) > 1:
+        full = [number for number, start, length in exact if start == 0 and length == len(spoken)]
+        if len(full) == 1:
+            prefixes = [(number, length) for number, start, length in exact if start == 0 and length < len(spoken)]
+            body = [word for part in script["partes"] for word in spoken_words(part.get("texto"))]
+            body.extend(spoken_words(script.get("cierre")))
+            shorter_with_body = any(
+                (match := spoken_phrase(body, " ".join(spoken[length:]))) and match[0] == 0
+                for _, length in prefixes
+            )
+            two_openings = any(
+                shared_start(spoken[length:], spoken_words(hook["dice"]))
+                for first, length in prefixes for second, hook in enumerate(hooks, 1)
+                if second not in (first, full[0])
+            )
+            if not (shorter_with_body or two_openings):
+                chosen = full[0]
+    rejected = ("La toma coincide completa con otra apertura."
+                if chosen else "La toma coincide con más de una apertura. Usá un tramo que identifique solo una.")
+    return [row if row["opening"] not in possible or row["opening"] == chosen
+            else {"opening": row["opening"], "error": rejected} for row in timed]
+
+
 def value_label(timed):
     if not timed["value"]:
         return "propuesta sin marcar"
@@ -1012,7 +1054,7 @@ def values_by_opening(script, values):
     return chosen
 
 
-def show_opening(gid, take_path=None, values=(), as_json=False):
+def show_opening(gid, take_path=None, values=(), as_json=False, *, language=None):
     """Print or return the first seconds of a saved script. It never writes."""
     reloop.ensure_running()
     script = reloop.request("GET", f"/api/preproduction/scripts/{gid}")
@@ -1022,12 +1064,17 @@ def show_opening(gid, take_path=None, values=(), as_json=False):
     pace, source = saved_pace()
     take = None if take_path is None else words_of(take_path)
     timed = list(timed_openings(script, pace, chosen, take))
+    if take is not None:
+        timed = unique_take_opening(timed, script, take)
+    declared_language = {"code": language, "source": "declared"} if language else None
     if as_json:
         print(json.dumps({"id": gid, "take": None if take is None else os.path.basename(take_path),
-                          "openings": timed}, ensure_ascii=False))
+                          "language": declared_language, "openings": timed}, ensure_ascii=False))
         return
     clock = (f"medido en la voz de {os.path.basename(take_path)}" if take is not None else
              f"estimado sin pausas con {decimal_comma(pace, 2)} palabras por segundo, {source or 'el promedio'}")
+    if take is not None:
+        clock += f" · idioma declarado {language}" if language else " · idioma sin registrar"
     print(f"«{visible_text(script['titulo'])}» · {clock}")
     console = Console(sys.stdout)
     for row in timed:
@@ -1673,6 +1720,7 @@ if __name__ == "__main__":
                             description=f"Mide cada apertura a los {', '.join(map(str, CHECKPOINTS_SECONDS))} s. No modifica el guion.",
                             epilog='Ejemplo · preproduction.py opening 20261108-153000 --take toma.mov --value "se ve la hora"')
     s.add_argument("id"); s.add_argument("--take", metavar="TOMA", help="un video o su .words.json, para medir la voz real")
+    s.add_argument("--language", metavar="CÓDIGO", help="idioma declarado de la toma, por ejemplo es-AR o en")
     s.add_argument("--value", action="append", default=[], metavar="FRASE", help="las palabras exactas de la propuesta, una por apertura")
     s.add_argument("--json", action="store_true", help="devolvé solo el informe estructurado")
     s = commands.add_parser("show", help="un guion completo"); s.add_argument("id")
@@ -1749,7 +1797,14 @@ if __name__ == "__main__":
     elif a.command == "opening":
         if not ID_PATTERN.fullmatch(a.id):
             sys.exit("El id tiene que ser como 20261108-153000")
-        show_opening(a.id, a.take, a.value, a.json)
+        if a.language is not None:
+            opening_command = commands.choices["opening"]
+            if not a.take:
+                opening_command.error("--language registra el idioma de la toma indicada con --take")
+            primary = a.language.partition("-")[0].lower()
+            if primary in {"und", "zxx", "mis", "mul"} or not re.fullmatch(r"[a-z]{2,3}(?:-[a-z0-9]{2,8})*", a.language, re.I):
+                opening_command.error("--language necesita un idioma identificado, por ejemplo es-AR o en")
+        show_opening(a.id, a.take, a.value, a.json, language=a.language)
     elif a.command == "show":
         show(a.id)
     elif a.command == "pending-chats":
