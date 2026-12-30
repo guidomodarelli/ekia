@@ -26,6 +26,32 @@ class AcceptanceTests(unittest.TestCase):
         "Una prueba ajena al evento o anterior al dictamen podría acreditar una dependencia.",
         "Contrastá las fechas, el evento y la entrega en .github/quality/deliveries.py.")
 
+    def test_slate_consumer_can_use_a_renewed_ekia_dependency_but_not_rewrite_its_close(self):
+        from deliveries import Assessment, check_node
+        from dependencies import Graph
+        from policy import repository_policy
+        from test_completion import attest
+        from test_evidence import REPOSITORY
+
+        archive = Roadmap()
+        project = 'guidomodarelli/ekia'
+        task = f'{project}#{SHARED}'
+        # Use the same public project and receipt layout as a Slate integration.
+        document = json.loads(json.dumps(archive.documents[SHARED]).replace(REPOSITORY, project))
+        archive.documents[SHARED] = attest(document)
+        archive.sign(SHARED, 1)
+        renewal(archive, SHARED, 1)
+        archive.links, archive.items = json.loads(json.dumps([archive.links, archive.items]).replace(REPOSITORY, project))
+        archive.links['repos/' + project].update(id=1476089220, visibility='public')
+        for root, accepted in [('guidomodarelli/slate#154', True), (task, False), ('other/repo#1', False)]:
+            graph = Graph(root)
+            graph.documents[task] = archive.items[task]
+            graph.paths[task] = 'B01' if root != task else ''
+            result = Assessment([])
+            policy = repository_policy(archive.read, root.partition('#')[0], '')
+            check_node(graph, result, task, policy, archive.read, None)
+            self.assertEqual(task in result.receipts, accepted, result.errors)
+
     def test_only_a_future_consumer_can_use_the_new_review(self):
         archive = Roadmap()
         renewal(archive, SHARED, 1)

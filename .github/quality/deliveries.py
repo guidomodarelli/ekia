@@ -6,6 +6,7 @@ from artifacts import recorded
 from dependencies import GUIDANCE, row
 from github_api import RELATIONS, GitHubError, identity, listing, numeric_id, relation_count, relations
 from issue import finding
+from policy import peers
 from references import valid_commit
 from signatures import verify as verify_signature
 from receipts import DELIVERY, Receipt, acceptance, comments, integrated_at, record, verify_record
@@ -194,8 +195,9 @@ def check_node(graph, result, subject, policy, read, context):
     boundary, limit = closure.reopened, issue.get('closed_at')
     receipt = record(items, DELIVERY, trusted, cutoff, boundary)
     # Never substitute evidence when auditing the original event itself.
+    root_project = graph.root.partition('#')[0]
     if (subject != graph.root and closure.identifier and receipt is None
-            and (repository == graph.root.partition('#')[0] or signer is not None)):
+            and (repository == root_project or repository in peers(root_project))):
         renewed = acceptance(items, trusted, closure.identifier, cutoff, datetime.now(timezone.utc).isoformat())
         if renewed:
             receipt, limit = renewed
