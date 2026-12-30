@@ -992,6 +992,13 @@ def timed_openings(script, pace, values, take=None):
             yield {"opening": number, "error": str(error)}
 
 
+def shared_start(left, right):
+    """Check whether one word sequence starts with the whole other sequence."""
+    longer, shorter = sorted((left, right), key=len, reverse=True)
+    match = spoken_phrase(longer, " ".join(shorter))
+    return match is not None and match[0] == 0
+
+
 def unique_take_opening(timed, script, take):
     """Choose one opening only when the take distinguishes it from the alternatives."""
     possible = [row["opening"] for row in timed if row.get("source") == MEASURED]
@@ -1007,13 +1014,19 @@ def unique_take_opening(timed, script, take):
     elif len(exact) > 1:
         full = [number for number, start, length in exact if start == 0 and length == len(spoken)]
         if len(full) == 1:
+            prefixes = [(number, length) for number, start, length in exact if start == 0 and length < len(spoken)]
             body = [word for part in script["partes"] for word in spoken_words(part.get("texto"))]
             body.extend(spoken_words(script.get("cierre")))
             shorter_with_body = any(
                 (match := spoken_phrase(body, " ".join(spoken[length:]))) and match[0] == 0
-                for _, start, length in exact if start == 0 and length < len(spoken)
+                for _, length in prefixes
             )
-            if not shorter_with_body:
+            two_openings = any(
+                shared_start(spoken[length:], spoken_words(hook["dice"]))
+                for first, length in prefixes for second, hook in enumerate(hooks, 1)
+                if second not in (first, full[0])
+            )
+            if not (shorter_with_body or two_openings):
                 chosen = full[0]
     rejected = ("La toma coincide completa con otra apertura."
                 if chosen else "La toma coincide con más de una apertura. Usá un tramo que identifique solo una.")

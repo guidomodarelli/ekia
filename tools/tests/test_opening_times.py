@@ -262,6 +262,29 @@ def test_the_full_longer_opening_does_not_include_the_body_of_the_shorter(tmp_pa
         service.stop()
 
 
+@pytest.mark.parametrize(("second", "suffix"), [
+    ("Mirá el documento.", "Mirá el documento."),
+    ("Mirá el documento antes de salir.", "Mirá el documento."),
+    ("Mirá el documento.", "Mirá el documento. Guardá el resultado."),
+])
+def test_two_openings_read_in_sequence_do_not_measure_a_third(tmp_path, second, suffix):
+    first = "Compará la hora."
+    combined = f"Compará la hora, {suffix}"
+    script = {**SCRIPT, "ganchos": [{"dice": first}],
+              "variantes": [{"dice": second}, {"dice": combined}]}
+    service = FakeReloop(script, pace={"valor": PACE, "fuente": "prueba"})
+    try:
+        (tmp_path / "toma.words.json").write_text(json.dumps(spoken(f"{first} {suffix}")), encoding="utf-8")
+        completed = run(tmp_path, service, "--take", "toma.words.json", "--json")
+        assert completed.returncode == 0, f"{SHOWN} {completed.stderr}"
+        rows = json.loads(completed.stdout)["openings"]
+        assert len(rows) == 3, SHOWN
+        assert all(row.get("source") != "measured" for row in rows), SHOWN
+        assert "coincide con más de una apertura" in rows[2]["error"], SHOWN
+    finally:
+        service.stop()
+
+
 def test_the_command_records_the_declared_language_of_the_take(tmp_path, service):
     (tmp_path / "voice.words.json").write_text(json.dumps(spoken(LONG)), encoding="utf-8")
     arguments = ("--take", "voice.words.json")
