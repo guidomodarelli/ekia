@@ -3,11 +3,12 @@
  * on and keeps the words around its own, so another phrase never takes it: when its words are gone, it stays with that
  * version. Only what gets into the text resolves it, or the person by hand.
  */
-import type { ChatPlace } from "./document-chat.ts";
+import { MAX_QUOTE_LENGTH, type ChatPlace } from "./document-chat.ts";
 import { piecesOf, type Pick as PiecePick, type PieceList } from "./document-pieces.ts";
 import { findPlace, readingOf, syntaxOf, wordRanges, wordPlaces, type FoundPlace } from "./document-selection.ts";
 import { partOf, timesThere, type Protection } from "./protections.ts";
 import type { DocumentKind, RevisionAuthor, RevisionContent } from "./revisions.ts";
+import { DESCRIPTION_FIELD } from "./script-review.ts";
 
 export interface CommentReply {
   id: string;
@@ -71,6 +72,14 @@ export interface CommentDraft {
   observation?: string;
 }
 
+/** The citation of an observation of the description. Its position is the description on that version, not a text selection. */
+export function descriptionReply(quote: string, version: string): Pick<CommentDraft, "quote" | "place"> {
+  return {
+    quote: quote.trim().slice(0, MAX_QUOTE_LENGTH).trimEnd(),
+    place: { field: DESCRIPTION_FIELD, before: "", after: "", version, alone: false },
+  };
+}
+
 /** What `PUT /api/history/:kind/:id/comments/:comment` changes. */
 export type CommentEdit = { text: string } | { resolved: boolean };
 
@@ -114,6 +123,8 @@ export function commentPlace(
   { quote, place }: Pick<DocumentComment, "quote" | "place">,
   stamp: string,
 ): FoundPlace | null {
+  // Answers about the description belong to their reading, outside the proposal flow for spoken phrases.
+  if (place.field === DESCRIPTION_FIELD) return null;
   const same = findPlace(kind, content, quote, place, stamp);
   if (same || !place.alone) return same;
   const beside = wordPlaces(kind, content, quote).filter(

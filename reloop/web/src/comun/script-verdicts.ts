@@ -4,7 +4,7 @@
  * A **version** is one opening with the body and the closing that follow it: what a person records. Its id comes from
  * those words and shots, so another opening, body or closing is another version and nobody has read it yet.
  */
-import { closingReviewId } from "./script-review.ts";
+import { closingReviewId, DESCRIPTION_FIELD } from "./script-review.ts";
 import type { InterestPoint } from "./script-interest.ts";
 import type { Protection } from "./protections.ts";
 import type { ScriptSignal } from "./script-signals.ts";
@@ -46,9 +46,15 @@ export interface ReadingObservation {
   fix: string;
 }
 
-/** The text of the script a passage is, or null for the description: its words are not marked. */
-export const fieldAt = ({ at, opening }: Pick<ReadingObservation, "at" | "opening">): string | null =>
-  at === "G" ? `hook-${opening ?? 1}` : at === "C" ? closingReviewId(1) : at === "D" ? null : `body-${at.slice(1)}`;
+/** The field a reading's passage is about. */
+export const fieldAt = ({ at, opening }: Pick<ReadingObservation, "at" | "opening">): string =>
+  at === "G"
+    ? `hook-${opening ?? 1}`
+    : at === "C"
+      ? closingReviewId(1)
+      : at === "D"
+        ? DESCRIPTION_FIELD
+        : `body-${at.slice(1)}`;
 
 /** An observation with its name inside its script: whoever answers it says which one. */
 export interface FoundObservation extends Omit<ReadingObservation, "intervals"> {

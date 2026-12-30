@@ -34,7 +34,7 @@ import {
   type ChatMessage,
   type ChatMessageDraft,
 } from "../../comun/document-chat.ts";
-import type { LocatedComment } from "../../comun/document-comments.ts";
+import { descriptionReply, type LocatedComment } from "../../comun/document-comments.ts";
 import type { ProtectionMode } from "../../comun/protections.ts";
 import type { RevisionContent } from "../../comun/revisions.ts";
 import { instructionsMessage, readInstruction } from "../../comun/spoken-instructions.ts";
@@ -72,6 +72,7 @@ import {
   type OpenText,
   type Selected,
 } from "./selection-place.ts";
+import { DESCRIPTION_FIELD } from "../../comun/script-review.ts";
 import { SelectionComment } from "./selection-comment.tsx";
 import { useChatDock } from "./use-chat-dock.ts";
 import { useShortcuts } from "../shortcuts/use-shortcuts.ts";
@@ -635,7 +636,8 @@ export function DocumentChat({
     const inWords = observation.field === "text";
     const words = field ? wordsIn(regionId, field, inWords ? quote : "", { kind, ...openText }) : null;
     if (what === "answer") {
-      if (words?.place) openComment(words, { id: found, reason });
+      const answerTo = field === DESCRIPTION_FIELD ? descriptionReply(quote, openText.stamp) : words;
+      if (answerTo?.place) openComment(answerTo, { id: found, reason });
       else notify.error(LONG_PHRASE);
       return;
     }

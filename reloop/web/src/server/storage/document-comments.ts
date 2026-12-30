@@ -1,10 +1,12 @@
 /** The comments about the words of a document (`history/comments/<kind>/<id>.json`), apart from its text. */
+import { DESCRIPTION_FIELD } from "../../comun/script-review.ts";
 import { readingOf, readWords, textFields, uniqueQuoteStart } from "../../comun/document-selection.ts";
 import { fieldAt, type FoundObservation } from "../../comun/script-verdicts.ts";
 import type { Pick } from "../../comun/document-pieces.ts";
 import { isContentId } from "../../comun/content-id.ts";
 import { MAX_QUOTE_LENGTH } from "../../comun/document-chat.ts";
 import {
+  descriptionReply,
   isChangeIn,
   MAX_COMMENT_LENGTH,
   MAX_COMMENTS,
@@ -14,11 +16,13 @@ import {
 } from "../../comun/document-comments.ts";
 import type { DocumentKind, Revision, RevisionAuthor } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
-import { fail } from "../http.ts";
+import { fail, isPlainObject } from "../http.ts";
+import { isShortText } from "./short-text.ts";
 import { settledPlace, type TalkedDocument } from "./document-chat.ts";
 import { changeJson, readJson } from "./stored-json.ts";
 
 const COMMENTS = "history/comments/";
+const WRONG_OBSERVATION = "La respuesta no corresponde a esa frase. Volvé a abrir la observación.";
 const NOT_A_COMMENT = "Elegí en el texto lo que querés comentar.";
 const EMPTY_COMMENT = "Escribí el comentario antes de guardarlo.";
 const LONG_COMMENT = `El comentario puede tener hasta ${MAX_COMMENT_LENGTH} caracteres.`;
@@ -84,21 +88,39 @@ export async function addComment(
   const quote = typeof sent.quote === "string" ? sent.quote.trim() : "";
   if (!quote) return fail(400, NOT_A_COMMENT);
   if (quote.length > MAX_QUOTE_LENGTH) return fail(400, LONG_QUOTE);
-  const place = settledPlace(document, quote, sent.place);
+  const field = observation && fieldAt(observation);
+  const place =
+    field === DESCRIPTION_FIELD && observation
+      ? descriptionReplyPlace(document, sent.place, quote, observation)
+      : settledPlace(document, quote, sent.place);
   const at = new Date().toISOString();
-  if (observation) {
-    const target = textFields(kind, document.content).find((field) => field.id === fieldAt(observation));
+  if (observation && field !== DESCRIPTION_FIELD) {
+    const target = textFields(kind, document.content).find((candidate) => candidate.id === field);
     const passage = readingOf("script", target?.text ?? "").text;
     const words = observation.field === "text" ? readWords(observation.quote) : "";
     const expected = uniqueQuoteStart(passage, words) >= 0 ? words : passage;
-    if (place.field !== target?.id || readWords(quote) !== expected)
-      return fail(409, "La respuesta no corresponde a esa frase. Volvé a abrir la observación.");
+    if (place.field !== target?.id || readWords(quote) !== expected) return fail(409, WRONG_OBSERVATION);
   }
   const about = observation ? { observation: { id: observation.id, reason: observation.reason } } : {};
   const comment = { id, author, text, at, quote, place, revision: await version(), replies: [], ...about };
   return await changeComments(env, kind, documentId, (comments) =>
     comments.some((one) => one.id === id) ? comments : [...comments, comment],
   );
+}
+
+/** A description reply belongs to that reading's citation and exact version, even when the words repeat. */
+function descriptionReplyPlace(document: TalkedDocument, sent: unknown, quote: string, observation: FoundObservation) {
+  const expected = descriptionReply(observation.quote, document.stamp);
+  if (
+    document.kind !== "scripts" ||
+    !isShortText(typeof document.content.forma === "string" ? document.content.forma : undefined) ||
+    !isPlainObject(sent) ||
+    sent.field !== DESCRIPTION_FIELD ||
+    sent.version !== document.stamp ||
+    quote !== expected.quote
+  )
+    return fail(409, WRONG_OBSERVATION);
+  return { ...expected.place, name: "Descripción" };
 }
 
 /** Changes one comment. @throws a 404 when it is not there. */

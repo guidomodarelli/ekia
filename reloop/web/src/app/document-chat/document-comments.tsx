@@ -10,6 +10,7 @@ import { MAX_COMMENT_LENGTH, MAX_COMMENTS_PER_REQUEST, openComments } from "../.
 import type { CommentDraft, CommentEdit, LocatedComment } from "../../comun/document-comments.ts";
 import { protectedText, type Protection } from "../../comun/protections.ts";
 import type { DocumentHistory } from "../../comun/revisions.ts";
+import { DESCRIPTION_FIELD } from "../../comun/script-review.ts";
 import { Button, IconButton } from "../../ui/button.tsx";
 import { AutoGrowTextarea, Checkbox, Label } from "../../ui/fields.tsx";
 import {
@@ -493,7 +494,7 @@ function CommentText({
 
 /** What to know before asking for it. */
 function CommentNotes({
-  comment: { field, overlaps, protections: touched, revision },
+  comment: { field, overlaps, place, protections: touched, revision },
   comments,
   protections,
   asked,
@@ -505,9 +506,15 @@ function CommentNotes({
 }) {
   const others = comments.filter(({ id }) => overlaps.includes(id)).map(({ text }) => `«${text}»`);
   const locked = protections.filter(({ id }) => touched.includes(id)).map(protectedText);
+  const anchor =
+    place.field === DESCRIPTION_FIELD
+      ? `Respuesta sobre la descripción de la V${revision}.`
+      : field === null
+        ? `Esas palabras cambiaron. El comentario quedó en V${revision}.`
+        : "";
   const notes = [
     ...(asked ? ["Faro lo está viendo."] : []),
-    ...(field === null ? [`Esas palabras cambiaron. El comentario quedó en V${revision}.`] : []),
+    ...(anchor ? [anchor] : []),
     ...(others.length ? [`Habla de lo mismo que ${others.join(" y ")}. Fijate que no pidan cosas distintas.`] : []),
     ...(locked.length ? [`Toca algo que protegiste: ${locked.join(" y ")}.`] : []),
   ];

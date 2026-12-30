@@ -4,6 +4,9 @@
  */
 import { withoutSpokenDirections } from "./spoken-text.ts";
 
+/** An observation of the description belongs to its own field, outside the spoken script. */
+export const DESCRIPTION_FIELD = "description";
+
 export const SCRIPT_STATE = { review: "en revisión", ready: "por grabar", recorded: "grabado" } as const;
 export type ScriptState = (typeof SCRIPT_STATE)[keyof typeof SCRIPT_STATE];
 
