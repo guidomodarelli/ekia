@@ -14,14 +14,14 @@ import { attachClosestEdge, extractClosestEdge } from "@atlaskit/pragmatic-drag-
 import { getReorderDestinationIndex } from "@atlaskit/pragmatic-drag-and-drop-hitbox/util/get-reorder-destination-index";
 
 /** Hace que un ítem se arrastre y reciba a otros. Devuelve la limpieza: en React, retornarla desde el efecto. */
-export function bindReorderItem({ element, id, kind, axis }) {
+export function bindReorderItem({ element, handle = element, id, kind, axis }) {
   const showDropEdge = (edge) => {
     if (edge)
       element.dataset.dropEdge = edge; // El CSS dibuja la línea donde va a caer.
     else delete element.dataset.dropEdge;
   };
   return combine(
-    draggable({ element, getInitialData: () => ({ kind, id }) }),
+    draggable({ element: handle, getInitialData: () => ({ kind, id }) }),
     dropTargetForElements({
       element,
       canDrop: ({ source }) => source.data.kind === kind && source.data.id !== id,

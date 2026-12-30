@@ -1,0 +1,79 @@
+{
+  "baseline": {
+    "analyzer": "file-level/1",
+    "branch": "feature/cierre-paralelo-seleccion",
+    "commit": "65d03d3a62d711f558644b4f3bafd81498eb0cc4",
+    "fingerprint": "sha256:7a77448752252ffd2c7831a09780955fed9e0b8d40178f0a71425196cd26ead6",
+    "uncommittedFiles": [
+      "reloop/web/src/app/document-chat/document-chat.tsx",
+      "reloop/web/src/app/document-chat/document-comments.tsx",
+      "reloop/web/src/app/lib/reorder.js",
+      "reloop/web/src/app/routes/preproduction/option-order.tsx"
+    ],
+    "fileCount": 320,
+    "inputCount": 336
+  },
+  "evidence": [
+    {
+      "kind": "review",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T04:02:21.724Z",
+      "source": "attested",
+      "summary": "Selección y comentario desde el primer gesto, con el alcance de Revisar intacto. Foco explícito al comentar."
+    },
+    {
+      "command": "cd reloop && bun run test tests/layout/document-comments.test.ts -t \"primer arrastre\"",
+      "durationMs": 18650,
+      "exitCode": 0,
+      "kind": "test",
+      "outcome": "pass",
+      "outputSha256": "253355d96b18f3fc67e3f7c6f544d4cb83ea3cb2f5cd1bdf7d87636da70c5385",
+      "recordedAt": "2026-12-30T04:02:40.522Z",
+      "source": "witnessed",
+      "summary": "exit code 0"
+    },
+    {
+      "kind": "browser",
+      "outcome": "pass",
+      "recordedAt": "2026-12-30T04:02:40.616Z",
+      "source": "attested",
+      "summary": "Selección con mouse a 1280 px y menú con teclado a 375 px.",
+      "tool": "Playwright con Chromium y WebKit"
+    }
+  ],
+  "limitations": [],
+  "mode": "incremental",
+  "pendingChecks": [],
+  "recordedAt": "2026-12-30T04:02:40.846Z",
+  "result": "verified",
+  "runId": "20261230T040221Z-39e7c6",
+  "scope": {
+    "decision": "incremental",
+    "reasons": [
+      "previous run was partial"
+    ],
+    "relevantChangesAtBegin": [],
+    "suggestedScope": [
+      "pending from the previous run: test evidence failed: exit code 1",
+      "pending from the previous run: missing passing evidence of kind test"
+    ]
+  },
+  "skill": {
+    "definitionFiles": {
+      "SKILL.md": "07b2bb2d11c753b5",
+      "references/feedback-channels.md": "aa0394882f505308",
+      "references/flow-catalog.md": "404b43c7dafd5dbf",
+      "references/sources.md": "1508d07e1a7625da",
+      "references/state-matrix.md": "6fc7a7e6c359c710",
+      "references/system-status.md": "00e82fb3ffea38c2",
+      "references/validation-feedback.md": "3e4fb5d227cacfbd"
+    },
+    "definitionHash": "sha256:de5c0a4de6df244d0d8b5ab6b23bf06227dee8ec1672de6f4ac5cbbff663a798",
+    "name": "ui-ux-flow-patterns",
+    "version": "1.7.1"
+  },
+  "summary": "Selección y comentario desde el primer gesto, con el alcance de Revisar intacto. Foco explícito al comentar.",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-30T04:02:21.569Z",
+  "unitId": "documents.chat"
+}

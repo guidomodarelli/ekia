@@ -6,10 +6,10 @@
   "verified": {
     "baseline": {
       "analyzer": "file-level/1",
-      "branch": "feature/cierre-paralelo-plegables",
-      "commit": "6c9625122ce1250f248cb9f0cf9c3ea2b758c3a5",
+      "branch": "feature/cierre-paralelo-seleccion",
+      "commit": "65d03d3a62d711f558644b4f3bafd81498eb0cc4",
       "files": {
-        "reloop/web/src/app/document-chat/document-chat.tsx": "5e9235f0c6727868",
+        "reloop/web/src/app/document-chat/document-chat.tsx": "edfe7706ad7a45b5",
         "reloop/web/src/app/routes/preproduction/script-chat.tsx": "77fed50e0adff726",
         "reloop/web/src/server/routes/script-chat.ts": "3342685179bd85ca",
         "reloop/web/src/server/storage/document-chat.ts": "d861296311d35e11",
@@ -36,7 +36,7 @@
         "reloop/web/src/app/document-chat/chat-command-menu.tsx": "bd7e540cc2f1c07a",
         "reloop/web/src/app/document-chat/chat-commands.ts": "8192cb5004a39cce",
         "reloop/web/src/app/document-chat/chat-mode-line.tsx": "e8f183adf750c2df",
-        "reloop/web/src/app/document-chat/document-comments.tsx": "289f158066bc34fb",
+        "reloop/web/src/app/document-chat/document-comments.tsx": "b6737469b040dbd6",
         "reloop/web/src/app/document-chat/document-preferences.tsx": "872847eac6bed16e",
         "reloop/web/src/app/document-chat/instruction-list.tsx": "f0358768109a158e",
         "reloop/web/src/app/document-chat/protected-texts.tsx": "b1fe163c621b44cb",
@@ -95,7 +95,7 @@
         "reloop/web/src/server/storage/script-options.ts": "8ba2d4d6b7051023",
         "reloop/web/src/app/routes/preproduction/script-proposals.tsx": "ae7fc0c307cef27a",
         "reloop/web/src/app/routes/preproduction/script-agent.ts": "940257e006077890",
-        "reloop/web/src/app/routes/preproduction/option-order.tsx": "8f9715f1ea0ae7dd",
+        "reloop/web/src/app/routes/preproduction/option-order.tsx": "c225c59d2883e788",
         "reloop/web/src/app/routes/preproduction/script-overview.tsx": "e6f797a3d74b7a81",
         "reloop/web/src/app/routes/preproduction/phrase-review.tsx": "ace603de8c0c13cc",
         "reloop/web/src/app/components/delivery-notes.tsx": "58c05bf0e628ce9f",
@@ -172,7 +172,7 @@
         "reloop/web/src/ui/dialog.tsx": "0b9ea0c2ac12d665",
         "reloop/web/src/comun/forecasts.ts": "bae5626f0c48f50e",
         "reloop/web/src/ui/reui/collapsible.tsx": "980805039df3835b",
-        "reloop/web/src/app/lib/reorder.js": "15b6d807092b4a01",
+        "reloop/web/src/app/lib/reorder.js": "a58447d1ef86be86",
         "reloop/web/src/ui/badge.tsx": "575b7ccd2c09c846",
         "reloop/web/src/app/routes/preproduction/script-status.tsx": "fa7caf45846854ad",
         "reloop/web/src/ui/toggle.tsx": "7325f95c4c3f3a05",
@@ -330,9 +330,9 @@
         "reloop/web/src/server/storage/stories-limits.ts": "b0ee0f294916f615",
         "reloop/web/src/comun/pause-review.ts": "08830477c28301de"
       },
-      "fingerprint": "sha256:3c69ddc6401a7760bfdec767ad35d0a37b65678091e61f9364b3836545e7443d",
+      "fingerprint": "sha256:7a77448752252ffd2c7831a09780955fed9e0b8d40178f0a71425196cd26ead6",
       "inputs": {
-        "reloop/web/src/app/document-chat/document-chat.tsx#*": "5e9235f0c6727868",
+        "reloop/web/src/app/document-chat/document-chat.tsx#*": "edfe7706ad7a45b5",
         "pkg:react": "8564c18c9e62c01d",
         "pkg:react-dom": "0714ecd270252a3b",
         "pkg:lucide-react": "c9f8c585b62b74c0",
@@ -366,7 +366,7 @@
         "reloop/web/src/app/document-chat/chat-command-menu.tsx#*": "bd7e540cc2f1c07a",
         "reloop/web/src/app/document-chat/chat-commands.ts#*": "8192cb5004a39cce",
         "reloop/web/src/app/document-chat/chat-mode-line.tsx#*": "e8f183adf750c2df",
-        "reloop/web/src/app/document-chat/document-comments.tsx#*": "289f158066bc34fb",
+        "reloop/web/src/app/document-chat/document-comments.tsx#*": "b6737469b040dbd6",
         "reloop/web/src/app/document-chat/document-preferences.tsx#*": "872847eac6bed16e",
         "pkg:@tanstack/react-router": "b8ee84cdd2d2b398",
         "reloop/web/src/app/document-chat/instruction-list.tsx#*": "f0358768109a158e",
@@ -429,7 +429,7 @@
         "reloop/web/src/server/storage/script-options.ts#*": "8ba2d4d6b7051023",
         "reloop/web/src/app/routes/preproduction/script-proposals.tsx#*": "ae7fc0c307cef27a",
         "reloop/web/src/app/routes/preproduction/script-agent.ts#*": "940257e006077890",
-        "reloop/web/src/app/routes/preproduction/option-order.tsx#*": "8f9715f1ea0ae7dd",
+        "reloop/web/src/app/routes/preproduction/option-order.tsx#*": "c225c59d2883e788",
         "reloop/web/src/app/routes/preproduction/script-overview.tsx#*": "e6f797a3d74b7a81",
         "reloop/web/src/app/routes/preproduction/phrase-review.tsx#*": "ace603de8c0c13cc",
         "reloop/web/src/app/components/delivery-notes.tsx#*": "58c05bf0e628ce9f",
@@ -506,7 +506,7 @@
         "reloop/web/src/ui/dialog.tsx#*": "0b9ea0c2ac12d665",
         "reloop/web/src/comun/forecasts.ts#*": "bae5626f0c48f50e",
         "reloop/web/src/ui/reui/collapsible.tsx#*": "980805039df3835b",
-        "reloop/web/src/app/lib/reorder.js#*": "15b6d807092b4a01",
+        "reloop/web/src/app/lib/reorder.js#*": "a58447d1ef86be86",
         "pkg:@atlaskit/pragmatic-drag-and-drop": "0730240dc7829e19",
         "pkg:@atlaskit/pragmatic-drag-and-drop-hitbox": "b7103d7da0a3f5c8",
         "reloop/web/src/ui/badge.tsx#*": "575b7ccd2c09c846",
@@ -672,371 +672,61 @@
       "signals": {},
       "uncommittedFiles": [
         "reloop/web/src/app/document-chat/document-chat.tsx",
-        "reloop/web/src/app/document-chat/selection-place.ts",
-        "reloop/web/src/app/routes/preproduction/script-editor.tsx"
+        "reloop/web/src/app/document-chat/document-comments.tsx",
+        "reloop/web/src/app/lib/reorder.js",
+        "reloop/web/src/app/routes/preproduction/option-order.tsx"
       ]
     },
     "evidence": [
       {
         "kind": "review",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T23:04:35.428Z",
+        "recordedAt": "2026-12-30T04:02:10.094Z",
         "source": "attested",
-        "summary": "Comentar en Revisar conserva la frase, el foco y el borrador al volver a una conversación."
+        "summary": "Revisar permite comentar desde el primer fragmento seleccionado y sigue leyendo todo el guion. El formulario conserva el foco del editor durante el arrastre."
       },
       {
-        "command": "cd reloop && bun run test tests/app/document-chat.test.ts",
-        "durationMs": 1537,
+        "command": "cd reloop && bun run test tests/layout/document-comments.test.ts -t \"primer arrastre\"",
+        "durationMs": 19461,
         "exitCode": 0,
         "kind": "test",
         "outcome": "pass",
-        "outputSha256": "8a7d195fdd643c82d0d4621b1d1c8ceda5339587c4208236e32615979db8590e",
-        "recordedAt": "2026-12-29T23:04:37.034Z",
+        "outputSha256": "2c97526d6715840f5d1b81558d9c0ab7b06395908f664e84a614f54b40b3eb4d",
+        "recordedAt": "2026-12-30T04:02:29.738Z",
         "source": "witnessed",
         "summary": "exit code 0"
       },
       {
         "kind": "browser",
         "outcome": "pass",
-        "recordedAt": "2026-12-29T23:04:37.122Z",
+        "recordedAt": "2026-12-30T04:02:29.869Z",
         "source": "attested",
-        "summary": "Recorrido con teclado a 320 y 1366 px.",
+        "summary": "Selección con mouse a 1280 px y menú con teclado a 375 px.",
         "tool": "Playwright con Chromium y WebKit"
       }
     ],
     "limitations": [],
     "mode": "incremental",
     "pendingChecks": [],
-    "recordedAt": "2026-12-29T23:04:37.279Z",
+    "recordedAt": "2026-12-30T04:02:30.145Z",
     "result": "verified",
-    "runId": "20261229T230435Z-98d33f",
+    "runId": "20261230T040209Z-1e3bb2",
     "scope": {
       "decision": "incremental",
       "reasons": [
-        "baseline commit is not an ancestor of HEAD (rebase or branch switch): compared by content fingerprints",
-        "53 relevant change(s) since the verified run"
+        "previous run was partial"
       ],
       "relevantChangesAtBegin": [
-        {
-          "change": "added",
-          "key": "pkg:jpeg-js",
-          "reason": "new package in the flow (data, cache or mutation primitives)"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/api/queries/opening-notes.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/api-error-notice.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/components/dictated-box.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/document-chat/chat-draft.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/document-chat/chat-mode-line.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
         {
           "change": "modified",
           "key": "reloop/web/src/app/document-chat/document-chat.tsx#*",
           "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/document-chat/document-comments.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/document-chat/selection-place.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/document-chat/use-chat-dock.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/history/creative-paths.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/history/history-model.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/history/version-comparison.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/preproduction/compare-openings.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/app/routes/preproduction/opening-notes.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/phrase-review.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/preproduction-constants.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/reading/reading-audio.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/reading/reading-engine.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/reading/reading-match.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-chat.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-durations.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-editor.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/script-text.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/app/routes/preproduction/version-verdict.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/attentive-dock/install.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/attentive-dock/styles.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/attentive-dock/view.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/document-chat.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/document-pieces.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/evaluations.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/forecasts.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/outcomes.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/revisions.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/comun/scenes.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "added",
-          "key": "reloop/web/src/server/routes/chat-thread.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/history.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/ideas.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/preproduction.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/recording.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/scenes.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/routes/script-chat.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/apply-content.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/document-chat.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/evaluations.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/forecasts.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/preproduction.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/scenes.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/server/storage/script-documents.ts#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/ui/collapsible.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
-        },
-        {
-          "change": "modified",
-          "key": "reloop/web/src/ui/dialog.tsx#*",
-          "reason": "file tracked as a whole: lifecycle impact cannot be classified"
         }
       ],
       "suggestedScope": [
-        "package jpeg-js — mutation, cache and cancellation primitives of this package after the change (onMutate, rollback, invalidation, retries)",
-        "reloop/web/src/app/api/queries/opening-notes.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/app/components/api-error-notice.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/components/dictated-box.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/document-chat/chat-draft.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/document-chat/chat-mode-line.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/document-chat/document-chat.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/document-chat/document-comments.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/document-chat/selection-place.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/document-chat/use-chat-dock.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/history/creative-paths.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/history/history-model.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/history/version-comparison.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/compare-openings.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/opening-notes.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/phrase-review.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/preproduction-constants.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/reading/reading-audio.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/reading/reading-engine.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/reading/reading-match.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/reading/reading-mode.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/reading/teleprompter.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/script-chat.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/script-durations.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/script-editor.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/script-text.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/app/routes/preproduction/version-verdict.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/attentive-dock/install.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/attentive-dock/styles.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/attentive-dock/view.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/document-chat.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/document-pieces.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/evaluations.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/forecasts.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/outcomes.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/revisions.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/comun/scenes.ts (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/server/routes/chat-thread.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/history.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/ideas.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/preproduction.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/recording.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/scenes.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/routes/script-chat.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/apply-content.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/document-chat.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/evaluations.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/forecasts.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/preproduction.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/scenes.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/server/storage/script-documents.ts (whole file) — server contract of the operation: idempotency, transactions, minimal reconciliation payload, versions and permission rejections",
-        "reloop/web/src/ui/collapsible.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation",
-        "reloop/web/src/ui/dialog.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
+        "pending from the previous run: test evidence failed: exit code 1",
+        "pending from the previous run: missing passing evidence of kind test",
+        "reloop/web/src/app/document-chat/document-chat.tsx (whole file) — every operation in the file: class, concurrency, rollback and reconciliation"
       ]
     },
     "skill": {
@@ -1052,7 +742,7 @@
       "name": "optimistic-action-mutations",
       "version": "1.3.0"
     },
-    "summary": "Comentar en Revisar conserva la frase, el foco y el borrador al volver a una conversación.",
-    "report": "runs/20261229T230435Z-98d33f.json"
+    "summary": "Revisar permite comentar desde el primer fragmento seleccionado y sigue leyendo todo el guion. El formulario conserva el foco del editor durante el arrastre.",
+    "report": "runs/20261230T040209Z-1e3bb2.json"
   }
 }

@@ -79,6 +79,7 @@ const failed = (what: string) => (error: unknown) => {
 
 /** A box for a comment or an answer. Escape and «Cancelar» leave it, and ⌘/Ctrl + Enter saves. */
 export function CommentForm({
+  autoFocus = false,
   id,
   label,
   value,
@@ -89,6 +90,7 @@ export function CommentForm({
   onCancel,
 }: {
   id?: string;
+  autoFocus?: boolean;
   label: string;
   value: string;
   onChange: (text: string) => void;
@@ -127,7 +129,7 @@ export function CommentForm({
       <AutoGrowTextarea
         readOnly={saving}
         id={boxId}
-        autoFocus
+        autoFocus={autoFocus}
         value={value}
         maxLength={MAX_COMMENT_LENGTH}
         className="max-h-40 min-h-16 text-base sm:text-sm"
@@ -265,6 +267,7 @@ export function DocumentComments({
     }
     return (
       <CommentForm
+        autoFocus
         label={isReply ? "Tu respuesta" : "Tu comentario"}
         value={text}
         onChange={(next) => setWriting({ id, what, text: next })}
