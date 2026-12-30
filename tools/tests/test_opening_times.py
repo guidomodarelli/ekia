@@ -121,6 +121,21 @@ def test_literal_brackets_and_quoted_camera_words_are_spoken():
     assert timed["value"]["at"] == 1.5, SHOWN
 
 
+def test_a_literal_direction_quote_can_be_selected_and_timed():
+    literal = "[mirá a cámara]"
+    line = f"Copiá el texto «{literal}» en la columna [N]."
+    opening = {**SCRIPT["ganchos"][0], "dice": line}
+    script = {**SCRIPT, "ganchos": [opening]}
+    assert preproduction.values_by_opening(script, [literal]) == [literal, None]
+    for take in (None, spoken(line)):
+        timed = opening_times(script, opening, PACE, value=literal, take=take)
+        assert timed["value"] == {"quote": literal, "at": 0.75 if take else 1.5}
+
+    direction = {**opening, "dice": f"{literal} Abrí la foto."}
+    with pytest.raises(OpeningTimesError, match="palabras exactas"):
+        opening_times(script, direction, PACE, value=literal)
+
+
 def test_measured_count_pace_and_pauses_use_only_the_opening_in_the_take():
     trimmed = LONG.replace(" y en un cuaderno", "")
     beginning, ending = trimmed.split(" Yo ", 1)

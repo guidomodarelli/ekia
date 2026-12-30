@@ -172,7 +172,7 @@ from director.profile_data import identifier, profile_path, read_record
 from editorial.audience import normalized, unexplained, validate_audience
 from editorial.filler import filler_signals, signal_lines
 from editorial.narrative import review_script
-from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, opening_times, spoken_text, spoken_word_count, without_directions, words_in_dialogue
+from editorial.opening_times import CHECKPOINTS_SECONDS, MEASURED, OpeningTimesError, opening_times, spoken_phrase, spoken_words, spoken_word_count, without_directions, words_in_dialogue
 from editorial.reel_context import PRIVATE_FIELDS, context_path, private_fields, publication_context, save_context
 import script_batch
 from script_review import ScriptReviewError, add_review_options, reading_basis, verify_caption, verify_script
@@ -1002,9 +1002,10 @@ def value_label(timed):
 
 def values_by_opening(script, values):
     """Give each phrase to the opening that says it. The same phrase may be in more than one."""
-    phrases = [(value, normalized(spoken_text(value))) for value in values]
-    chosen = [next((value for value, phrase in phrases if phrase and f" {phrase} " in text), None)
-              for text in (f" {normalized(spoken_text(hook['dice']))} " for hook in recording_hooks(script))]
+    chosen = []
+    for hook in recording_hooks(script):
+        words = spoken_words(hook["dice"])
+        chosen.append(next((value for value in values if spoken_phrase(words, value)), None))
     unused = [value for value in values if value not in chosen]
     if unused:
         sys.exit(f"«{unused[0]}» no está en ninguna apertura, o esa apertura ya tiene su frase. Copiá las palabras exactas.")

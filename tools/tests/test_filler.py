@@ -50,6 +50,17 @@ def test_a_camera_direction_does_not_delay_the_answer():
     assert found(document, annotated) == baseline, ISSUE
 
 
+def test_filler_times_resolve_directions_before_splitting_the_dialogue():
+    document = {
+        "partes": [{"texto": FILLER}, {"texto": "Repetí «[mirá a cámara] Abrí la foto» en voz alta."}],
+    }
+    review = {**REVIEW, "proofs": {"time": {"at": "B2", "quote": "Abrí la foto"}}}
+    opening = [{"dice": "[nota: respirá. Después seguí] Mirá el comprobante."}]
+    signal, = found(document, opening, review)[0]["signals"]
+    assert signal["quote"] == FILLER
+    assert signal["effect"] == "La respuesta empieza a los 18,0 s. Sin este tramo, a los 2,8 s."
+
+
 def test_visible_comparison_symbols_do_not_hide_the_words_between_them():
     opening = [{"dice": "Si a &lt; 3 y b &gt; 2 funciona."}]
     result = found(script(before=FILLER), opening)

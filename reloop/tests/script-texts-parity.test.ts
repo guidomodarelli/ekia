@@ -178,6 +178,7 @@ it("Python y TypeScript cuentan lo mismo al hablar, con y sin citas y marcas", (
     "Copiá el texto «[mirá a cámara]» en la columna [N].",
     "[pausa]",
     "Mirá a cámara.",
+    "Poné <año> acá.",
     "Entre 1 &amp; 2.",
     "Si a < 3 y b > 2 funciona.",
     "Si a &lt; 3 y b &gt; 2 funciona.",
@@ -195,7 +196,7 @@ it("Python y TypeScript cuentan lo mismo al hablar, con y sin citas y marcas", (
     input: JSON.stringify(phrases),
   });
   const typescript = phrases.map(countSpokenWords);
-  expect(typescript).toEqual([3, 2, 10, 0, 3, 3, 7, 7, 0, 1, 6]);
+  expect(typescript).toEqual([3, 2, 10, 0, 3, 3, 3, 7, 7, 0, 1, 6]);
   expect(JSON.stringify(typescript)).toBe(python);
   const onScreen = newScript(shortText("Probá [pausa] hoy.", ""), "20261230-201001", null);
   expect(scriptSummary(onScreen).palabras).toBe(3);

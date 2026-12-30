@@ -194,7 +194,9 @@ function phrasesOf({ hook, lines, closing }: Pick<Forecast, "hook" | "lines" | "
         if (!ranges.has(quote))
           ranges.set(
             quote,
-            wordRanges(reading, plain(withoutSpokenDirections(quote)).toLocaleLowerCase("es"))[0] ?? null,
+            wordRanges(reading, plain(quote).toLocaleLowerCase("es"))[0] ??
+              wordRanges(reading, plain(withoutSpokenDirections(quote)).toLocaleLowerCase("es"))[0] ??
+              null,
           );
         const range = ranges.get(quote);
         return (

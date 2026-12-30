@@ -114,10 +114,18 @@ def _measured(words, following, take):
         (word["word"].strip(), word["end"] - zero) for word, _ in said[start:]]
 
 
-def _find(words, phrase):
-    tokens, wanted = [_token(word) for word in words], [_token(word) for word in spoken_words(phrase)]
-    return next((index for index in range(len(tokens) - len(wanted) + 1)
-                 if wanted and tokens[index:index + len(wanted)] == wanted), None)
+def spoken_phrase(words, phrase):
+    """Find a selected phrase in the dialogue. A quoted direction may itself be spoken."""
+    tokens = [_token(word) for word in words]
+    literal = visible_text(phrase)
+    for candidate in (literal, without_directions(literal)):
+        wanted = [_token(word) for word in words_in_dialogue(candidate)]
+        if not wanted:
+            continue
+        for index in range(len(tokens) - len(wanted) + 1):
+            if tokens[index:index + len(wanted)] == wanted:
+                return index, len(wanted), one_line(candidate)
+    return None
 
 
 def opening_times(script, opening, pace, value=None, take=None):
@@ -125,8 +133,8 @@ def opening_times(script, opening, pace, value=None, take=None):
     words = spoken_words(opening.get("dice"))
     if not words:
         raise OpeningTimesError("Esta apertura no tiene voz para medir.")
-    index = _find(words, value) if value else None
-    if value and index is None:
+    selection = spoken_phrase(words, value) if value else None
+    if value and selection is None:
         raise OpeningTimesError(f"«{visible_text(value)}» no está en esta apertura. Copiá las palabras exactas.")
     blocks = [(spoken_words(text), _picture(card, shots)) for text, card, shots in _blocks(script, opening)]
     count, pauses = len(words), None
@@ -163,9 +171,12 @@ def opening_times(script, opening, pace, value=None, take=None):
                 **[picture for start, picture in pictures if start <= moment][-1]}
                for moment in CHECKPOINTS_SECONDS]
     # the first word alone is not the proposal
-    said = value and all(position in places for position in range(index, index + len(spoken_words(value))))
-    place = places[index] if said else None
+    timed_value = None
+    if selection:
+        index, length, quote = selection
+        place = places[index] if all(position in places for position in range(index, index + length)) else None
+        timed_value = {"quote": quote, "at": None if place is None else round(place[0], 2)}
     return {"source": ESTIMATED if take is None else MEASURED, "words": count, "seconds": round(seconds, 2),
             "pace": None if pace is None else round(pace, 2), "pauses": pauses,
-            "value": {"quote": " ".join(spoken_text(value).split()), "at": None if place is None else round(place[0], 2)} if value else None,
+            "value": timed_value,
             "moments": moments}

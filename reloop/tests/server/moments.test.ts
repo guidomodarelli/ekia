@@ -53,6 +53,15 @@ it("conserva los operadores y los riesgos de una cita con una acotación", () =>
   expect(moment?.risks).toHaveLength(1);
 });
 
+it("ubica una cita pronunciada aunque tenga la forma de una acotación", () => {
+  const quote = "[mirá a cámara]";
+  const risk = { quote, reason: "La cita tiene que leerse de corrido." };
+  const [literal] = momentsOf({ ...forecast, hook: `Copiá el texto «${quote}» en la columna.`, risk }, [], []);
+  const [direction] = momentsOf({ ...forecast, hook: `${quote} Copiá el texto.`, risk }, [], []);
+  expect(literal?.risks).toEqual([{ by: "forecast", reason: risk.reason }]);
+  expect(direction?.risks).toEqual([]);
+});
+
 it("moves a phrase to where the cut left it and keeps what was estimated", () => {
   // «Tenés dos con el mismo nombre» was cut
   const moments = momentsOf(
