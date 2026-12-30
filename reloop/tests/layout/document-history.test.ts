@@ -419,14 +419,15 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
         const id = `20261229-1${name === "webkit" ? 1 : 0}${screen === "celular" ? "0013" : "0014"}`;
         await saveScript(page, id);
         const before = await read(page, `/api/history/scripts/${id}/3`);
-        const readAs = async (rubric: string, score: number) => {
+        const readAs = async (rubric: string, pace: number, score: number) => {
           const { versions } = await read(page, `/api/preproduction/scripts/${id}/verdicts`);
           const reading = await page.request.post(`${app.url}/api/preproduction/scripts/${id}/verdicts`, {
             data: {
-              fingerprint: `${id}-${rubric}`,
+              fingerprint: `${id}-${rubric}-${pace}`,
               decision: "blocked",
               score,
               rubric,
+              pace,
               basis: { audience: "a".repeat(64), references: [] },
               best: 1,
               blind: true,
@@ -441,7 +442,7 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
           });
           expect(reading.status(), `${lost}`).toBe(200);
         };
-        await readAs("reglas-1", 6.5);
+        await readAs("reglas-1", 2.7, 6.5);
         await page.goto(`${app.url}/preproduction#/g/${id}`);
         const opener = page.getByRole("button", { name: /^Versiones, V8/ });
         await opener.press("Enter");
@@ -515,13 +516,37 @@ describe.each(Object.entries(BROWSERS))("Versiones en %s", (name, engine) => {
           headers: asClaude,
         });
         expect(put.status(), `${lost}`).toBe(200);
-        await readAs("reglas-2", 8.5);
+        await readAs("reglas-2", 2.7, 8.5);
         await page.reload();
         await page.getByRole("button", { name: /^Versiones, V9/ }).press("Enter");
         await comparePair(page, "8", "9");
         await row("Evaluación").getByText("No se comparan: usaron rúbricas distintas").waitFor();
         expect(await row("Duración estimada").textContent(), `${lost}`).toMatch(/−\d+(,\d)? s$/);
         if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/marks-${name}-${screen}.png` });
+
+        const next = await page.request.put(`${app.url}/api/preproduction/scripts/${id}`, {
+          data: { ...script(VERSIONS[7]!), cierre: "¿Con cuál te quedás?" },
+          headers: asClaude,
+        });
+        expect(next.status(), `${lost}`).toBe(200);
+        await readAs("reglas-2", 3.1, 9.5);
+        await page.reload();
+        await page.getByRole("button", { name: /^Versiones, V10/ }).press("Enter");
+        await comparePair(page, "9", "10");
+        const rating = row("Evaluación");
+        await expect
+          .poll(() => rating.getByRole("cell").allTextContents(), {
+            message:
+              "ERROR: faltó el aviso de ritmo. POR QUÉ: las dos notas usan la misma rúbrica pero ritmos distintos. " +
+              "CÓMO: revisá compareScores y la fila Evaluación en version-figures.tsx.",
+          })
+          .toEqual([
+            "8,5 de 10 · hay que corregir antes de grabar",
+            "9,5 de 10 · hay que corregir antes de grabar",
+            "Ritmos de lectura distintos",
+          ]);
+        expect(await overflow(page), `${lost}`).toBeLessThanOrEqual(0);
+        if (process.env.SHOT) await numbers.screenshot({ path: `${process.env.SHOT}/ritmo-${name}-${screen}.png` });
       } finally {
         await browser.close();
       }

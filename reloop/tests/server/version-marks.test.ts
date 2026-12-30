@@ -162,6 +162,32 @@ describe("Las versiones en números", () => {
     }
   });
 
+  it("señala dos ritmos de evaluación aunque la duración use el mismo ritmo", async () => {
+    const id = "20261229-390098";
+    const path = `scripts/${id}`;
+    const pace = "/api/preproduction/pace";
+    const method = { rubric: "reglas-1", basis: audience("a") };
+    await save(id);
+    try {
+      expect((await reloop.json("PUT", pace, { json: { valor: 2.7 } }))[0]).toBe(200);
+      await read(id, { ...method, fingerprint: "lectura-al-ritmo-primero", pace: 2.7, score: 6 });
+      await save(id, { cierre: "¿Vos cuál abrís?" });
+      expect((await reloop.json("PUT", pace, { json: { valor: 3.1 } }))[0]).toBe(200);
+      await read(id, { ...method, fingerprint: "lectura-al-ritmo-segundo", pace: 3.1, score: 8 });
+      const [first, second] = await Promise.all([figures(path, 1), figures(path, 2)]);
+      expect(
+        compareScores(first.reading, second.reading),
+        `ERROR: se restaron notas de ritmos distintos. POR QUÉ: el método de lectura cambió. CÓMO: revisá que el ritmo de cada dictamen llegue a compareScores desde version-figures.ts.`,
+      ).toEqual({ comparable: false, reason: "pace" });
+      expect(compareScores(second.reading, first.reading)).toEqual({ comparable: false, reason: "pace" });
+      expect([first.reading, second.reading]).toMatchObject([{ pace: 2.7 }, { pace: 3.1 }]);
+      expect(first.seconds).toBeCloseTo(first.words / 3.1);
+      expect(second.seconds).toBeCloseTo(second.words / 3.1);
+    } finally {
+      await reloop.json("DELETE", pace);
+    }
+  });
+
   it("cuenta cada una sobre su texto, con el mismo ritmo", async () => {
     const id = "20261229-310000";
     await save(id);
@@ -217,12 +243,14 @@ const reading = (changes: Partial<FigureReading> = {}): FigureReading => ({
   score: 7,
   rubric: "reglas-1",
   audience: "publico-1",
+  pace: 2.7,
   ...changes,
 });
 
 describe("Dos evaluaciones", () => {
   it.each([
     ["las mismas reglas y el mismo público", reading({ score: 8.5 }), { comparable: true, difference: 1.5 }],
+    ["un ritmo sin identificar", reading({ pace: null }), { comparable: false, reason: "unknownPace" }],
     ["otra rúbrica", reading({ rubric: "reglas-2" }), { comparable: false, reason: "rubric" }],
     ["una rúbrica sin identificar", reading({ rubric: null }), { comparable: false, reason: "rubric" }],
     ["otro público", reading({ audience: "publico-2" }), { comparable: false, reason: "audience" }],

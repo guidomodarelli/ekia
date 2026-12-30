@@ -43,6 +43,7 @@ export async function figuresOf(
           decision: verdict.decision,
           score: verdict.score,
           rubric: verdict.rubric,
+          pace: verdict.pace,
           audience: verdict.basis?.audience ?? null,
         }
       : null,
