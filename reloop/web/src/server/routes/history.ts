@@ -309,10 +309,10 @@ export const historyRoutes = new Hono<ReloopEnv>()
           at: new Date().toISOString(),
           revision: revision.number,
         });
-      // Complete the acceptance receipt without changing comments from a later draft.
-      if (!currentDraft) return sendJson(c, { revision, document: live, lost, comments: { resolved: 0, left: 0 } });
       const { source } = request;
       const comments = await settleComments(c.env, revision, {
+        request: request.request,
+        current: currentDraft ? undefined : contentOf(kind, live),
         picks: request.picks,
         addresses:
           "candidate" in source ? (await readCandidate(c.env, kind, id, source.candidate))?.addresses : undefined,
