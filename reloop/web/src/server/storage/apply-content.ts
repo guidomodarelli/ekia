@@ -82,7 +82,7 @@ export function combineContent(
         const piece = other.lists[pick.list]?.[pick.from];
         if (!piece) return fail(400, "Esa frase no está en la propuesta.");
         if (kind === "scripts" && visibleText(piece.text) === pick.text) continue;
-        if (pick.list === "openings" && piece.extra.placa === automaticHookCard(piece.text))
+        if (pick.list === "openings" && piece.extra.placa && piece.extra.placa === automaticHookCard(piece.text))
           piece.extra.placa = automaticHookCard(text);
         piece.text = pick.list === "body" ? text + separation(piece.text) : text;
       }

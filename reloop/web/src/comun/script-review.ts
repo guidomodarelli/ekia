@@ -27,9 +27,12 @@ export const REVIEW_IN_PROGRESS = "El guion está en revisión. Marcá «Listo p
 /** The first closing is the spoken one. Alternatives can exchange places with it. */
 export const closingReviewId = (number: number) => (number === 1 ? "closing" : `closing-${number}`);
 
-/** Texto de la placa implícita al guardar un gancho sin placa propia. */
-export const automaticHookCard = (spoken: string) =>
-  withoutSpokenDirections(spoken.replace(/<[^>]+>/g, ""))
+const MAX_IMPLICIT_CARD_LENGTH = 40;
+
+/** Reuses the full spoken line as a card only when the complete text fits. */
+export function automaticHookCard(spoken: string): string {
+  const text = withoutSpokenDirections(spoken.replace(/<[^>]+>/g, ""))
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 40);
+    .trim();
+  return text.length <= MAX_IMPLICIT_CARD_LENGTH ? text : "";
+}
