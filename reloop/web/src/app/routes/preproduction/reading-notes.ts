@@ -1,3 +1,4 @@
+import { alternateClosingNumber } from "../../../comun/script-review.ts";
 /** How the page names what a reading found and where it is. */
 export { fieldAt } from "../../../comun/script-verdicts.ts";
 import type { LocatedComment } from "../../../comun/document-comments.ts";
@@ -36,7 +37,8 @@ export function noteOn(revision: number, { at, opening, quote, reason, fix, inte
   const text = `La lectura de la V${revision}:${time} ${reason} Cambio: ${fix}`;
   const about = { quote, text };
   if (at === "D") return { revision, note: { list: "description", index: null, ...about } };
-  if (at === "C") return { revision, note: { list: "closings", index: 0, ...about } };
+  const closing = at === "C" ? 1 : alternateClosingNumber(at);
+  if (closing !== undefined) return { revision, note: { list: "closings", index: closing - 1, ...about } };
   if (at === "G") return { revision, note: { list: "openings", index: (opening ?? 1) - 1, ...about } };
   return { revision, note: { list: "lines", index: Number(at.slice(1)) - 1, ...about } };
 }
@@ -98,8 +100,13 @@ export const uncheckedText = (unchecked: readonly Protection[]) =>
 export const missingText = (missing: readonly string[]) =>
   missing.length ? `sin nota: falta evaluar ${list.format(missing.map((name) => CRITERIA[name] ?? name))}` : "";
 
-export const nameOf = ({ at }: PassagePlace) =>
-  at === "G" ? "Gancho" : at === "C" ? "Cierre" : at === "D" ? "Descripción" : `Línea ${at.slice(1)}`;
+export function nameOf({ at }: PassagePlace): string {
+  if (at === "G") return "Gancho";
+  if (at === "C") return "Cierre";
+  if (at === "D") return "Descripción";
+  const alternate = alternateClosingNumber(at);
+  return alternate === undefined ? `Línea ${at.slice(1)}` : `Cierre ${alternate}`;
+}
 /**
  * What a reading found, by what it asks of the person: every error, one objection to start with and the rest by phrase.
  * An objection that was answered leaves its place to the next one. An answer never takes an error away, and an estimate
@@ -107,7 +114,9 @@ export const nameOf = ({ at }: PassagePlace) =>
  */
 export function prioritized(observations: readonly FoundObservation[], comments: readonly LocatedComment[]) {
   const lines = Math.max(0, ...observations.map(({ at }) => (at.startsWith("B") ? Number(at.slice(1)) : 0)));
-  const places = ["G", ...Array.from({ length: lines }, (_, index) => `B${index + 1}`), "C", "D"];
+  const lastClosing = Math.max(1, ...observations.map(({ at }) => alternateClosingNumber(at) ?? 1));
+  const alternatives = Array.from({ length: lastClosing - 1 }, (_, index) => `C${index + 2}`);
+  const places = ["G", ...Array.from({ length: lines }, (_, index) => `B${index + 1}`), "C", ...alternatives, "D"];
   const found = places.flatMap((place) => observations.filter(({ at }) => at === place));
   const blockers = found.filter(blocksApproval);
   const others = found.filter((one) => !blocksApproval(one));

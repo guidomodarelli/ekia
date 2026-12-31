@@ -24,3 +24,11 @@ export const REVIEW_IN_PROGRESS = "El guion está en revisión. Marcá «Listo p
 
 /** The first closing is the spoken one. Alternatives can exchange places with it. */
 export const closingReviewId = (number: number) => (number === 1 ? "closing" : `closing-${number}`);
+
+/** The number of an unselected closing passage in a script reading. */
+export function alternateClosingNumber(at: string): number | undefined {
+  const match = /^C([1-9]\d*)$/.exec(at);
+  if (!match) return undefined;
+  const number = Number(match[1]);
+  return Number.isSafeInteger(number) && number > 1 ? number : undefined;
+}

@@ -22,7 +22,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Check, Lightbulb, Plus, X } from "lucide-react";
 import { Button, IconButton } from "../../../ui/button.tsx";
 import { Collapsible } from "../../../ui/collapsible.tsx";
-import { closingReviewId, SCRIPT_STATE } from "../../../comun/script-review.ts";
+import { alternateClosingNumber, closingReviewId, SCRIPT_STATE } from "../../../comun/script-review.ts";
 import type { ScriptOptionMove } from "../../../server/storage/script-options.ts";
 import { ScriptProposals } from "./script-proposals.tsx";
 import { suggestedEdit, type Suggestion } from "./script-agent.ts";
@@ -278,6 +278,7 @@ export function ScriptEditor({
   function showPassage(place: PassagePlace, quote: string): void {
     if (place.at === "G" && (place.opening ?? 1) > 1) onUnfold({ hooks: true });
     if (place.at === "D") onUnfold({ details: true, panel: "description" });
+    if (alternateClosingNumber(place.at) !== undefined) onUnfold({ closings: true });
     const field = fieldAt(place);
     if (field) showWords(SCRIPT_SECTION_ID, field, quote, { before: "", after: "" });
     setShownPassage(place);
@@ -762,8 +763,11 @@ export function ScriptEditor({
   // Cada fila local ya conoce su cámara, incluso si todavía no se confirmó el guardado de un gancho nuevo.
   // A verdict belongs to the saved words. While someone types, the version on screen is another one.
   const hookUnsaved = plainTextOf(lineTexts.hook) !== plainTextOf(reviewed.ganchos[0]?.dice);
+  const savedClosings = reviewed.cierres_extra ?? [];
   const sharedTextUnsaved =
     plainTextOf(lineTexts.closing) !== plainTextOf(reviewed.cierre) ||
+    closings.others.length !== savedClosings.length ||
+    closings.others.some((text, index) => plainTextOf(text) !== plainTextOf(savedClosings[index])) ||
     // a short text is read in the description too
     (isShortText(reviewed.forma) && postDescription.text.trim() !== reviewed.descripcion.trim()) ||
     reviewed.partes.some((part, index) => plainTextOf(lineTexts.parts[index]) !== plainTextOf(part.texto));
@@ -1382,6 +1386,12 @@ export function ScriptEditor({
                             savedText={reviewed.cierres_extra?.[index] ?? ""}
                           />
                         </div>
+                        <PassageNotes
+                          script={reviewed}
+                          at={`C${index + 2}`}
+                          unsaved={readingUnsaved}
+                          jump={passageJump}
+                        />
                       </div>
                       <Button variant="outline" size="sm" onClick={() => chooseClosing(index)}>
                         <Check aria-hidden="true" />
