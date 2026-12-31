@@ -313,7 +313,15 @@ function checkedObservation(value: unknown, read: readonly ScriptVersion[]): Rea
   const field = OBSERVATION_FIELDS.find((known) => known === sent.field);
   const { at, opening, quote, reason, fix } = sent;
   const alternate = typeof at === "string" && alternateClosingNumber(at) !== undefined;
-  if (!kind || !field || !isText(at) || (!PLACE.test(at) && !alternate) || !isText(quote) || !isText(reason) || !isText(fix))
+  if (
+    !kind ||
+    !field ||
+    !isText(at) ||
+    (!PLACE.test(at) && !alternate) ||
+    !isText(quote) ||
+    !isText(reason) ||
+    !isText(fix)
+  )
     return fail(400, "Cada observación necesita lugar, frase, tipo, motivo y cambio.");
   const version = read.find((known) => known.opening === opening);
   if (at === "G" && !version) return fail(400, "Cada observación de una apertura tiene que ser de una que se leyó.");

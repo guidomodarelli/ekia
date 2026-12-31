@@ -68,8 +68,7 @@ export function passageOf(
           ? { texto: content.descripcion }
           : itemAt(content.partes, Number(at.slice(1)) - 1);
   if (!block) return [];
-  if (field === "shot")
-    return Array.isArray(block.tomas) ? shotActions(block.tomas) : [];
+  if (field === "shot") return Array.isArray(block.tomas) ? shotActions(block.tomas) : [];
   const value = block[field === "text" ? (at === "G" ? "dice" : "texto") : at === "G" ? "placa" : "pantalla"];
   return typeof value === "string" ? [value] : [];
 }

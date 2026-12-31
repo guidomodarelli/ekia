@@ -113,10 +113,8 @@ export function nameOf({ at }: PassagePlace): string {
  */
 export function prioritized(observations: readonly FoundObservation[], comments: readonly LocatedComment[]) {
   const lines = Math.max(0, ...observations.map(({ at }) => (at.startsWith("B") ? Number(at.slice(1)) : 0)));
-  const alternatives = [...new Set(observations.map(({ at }) => alternateClosingNumber(at)))]
-    .filter((number): number is number => number !== undefined)
-    .toSorted((first, second) => first - second)
-    .map((number) => `C${number}`);
+  const lastClosing = Math.max(1, ...observations.map(({ at }) => alternateClosingNumber(at) ?? 1));
+  const alternatives = Array.from({ length: lastClosing - 1 }, (_, index) => `C${index + 2}`);
   const places = ["G", ...Array.from({ length: lines }, (_, index) => `B${index + 1}`), "C", ...alternatives, "D"];
   const found = places.flatMap((place) => observations.filter(({ at }) => at === place));
   const blockers = found.filter(blocksApproval);

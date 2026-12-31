@@ -408,49 +408,55 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
   it.each([
     ["celular", { width: 375, height: 812 }],
     ["computadora", { width: 1280, height: 800 }],
-  ])("en %s abre la opción de cierre citada desde el dictamen", async (device, viewport) => {
-    const browser = await engine.launch();
-    try {
-      const page = await browser.newPage({ viewport });
-      const id = `20261229-23${name === "chromium" ? "0" : "1"}${device === "celular" ? "0" : "1"}00`;
-      const path = `${app.url}/api/preproduction/scripts/${id}`;
-      const quote = "Mirá el ejemplo en el enlace.";
-      const saved = await page.request.put(path, {
-        data: {
-          titulo: "Compará dos planillas",
-          ganchos: [{ dice: "¿Cuál es la última?" }],
-          partes: [{ texto: "Compará la fecha." }],
-          cierre: "Guardá la planilla.",
-          cierres_extra: [quote, "Revisá la hora de carga."],
-        },
-        headers: { "x-reloop-author": "claude" },
-      });
-      expect(saved.status()).toBe(200);
-      const { versions } = (await (await page.request.get(`${path}/verdicts`)).json()) as ScriptVerdicts;
-      const answer = await page.request.post(`${path}/verdicts`, {
-        data: {
-          fingerprint: id,
-          decision: "rewrite",
-          score: 7,
-          best: 1,
-          ...readOver(versions, [note({ at: "C2", kind: "editorial", quote })]),
-        },
-      });
-      expect(answer.status(), `${NOTES_ISSUE}`).toBe(200);
-      await page.goto(`${app.url}/preproduction#/g/${id}`);
-      await page.getByRole("button", { name: /^Borrador · / }).press("Enter");
-      const alternative = page.locator('[data-chat-field="closing-2"]');
-      expect(await alternative.isVisible(), `${NOTES_ISSUE}`).toBe(false);
-      await page.getByRole("button", { name: "Cierre 2", exact: true }).press("Enter");
-      await alternative.waitFor({ state: "visible" });
-      const observation = page.getByText(`Objeción de quien leyó · «${quote}»`, { exact: false });
-      await expect.poll(() => inViewWithoutScrolling(observation), { message: NOTES_ISSUE }).toMatchObject({ inView: true });
-      expect(await observation.textContent(), `${NOTES_ISSUE}`).toContain(`Cambio: Cambio de ${quote}`);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    } finally {
-      await browser.close();
-    }
-  }, 60_000);
+  ])(
+    "en %s abre la opción de cierre citada desde el dictamen",
+    async (device, viewport) => {
+      const browser = await engine.launch();
+      try {
+        const page = await browser.newPage({ viewport });
+        const id = `20261229-23${name === "chromium" ? "0" : "1"}${device === "celular" ? "0" : "1"}00`;
+        const path = `${app.url}/api/preproduction/scripts/${id}`;
+        const quote = "Mirá el ejemplo en el enlace.";
+        const saved = await page.request.put(path, {
+          data: {
+            titulo: "Compará dos planillas",
+            ganchos: [{ dice: "¿Cuál es la última?" }],
+            partes: [{ texto: "Compará la fecha." }],
+            cierre: "Guardá la planilla.",
+            cierres_extra: [quote, "Revisá la hora de carga."],
+          },
+          headers: { "x-reloop-author": "claude" },
+        });
+        expect(saved.status()).toBe(200);
+        const { versions } = (await (await page.request.get(`${path}/verdicts`)).json()) as ScriptVerdicts;
+        const answer = await page.request.post(`${path}/verdicts`, {
+          data: {
+            fingerprint: id,
+            decision: "rewrite",
+            score: 7,
+            best: 1,
+            ...readOver(versions, [note({ at: "C2", kind: "editorial", quote })]),
+          },
+        });
+        expect(answer.status(), `${NOTES_ISSUE}`).toBe(200);
+        await page.goto(`${app.url}/preproduction#/g/${id}`);
+        await page.getByRole("button", { name: /^Borrador · / }).press("Enter");
+        const alternative = page.locator('[data-chat-field="closing-2"]');
+        expect(await alternative.isVisible(), `${NOTES_ISSUE}`).toBe(false);
+        await page.getByRole("button", { name: "Cierre 2", exact: true }).press("Enter");
+        await alternative.waitFor({ state: "visible" });
+        const observation = page.getByText(`Objeción de quien leyó · «${quote}»`, { exact: false });
+        await expect
+          .poll(() => inViewWithoutScrolling(observation), { message: NOTES_ISSUE })
+          .toMatchObject({ inView: true });
+        expect(await observation.textContent(), `${NOTES_ISSUE}`).toContain(`Cambio: Cambio de ${quote}`);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      } finally {
+        await browser.close();
+      }
+    },
+    60_000,
+  );
 
   it("en un texto corto, editar la descripción vuelve la versión a borrador aunque no se pueda guardar", async () => {
     const browser = await engine.launch();

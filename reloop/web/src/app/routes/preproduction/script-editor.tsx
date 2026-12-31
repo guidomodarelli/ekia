@@ -1385,7 +1385,12 @@ export function ScriptEditor({
                             savedText={reviewed.cierres_extra?.[index] ?? ""}
                           />
                         </div>
-                        <PassageNotes script={reviewed} at={`C${index + 2}`} unsaved={readingUnsaved} jump={passageJump} />
+                        <PassageNotes
+                          script={reviewed}
+                          at={`C${index + 2}`}
+                          unsaved={readingUnsaved}
+                          jump={passageJump}
+                        />
                       </div>
                       <Button variant="outline" size="sm" onClick={() => chooseClosing(index)}>
                         <Check aria-hidden="true" />
