@@ -403,6 +403,36 @@ describe("a batch of comments", () => {
     expect(byId(after, shorter).resolved).toBeUndefined();
   });
 
+  it("conserva las resoluciones nuevas al reenviar una restauración anterior", async () => {
+    const id = await newScript();
+    await ok("POST", scriptPath(id), { gancho: "¿Cuál abriste ayer?" });
+    await ok("POST", pathOf(id));
+    const { version } = await historyOf(id);
+    const request = { request: newId(), expected: version, source: { revision: 1 } };
+    const restored = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
+
+    const own = await comment(id, 1, "Decí cuáles");
+    const message = await ask(id, [own]);
+    const resolve = [{ comments: [own], text: "Abrí las planillas de ventas." }];
+    const proposal = await proposalOf(id, await answer(id, message, { resolve }));
+    const accepted = await apply(id, { candidate: proposal.id });
+    expect(
+      accepted.comments,
+      "ERROR: la propuesta no resolvió el comentario. POR QUÉ: la prueba necesita una resolución posterior al guardado restaurado. CÓMO: revisá el flujo de propuestas en routes/history.ts.",
+    ).toEqual({ resolved: 1, left: 0 });
+    const beforeRetry = await historyOf(id);
+    const repeated = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
+
+    expect(
+      repeated.revision,
+      "ERROR: el reintento devolvió otra versión. POR QUÉ: la restauración ya estaba confirmada. CÓMO: revisá el comprobante del pedido en routes/history.ts.",
+    ).toEqual(restored.revision);
+    expect(
+      await historyOf(id),
+      "ERROR: el reintento cambió el historial o reabrió un comentario posterior. POR QUÉ: reenviar un guardado confirmado debe preservar el trabajo nuevo. CÓMO: revisá settleComments en storage/document-comments.ts.",
+    ).toEqual(beforeRetry);
+  });
+
   it("keeps the one the person resolved by hand, also when its change goes in and out", async () => {
     const { id, first, message, resolve, leave } = await batch();
     const proposal = await proposalOf(id, await answer(id, message, { resolve, leave }));

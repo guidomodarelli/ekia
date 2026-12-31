@@ -244,8 +244,10 @@ export async function settleComments(
       const { resolved, ...open } = comment;
       const change = doneFor.get(comment.id);
       if (change && !resolved) return { ...open, resolved: { at: new Date().toISOString(), revision: number, change } };
-      const before = restored !== null && !!resolved?.revision && restored < resolved.revision;
-      return before && resolved.change && !isChangeIn(kind, content, resolved.change) ? open : comment;
+      // An old restoration can be retried after a later version resolved the comment.
+      const wentBack =
+        restored !== null && !!resolved?.revision && restored < resolved.revision && resolved.revision < number;
+      return wentBack && resolved.change && !isChangeIn(kind, content, resolved.change) ? open : comment;
     });
     return next.every((comment, index) => comment === comments[index]) ? comments : next;
   });
