@@ -414,7 +414,7 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
       const browser = await engine.launch();
       try {
         const page = await browser.newPage({ viewport });
-        const id = `20261229-23${name === "chromium" ? "0" : "1"}${device === "celular" ? "0" : "1"}00`;
+        const id = `20261227-23${name === "chromium" ? "0" : "1"}${device === "celular" ? "0" : "1"}00`;
         const path = `${app.url}/api/preproduction/scripts/${id}`;
         const quote = "Mirá el ejemplo en el enlace.";
         const saved = await page.request.put(path, {
@@ -451,6 +451,25 @@ describe.each(Object.entries(BROWSERS))("Dictámenes en %s", (name, engine) => {
           .toMatchObject({ inView: true });
         expect(await observation.textContent(), `${NOTES_ISSUE}`).toContain(`Cambio: Cambio de ${quote}`);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+        const updated = await page.request.post(path, {
+          data: { editado_base: (await saved.json()).editado, cierres_extra: ["Revisá la hora de carga.", quote] },
+        });
+        expect(updated.status(), `${NOTES_ISSUE}`).toBe(200);
+        await page.reload();
+        await page.getByRole("button", { name: "Borrador · cambió el cierre desde la V1" }).press("Enter");
+        await page.getByRole("button", { name: "Cierre 2", exact: true }).press("Enter");
+        const versionsDialog = page.getByRole("dialog", { name: "Versiones" });
+        const historicalFinding = versionsDialog.getByRole("listitem").filter({
+          hasText: `La lectura de la V1: Motivo de ${quote}`,
+        });
+        await historicalFinding.waitFor();
+        expect(await historicalFinding.textContent(), `${NOTES_ISSUE}`).toContain(quote);
+        await expect
+          .poll(() => historicalFinding.evaluate((element) => document.activeElement === element), {
+            message: NOTES_ISSUE,
+          })
+          .toBe(true);
       } finally {
         await browser.close();
       }

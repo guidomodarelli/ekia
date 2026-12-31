@@ -37,7 +37,8 @@ export function noteOn(revision: number, { at, opening, quote, reason, fix, inte
   const text = `La lectura de la V${revision}:${time} ${reason} Cambio: ${fix}`;
   const about = { quote, text };
   if (at === "D") return { revision, note: { list: "description", index: null, ...about } };
-  if (at === "C") return { revision, note: { list: "closings", index: 0, ...about } };
+  const closing = at === "C" ? 1 : alternateClosingNumber(at);
+  if (closing !== undefined) return { revision, note: { list: "closings", index: closing - 1, ...about } };
   if (at === "G") return { revision, note: { list: "openings", index: (opening ?? 1) - 1, ...about } };
   return { revision, note: { list: "lines", index: Number(at.slice(1)) - 1, ...about } };
 }
