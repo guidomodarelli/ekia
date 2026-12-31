@@ -6,7 +6,9 @@ import type { LocatedComment } from "../../web/src/comun/document-comments.ts";
 import type { Candidate, DocumentHistory, Revision } from "../../web/src/comun/revisions.ts";
 import type { ScriptVerdicts } from "../../web/src/comun/script-verdicts.ts";
 import type { Idea } from "../../web/src/server/storage/ideas.ts";
-import type { Script } from "../../web/src/server/storage/preproduction.ts";
+import { claimCandidate } from "../../web/src/server/storage/candidates.ts";
+import { replaceScriptContent, type Script } from "../../web/src/server/storage/preproduction.ts";
+import { changeScript } from "../../web/src/server/storage/script-documents.ts";
 import { startTestServer, type TestServer } from "./server-harness.ts";
 
 let reloop: TestServer;
@@ -401,6 +403,189 @@ describe("a batch of comments", () => {
     expect(byId(after, first).resolved).toBeUndefined();
     expect(byId(after, shorter)).toMatchObject({ field: "body-2" });
     expect(byId(after, shorter).resolved).toBeUndefined();
+  });
+
+  it("conserva las resoluciones nuevas al reenviar una restauración anterior", async () => {
+    const id = await newScript();
+    await ok("POST", scriptPath(id), { gancho: "¿Cuál abriste ayer?" });
+    await ok("POST", pathOf(id));
+    const { version } = await historyOf(id);
+    const request = { request: newId(), expected: version, source: { revision: 1 } };
+    const restored = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
+
+    const own = await comment(id, 1, "Decí cuáles");
+    const message = await ask(id, [own]);
+    const resolve = [{ comments: [own], text: "Abrí las planillas de ventas." }];
+    const proposal = await proposalOf(id, await answer(id, message, { resolve }));
+    const accepted = await apply(id, { candidate: proposal.id });
+    expect(
+      accepted.comments,
+      "ERROR: la propuesta no resolvió el comentario. POR QUÉ: la prueba necesita una resolución posterior al guardado restaurado. CÓMO: revisá el flujo de propuestas en routes/history.ts.",
+    ).toEqual({ resolved: 1, left: 0 });
+    const beforeRetry = await historyOf(id);
+    const repeated = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
+
+    expect(
+      repeated.revision,
+      "ERROR: el reintento devolvió otra versión. POR QUÉ: la restauración ya estaba confirmada. CÓMO: revisá el comprobante del pedido en routes/history.ts.",
+    ).toEqual(restored.revision);
+    expect(
+      await historyOf(id),
+      "ERROR: el reintento cambió el historial o reabrió un comentario posterior. POR QUÉ: reenviar un guardado confirmado debe preservar el trabajo nuevo. CÓMO: revisá settleComments en storage/document-comments.ts.",
+    ).toEqual(beforeRetry);
+  });
+
+  it("conserva los comentarios reabiertos al reenviar una aceptación anterior", async () => {
+    const { id, message, resolve, leave } = await batch();
+    const proposal = await proposalOf(id, await answer(id, message, { resolve, leave }));
+    const { version } = await historyOf(id);
+    const request = { request: newId(), expected: version, source: { candidate: proposal.id } };
+    const accepted = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
+    expect(
+      accepted.comments.resolved,
+      "ERROR: la propuesta no resolvió el lote. POR QUÉ: Deshacer debe revertir las resoluciones de esa versión. CÓMO: revisá settleComments en storage/document-comments.ts.",
+    ).toBe(4);
+    await apply(id, { revision: 1 });
+    const beforeRetry = await historyOf(id);
+    expect(
+      beforeRetry.comments.filter(({ resolved }) => resolved),
+      "ERROR: quedaron comentarios resueltos tras restaurar el original. POR QUÉ: la restauración retiró sus cambios. CÓMO: revisá el origen de la restauración en routes/history.ts.",
+    ).toEqual([]);
+
+    const repeated = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
+
+    expect(
+      repeated.revision,
+      "ERROR: el reintento devolvió otra versión. POR QUÉ: la aceptación ya estaba confirmada. CÓMO: revisá el comprobante del pedido en routes/history.ts.",
+    ).toEqual(accepted.revision);
+    expect(
+      await historyOf(id),
+      "ERROR: el reenvío volvió a resolver comentarios reabiertos. POR QUÉ: Deshacer recuperó el texto y el estado de sus comentarios. CÓMO: revisá el reintento histórico en routes/history.ts.",
+    ).toEqual(beforeRetry);
+  });
+
+  it.each([
+    { edit: "que conserva el cambio", removed: false },
+    { edit: "que retira el cambio", removed: true },
+  ])("recupera una aceptación interrumpida después de una edición $edit", async ({ removed }) => {
+    const { id, first, message, resolve, leave } = await batch();
+    const proposal = await proposalOf(id, await answer(id, message, { resolve, leave }));
+    const { version } = await historyOf(id);
+    const request = { request: newId(), expected: version, source: { candidate: proposal.id } };
+    await claimCandidate(reloop.bindings, "scripts", id, proposal.id, request.request);
+    await changeScript(reloop.bindings, id, (current) => replaceScriptContent(current!, proposal.content), {
+      author: "person",
+      origin: "proposal",
+      draftId: request.request,
+      source: { ...request.source, partial: false },
+    });
+    await ok("POST", scriptPath(id), {
+      titulo: "Edición posterior",
+      ...(removed ? { partes: [BODY[0]] } : {}),
+    });
+    const beforeRetry = await historyOf(id);
+    expect(
+      byId(beforeRetry.comments, first).resolved,
+      "ERROR: el comentario ya está resuelto. POR QUÉ: el corte simulado debe dejar pendiente su resolución. CÓMO: revisá la preparación del caso en document-comments.test.ts.",
+    ).toBeUndefined();
+
+    const repeated = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
+
+    expect(
+      repeated.revision.number,
+      "ERROR: el reenvío devolvió otra versión. POR QUÉ: la aceptación ya figura como V2. CÓMO: revisá la búsqueda por pedido en routes/history.ts.",
+    ).toBe(2);
+    const afterRetry = await historyOf(id);
+    expect(
+      afterRetry.revisions,
+      "ERROR: cambió el historial al reenviar. POR QUÉ: el pedido debe recuperar V2 sin escribir otra versión. CÓMO: revisá el retorno del reintento en routes/history.ts.",
+    ).toEqual(beforeRetry.revisions);
+    expect(
+      byId(afterRetry.comments, first).resolved?.revision,
+      "ERROR: la resolución no coincide con el texto vigente. POR QUÉ: la edición posterior puede conservar o retirar el cambio. CÓMO: revisá la recuperación en storage/document-comments.ts.",
+    ).toBe(removed ? undefined : 2);
+    expect(
+      await read(id),
+      "ERROR: cambió la edición posterior. POR QUÉ: recuperar los comentarios de V2 debe conservar el título y las palabras vigentes. CÓMO: revisá el retorno del reintento en routes/history.ts.",
+    ).toMatchObject({
+      titulo: "Edición posterior",
+      partes: expect.arrayContaining([expect.objectContaining({ texto: removed ? BODY[0] : resolve[0]!.text })]),
+    });
+  });
+
+  it.each([
+    { edit: "que conserva la restauración", reinstated: false },
+    { edit: "que recupera el cambio", reinstated: true },
+  ])("recupera una restauración interrumpida después de una edición $edit", async ({ reinstated }) => {
+    const { id, first, message, resolve, leave } = await batch();
+    const proposal = await proposalOf(id, await answer(id, message, { resolve, leave }));
+    await apply(id, { candidate: proposal.id });
+    const { version } = await historyOf(id);
+    const original = await ok<Revision>("GET", `${pathOf(id)}/1`);
+    const request = { request: newId(), expected: version, source: { revision: 1 } };
+    await changeScript(reloop.bindings, id, (current) => replaceScriptContent(current!, original.content), {
+      author: "person",
+      origin: "restore",
+      draftId: request.request,
+      source: { ...request.source, partial: false },
+    });
+    await ok("POST", scriptPath(id), {
+      titulo: "Edición posterior",
+      ...(reinstated ? { partes: [resolve[0]!.text] } : {}),
+    });
+    const beforeRetry = await historyOf(id);
+    expect(
+      byId(beforeRetry.comments, first).resolved,
+      "ERROR: falta la resolución de V2. POR QUÉ: el corte simulado debe dejar pendiente su reapertura. CÓMO: revisá la preparación del caso en document-comments.test.ts.",
+    ).toMatchObject({ revision: 2 });
+
+    const repeated = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
+
+    expect(
+      repeated.revision.number,
+      "ERROR: el reenvío devolvió otra versión. POR QUÉ: la restauración ya figura como V3. CÓMO: revisá la búsqueda por pedido en routes/history.ts.",
+    ).toBe(3);
+    const afterRetry = await historyOf(id);
+    expect(
+      afterRetry.revisions,
+      "ERROR: cambió el historial al reenviar. POR QUÉ: el pedido debe recuperar V3 sin escribir otra versión. CÓMO: revisá el retorno del reintento en routes/history.ts.",
+    ).toEqual(beforeRetry.revisions);
+    expect(
+      byId(afterRetry.comments, first).resolved?.revision,
+      "ERROR: la reapertura no coincide con el texto vigente. POR QUÉ: la edición posterior puede haber recuperado el cambio que resolvió el comentario. CÓMO: revisá la recuperación en storage/document-comments.ts.",
+    ).toBe(reinstated ? 2 : undefined);
+    expect(
+      await read(id),
+      "ERROR: cambió la edición posterior. POR QUÉ: recuperar los comentarios de V3 debe conservar el título y las palabras vigentes. CÓMO: revisá el retorno del reintento en routes/history.ts.",
+    ).toMatchObject({
+      titulo: "Edición posterior",
+      partes: expect.arrayContaining([expect.objectContaining({ texto: reinstated ? resolve[0]!.text : BODY[0] })]),
+    });
+  });
+
+  it("conserva una reapertura manual al reenviar la aceptación de la versión vigente", async () => {
+    const { id, first, message, resolve, leave } = await batch();
+    const proposal = await proposalOf(id, await answer(id, message, { resolve, leave }));
+    const { version } = await historyOf(id);
+    const request = { request: newId(), expected: version, source: { candidate: proposal.id } };
+    const accepted = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
+    await ok("PUT", `${pathOf(id)}/comments/${first}`, { resolved: false });
+    const beforeRetry = await historyOf(id);
+    expect(
+      byId(beforeRetry.comments, first).resolved,
+      "ERROR: no se reabrió el comentario. POR QUÉ: hay que probar un cambio manual dentro de la versión vigente. CÓMO: revisá editComment en storage/document-comments.ts.",
+    ).toBeUndefined();
+
+    const repeated = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
+
+    expect(
+      repeated.revision,
+      "ERROR: el reenvío cambió la versión. POR QUÉ: la aceptación ya se confirmó. CÓMO: revisá el reintento en routes/history.ts.",
+    ).toEqual(accepted.revision);
+    expect(
+      await historyOf(id),
+      "ERROR: el reenvío modificó el historial o el comentario reabierto. POR QUÉ: el cambio manual ocurrió después de confirmar. CÓMO: revisá el comprobante en storage/document-comments.ts.",
+    ).toEqual(beforeRetry);
   });
 
   it("keeps the one the person resolved by hand, also when its change goes in and out", async () => {

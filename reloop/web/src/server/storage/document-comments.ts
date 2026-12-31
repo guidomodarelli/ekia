@@ -14,7 +14,7 @@ import {
   type CommentReply,
   type DocumentComment,
 } from "../../comun/document-comments.ts";
-import type { DocumentKind, Revision, RevisionAuthor } from "../../comun/revisions.ts";
+import type { DocumentKind, Revision, RevisionAuthor, RevisionContent } from "../../comun/revisions.ts";
 import type { Bindings } from "../env.ts";
 import { fail, isPlainObject } from "../http.ts";
 import { isShortText } from "./short-text.ts";
@@ -35,6 +35,7 @@ const keyOf = (kind: DocumentKind, id: string) => `${COMMENTS}${kind}/${id}.json
 
 interface Stored {
   comments: DocumentComment[];
+  settledRequests?: string[];
 }
 const NONE: Stored = { comments: [] };
 
@@ -50,7 +51,7 @@ async function changeComments(
 ): Promise<DocumentComment[]> {
   const saved = await changeJson(env, keyOf(kind, id), NONE, (stored) => {
     const comments = change(stored.comments);
-    return comments === stored.comments ? stored : { comments };
+    return comments === stored.comments ? stored : { ...stored, comments };
   });
   return saved.comments;
 }
@@ -213,45 +214,56 @@ export interface SettledComments {
 
 /**
  * Resolves the comments whose change went into a version. Bringing back a version from before opens again the ones whose
- * change goes out with it. Repeating it leaves them the same.
+ * change goes out with it. Saves the request receipt together with the comment changes.
  *
  * @param settled `addresses` of the accepted proposal, or the number of the version that was `restored`.
+ * `current` is the text to check if a later edit followed the revision being settled.
  */
 export async function settleComments(
   env: Bindings,
   { document: { kind, id }, content, number }: Revision,
   {
+    request,
+    current,
     picks,
     addresses = [],
     restored = null,
   }: {
+    request: string;
+    current?: RevisionContent | undefined;
     picks?: readonly Pick[] | undefined;
     addresses?: readonly AddressedComments[] | undefined;
     restored?: number | null;
   },
 ): Promise<SettledComments> {
+  if (!addresses.length && restored === null) return { resolved: 0, left: 0 };
   const changes = addresses.map(({ comments, change }) => ({
     comments,
     change,
-    done: isChangeIn(kind, content, change, picks),
+    done: isChangeIn(kind, content, change, picks) && (!current || isChangeIn(kind, current, change)),
   }));
   const doneFor = new Map(
     changes.flatMap(({ comments, change, done }) => (done ? comments.map((one) => [one, change] as const) : [])),
   );
   const left = new Set(changes.flatMap(({ comments }) => comments).filter((one) => !doneFor.has(one)));
-  const settled = await changeComments(env, kind, id, (comments) => {
-    const next = comments.map((comment) => {
+  const settled = await changeJson(env, keyOf(kind, id), NONE, (stored) => {
+    const requests = stored.settledRequests ?? [];
+    if (requests.includes(request)) return stored;
+    const comments = stored.comments.map((comment) => {
       const { resolved, ...open } = comment;
       const change = doneFor.get(comment.id);
       if (change && !resolved) return { ...open, resolved: { at: new Date().toISOString(), revision: number, change } };
-      const before = restored !== null && !!resolved?.revision && restored < resolved.revision;
-      return before && resolved.change && !isChangeIn(kind, content, resolved.change) ? open : comment;
+      // An old restoration can be retried after a later version resolved the comment.
+      const wentBack =
+        restored !== null && !!resolved?.revision && restored < resolved.revision && resolved.revision < number;
+      if (!wentBack || !resolved.change || isChangeIn(kind, content, resolved.change)) return comment;
+      return current && isChangeIn(kind, current, resolved.change) ? comment : open;
     });
-    return next.every((comment, index) => comment === comments[index]) ? comments : next;
+    return { comments, settledRequests: [...requests, request] };
   });
   return {
-    resolved: settled.filter((comment) => doneFor.has(comment.id) && comment.resolved).length,
-    left: settled.filter((comment) => left.has(comment.id) && !comment.resolved).length,
+    resolved: settled.comments.filter((comment) => doneFor.has(comment.id) && comment.resolved).length,
+    left: settled.comments.filter((comment) => left.has(comment.id) && !comment.resolved).length,
   };
 }
 
