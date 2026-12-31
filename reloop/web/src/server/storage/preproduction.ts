@@ -1,6 +1,6 @@
 /**
  * Guiones: the documents (`preproduction/scripts/<id>.json`, `preproduction/styles/<id>.json`, the trash) and the
- * checks of what Claude and the page send. Texts keep only `<em>` (and `<br>` on the slides); the rest is escaped.
+ * checks of what Claude and the page send. Texts keep only `<em>` (and `<br>` on cards and visual supports); the rest is escaped.
  */
 import {
   SCRIPT_STATE,
@@ -491,18 +491,19 @@ export function newScript(body: unknown, id: string, existing: Script | null, so
   const main = mainHooks[0];
   const parts: ScriptPart[] = objects(sent.partes)
     .filter((part) => preClean(part.texto))
-    .map((part, index) =>
-      withDirection(
+    .map((part, index) => {
+      const pantalla = preClean(part.pantalla, true);
+      return withDirection(
         {
           texto: preClean(part.texto),
           formato: PART_FORMATS.includes(String(part.formato)) ? String(part.formato) : "cara",
-          pantalla: preClean(part.pantalla),
+          pantalla: visibleText(pantalla) ? pantalla : "",
           dato: !!part.dato,
         },
         part,
         `la línea ${index + 1}`,
-      ),
-    );
+      );
+    });
   const shape = choiceOf(sent.forma, "forma", SCRIPT_SHAPES, existing?.forma ?? "");
   // one phrase on screen is a whole short text reel
   if (!main || (!parts.length && !isShortText(shape))) throw new Error("Al guion le faltan los ganchos o las partes");

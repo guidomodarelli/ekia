@@ -63,6 +63,42 @@ it("muestra en el teleprónter las comparaciones y omite las indicaciones de cá
   }
 }, 30000);
 
+it.each(VIEWPORTS.map((viewport, index) => ({ ...viewport, id: `20261231-12450${index + 1}` })))(
+  "keeps both support lines distinct in recording on $name",
+  async ({ id, width, height }) => {
+    const page = await browser.newPage({ viewport: { width, height } });
+    const firstFact = "Martes: mandar la prueba para aprobar";
+    const secondFact = "Entrega: por confirmar";
+    const spoken = "Compará los dos renglones de la ficha.";
+    try {
+      const saved = await page.request.put(`${app.url}/api/preproduction/scripts/${id}`, {
+        headers: { "x-reloop-author": "claude" },
+        data: {
+          titulo: "La ficha de la imprenta",
+          ganchos: [{ dice: "¿Qué están confirmando?" }],
+          partes: [{ texto: spoken, pantalla: `${firstFact}<br>${secondFact}` }],
+        },
+      });
+      expect(saved.status()).toBe(200);
+      await page.goto(`${app.url}/preproduction#/g/${id}`);
+      await page.getByRole("button", { name: "Listo para grabar" }).click();
+      await page.getByRole("button", { name: "Guía de grabación" }).click();
+      await page.getByRole("button", { name: "Siguiente" }).click();
+
+      expect(await page.getByText(spoken, { exact: true }).innerText()).toBe(spoken);
+      const support = page.getByText(/Apoyo pendiente · Martes:/);
+      expect(await support.innerText()).toContain(`${firstFact}\n${secondFact}`);
+      await page.getByRole("button", { name: /^Apoyos/ }).click();
+      const panel = page.getByRole("dialog", { name: "Apoyos y dirección" });
+      const panelSupport = panel.getByText(/Martes: mandar la prueba para aprobar/);
+      expect(await panelSupport.innerText()).toContain(`${firstFact}\n${secondFact}`);
+    } finally {
+      await page.close();
+    }
+  },
+  30_000,
+);
+
 function fixtures() {
   return {
     ...screenRoutes("scripts"),

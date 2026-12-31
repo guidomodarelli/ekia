@@ -99,6 +99,28 @@ describe("recording blocks", () => {
       supports: [{ id: "body-1", text: "Búsqueda por fecha" }],
     });
   });
+  it("keeps an explicit break between displayed facts after saving a script", async () => {
+    const id = "20261221-100041";
+    const pantalla = "Martes: mandar la prueba para aprobar<br />Entrega: por confirmar";
+    await save(id, {
+      partes: [
+        { texto: "Compará los dos renglones de la ficha.", pantalla },
+        { texto: "Después seguí con el pedido.", pantalla: "<br/> <BR>" },
+      ],
+    });
+
+    const [status, view] = await server.json<{ blocks: { text: string }[]; supports: { id: string; text: string }[] }>(
+      "GET",
+      `/api/recording/${id}`,
+    );
+
+    expect(status).toBe(200);
+    expect(view.supports).toStrictEqual([
+      { id: "body-1", text: "Martes: mandar la prueba para aprobar<br>Entrega: por confirmar" },
+    ]);
+    expect(view.blocks.map((block) => block.text)).toContain("Compará los dos renglones de la ficha.");
+  });
+
   it("does not invent spoken words when there is no closing", async () => {
     const id = "20261221-100002";
     await save(id, { variantes: [], cierre: "" });

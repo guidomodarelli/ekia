@@ -6,7 +6,7 @@ import { Camera, CheckCheck } from "lucide-react";
 import { DeliveryNote } from "../../components/delivery-notes.tsx";
 import { planShot } from "../preproduction/camera/shot-plan.ts";
 import { shotInstruction } from "../preproduction/camera/shot-words.ts";
-import { DEFAULT_SPEECH_RATE, plainTextOf, scriptHtml } from "../preproduction/script-text.ts";
+import { DEFAULT_SPEECH_RATE, plainTextOf, scriptHtml, supportTextOf } from "../preproduction/script-text.ts";
 import type { RecordingSession } from "./recording-queries.ts";
 
 type SpokenBlock = RecordingSession["blocks"][number];
@@ -59,10 +59,10 @@ export function RecordingReader({
             );
           })}
           {support ? (
-            <p className="flex items-center gap-2.5 [overflow-wrap:anywhere]">
+            <p className="flex items-center gap-2.5 whitespace-pre-line [overflow-wrap:anywhere]">
               <CheckCheck className="size-4 shrink-0" aria-hidden="true" />
               {session.readySupports.includes(block.id) ? "Apoyo listo" : "Apoyo pendiente"} ·{" "}
-              {plainTextOf(support.text)}
+              {supportTextOf(support.text)}
             </p>
           ) : null}
         </div>

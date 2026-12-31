@@ -104,6 +104,11 @@ export function plainTextOf(html: string | null | undefined): string {
   );
 }
 
+/** Reads a visual support as text, keeping the line breaks the script saved. */
+export function supportTextOf(text: string): string {
+  return plainTextOf(text.replaceAll("<br>", "\n"));
+}
+
 /**
  * A script's text as safe HTML for the page: the server already escapes it and leaves only `<em>` and `<br>`; any other
  * tag is stripped anyway.
