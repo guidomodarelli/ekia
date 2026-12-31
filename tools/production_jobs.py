@@ -68,7 +68,9 @@ TASKS = {
     "freeform": ("Decidí si el pedido necesita una respuesta, un guion o una edición de Reel. "
                  "Usá otros formatos solo cuando la persona los pida. Vinculá cada pieza que crees."),
     "suggest": "Proponé una idea concreta en el mensaje final.",
-    "script": ("Leé preproduction.py --help y, si existe, skill-rules/preproduccion.md de la carpeta de trabajo. "
+    "script": ("Leé skill-rules/preproduccion.md de la carpeta de trabajo si existe. "
+               "Usá los subcomandos indicados. Consultá preproduction.py <subcomando> --help solo si te falta "
+               "la sintaxis del subcomando o el comando devuelve un error de uso. "
                "Antes de ofrecer un gancho contrastá su promesa con la frase o toma que la cumple. "
                "Distinguí los ejemplos de los casos documentados. Si hay revisión local, antes de guardar o sumar "
                "un gancho usá --check y --review según esa guía. Resolvé los avisos y conservá la revisión en privado. "
