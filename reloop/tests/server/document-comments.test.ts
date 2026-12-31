@@ -484,15 +484,30 @@ describe("a batch of comments", () => {
       ...(removed ? { partes: [BODY[0]] } : {}),
     });
     const beforeRetry = await historyOf(id);
-    expect(byId(beforeRetry.comments, first).resolved).toBeUndefined();
+    expect(
+      byId(beforeRetry.comments, first).resolved,
+      "ERROR: el comentario ya está resuelto. POR QUÉ: el corte simulado debe dejar pendiente su resolución. CÓMO: revisá la preparación del caso en document-comments.test.ts.",
+    ).toBeUndefined();
 
     const repeated = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
 
-    expect(repeated.revision.number).toBe(2);
+    expect(
+      repeated.revision.number,
+      "ERROR: el reenvío devolvió otra versión. POR QUÉ: la aceptación ya figura como V2. CÓMO: revisá la búsqueda por pedido en routes/history.ts.",
+    ).toBe(2);
     const afterRetry = await historyOf(id);
-    expect(afterRetry.revisions).toEqual(beforeRetry.revisions);
-    expect(byId(afterRetry.comments, first).resolved?.revision).toBe(removed ? undefined : 2);
-    expect(await read(id)).toMatchObject({
+    expect(
+      afterRetry.revisions,
+      "ERROR: cambió el historial al reenviar. POR QUÉ: el pedido debe recuperar V2 sin escribir otra versión. CÓMO: revisá el retorno del reintento en routes/history.ts.",
+    ).toEqual(beforeRetry.revisions);
+    expect(
+      byId(afterRetry.comments, first).resolved?.revision,
+      "ERROR: la resolución no coincide con el texto vigente. POR QUÉ: la edición posterior puede conservar o retirar el cambio. CÓMO: revisá la recuperación en storage/document-comments.ts.",
+    ).toBe(removed ? undefined : 2);
+    expect(
+      await read(id),
+      "ERROR: cambió la edición posterior. POR QUÉ: recuperar los comentarios de V2 debe conservar el título y las palabras vigentes. CÓMO: revisá el retorno del reintento en routes/history.ts.",
+    ).toMatchObject({
       titulo: "Edición posterior",
       partes: expect.arrayContaining([expect.objectContaining({ texto: removed ? BODY[0] : resolve[0]!.text })]),
     });
@@ -519,15 +534,30 @@ describe("a batch of comments", () => {
       ...(reinstated ? { partes: [resolve[0]!.text] } : {}),
     });
     const beforeRetry = await historyOf(id);
-    expect(byId(beforeRetry.comments, first).resolved).toMatchObject({ revision: 2 });
+    expect(
+      byId(beforeRetry.comments, first).resolved,
+      "ERROR: falta la resolución de V2. POR QUÉ: el corte simulado debe dejar pendiente su reapertura. CÓMO: revisá la preparación del caso en document-comments.test.ts.",
+    ).toMatchObject({ revision: 2 });
 
     const repeated = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
 
-    expect(repeated.revision.number).toBe(3);
+    expect(
+      repeated.revision.number,
+      "ERROR: el reenvío devolvió otra versión. POR QUÉ: la restauración ya figura como V3. CÓMO: revisá la búsqueda por pedido en routes/history.ts.",
+    ).toBe(3);
     const afterRetry = await historyOf(id);
-    expect(afterRetry.revisions).toEqual(beforeRetry.revisions);
-    expect(byId(afterRetry.comments, first).resolved?.revision).toBe(reinstated ? 2 : undefined);
-    expect(await read(id)).toMatchObject({
+    expect(
+      afterRetry.revisions,
+      "ERROR: cambió el historial al reenviar. POR QUÉ: el pedido debe recuperar V3 sin escribir otra versión. CÓMO: revisá el retorno del reintento en routes/history.ts.",
+    ).toEqual(beforeRetry.revisions);
+    expect(
+      byId(afterRetry.comments, first).resolved?.revision,
+      "ERROR: la reapertura no coincide con el texto vigente. POR QUÉ: la edición posterior puede haber recuperado el cambio que resolvió el comentario. CÓMO: revisá la recuperación en storage/document-comments.ts.",
+    ).toBe(reinstated ? 2 : undefined);
+    expect(
+      await read(id),
+      "ERROR: cambió la edición posterior. POR QUÉ: recuperar los comentarios de V3 debe conservar el título y las palabras vigentes. CÓMO: revisá el retorno del reintento en routes/history.ts.",
+    ).toMatchObject({
       titulo: "Edición posterior",
       partes: expect.arrayContaining([expect.objectContaining({ texto: reinstated ? resolve[0]!.text : BODY[0] })]),
     });
@@ -543,18 +573,18 @@ describe("a batch of comments", () => {
     const beforeRetry = await historyOf(id);
     expect(
       byId(beforeRetry.comments, first).resolved,
-      "ERROR: no se reabrió el comentario. POR QUÉ: hay que probar un cambio manual dentro de la versión vigente. CÓMO: revisá el guardado del comentario.",
+      "ERROR: no se reabrió el comentario. POR QUÉ: hay que probar un cambio manual dentro de la versión vigente. CÓMO: revisá editComment en storage/document-comments.ts.",
     ).toBeUndefined();
 
     const repeated = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
 
     expect(
       repeated.revision,
-      "ERROR: el reenvío cambió la versión. POR QUÉ: la aceptación ya se confirmó. CÓMO: revisá el comprobante del pedido.",
+      "ERROR: el reenvío cambió la versión. POR QUÉ: la aceptación ya se confirmó. CÓMO: revisá el reintento en routes/history.ts.",
     ).toEqual(accepted.revision);
     expect(
       await historyOf(id),
-      "ERROR: el reenvío modificó el historial o el comentario reabierto. POR QUÉ: el cambio manual ocurrió después de confirmar. CÓMO: revisá la conciliación de comentarios.",
+      "ERROR: el reenvío modificó el historial o el comentario reabierto. POR QUÉ: el cambio manual ocurrió después de confirmar. CÓMO: revisá el comprobante en storage/document-comments.ts.",
     ).toEqual(beforeRetry);
   });
 
