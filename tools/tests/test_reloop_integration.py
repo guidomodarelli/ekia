@@ -2497,9 +2497,13 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.server.request("POST", f"{path}/chat", {"id": message, "text": "Dame dos opciones", "provider": "claude"})
         shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
         self.assertIn("En pantalla va solo lo que lee el público", shown,
-                      "pending-chats debe indicar qué va en el apoyo que lee el público.")
+                      "ERROR: pending-chats no indica qué va en pantalla. "
+                      "POR QUÉ: la dirección de la toma puede llegar al público. "
+                      "CÓMO: revisá CHAT_GUIDE en tools/preproduction.py.")
         self.assertIn("Las indicaciones de producción van en tomas[].accion", shown,
-                      "pending-chats debe indicar cómo guardar la dirección de la toma.")
+                      "ERROR: pending-chats no indica dónde guardar la acción. "
+                      "POR QUÉ: se puede perder la indicación para grabar. "
+                      "CÓMO: revisá CHAT_GUIDE en tools/preproduction.py.")
         shot = {"plano": "detalle", "movimiento": "fija", "accion": "Mostrá el comprobante."}
         version = re.search(r"--version (\S+)\):", shown)
         self.assertIsNotNone(version, "ERROR: pending-chats no muestra el texto del que parten las alternativas. CÓMO: tools/preproduction.py.")
@@ -2518,15 +2522,31 @@ class ReloopRawIdeasTests(unittest.TestCase):
             self.assertEqual([(one["number"], one["of"], one["option"]["approach"]) for one in options],
                              [(1, 2, "Directo"), (2, 2, "Desde el error")], "ERROR: las opciones no quedaron numeradas. CÓMO: storage/candidates.ts.")
             status, candidate = self.server.request("GET", f"{history}/candidates/{options[0]['id']}")
-            self.assertEqual(status, 200, candidate)
+            self.assertEqual(status, 200, f"ERROR: no se pudo abrir la alternativa con apoyo: {candidate}. "
+                             "POR QUÉ: la propuesta guardada debe poder revisarse. "
+                             "CÓMO: revisá GET candidates en reloop/web/src/server/routes/history.ts.")
             line, = candidate["content"]["partes"]
-            self.assertEqual(line["texto"], "Mirá el comprobante.", "La locución debe llegar sin las indicaciones de toma.")
-            self.assertEqual(line["pantalla"], "9:00", "El apoyo solo debe conservar el texto destinado al público.")
-            self.assertEqual(line["tomas"], [shot], "La acción debe conservarse dentro de la toma.")
+            self.assertEqual(line["texto"], "Mirá el comprobante.",
+                             "ERROR: cambió la locución de la alternativa. "
+                             "POR QUÉ: quien graba necesita el texto que debe decir. "
+                             "CÓMO: revisá cómo se guarda texto en reloop/web/src/server/storage/proposal-answers.ts.")
+            self.assertEqual(line["pantalla"], "9:00",
+                             "ERROR: cambió el apoyo de pantalla de la alternativa. "
+                             "POR QUÉ: el público debe leer solo el texto previsto. "
+                             "CÓMO: revisá cómo se guarda pantalla en reloop/web/src/server/storage/proposal-answers.ts.")
+            self.assertEqual(line["tomas"], [shot],
+                             "ERROR: cambió la toma de la alternativa. "
+                             "POR QUÉ: la persona necesita conservar la indicación para grabar. "
+                             "CÓMO: revisá cómo se guarda tomas en reloop/web/src/server/storage/proposal-answers.ts.")
             status, without_screen = self.server.request("GET", f"{history}/candidates/{options[1]['id']}")
-            self.assertEqual(status, 200, without_screen)
+            self.assertEqual(status, 200, f"ERROR: no se pudo abrir la alternativa sin apoyo: {without_screen}. "
+                             "POR QUÉ: el texto de pantalla es opcional para una propuesta. "
+                             "CÓMO: revisá GET candidates en reloop/web/src/server/routes/history.ts.")
             other_line, = without_screen["content"]["partes"]
-            self.assertFalse(other_line.get("pantalla"), "Una parte sin apoyo no debe mostrar texto inventado.")
+            self.assertFalse(other_line.get("pantalla"),
+                             "ERROR: se guardó texto de pantalla para una parte sin apoyo. "
+                             "POR QUÉ: aparecería un apoyo que la propuesta no pide. "
+                             "CÓMO: revisá el valor de pantalla en reloop/web/src/server/storage/proposal-answers.ts.")
             self.server.request("POST", f"{path}/chat", {"id": "a1b2c3d4e5a2", "text": "Otra variante", "provider": "claude",
                                                          "variantOf": options[1]["id"]})
             shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
