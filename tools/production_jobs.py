@@ -99,7 +99,8 @@ TASKS = {
     "edit": "Editá el material elegido con auto_edit.py o corregí la versión con su devolución según corresponda.",
     "compare": ("Seguí context.comparison. Para streams usá compare_edits.render_comparison con baseId, alternativeId, "
                 "revision y una ruta libre para la nueva versión. Para layers usá el proyecto editable. "
-                "Si falta el material de origen, explicá qué hace falta."),
+                "Si falta material indispensable para comprobar el resultado, indicá qué queda pendiente y pedí ese "
+                "material con event question y outputs vacío. Usá event complete solo si entregaste un video nuevo verificado."),
     "results": ("Bajá cada captura de context.captures desde RELOOP_URL a una carpeta temporal y mirala con Read. Copiá en metrics solo los "
                 "números que se leen, sin estimar ni completar. Pasá «1,2 mil» a 1200 y los minutos a segundos. Claves: views reproducciones, replays repeticiones explícitas, "
                 "likes me gusta, comments comentarios, saves guardados, shares compartidos, reach cuentas alcanzadas, follows seguidores "

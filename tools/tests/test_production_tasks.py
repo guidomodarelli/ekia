@@ -79,6 +79,24 @@ class SavedPiecesTest(unittest.TestCase):
                     self.assertIn(criterion, guidance, f"ERROR: falta {criterion} en {kind}. {self.REEL_GUIDE}")
                 self.assertEqual(json.loads(data)["context"], request["context"], self.REEL_GUIDE)
 
+    def test_comparison_prompt_keeps_missing_material_pending(self):
+        segment = {"start": 2.5, "end": 3.25, "choices": {"mix": "alternative"}}
+        comparison = {"revision": 1, "segments": [segment]}
+        job = dict(kind="compare", projectId="project:1", resources=["video:base", "video:alternative"],
+                   request="Revisá la voz", context={"comparison": comparison}, outputs=[], messages=[], attempt=1)
+
+        guidance, payload = production_jobs.editorial_prompt(job).split("Datos del pedido en JSON\n", 1)
+
+        self.assertRegex(guidance, r"Si falta material[^.]+event question y outputs vacío",
+                         "ERROR: Comparar no pide el material indispensable. POR QUÉ: se pierde el motivo de la espera. "
+                         "CÓMO: revisá el evento question en la consigna de Comparar.")
+        self.assertRegex(guidance, r"event complete solo si[^.]+video[^.]+verificado",
+                         "ERROR: Comparar puede declarar completa una entrega sin video. POR QUÉ: el servidor la rechaza. "
+                         "CÓMO: limitá complete a una entrega verificada.")
+        self.assertEqual(json.loads(payload)["context"]["comparison"], comparison,
+                         "ERROR: cambió la comparación fijada. POR QUÉ: el asistente necesita esa revisión y ese tramo. "
+                         "CÓMO: conservá context.comparison en los datos del pedido.")
+
     def test_deliveries_identify_the_edited_script_for_later_measurements(self):
         job = dict(kind="edit", projectId="script:1", resources=["script:1"], request="Editá este reel",
                    context={}, outputs=[], messages=[], attempt=1)
