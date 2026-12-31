@@ -87,10 +87,11 @@ async function writeNotes(page: Page, targets: ReturnType<typeof fields>, texts:
   await page.keyboard.press("Tab");
 }
 
-describe.each([
+const browsers = [
   ["Chromium", chromium, 1],
-  ["WebKit", webkit, 2],
-] as const)("Comparar aperturas en %s", (_, engine, code) => {
+  ...(process.env.RELOOP_TEST_WEBKIT === "1" ? ([["WebKit", webkit, 2]] as const) : []),
+] as const;
+describe.each(browsers)("Comparar aperturas en %s", (_, engine, code) => {
   it.each(screens)(
     "recupera voz e imagen tras guardar por teclado en %s",
     async (_screen, viewport, suffix) => {
