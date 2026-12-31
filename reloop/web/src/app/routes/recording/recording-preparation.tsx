@@ -10,7 +10,7 @@ import { Notice } from "../../../ui/notice.tsx";
 import { scriptFileUrl } from "../../api/queries/scripts.ts";
 import { ApiErrorNotice } from "../../components/api-error-notice.tsx";
 import { formatFileSize } from "../preproduction/recording-model.ts";
-import { plainTextOf } from "../preproduction/script-text.ts";
+import { plainTextOf, supportTextOf } from "../preproduction/script-text.ts";
 import type { RecordingSession } from "./recording-queries.ts";
 import type { RecordingControls } from "./use-recording.ts";
 import { RecordingVideoPicker, UnlinkVideo, useRecordingLibrary } from "./recording-videos.tsx";
@@ -88,7 +88,7 @@ export function RecordingSupports({ session, disabled, send }: { session: Record
               const block = session.blocks.find((candidate) => candidate.id === item.id);
               const ready = session.readySupports.includes(item.id);
               const id = `support-${item.id}`;
-              const text = block ? plainTextOf(item.text) : item.text;
+              const text = block ? supportTextOf(item.text) : item.text;
               const videoId = session.supportVideos[item.id];
               const video = videoId ? library.data?.find((candidate) => candidate.vid === videoId) : null;
               const title = video?.title || "Video sin título";
@@ -102,7 +102,10 @@ export function RecordingSupports({ session, disabled, send }: { session: Record
                       disabled={disabled}
                       onCheckedChange={(checked) => send({ action: "support", supportId: item.id, ready: checked })}
                     />
-                    <Label htmlFor={id} className="min-h-11 flex-1 cursor-pointer py-2 leading-normal">
+                    <Label
+                      htmlFor={id}
+                      className="min-h-11 flex-1 cursor-pointer py-2 leading-normal whitespace-pre-line"
+                    >
                       {block ? `${block.label} · ${text}` : text}
                     </Label>
                     <span className="text-xs text-muted-foreground">{ready ? "Listo" : "Pendiente"}</span>

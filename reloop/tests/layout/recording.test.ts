@@ -63,6 +63,62 @@ it("muestra en el teleprónter las comparaciones y omite las indicaciones de cá
   }
 }, 30000);
 
+it.each(VIEWPORTS.map((viewport, index) => ({ ...viewport, id: `20261231-12450${index + 1}` })))(
+  "keeps both support lines distinct in recording on $name",
+  async ({ id, width, height }) => {
+    const page = await browser.newPage({ viewport: { width, height } });
+    const firstFact = "Martes: mandar la prueba para aprobar";
+    const secondFact = "Entrega: por confirmar";
+    const spoken = "Compará los dos renglones de la ficha.";
+    try {
+      const saved = await page.request.put(`${app.url}/api/preproduction/scripts/${id}`, {
+        headers: { "x-reloop-author": "claude" },
+        data: {
+          titulo: "La ficha de la imprenta",
+          ganchos: [{ dice: "¿Qué están confirmando?" }],
+          partes: [{ texto: spoken, pantalla: `${firstFact}<br>${secondFact}` }],
+        },
+      });
+      assert.strictEqual(
+        saved.status(),
+        200,
+        "ERROR: Preproducción rechazó la ficha. POR QUÉ: Grabación necesita el guion guardado. " +
+          "CÓMO: revisá PUT /api/preproduction/scripts/:id.",
+      );
+      await page.goto(`${app.url}/preproduction#/g/${id}`);
+      await page.getByRole("button", { name: "Listo para grabar" }).click();
+      await page.getByRole("button", { name: "Guía de grabación" }).click();
+      await page.getByRole("button", { name: "Siguiente" }).click();
+
+      assert.strictEqual(
+        await page.getByText(spoken, { exact: true }).innerText(),
+        spoken,
+        "ERROR: cambió la locución. POR QUÉ: quien graba necesita leer su frase completa. " +
+          "CÓMO: revisá recording-reader.tsx.",
+      );
+      const support = page.getByText(/Apoyo pendiente · Martes:/);
+      assert.include(
+        await support.innerText(),
+        `${firstFact}\n${secondFact}`,
+        "ERROR: el lector juntó los renglones. POR QUÉ: el martes corresponde solo a la prueba. " +
+          "CÓMO: revisá el texto del apoyo en recording-reader.tsx.",
+      );
+      await page.getByRole("button", { name: /^Apoyos/ }).click();
+      const panel = page.getByRole("dialog", { name: "Apoyos y dirección" });
+      const panelSupport = panel.getByText(/Martes: mandar la prueba para aprobar/);
+      assert.include(
+        await panelSupport.innerText(),
+        `${firstFact}\n${secondFact}`,
+        "ERROR: el panel Apoyos juntó los renglones. POR QUÉ: tienen que leerse igual que en el lector. " +
+          "CÓMO: revisá la etiqueta del apoyo en recording-preparation.tsx.",
+      );
+    } finally {
+      await page.close();
+    }
+  },
+  30_000,
+);
+
 function fixtures() {
   return {
     ...screenRoutes("scripts"),
