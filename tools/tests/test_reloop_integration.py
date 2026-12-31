@@ -2744,6 +2744,53 @@ class ReloopRawIdeasTests(unittest.TestCase):
         self.assertEqual(replied.returncode, 0, replied.stdout + replied.stderr)
         self.assertEqual(self.server.request("GET", f"{path}/verdicts")[1], before, help_text)
 
+    def test_an_alternate_closing_keeps_its_observation_on_the_reviewed_text(self):
+        path = "/api/preproduction/scripts/20261230-101501"
+        status, saved = self.server.request("PUT", path, {
+            "titulo": "Dos cierres", "ganchos": [{"dice": "¿Cuál es la última planilla?"}],
+            "partes": [{"texto": "Compará las fechas."}], "cierre": "Guardá la planilla.",
+            "cierres_extra": ["Mirá el ejemplo en el enlace.", "Revisá la fecha de carga."],
+        })
+        self.assertEqual(status, 200, saved)
+        versions = self.server.request("GET", f"{path}/verdicts")[1]["versions"]
+        request = {
+            "fingerprint": "lectura-de-dos-cierres", "decision": "rewrite", "score": 7, "best": 1, "blind": True,
+            "missing": [], "impressions": {"1": {"understood": "Hay dos archivos.", "expects": "Cómo elegir.",
+                                               "leave": "Si no compara las fechas."}},
+            "versions": [{"opening": version["opening"], "id": version["id"]} for version in versions],
+        }
+        observation = {"at": "C2", "field": "text", "quote": "el ejemplo en el enlace", "kind": "editorial",
+                       "reason": "El ejemplo ya aparece en la pieza.", "fix": "Explicá qué hay al abrir el enlace."}
+        interest = {"at": "C2", "field": "text", "quote": observation["quote"], "source": "progress", "change": "none",
+                    "reason": observation["reason"], "fix": observation["fix"]}
+        status, response = self.server.request("POST", f"{path}/verdicts", {
+            **request, "observations": [observation], "interest": [interest],
+        })
+        self.assertEqual(status, 200, response)
+        verdict = self.server.request("GET", f"{path}/verdicts")[1]["versions"][0]["verdict"]
+        stored, = verdict["observations"]
+        self.assertEqual(verdict["interest"], [interest], "El mapa conserva el mismo cierre citado por el dictamen.")
+        self.assertEqual((stored["at"], stored["quote"]), ("C2", observation["quote"]),
+                         "La crítica de una opción tiene que quedar en su lugar y conservar su frase.")
+
+        wrong_anchors = (
+            {**observation, "at": "C"},
+            {**observation, "at": "C3"},
+            {**observation, "intervals": {"1": {"source": "estimated", "start": 2, "end": 4}}},
+        )
+        for wrong in wrong_anchors:
+            with self.subTest(observation=wrong):
+                status, response = self.server.request("POST", f"{path}/verdicts", {**request, "observations": [wrong]})
+                self.assertEqual(status, 400, response)
+
+        status, changed = self.server.request("POST", path, {
+            "cierres_extra": ["Consultá la tabla de fechas."], "editado_base": saved["editado"],
+        })
+        self.assertEqual(status, 200, changed)
+        version = self.server.request("GET", f"{path}/verdicts")[1]["versions"][0]
+        self.assertNotEqual(version["id"], versions[0]["id"], "Al cambiar una opción se necesita una nueva lectura.")
+        self.assertIsNone(version.get("verdict"), "El cierre nuevo no debe mostrar como vigente la crítica del anterior.")
+
     def test_the_same_script_keeps_its_verdict_checked_alone_saved_or_in_a_batch(self):
         """An educational piece, a demo and one the reader rejected. The batch approves only what was approved on its own,
         a piece without its own review stays out, and repeating it does not duplicate any script."""

@@ -4,7 +4,7 @@
  * A **version** is one opening with the body and the closing that follow it: what a person records. Its id comes from
  * those words and shots, so another opening, body or closing is another version and nobody has read it yet.
  */
-import { closingReviewId, DESCRIPTION_FIELD } from "./script-review.ts";
+import { alternateClosingNumber, closingReviewId, DESCRIPTION_FIELD } from "./script-review.ts";
 import type { InterestPoint } from "./script-interest.ts";
 import type { Protection } from "./protections.ts";
 import type { ScriptSignal } from "./script-signals.ts";
@@ -33,7 +33,7 @@ export interface ObservationInterval {
 
 /** What a reading found in one passage. How it was checked and who read it stay in the work folder. */
 export interface ReadingObservation {
-  /** `G` is an opening, `B1` the first line of the body, `C` the closing and `D` the description of a short text. */
+  /** `G` is an opening, `B1` a body line, `C` the chosen closing, `C2` an alternative and `D` the short text. */
   at: string;
   /** Which opening, only with `G`. The rest is shared by every version. */
   opening?: number;
@@ -49,14 +49,13 @@ export interface ReadingObservation {
 }
 
 /** The field a reading's passage is about. */
-export const fieldAt = ({ at, opening }: Pick<ReadingObservation, "at" | "opening">): string =>
-  at === "G"
-    ? `hook-${opening ?? 1}`
-    : at === "C"
-      ? closingReviewId(1)
-      : at === "D"
-        ? DESCRIPTION_FIELD
-        : `body-${at.slice(1)}`;
+export function fieldAt({ at, opening }: Pick<ReadingObservation, "at" | "opening">): string {
+  if (at === "G") return `hook-${opening ?? 1}`;
+  if (at === "D") return DESCRIPTION_FIELD;
+  if (at === "C") return closingReviewId(1);
+  const alternate = alternateClosingNumber(at);
+  return alternate === undefined ? `body-${at.slice(1)}` : closingReviewId(alternate);
+}
 
 /** An observation with its name inside its script: whoever answers it says which one. */
 export interface FoundObservation extends Omit<ReadingObservation, "intervals"> {

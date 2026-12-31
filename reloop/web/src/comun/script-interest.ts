@@ -1,4 +1,5 @@
 /** Shareable, qualitative notes on one passage. A participant never supplies an editorial grade. */
+import { alternateClosingNumber } from "./script-review.ts";
 import type { ReadingObservation } from "./script-verdicts.ts";
 
 export const CHANGES = {
@@ -48,6 +49,14 @@ export function passageOf(
   content: Record<string, unknown>,
   { at, opening = 1, field }: Pick<InterestPoint, "at" | "opening" | "field">,
 ): string[] {
+  const alternate = alternateClosingNumber(at);
+  if (alternate !== undefined) {
+    const index = alternate - 2;
+    const text: unknown = Array.isArray(content.cierres_extra) ? content.cierres_extra[index] : undefined;
+    if (field === "text") return typeof text === "string" ? [text] : [];
+    const shots: unknown = Array.isArray(content.cierres_extra_tomas) ? content.cierres_extra_tomas[index] : undefined;
+    return field === "shot" && Array.isArray(shots) ? shotActions(shots) : [];
+  }
   const block =
     at === "G"
       ? opening === 1
@@ -60,13 +69,15 @@ export function passageOf(
           : itemAt(content.partes, Number(at.slice(1)) - 1);
   if (!block) return [];
   if (field === "shot")
-    return Array.isArray(block.tomas)
-      ? block.tomas.flatMap((shot: unknown) =>
-          shot && typeof shot === "object" && "accion" in shot && typeof shot.accion === "string" ? [shot.accion] : [],
-        )
-      : [];
+    return Array.isArray(block.tomas) ? shotActions(block.tomas) : [];
   const value = block[field === "text" ? (at === "G" ? "dice" : "texto") : at === "G" ? "placa" : "pantalla"];
   return typeof value === "string" ? [value] : [];
+}
+
+function shotActions(shots: unknown[]): string[] {
+  return shots.flatMap((shot) =>
+    shot && typeof shot === "object" && "accion" in shot && typeof shot.accion === "string" ? [shot.accion] : [],
+  );
 }
 
 function itemAt(items: unknown, index: number): Record<string, unknown> | undefined {

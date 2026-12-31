@@ -4,6 +4,7 @@
  */
 import { checkedInterest, hasPassage } from "./script-interest.ts";
 import { forOpening } from "../../comun/script-interest.ts";
+import { alternateClosingNumber } from "../../comun/script-review.ts";
 import { canonical } from "../../comun/document-diff.ts";
 import {
   OBSERVATION_FIELDS,
@@ -65,7 +66,12 @@ const recorded = ({ dice, placa, tomas, como_decirlo }: Hook) => ({ dice, placa,
 export async function versionsOf(script: Script): Promise<ScriptVersion[]> {
   const [body, closing, brief] = await Promise.all([
     contentId(script.partes),
-    contentId([script.cierre, script.cierre_tomas, script.cierre_como_decirlo]),
+    contentId([
+      script.cierre,
+      script.cierre_tomas,
+      script.cierre_como_decirlo,
+      ...(script.cierres_extra ?? []).map((text, index) => [text, script.cierres_extra_tomas?.[index]]),
+    ]),
     contentId([
       script.intencion,
       script.forma,
@@ -306,7 +312,8 @@ function checkedObservation(value: unknown, read: readonly ScriptVersion[]): Rea
   const kind = OBSERVATION_KINDS.find((known) => known === sent.kind);
   const field = OBSERVATION_FIELDS.find((known) => known === sent.field);
   const { at, opening, quote, reason, fix } = sent;
-  if (!kind || !field || !isText(at) || !PLACE.test(at) || !isText(quote) || !isText(reason) || !isText(fix))
+  const alternate = typeof at === "string" && alternateClosingNumber(at) !== undefined;
+  if (!kind || !field || !isText(at) || (!PLACE.test(at) && !alternate) || !isText(quote) || !isText(reason) || !isText(fix))
     return fail(400, "Cada observación necesita lugar, frase, tipo, motivo y cambio.");
   const version = read.find((known) => known.opening === opening);
   if (at === "G" && !version) return fail(400, "Cada observación de una apertura tiene que ser de una que se leyó.");
@@ -314,8 +321,8 @@ function checkedObservation(value: unknown, read: readonly ScriptVersion[]): Rea
   const severity = OBSERVATION_SEVERITIES.find((known) => known === sent.severity);
   if (sent.severity !== undefined && !severity)
     return fail(400, "La gravedad debe indicar si el hallazgo bloquea o aconseja un cambio.");
-  if (sent.intervals !== undefined && (field !== "text" || at === "D"))
-    return fail(400, "Solo las frases de locución admiten un intervalo de voz estimado.");
+  if (sent.intervals !== undefined && (field !== "text" || at === "D" || alternate))
+    return fail(400, "Solo las frases de locución de la versión elegida admiten un intervalo de voz estimado.");
   return {
     at,
     field,
