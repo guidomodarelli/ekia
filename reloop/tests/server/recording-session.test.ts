@@ -1,6 +1,6 @@
 // @vitest-environment node
 /** The recording session is shared between the desktop, the phone and the script editor. */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, assert, beforeAll, describe, expect, it } from "vitest";
 import { newScript } from "../../web/src/server/storage/preproduction.ts";
 import {
   applyRecordingCommand,
@@ -114,11 +114,24 @@ describe("recording blocks", () => {
       `/api/recording/${id}`,
     );
 
-    expect(status).toBe(200);
-    expect(view.supports).toStrictEqual([
-      { id: "body-1", text: "Martes: mandar la prueba para aprobar<br>Entrega: por confirmar" },
-    ]);
-    expect(view.blocks.map((block) => block.text)).toContain("Compará los dos renglones de la ficha.");
+    assert.strictEqual(
+      status,
+      200,
+      "ERROR: Grabación no abrió el guion guardado. POR QUÉ: el apoyo debe poder recuperarse. " +
+        "CÓMO: revisá GET /api/recording/:id en la ruta de Grabación.",
+    );
+    assert.deepEqual(
+      view.supports,
+      [{ id: "body-1", text: "Martes: mandar la prueba para aprobar<br>Entrega: por confirmar" }],
+      "ERROR: el apoyo perdió un renglón o apareció vacío. POR QUÉ: la ficha distingue dos hechos. " +
+        "CÓMO: revisá newScript en web/src/server/storage/preproduction.ts.",
+    );
+    assert.include(
+      view.blocks.map((block) => block.text),
+      "Compará los dos renglones de la ficha.",
+      "ERROR: cambió el texto hablado al guardar el apoyo. POR QUÉ: Grabación usa la locución del guion. " +
+        "CÓMO: revisá recordingView en web/src/server/storage/recording-session.ts.",
+    );
   });
 
   it("does not invent spoken words when there is no closing", async () => {
