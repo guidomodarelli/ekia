@@ -1124,6 +1124,31 @@ class ReloopPromisesTests(unittest.TestCase):
                                   "ERROR: la duración se muestra mal en el guion. POR QUÉ: sin objetivo, la "
                                   "duración es libre. CÓMO: revisá list y show en tools/preproduction.py.")
 
+    def test_opening_report_omits_a_plate_that_would_truncate_the_dialogue(self):
+        spoken = "Compará estos dos textos y buscá la condición del descuento."
+        explicit = "SOLO LOS SELECCIONADOS"
+        for script_id, card in (("20261230-223001", ""), ("20261230-223002", explicit)):
+            with self.subTest(card=card):
+                route = f"/api/preproduction/scripts/{script_id}"
+                opening = {"dice": spoken, "tomas": [{"accion": "Señalá el texto."}]}
+                if card:
+                    opening["placa"] = card
+                draft = {"titulo": "Dos textos", "ganchos": [opening],
+                         "partes": [{"texto": "Solo cambia la condición."}]}
+
+                status, saved = self.server.request("PUT", route, draft)
+                self.assertEqual(status, 200, saved)
+                result = self.run_preproduction("opening", script_id, "--json")
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                diagnostic = ("ERROR: el informe convirtió un recorte de la voz en una placa. "
+                              "POR QUÉ: la primera imagen debe reflejar lo planeado. "
+                              "CÓMO: revisá el guardado de la apertura principal.")
+                self.assertEqual(saved["ganchos"][0]["dice"], spoken, diagnostic)
+                self.assertEqual(saved["ganchos"][0]["placa"], card, diagnostic)
+                first = json.loads(result.stdout)["openings"][0]["moments"][0]
+                self.assertEqual((first["card"], first["action"]), (card, "Señalá el texto."), diagnostic)
+
     def test_save_times_each_opening_with_the_same_body_and_chosen_closing(self):
         """Three recordings can have different lengths. The card, shots and optional closing are not spoken twice."""
         pace_path = "/api/preproduction/pace"

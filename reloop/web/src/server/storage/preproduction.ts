@@ -3,7 +3,6 @@
  * checks of what Claude and the page send. Texts keep only `<em>` (and `<br>` on the slides); the rest is escaped.
  */
 import {
-  automaticHookCard,
   SCRIPT_STATE,
   type PhraseFeedback,
   type PhraseReviewEdit,
@@ -511,7 +510,7 @@ export function newScript(body: unknown, id: string, existing: Script | null, so
   const closingNote = cleanDeliveryNote(sent.cierre_como_decirlo, "el cierre");
   const hook = withDirection(
     {
-      placa: preClean(main.placa, true) || automaticHookCard(preClean(main.dice)),
+      placa: preClean(main.placa, true),
       dice: preClean(main.dice),
       ...(main.angulo ? { angulo: readableWithin(main.angulo, MAX_HOOK_ANGLE_LENGTH, "El ángulo del gancho") } : {}),
     },

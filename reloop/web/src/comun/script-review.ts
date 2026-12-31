@@ -2,8 +2,6 @@
  * Defines the script state and the owner's per-phrase feedback shared by both editors.
  * @module script-review
  */
-import { withoutSpokenDirections } from "./spoken-text.ts";
-
 /** An observation of the description belongs to its own field, outside the spoken script. */
 export const DESCRIPTION_FIELD = "description";
 
@@ -26,10 +24,3 @@ export const REVIEW_IN_PROGRESS = "El guion está en revisión. Marcá «Listo p
 
 /** The first closing is the spoken one. Alternatives can exchange places with it. */
 export const closingReviewId = (number: number) => (number === 1 ? "closing" : `closing-${number}`);
-
-/** Texto de la placa implícita al guardar un gancho sin placa propia. */
-export const automaticHookCard = (spoken: string) =>
-  withoutSpokenDirections(spoken.replace(/<[^>]+>/g, ""))
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 40);
