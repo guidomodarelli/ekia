@@ -2496,27 +2496,63 @@ class ReloopRawIdeasTests(unittest.TestCase):
         before = self.server.request("GET", path)
         self.server.request("POST", f"{path}/chat", {"id": message, "text": "Dame dos opciones", "provider": "claude"})
         shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
+        self.assertIn("En pantalla va solo lo que lee el público", shown,
+                      "ERROR: pending-chats no indica qué va en pantalla. "
+                      "POR QUÉ: la dirección de la toma puede llegar al público. "
+                      "CÓMO: revisá CHAT_GUIDE en tools/preproduction.py.")
+        self.assertIn("Las indicaciones de producción van en tomas[].accion", shown,
+                      "ERROR: pending-chats no indica dónde guardar la acción. "
+                      "POR QUÉ: se puede perder la indicación para grabar. "
+                      "CÓMO: revisá CHAT_GUIDE en tools/preproduction.py.")
+        shot = {"plano": "detalle", "movimiento": "fija", "accion": "Mostrá el comprobante."}
         version = re.search(r"--version (\S+)\):", shown)
         self.assertIsNotNone(version, "ERROR: pending-chats no muestra el texto del que parten las alternativas. CÓMO: tools/preproduction.py.")
         with tempfile.TemporaryDirectory() as folder:
-            def option(name, text):
+            def option(name, line):
                 file = Path(folder, f"{name}.json")
-                file.write_text(json.dumps({"partes": [{"texto": text}]}, ensure_ascii=False), encoding="utf-8")
+                file.write_text(json.dumps({"partes": [line]}, ensure_ascii=False), encoding="utf-8")
                 return "--alternative", name, str(file)
             reply = ("reply", script_id, "--message", "Van.", "--answers")
             first = run_kit_tool(self, "preproduction.py", *reply, message, "--version", version[1],
-                                 *option("Directo", "Mirá el comprobante."), *option("Desde el error", "Borraste la buena."))
+                                 *option("Directo", {"texto": "Mirá el comprobante.", "pantalla": "9:00", "tomas": [shot]}),
+                                 *option("Desde el error", {"texto": "Borraste la buena."}))
             self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
             history = f"/api/history/scripts/{script_id}"
             options = self.server.request("GET", history)[1]["candidates"]
             self.assertEqual([(one["number"], one["of"], one["option"]["approach"]) for one in options],
                              [(1, 2, "Directo"), (2, 2, "Desde el error")], "ERROR: las opciones no quedaron numeradas. CÓMO: storage/candidates.ts.")
+            status, candidate = self.server.request("GET", f"{history}/candidates/{options[0]['id']}")
+            self.assertEqual(status, 200, f"ERROR: no se pudo abrir la alternativa con apoyo: {candidate}. "
+                             "POR QUÉ: la propuesta guardada debe poder revisarse. "
+                             "CÓMO: revisá GET candidates en reloop/web/src/server/routes/history.ts.")
+            line, = candidate["content"]["partes"]
+            self.assertEqual(line["texto"], "Mirá el comprobante.",
+                             "ERROR: cambió la locución de la alternativa. "
+                             "POR QUÉ: quien graba necesita el texto que debe decir. "
+                             "CÓMO: revisá cómo se guarda texto en reloop/web/src/server/storage/proposal-answers.ts.")
+            self.assertEqual(line["pantalla"], "9:00",
+                             "ERROR: cambió el apoyo de pantalla de la alternativa. "
+                             "POR QUÉ: el público debe leer solo el texto previsto. "
+                             "CÓMO: revisá cómo se guarda pantalla en reloop/web/src/server/storage/proposal-answers.ts.")
+            self.assertEqual(line["tomas"], [shot],
+                             "ERROR: cambió la toma de la alternativa. "
+                             "POR QUÉ: la persona necesita conservar la indicación para grabar. "
+                             "CÓMO: revisá cómo se guarda tomas en reloop/web/src/server/storage/proposal-answers.ts.")
+            status, without_screen = self.server.request("GET", f"{history}/candidates/{options[1]['id']}")
+            self.assertEqual(status, 200, f"ERROR: no se pudo abrir la alternativa sin apoyo: {without_screen}. "
+                             "POR QUÉ: el texto de pantalla es opcional para una propuesta. "
+                             "CÓMO: revisá GET candidates en reloop/web/src/server/routes/history.ts.")
+            other_line, = without_screen["content"]["partes"]
+            self.assertFalse(other_line.get("pantalla"),
+                             "ERROR: se guardó texto de pantalla para una parte sin apoyo. "
+                             "POR QUÉ: aparecería un apoyo que la propuesta no pide. "
+                             "CÓMO: revisá el valor de pantalla en reloop/web/src/server/storage/proposal-answers.ts.")
             self.server.request("POST", f"{path}/chat", {"id": "a1b2c3d4e5a2", "text": "Otra variante", "provider": "claude",
                                                          "variantOf": options[1]["id"]})
             shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
             for expected in ("otra variante de esta opción («Desde el error»)", "Borraste la buena."):
                 self.assertIn(expected, shown, "ERROR: Claude no sabe de qué opción le piden otra. CÓMO: tools/document_chats.py.")
-            another = run_kit_tool(self, "preproduction.py", *reply, "a1b2c3d4e5a2", *option("Más corto", "Era la otra."))
+            another = run_kit_tool(self, "preproduction.py", *reply, "a1b2c3d4e5a2", *option("Más corto", {"texto": "Era la otra."}))
             self.assertEqual(another.returncode, 0, another.stdout + another.stderr)
             after = self.server.request("GET", history)[1]
             self.assertEqual([one["id"] for one in after["candidates"][:2]], [one["id"] for one in options],
