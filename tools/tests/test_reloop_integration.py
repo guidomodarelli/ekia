@@ -2283,6 +2283,9 @@ class ReloopRawIdeasTests(unittest.TestCase):
                     pending = run_kit_tool(self, tool, "pending-chats")
                     self.assertEqual(pending.returncode, 0, pending.stdout + pending.stderr)
                     self.assertIn(current["text"], pending.stdout, diagnosis)
+                    self.assertIn("demostración, relato, humor, explicación y oferta", pending.stdout.lower(),
+                                  "ERROR: la guía que recibe Faro omite la demostración. CÓMO: revisá la exploración "
+                                  "de cinco enfoques en tools/document_chats.py.")
                     self.assertNotIn(other["text"], pending.stdout, diagnosis)
                     self.assertNotIn("Respuesta aislada", pending.stdout, diagnosis)
                     replied = run_kit_tool(self, tool, "reply", document, "--answers", current["id"],

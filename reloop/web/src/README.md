@@ -283,7 +283,8 @@ Convenciones:
     dudoso queda junto. «No toques el final» protege esas palabras antes de mandar el mensaje, y solo si la indicación
     no dice nada más. En los otros casos se la lleva Faro. Lo que no se mandó vuelve con «Deshacer».
 - **Explorar otra dirección** en Ideas y Guiones. En «Versiones», elegí en «Hasta» la versión desde la que querés
-  partir. Podés pedir dos desarrollos, otra forma de contar lo que suena a tutorial o cinco enfoques. La conversación
+  partir. Podés pedir dos desarrollos, otra forma de contar lo que suena a tutorial o cinco enfoques
+  (demostración, relato, humor, explicación y oferta). La conversación
   recibe la recomendación y su motivo. Si solo querés una opinión usá «Preguntar» sobre el fragmento. Para cambiar
   esa frase usá «Mejorar» o «Alternativas». Ningún pedido reemplaza lo escrito.
   - El chat manda `exploreFrom` con el número de una revisión guardada. `pending-chats` muestra su texto y

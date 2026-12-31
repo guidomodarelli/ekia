@@ -30,7 +30,9 @@ REPLACE_GUIDE = """\
   mostrar la decisión. Conservá las salvedades y comprobá los enlaces con el comienzo y el cierre. Si prometés dos
   títulos y se ve uno, señalá dónde falta el segundo. No inventes una prueba ni conviertas un rechazo en preferencia.
   Una tarea sin utilidad para quien mira vuelve a revisión. Si pertenece a la preparación, sacala del texto hablado.
-  Cuando pidan cinco enfoques, distinguí explicación, humor, animación, relato y oferta. Aclará si cambia la intención.
+  Cuando pidan cinco enfoques, distinguí demostración, relato, humor, explicación y oferta. Indicá qué cambia, para quién
+  sirve y qué evidencia necesita cada enfoque. La animación puede mostrar una demostración. Presentá la oferta aparte
+  si cambia la intención.
 · Si pide otra variante de una opción, mandá una sola --alternative. Se suma a las que ya tiene y no reemplaza ninguna.
 · Si pide resolver comentarios, figuran debajo de su mensaje. Contestá cada uno con --resolve <id> "<cómo queda>" o con
   --leave <id> "<por qué lo dejás o qué te falta saber>". El texto reemplaza exactamente las palabras comentadas. Si varios

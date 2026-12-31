@@ -161,6 +161,43 @@ describe.each(Object.entries(BROWSERS))("Opciones en %s", (name, engine) => {
 });
 
 describe.each(Object.entries(BROWSERS))("Exploración en %s", (name, engine) => {
+  it("pide una demostración entre los cinco enfoques sin cambiar el guion", async () => {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+      const id = name === "webkit" ? "20261230-153001" : "20261230-153002";
+      const script = "/api/preproduction/scripts/" + id;
+      const saved = await page.request.put(app.url + script, {
+        data: {
+          titulo: "Qué mostrar después",
+          ganchos: [{ dice: "¿Por qué no se lee el número?" }],
+          partes: partes("Compará lo que se publicó con lo que se ve en la foto."),
+          cierre: "Mostrá el dato que faltó.",
+        },
+        headers: asClaude,
+      });
+      expect(saved.status()).toBe(200);
+      await post(page, "/api/history/scripts/" + id, {});
+      const original = await (await page.request.get(app.url + script)).json();
+      await page.request.put(app.url + "/api/watch", { data: { provider: "claude" } });
+      await page.goto(app.url + "/preproduction#/g/" + id);
+      await page.getByRole("button", { name: /^Versiones, V1/ }).press("Enter");
+      const dialog = page.getByRole("dialog", { name: "Versiones" });
+      await dialog.getByText("Explorar otra dirección", { exact: true }).press("Enter");
+      await dialog.getByRole("button", { name: "Ver cinco enfoques" }).press("Enter");
+      await dialog.getByText("Le pediste a Faro otra dirección desde V1.").waitFor();
+      const { messages } = await (await page.request.get(app.url + script + "/chat")).json();
+      const request = messages.at(-1);
+      expect(request).toMatchObject({ mode: "explore", exploreFrom: 1 });
+      expect(request.text, "El pedido de Versiones debe incluir la demostración entre los cinco enfoques.").toMatch(
+        /demostración, relato, humor, explicación y oferta/i,
+      );
+      expect(await (await page.request.get(app.url + script)).json()).toEqual(original);
+    } finally {
+      await browser.close();
+    }
+  }, 45_000);
+
   it.each(["ideas", "scripts"] as const)(
     "explora desde V1 sin cambiar el original de %s",
     async (kind) => {

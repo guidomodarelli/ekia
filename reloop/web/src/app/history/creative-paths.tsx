@@ -24,7 +24,7 @@ const REQUESTS = [
   ],
   [
     "Ver cinco enfoques",
-    "Proponé cinco enfoques completos. Explicación, humor, animación, relato y oferta. Señalá si cambia la intención.",
+    "Proponé cinco enfoques completos. Demostración, relato, humor, explicación y oferta. Señalá si cambia la intención.",
   ],
 ] as const;
 
