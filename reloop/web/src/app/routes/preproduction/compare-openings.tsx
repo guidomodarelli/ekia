@@ -1,7 +1,6 @@
 /** Compares the words and first images of the openings currently in the editor. */
 import { useId, useState, type ReactNode } from "react";
 import { Columns2 } from "lucide-react";
-import { automaticHookCard } from "../../../comun/script-review.ts";
 import { Button } from "../../../ui/button.tsx";
 import { ResponsivePanel } from "../../../ui/dialog.tsx";
 import { Label, SelectField } from "../../../ui/fields.tsx";
@@ -14,11 +13,11 @@ import { TakeAudio } from "./take-audio.tsx";
 
 const TITLE = "Comparar aperturas";
 
-/** Omit the automatic caption when it just repeats the opening. */
+/** Describe the first shot and its written card independently of the spoken line. */
 function firstImageOf({ dice = "", tomas, placa }: ScriptVariant, wordsPerSecond: number): string {
   const shot = tomas?.[0];
   const card = plainTextOf(placa).trim();
-  const written = card && card !== plainTextOf(automaticHookCard(dice)).trim() ? `En pantalla dice «${card}».` : "";
+  const written = card ? `En pantalla dice «${card}».` : "";
   const action = shot && (shot.accion?.trim() || shotInstruction(planShot(shot, { text: dice, wordsPerSecond })));
   return [action, written].filter(Boolean).join(" ");
 }

@@ -628,6 +628,29 @@ describe("Edición antes de aceptar una propuesta", () => {
     expect(revision.content, `${issue}`).toEqual(preview.content);
     expect(texts(document), `${issue}`).toEqual(["Mirá las dos.", "Compará la hora.", "Quedate con la más nueva."]);
   });
+  it("conserva una placa explícita igual a la voz al editar la apertura de una propuesta", async () => {
+    const id = nextId();
+    await save(id);
+    const path = "scripts/" + id;
+    const placa = "Buscá la condición.";
+    const dice = "Compará estos dos textos y buscá la condición del descuento.";
+    const { id: candidate } = await propose(path, {
+      ...script,
+      ganchos: [{ dice: placa, placa }],
+    });
+    const request = await requestFor(path, { candidate }, [
+      { list: "openings", from: 0, place: { over: 0 }, text: dice },
+    ]);
+    const [status, preview] = await apply<ApplyPreview>(path, { ...request, preview: true });
+    const { document, revision } = await send<Applied>("POST", "/api/history/" + path + "/apply", request);
+    const diagnostic =
+      "ERROR: cambió la placa al editar solo la voz. POR QUÉ: son indicaciones independientes. CÓMO: revisá apply-content.ts.";
+    expect(status, `${diagnostic}`).toBe(200);
+    expect(preview.content, `${diagnostic}`).toMatchObject({ ganchos: [{ dice, placa }] });
+    expect(document.ganchos, `${diagnostic}`).toEqual([{ dice, placa }]);
+    expect(revision.content, `${diagnostic}`).toEqual(preview.content);
+  });
+
   it("conserva los párrafos de una idea y rechaza ediciones vacías, extensas o ajenas al texto", async () => {
     const idea = await send<Idea>("POST", "/api/ideas", {
       title: "La hora",

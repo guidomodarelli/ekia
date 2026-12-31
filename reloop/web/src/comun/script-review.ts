@@ -2,8 +2,6 @@
  * Defines the script state and the owner's per-phrase feedback shared by both editors.
  * @module script-review
  */
-import { withoutSpokenDirections } from "./spoken-text.ts";
-
 /** An observation of the description belongs to its own field, outside the spoken script. */
 export const DESCRIPTION_FIELD = "description";
 
@@ -26,13 +24,3 @@ export const REVIEW_IN_PROGRESS = "El guion está en revisión. Marcá «Listo p
 
 /** The first closing is the spoken one. Alternatives can exchange places with it. */
 export const closingReviewId = (number: number) => (number === 1 ? "closing" : `closing-${number}`);
-
-const MAX_IMPLICIT_CARD_LENGTH = 40;
-
-/** Reuses the full spoken line as a card only when the complete text fits. */
-export function automaticHookCard(spoken: string): string {
-  const text = withoutSpokenDirections(spoken.replace(/<[^>]+>/g, ""))
-    .replace(/\s+/g, " ")
-    .trim();
-  return text.length <= MAX_IMPLICIT_CARD_LENGTH ? text : "";
-}

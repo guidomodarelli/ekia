@@ -1013,7 +1013,7 @@ describe("Current script format", () => {
     expect(status).toBe(200);
     expect(saved).not.toHaveProperty("elegido");
     expect(saved).not.toHaveProperty("para_grabar");
-    expect(saved.ganchos).toEqual([{ dice: "Principal", placa: "Principal" }]);
+    expect(saved.ganchos).toEqual([{ dice: "Principal", placa: "" }]);
     expect(saved.variantes).toMatchObject(current.variantes);
   });
 

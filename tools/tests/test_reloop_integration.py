@@ -1143,7 +1143,7 @@ class ReloopPromisesTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 diagnostic = ("ERROR: el informe convirtió un recorte de la voz en una placa. "
                               "POR QUÉ: la primera imagen debe reflejar lo planeado. "
-                              "CÓMO: revisá automaticHookCard y el guardado del guion.")
+                              "CÓMO: revisá el guardado de la apertura principal.")
                 self.assertEqual(saved["ganchos"][0]["dice"], spoken, diagnostic)
                 self.assertEqual(saved["ganchos"][0]["placa"], card, diagnostic)
                 first = json.loads(result.stdout)["openings"][0]["moments"][0]
