@@ -55,6 +55,8 @@ interface FloatingPanelProps {
   hideCloseButton?: boolean;
   /** Runs when it opens; `event.preventDefault()` keeps the focus from moving to the first control. */
   onOpenAutoFocus?: (event: Event) => void;
+  /** Restores focus after closing when the trigger is managed outside the panel. */
+  onCloseAutoFocus?: (event: Event) => void;
   /** Runs on Escape before it closes; `event.preventDefault()` keeps it open (the Escape closed something inside). */
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
   /** The dialog's own keys (a player's space and arrows), for any key pressed inside it. */
@@ -137,8 +139,6 @@ export function Dialog({
 }: FloatingPanelProps & {
   size?: keyof typeof DIALOG_SIZES;
   eyebrow?: ReactNode;
-  /** Restores focus after the exit animation when the original trigger has been replaced. */
-  onCloseAutoFocus?: (event: Event) => void;
 }) {
   return (
     <ReuiDialog open={open} onOpenChange={onOpenChange}>
@@ -206,6 +206,7 @@ export function Sheet({
   footer,
   hideCloseButton = false,
   onOpenAutoFocus = focusFirstControl,
+  onCloseAutoFocus,
   className,
   titleClassName,
   children,
@@ -217,6 +218,7 @@ export function Sheet({
         data-modal-open=""
         showCloseButton={false}
         onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
           "overflow-y-auto overscroll-contain p-4",
