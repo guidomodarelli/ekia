@@ -301,7 +301,7 @@ export const historyRoutes = new Hono<ReloopEnv>()
     const { id } = document;
     const request = applyRequest(objectOrEmpty(c.req.valid("json")));
     if (request.unlock?.length && signatureOf(c.req).author === "claude") fail(403, ONLY_THE_PERSON);
-    const settle = async (revision: Revision, live: LiveText, lost: string[]) => {
+    const settle = async (revision: Revision, live: LiveText, lost: string[], currentDraft = true) => {
       await unlock(c.env, kind, id, request.unlock ?? []);
       if ("candidate" in request.source)
         await decideCandidate(c.env, kind, id, request.source.candidate, {
@@ -309,6 +309,8 @@ export const historyRoutes = new Hono<ReloopEnv>()
           at: new Date().toISOString(),
           revision: revision.number,
         });
+      // Complete the acceptance receipt without changing comments from a later draft.
+      if (!currentDraft) return sendJson(c, { revision, document: live, lost, comments: { resolved: 0, left: 0 } });
       const { source } = request;
       const comments = await settleComments(c.env, revision, {
         picks: request.picks,
@@ -319,11 +321,11 @@ export const historyRoutes = new Hono<ReloopEnv>()
       return sendJson(c, { revision, document: live, lost, comments });
     };
     if (!request.preview) {
-      const repeated =
-        document.draft?.id === request.request
-          ? await confirmRevision(c.env, kind, document, at)
-          : await revisionOfDraft(c.env, kind, id, request.request);
-      if (repeated) return await settle(repeated, document, []);
+      const currentDraft = document.draft?.id === request.request;
+      const repeated = currentDraft
+        ? await confirmRevision(c.env, kind, document, at)
+        : await revisionOfDraft(c.env, kind, id, request.request);
+      if (repeated) return await settle(repeated, document, [], currentDraft);
     }
     const incoming = await incomingOf(c, kind, id, request.source);
     const episodeId = kind === "scripts" ? incoming.content.episodio_id : "";

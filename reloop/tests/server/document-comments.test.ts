@@ -433,6 +433,35 @@ describe("a batch of comments", () => {
     ).toEqual(beforeRetry);
   });
 
+  it("conserva los comentarios reabiertos al reenviar una aceptación anterior", async () => {
+    const { id, message, resolve, leave } = await batch();
+    const proposal = await proposalOf(id, await answer(id, message, { resolve, leave }));
+    const { version } = await historyOf(id);
+    const request = { request: newId(), expected: version, source: { candidate: proposal.id } };
+    const accepted = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
+    expect(
+      accepted.comments.resolved,
+      "ERROR: la propuesta no resolvió el lote. POR QUÉ: Deshacer debe revertir las resoluciones de esa versión. CÓMO: revisá settleComments en storage/document-comments.ts.",
+    ).toBe(4);
+    await apply(id, { revision: 1 });
+    const beforeRetry = await historyOf(id);
+    expect(
+      beforeRetry.comments.filter(({ resolved }) => resolved),
+      "ERROR: quedaron comentarios resueltos tras restaurar el original. POR QUÉ: la restauración retiró sus cambios. CÓMO: revisá el origen de la restauración en routes/history.ts.",
+    ).toEqual([]);
+
+    const repeated = await ok<Applied>("POST", `${pathOf(id)}/apply`, request);
+
+    expect(
+      repeated.revision,
+      "ERROR: el reintento devolvió otra versión. POR QUÉ: la aceptación ya estaba confirmada. CÓMO: revisá el comprobante del pedido en routes/history.ts.",
+    ).toEqual(accepted.revision);
+    expect(
+      await historyOf(id),
+      "ERROR: el reenvío volvió a resolver comentarios reabiertos. POR QUÉ: Deshacer recuperó el texto y el estado de sus comentarios. CÓMO: revisá el reintento histórico en routes/history.ts.",
+    ).toEqual(beforeRetry);
+  });
+
   it("keeps the one the person resolved by hand, also when its change goes in and out", async () => {
     const { id, first, message, resolve, leave } = await batch();
     const proposal = await proposalOf(id, await answer(id, message, { resolve, leave }));
