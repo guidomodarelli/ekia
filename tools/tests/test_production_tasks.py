@@ -94,6 +94,20 @@ class SavedPiecesTest(unittest.TestCase):
                 self.assertIn('"estado": "en revisión"', instructions,
                               f"ERROR: la propuesta nueva se daría por aprobada. {self.REEL_GUIDE}")
 
+    def test_script_requests_consult_help_only_when_command_usage_is_unclear(self):
+        job = dict(kind="script", projectId="idea:1", resources=[], request="Prepará un guion",
+                   context={}, outputs=[], messages=[], attempt=1)
+        guidance = production_jobs.editorial_prompt(job).split("Datos del pedido en JSON")[0]
+        self.assertNotIn("preproduction.py --help", guidance,
+                         "ERROR: el encargo de guion pide la ayuda general. POR QUÉ: los subcomandos ya figuran. "
+                         "CÓMO: en production_jobs.py, limitá la ayuda al subcomando cuando haga falta.")
+        for instruction in ("preproduction.py <subcomando> --help", "solo si te falta",
+                            "error de uso", "--check y --review"):
+            self.assertIn(instruction, guidance,
+                          f"ERROR: falta «{instruction}» en el encargo de guion. "
+                          "POR QUÉ: Faro precisa resolver dudas de sintaxis y revisar antes de guardar. "
+                          "CÓMO: conservá ambas instrucciones en production_jobs.py.")
+
     def test_a_script_preserves_its_origin_and_is_easy_to_record(self):
         for rule in ("idea_id", "episodio_id", "misma intención", "simple de grabar", "No inventes"):
             self.assertIn(rule, production_jobs.REEL_DEFAULTS + production_jobs.TASKS["script"], f"ERROR: falta {rule} en el guion. {self.REEL_GUIDE}")
