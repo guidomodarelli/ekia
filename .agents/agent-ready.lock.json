@@ -26,7 +26,7 @@
     },
     ".agents/hooks/harness-review.py": {
       "profile": "common",
-      "sha256": "bc088c769637880348ac858972a96873365e637363e9b409c77c4331ef37286d",
+      "sha256": "21dcde996a0f3cdf37c2e5226d1c47c2ce681d367a2e91d69a6b955ee40dcf0b",
       "source": "assets/common/hooks/harness-review.py",
       "state": "applied"
     },
@@ -203,7 +203,7 @@
   "generator": {
     "name": "agent-ready-setup",
     "stateSchemaVersion": 1,
-    "version": "0.166.1"
+    "version": "0.166.2"
   },
   "merged": {
     ".claude/settings.json": {
@@ -229,7 +229,7 @@
   ],
   "profiles": {
     "common": {
-      "digest": "93400be620db0548c9706785dcb322aaeff470556ae944e5b2ae493667339f9f",
+      "digest": "115fed79eef7c01d05ed38d6a927e2ab518a7d19c560d2152b4a7a8790dbca12",
       "kind": "base"
     },
     "ui-critique": {
@@ -248,7 +248,7 @@
   },
   "schemaVersion": 1,
   "source": {
-    "contentDigest": "3ded8e6ffebe668357cf5d392a39eb5d04a11c8d1b5b16fa6019b7a3dc42f19b",
+    "contentDigest": "441878b8db7fa7ca14d218df1e2275b5462d7b8b127e0328b697f49dcda10eba",
     "kind": "git",
     "name": "golfo",
     "origin": "https://github.com/guidomodarelli/golfo-agent-profiles",
