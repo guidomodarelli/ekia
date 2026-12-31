@@ -810,6 +810,18 @@ def script_text_errors(g):
             for error in length_errors(clean(text), limit, field)]
 
 
+def opening_card_warnings(card, number):
+    """Check the written card of one opening, independently of its spoken text."""
+    warnings = []
+    card = str(card or "")
+    lines = [re.sub(r"<[^>]+>", "", line).strip() for line in card.split("<br>")]
+    if len(lines) > 2 or any(len(line) > 26 for line in lines):
+        warnings.append(f"la placa del gancho {number} es larga: 2 líneas de hasta unas 22 letras")
+    if "¿" in card or "¡" in card:
+        warnings.append(f"la placa del gancho {number} lleva «¿» o «¡»: en pantalla van sin")
+    return warnings
+
+
 def local_script_checks(g, workspace=None):
     """Validate the script and private audience before contacting Reloop for the speaker's pace."""
     errors, warnings = [], []
@@ -836,13 +848,8 @@ def local_script_checks(g, workspace=None):
         warnings.append("falta «descripcion»: en un texto corto el desarrollo y el pedido van en el texto de la publicación")
     if not str(g.get("titulo") or "").strip():
         warnings.append("no tiene «titulo»")
-    for i, x in enumerate(hooks, 1):
-        card = str(x.get("placa") or "")
-        lines = [re.sub(r"<[^>]+>", "", l).strip() for l in card.split("<br>")]
-        if len(lines) > 2 or any(len(l) > 26 for l in lines):
-            warnings.append(f"la placa del gancho {i} es larga: 2 líneas de hasta unas 22 letras")
-        if "¿" in card or "¡" in card:
-            warnings.append(f"la placa del gancho {i} lleva «¿» o «¡»: en pantalla van sin")
+    for number, opening in enumerate([*hooks, *variants], 1):
+        warnings.extend(opening_card_warnings(opening.get("placa"), number))
     audience = {}
     try:
         audience = script_audience(g, workspace)
@@ -1199,10 +1206,11 @@ def spare_passages(candidate, pace, review):
     return filler_signals(candidate, recording_hooks(candidate), pace, review)
 
 
-def with_signals(report, candidate, pace, review_path):
-    """Give a preview the same signals that a save prints."""
+def preview_report(report, candidate, pace, review_path, local_warnings):
+    """Include the local warnings and suggestions shown during a write."""
     review = read_json(review_path) if review_path else None
-    return {**report, "signals": spare_passages(candidate, pace, review)}
+    return {**report, "warnings": [*report["warnings"], *local_warnings],
+            "signals": spare_passages(candidate, pace, review)}
 
 
 def remember_owner(gid, profile):
@@ -1300,7 +1308,7 @@ def save(path, gid=None, open_browser=False, *, review_path=None, check_only=Fal
     report = verify_script(work_folder(), candidate, recording_hooks(candidate), pace, notices, review_path, check_only,
                            document_id=gid)
     if check_only:
-        return with_signals(report, candidate, pace, review_path)
+        return preview_report(report, candidate, pace, review_path, warnings)
     review, verdict = report
     signals = spare_passages(candidate, pace, review)
     for key in PRIVATE_FIELDS:
@@ -1490,11 +1498,12 @@ def add_hook(gid, says, card, angle, *, review_path=None, check_only=False):
         validate_audience(audience)
     except ValueError as error:
         raise ScriptReviewError(f"Revisá la audiencia del guion {gid}. {error}") from error
+    card_warnings = opening_card_warnings(card, len(variants) + 1)
     notices = story_warnings(candidate, pace, audience)
     report = verify_script(work_folder(), candidate, recording_hooks(candidate), pace, notices, review_path, check_only,
                            document_id=gid)
     if check_only:
-        return with_signals(report, candidate, pace, review_path)
+        return preview_report(report, candidate, pace, review_path, card_warnings)
     review, verdict = report
     signals = spare_passages(candidate, pace, review)
     basis = reading_basis(audience, review)
@@ -1505,7 +1514,7 @@ def add_hook(gid, says, card, angle, *, review_path=None, check_only=False):
     title = re.sub("<[^>]+>", "", saved["titulo"])
     print_script_times(saved, pace, source, f"✔ G{len(variants) + 1} guardado en «{title}»",
                        marked_values(review, len(recording_hooks(saved))))
-    for warning in notices:
+    for warning in [*notices, *card_warnings]:
         print(f"  ⚠️  {warning}")
     print_signals(signals)
     print(f"LINK {link(gid)}")
