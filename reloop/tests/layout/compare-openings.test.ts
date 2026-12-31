@@ -81,7 +81,10 @@ describe.each(Object.entries(BROWSERS))("Aperturas en %s", (name, engine) => {
           panel.getByRole("region", { name: "Opción B" }),
         ];
         await first.getByText("Tira dos planillas iguales sobre la mesa").waitFor();
-        await first.getByText(LONG_OPENING).waitFor();
+        const speechIssue =
+          "ERROR: la comparación muestra una acotación como parte de la voz. POR QUÉ: altera la lectura de la apertura. CÓMO: usá withoutSpokenDirections al presentar la locución.";
+        expect(await first.getByText(LONG_OPENING, { exact: true }).count(), `${speechIssue}`).toBe(1);
+        expect(await first.getByText("[mirá a cámara]", { exact: false }).count(), `${speechIssue}`).toBe(0);
         await second.getByText("¿Cuál es la última?").waitFor();
         await second.getByText("En pantalla dice «¿Cuál va?»").waitFor();
         expect(await panel.getByRole("button", { name: /Escuchar|Las dos seguidas/ }).count(), `${issue}`).toBe(0);

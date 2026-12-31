@@ -1,6 +1,7 @@
 /** Compares the words and first images of the openings currently in the editor. */
 import { useId, useState, type ReactNode } from "react";
 import { Columns2 } from "lucide-react";
+import { withoutSpokenDirections } from "../../../comun/spoken-text.ts";
 import { Button } from "../../../ui/button.tsx";
 import { ResponsivePanel } from "../../../ui/dialog.tsx";
 import { Label, SelectField } from "../../../ui/fields.tsx";
@@ -57,6 +58,7 @@ export function CompareOpenings({
               const position = filled[selected[letter]] ? selected[letter] : index;
               const side = filled[position]!;
               const opening = plainTextOf(side.dice);
+              const speech = plainTextOf(withoutSpokenDirections(side.dice ?? "")).trim();
               const image = firstImageOf(side, pace);
               return (
                 <section
@@ -75,7 +77,9 @@ export function CompareOpenings({
                       onValueChange={(value) => setSelected({ ...selected, [letter]: Number(value) })}
                     />
                   </div>
-                  <p className="m-0 text-[17px] leading-snug [overflow-wrap:anywhere]">{opening}</p>
+                  <p className="m-0 text-[17px] leading-snug [overflow-wrap:anywhere]">
+                    {speech || "Sin locución indicada."}
+                  </p>
                   <p className="m-0 text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
                     {image ? `Primera imagen · ${image}` : "El guion no dice qué se ve primero."}
                   </p>
