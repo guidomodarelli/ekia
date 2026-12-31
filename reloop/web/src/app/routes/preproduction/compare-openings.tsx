@@ -1,5 +1,5 @@
 /** Compares the words and first images of the openings currently in the editor. */
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Columns2 } from "lucide-react";
 import { withoutSpokenDirections } from "../../../comun/spoken-text.ts";
 import { Button } from "../../../ui/button.tsx";
@@ -40,6 +40,7 @@ export function CompareOpenings({
   pace: number;
 }) {
   const id = useId();
+  const comparisonButton = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState({ A: 0, B: 1 });
   const filled = openings.filter(({ dice }) => dice?.trim());
@@ -47,11 +48,22 @@ export function CompareOpenings({
   const options = filled.map((_, index) => ({ value: String(index), label: `Gancho ${index + 1}` }));
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button ref={comparisonButton} variant="outline" size="sm" onClick={() => setOpen(true)}>
         <Columns2 aria-hidden="true" />
         {TITLE}
       </Button>
-      <ResponsivePanel open={open} onOpenChange={setOpen} title={TITLE} desktop="wide">
+      <ResponsivePanel
+        open={open}
+        onOpenChange={setOpen}
+        title={TITLE}
+        desktop="wide"
+        onCloseAutoFocus={(event) => {
+          const button = comparisonButton.current;
+          if (!button?.isConnected) return;
+          event.preventDefault();
+          button.focus({ preventScroll: true });
+        }}
+      >
         {open ? (
           <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 sm:gap-y-2">
             {(["A", "B"] as const).map((letter, index) => {
