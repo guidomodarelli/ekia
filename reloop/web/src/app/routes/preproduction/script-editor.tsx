@@ -763,10 +763,11 @@ export function ScriptEditor({
   // Cada fila local ya conoce su cámara, incluso si todavía no se confirmó el guardado de un gancho nuevo.
   // A verdict belongs to the saved words. While someone types, the version on screen is another one.
   const hookUnsaved = plainTextOf(lineTexts.hook) !== plainTextOf(reviewed.ganchos[0]?.dice);
+  const savedClosings = reviewed.cierres_extra ?? [];
   const sharedTextUnsaved =
     plainTextOf(lineTexts.closing) !== plainTextOf(reviewed.cierre) ||
-    closings.others.length !== reviewed.cierres_extra.length ||
-    closings.others.some((text, index) => plainTextOf(text) !== plainTextOf(reviewed.cierres_extra[index])) ||
+    closings.others.length !== savedClosings.length ||
+    closings.others.some((text, index) => plainTextOf(text) !== plainTextOf(savedClosings[index])) ||
     // a short text is read in the description too
     (isShortText(reviewed.forma) && postDescription.text.trim() !== reviewed.descripcion.trim()) ||
     reviewed.partes.some((part, index) => plainTextOf(lineTexts.parts[index]) !== plainTextOf(part.texto));
