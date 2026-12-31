@@ -1592,7 +1592,11 @@ CHAT_GUIDE = f"""\
 Cómo responder cada conversación (preproduction.py reply <id> --answers <mensaje> --message "…"):
 · La respuesta no cambia el guion. En Automático, si pidió cambiar una frase sin seleccionarla, mostrá cómo quedaría en
   --message. Si pidió recortar el guion completo y el tiempo no alcanza, seguí la regla de duración de abajo.
-{document_chats.REPLACE_GUIDE}· Si pide otra apertura, recomendá una y decí por qué, sin sacar las que ya tiene. Si alguna cambia lo que promete el
+{document_chats.REPLACE_GUIDE}· En una alternativa de guion, dejá en texto solo lo que se dice. En pantalla va solo lo que lee el público. Las indicaciones de producción van en tomas[].accion.
+  Si una indicación trae un rótulo, dejá el rótulo en pantalla y la acción en la toma. Si no hay rótulo, omití pantalla.
+  Ejemplo de una parte: {{"texto": "Ahora se lee el peso.", "pantalla": "250 g",
+  "tomas": [{{"plano": "detalle", "movimiento": "fija", "accion": "Mostrá la etiqueta sin reflejo."}}]}}.
+· Si pide otra apertura, recomendá una y decí por qué, sin sacar las que ya tiene. Si alguna cambia lo que promete el
   desarrollo, avisalo en su enfoque o en --message.
 · Si pide un tiempo, comprobá antes que entre con preproduction.py protected <id> --seconds <N>. Si el mínimo lo supera,
   explicá cuánto llevan las palabras protegidas y qué tendría que decidir la persona. Buscá dos recortes distintos en los

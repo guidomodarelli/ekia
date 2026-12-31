@@ -2496,27 +2496,43 @@ class ReloopRawIdeasTests(unittest.TestCase):
         before = self.server.request("GET", path)
         self.server.request("POST", f"{path}/chat", {"id": message, "text": "Dame dos opciones", "provider": "claude"})
         shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
+        self.assertIn("En pantalla va solo lo que lee el público", shown,
+                      "pending-chats debe indicar qué va en el apoyo que lee el público.")
+        self.assertIn("Las indicaciones de producción van en tomas[].accion", shown,
+                      "pending-chats debe indicar cómo guardar la dirección de la toma.")
+        shot = {"plano": "detalle", "movimiento": "fija", "accion": "Mostrá el comprobante."}
         version = re.search(r"--version (\S+)\):", shown)
         self.assertIsNotNone(version, "ERROR: pending-chats no muestra el texto del que parten las alternativas. CÓMO: tools/preproduction.py.")
         with tempfile.TemporaryDirectory() as folder:
-            def option(name, text):
+            def option(name, line):
                 file = Path(folder, f"{name}.json")
-                file.write_text(json.dumps({"partes": [{"texto": text}]}, ensure_ascii=False), encoding="utf-8")
+                file.write_text(json.dumps({"partes": [line]}, ensure_ascii=False), encoding="utf-8")
                 return "--alternative", name, str(file)
             reply = ("reply", script_id, "--message", "Van.", "--answers")
             first = run_kit_tool(self, "preproduction.py", *reply, message, "--version", version[1],
-                                 *option("Directo", "Mirá el comprobante."), *option("Desde el error", "Borraste la buena."))
+                                 *option("Directo", {"texto": "Mirá el comprobante.", "pantalla": "9:00", "tomas": [shot]}),
+                                 *option("Desde el error", {"texto": "Borraste la buena."}))
             self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
             history = f"/api/history/scripts/{script_id}"
             options = self.server.request("GET", history)[1]["candidates"]
             self.assertEqual([(one["number"], one["of"], one["option"]["approach"]) for one in options],
                              [(1, 2, "Directo"), (2, 2, "Desde el error")], "ERROR: las opciones no quedaron numeradas. CÓMO: storage/candidates.ts.")
+            status, candidate = self.server.request("GET", f"{history}/candidates/{options[0]['id']}")
+            self.assertEqual(status, 200, candidate)
+            line, = candidate["content"]["partes"]
+            self.assertEqual(line["texto"], "Mirá el comprobante.", "La locución debe llegar sin las indicaciones de toma.")
+            self.assertEqual(line["pantalla"], "9:00", "El apoyo solo debe conservar el texto destinado al público.")
+            self.assertEqual(line["tomas"], [shot], "La acción debe conservarse dentro de la toma.")
+            status, without_screen = self.server.request("GET", f"{history}/candidates/{options[1]['id']}")
+            self.assertEqual(status, 200, without_screen)
+            other_line, = without_screen["content"]["partes"]
+            self.assertFalse(other_line.get("pantalla"), "Una parte sin apoyo no debe mostrar texto inventado.")
             self.server.request("POST", f"{path}/chat", {"id": "a1b2c3d4e5a2", "text": "Otra variante", "provider": "claude",
                                                          "variantOf": options[1]["id"]})
             shown = run_kit_tool(self, "preproduction.py", "pending-chats").stdout
             for expected in ("otra variante de esta opción («Desde el error»)", "Borraste la buena."):
                 self.assertIn(expected, shown, "ERROR: Claude no sabe de qué opción le piden otra. CÓMO: tools/document_chats.py.")
-            another = run_kit_tool(self, "preproduction.py", *reply, "a1b2c3d4e5a2", *option("Más corto", "Era la otra."))
+            another = run_kit_tool(self, "preproduction.py", *reply, "a1b2c3d4e5a2", *option("Más corto", {"texto": "Era la otra."}))
             self.assertEqual(another.returncode, 0, another.stdout + another.stderr)
             after = self.server.request("GET", history)[1]
             self.assertEqual([one["id"] for one in after["candidates"][:2]], [one["id"] for one in options],
