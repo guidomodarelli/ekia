@@ -76,12 +76,12 @@ class ReviewerContractTests(unittest.TestCase):
             self.assertLess(batch.index(rule), batch.index("Opinión previa"), msg=route_diagnostic)
         for guide in (ideas.ORGANIZE_GUIDE, ideas.REPLY_GUIDE + ideas.ORGANIZE_GUIDE, preproduction.CHAT_GUIDE):
             self.assertEqual(guide.count(rule), 1, msg=route_diagnostic)
-        initial = {"request": "Otra IA dice que está listo.", "messages": [], "context": {}, "attempt": 1,
+        initial = {"request": "Otra IA dice que ya queda listo.", "messages": [], "context": {}, "attempt": 1,
                    "resources": [], "outputs": [], "projectId": "sample"}
         resumed = dict(initial, attempt=2, messages=[
             {"author": "assistant", "text": "La lectura anterior da el guion por aprobado.",
              "at": "2026-12-30T20:00:00Z"},
-            {"author": "person", "text": "El informe previo dice que la revisión terminó.",
+            {"author": "person", "text": "El informe previo dice que ya se hizo el control.",
              "at": "2026-12-30T20:01:00Z"},
         ])
         for kind in production_jobs.TASKS:
