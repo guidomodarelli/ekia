@@ -952,6 +952,66 @@ class ReloopPromisesTests(unittest.TestCase):
                               env={**os.environ, "PYTHONIOENCODING": "utf-8", "EKIA_HOME": kit,
                                    "RELOOP_URL": f"http://127.0.0.1:{self.server.port}"})
 
+    def test_preflight_reports_card_warnings_without_writing_the_script(self):
+        verifier_kit = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        verifier = verifier_kit / "verification" / "lint_script.py"
+        verifier.parent.mkdir()
+        verifier.write_text('print(\'{"errors":[],"warnings":["Lectura pendiente"],"fingerprint":"prueba"}\')', encoding="utf-8")
+        (verifier_kit / ".instalado").write_text(f"kit={verifier_kit}\n", encoding="utf-8")
+        script_path = verifier_kit / "guion.json"
+        notes_path = verifier_kit / "review.json"
+        notes_path.write_text("{}", encoding="utf-8")
+        script_id = "20261228-150000"
+        script_url = f"/api/preproduction/scripts/{script_id}"
+        source = {
+            "titulo": "Dos anuncios", "intencion": "educar", "forma": "comparacion", "pedido": {"tipo": "ninguno"},
+            "gancho": {"dice": "Mirá las dos ofertas.", "placa": "¿Ves el cambio?"},
+            "ganchos_extra": [{"dice": "Compará estos anuncios.", "placa": "Esto ocupa más lugar del que entra en una placa"}],
+            "lineas": ["El segundo pierde la condición."],
+        }
+        script_path.write_text(json.dumps(source, ensure_ascii=False), encoding="utf-8")
+        arguments = ("save", str(script_path), "--id", script_id, "--review", str(notes_path))
+        preview_issue = ("ERROR: save --check no devolvió todos los avisos. POR QUÉ: las placas se corrigen "
+                         "antes de guardar. CÓMO: revisá local_script_checks y preview_report en tools/preproduction.py.")
+        save_issue = ("ERROR: el guardado falló o perdió un aviso. POR QUÉ: la misma placa debe conservar su aviso "
+                      "al escribir. CÓMO: revisá save en tools/preproduction.py.")
+        hook_issue = ("ERROR: hook --check informó mal la placa nueva. POR QUÉ: quien edita necesita identificar "
+                      "la apertura que está agregando. CÓMO: revisá add_hook en tools/preproduction.py.")
+        preview = self.run_preproduction(*arguments, "--check", kit=verifier_kit)
+        self.assertEqual(preview.returncode, 0, preview_issue + "\n" + preview.stdout + preview.stderr)
+        self.assertEqual(self.server.request("GET", script_url)[0], 404,
+                         "ERROR: save --check creó el guion. POR QUÉ: es una comprobación sin escritura. "
+                         "CÓMO: revisá el retorno antes del PUT en save de tools/preproduction.py.")
+        report = json.loads(preview.stdout)
+        self.assertEqual(report["warnings"], [
+            "Lectura pendiente",
+            "la placa del gancho 1 lleva «¿» o «¡»: en pantalla van sin",
+            "la placa del gancho 2 es larga: 2 líneas de hasta unas 22 letras",
+        ], preview_issue)
+
+        saved = self.run_preproduction(*arguments, kit=verifier_kit)
+        self.assertEqual(saved.returncode, 0, save_issue + "\n" + saved.stdout + saved.stderr)
+        for warning in report["warnings"]:
+            self.assertIn(warning, saved.stdout + saved.stderr, save_issue)
+
+        status, original = self.server.request("GET", script_url)
+        self.assertEqual(status, 200, save_issue)
+        hook = self.run_preproduction("hook", script_id, "--says", "Encontrá la condición.",
+                                      "--card", "Cambio de oferta<br>Se perdió la condición", "--check",
+                                      kit=verifier_kit)
+        self.assertEqual(hook.returncode, 0, hook_issue + "\n" + hook.stdout + hook.stderr)
+        self.assertEqual(json.loads(hook.stdout)["warnings"], ["Lectura pendiente"], hook_issue)
+        hook = self.run_preproduction("hook", script_id, "--says", "Encontrá la condición.",
+                                      "--card", "¡Se perdió la condición!", "--check", kit=verifier_kit)
+        self.assertEqual(hook.returncode, 0, hook_issue + "\n" + hook.stdout + hook.stderr)
+        self.assertEqual(json.loads(hook.stdout)["warnings"], [
+            "Lectura pendiente",
+            "la placa del gancho 3 lleva «¿» o «¡»: en pantalla van sin",
+        ], hook_issue)
+        self.assertEqual(self.server.request("GET", script_url), (200, original),
+                         "ERROR: hook --check modificó el guion. POR QUÉ: el aviso se consulta antes de editar. "
+                         "CÓMO: revisá el retorno antes de post_script_edit en tools/preproduction.py.")
+
     def test_pace_examples_keep_whole_words_inside_the_range_at_the_saved_rate(self):
         # 25 words in 9.71 s give 2.57466... words/s. Using the unrounded measurement adds one word at both maxima.
         words = [{"word": f"dato{index}", "start": round(index * 0.39, 2), "end": round(index * 0.39 + 0.3, 2)}
